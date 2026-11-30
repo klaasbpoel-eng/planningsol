@@ -130,15 +130,17 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
         onClick={() => toggle.mutate({ id: line.id, isPicked })}
         className={cn(
-          "flex w-full items-center gap-4 rounded-lg border px-4 py-3 text-left transition-colors select-none min-h-[64px]",
+          "flex w-full items-center gap-3 sm:gap-4 rounded-lg border px-3 sm:px-4 py-3 text-left transition-colors select-none min-h-[64px]",
           isPicked ? "border-emerald-500/40 bg-emerald-500/10 text-muted-foreground" : "bg-card hover:bg-accent",
           !pickable && "cursor-default",
         )}
       >
         {isPicked ? <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-500" /> : <Circle className="h-7 w-7 shrink-0 text-muted-foreground" />}
-        <span className={cn("w-14 shrink-0 text-2xl font-bold tabular-nums", isPicked && "line-through")}>{line.Aantal}×</span>
-        <span className={cn("flex-1 text-base font-medium", isPicked && "line-through")}>{line.Omschrijving}</span>
-        <span className="shrink-0 font-mono text-sm text-muted-foreground">{line.Artikelnummer}</span>
+        <span className={cn("w-12 sm:w-14 shrink-0 text-2xl font-bold tabular-nums", isPicked && "line-through")}>{line.Aantal}×</span>
+        <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
+          <span className={cn("break-words text-base font-medium sm:flex-1", isPicked && "line-through")}>{line.Omschrijving}</span>
+          <span className="font-mono text-xs sm:text-sm text-muted-foreground">{line.Artikelnummer}</span>
+        </span>
       </button>
     );
   };
@@ -149,30 +151,30 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
     <PageLayout userEmail={userEmail} role={role} isAdmin={isAdmin} title="Orderpicken" description="Zet per chauffeur de orders klaar en tik regels af zodra ze gepickt zijn." titleIcon={<PackageCheck className="h-6 w-6 text-primary" />}>
       <div className="space-y-4 print-area print-picklist">
         <Card className="glass-card print:hidden">
-          <CardContent className="space-y-4 pt-6">
+          <CardContent className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="icon" aria-label="Vorige dag" onClick={() => goDay(-1)} disabled={!days.some((d) => d < day)}><ChevronLeft className="h-5 w-5" /></Button>
-              <div className="min-w-[14rem] text-center">
+              <div className="min-w-0 flex-1 text-center sm:flex-none sm:min-w-[14rem]">
                 <span className="block text-sm text-muted-foreground">Uitleverdatum</span>
-                <span className="text-lg font-semibold capitalize">{dayLabel(day)}</span>
+                <span className="text-base sm:text-lg font-semibold capitalize">{dayLabel(day)}</span>
               </div>
               <Button variant="outline" size="icon" aria-label="Volgende dag" onClick={() => goDay(1)} disabled={!days.some((d) => d > day)}><ChevronRight className="h-5 w-5" /></Button>
-              <div className="ml-auto flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => { planning.refetch(); picks.refetch(); }}><RefreshCw className="mr-2 h-4 w-4" />Verversen</Button>
-                <Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Printen</Button>
+              <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => { planning.refetch(); picks.refetch(); }}><RefreshCw className="mr-2 h-4 w-4" />Verversen</Button>
+                <Button variant="outline" className="hidden sm:inline-flex" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Printen</Button>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Chauffeur">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Chauffeur">
               {["alle", ...drivers].map((d) => (
-                <Button key={d} size="lg" variant={driver === d ? "default" : "outline"} onClick={() => setParam("chauffeur", d === "alle" ? null : d)}>{d === "alle" ? "Alle chauffeurs" : d}</Button>
+                <Button key={d} size="lg" className="shrink-0" variant={driver === d ? "default" : "outline"} onClick={() => setParam("chauffeur", d === "alle" ? null : d)}>{d === "alle" ? "Alle chauffeurs" : d}</Button>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant={view === "chauffeur" ? "secondary" : "ghost"} onClick={() => setParam("weergave", null)}>Per chauffeur</Button>
               <Button variant={view === "artikel" ? "secondary" : "ghost"} onClick={() => setParam("weergave", "artikel")}>Per artikel</Button>
-              <Button className="ml-auto" variant={onlyOpen ? "secondary" : "ghost"} aria-pressed={onlyOpen} onClick={() => setParam("open", onlyOpen ? null : "1")}>Toon alleen nog te picken</Button>
+              <Button className="w-full sm:ml-auto sm:w-auto" variant={onlyOpen ? "secondary" : "ghost"} aria-pressed={onlyOpen} onClick={() => setParam("open", onlyOpen ? null : "1")}>Toon alleen nog te picken</Button>
             </div>
-            <div className="space-y-1">
+            <div className="sticky top-0 z-10 -mx-4 space-y-1 bg-card/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
               <div className="flex justify-between text-sm"><span>Voortgang</span><span className="font-medium">{pickedCount} van {lines.length} gepickt</span></div>
               <Progress value={pct} aria-label="Voortgang picken" />
             </div>
@@ -191,13 +193,13 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
           <Card><CardContent className="py-8 text-center text-muted-foreground">Geen orders gepland voor uitlevering op {dayLabel(day)}.</CardContent></Card>
         ) : view === "artikel" ? (
           <Card className="glass-card">
-            <CardContent className="divide-y pt-6">
+            <CardContent className="divide-y p-4 sm:p-6">
               {totals.filter((t) => !onlyOpen || t.pickedAantal < t.aantal).map((t) => (
-                <div key={t.artikelnummer + t.omschrijving} className="flex items-center gap-4 py-3">
-                  <span className="w-20 text-2xl font-bold tabular-nums">{nlNumber(t.aantal)}×</span>
-                  <span className="flex-1 font-medium">{t.omschrijving}</span>
+                <div key={t.artikelnummer + t.omschrijving} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                  <span className="w-16 sm:w-20 text-2xl font-bold tabular-nums">{nlNumber(t.aantal)}×</span>
+                  <span className="min-w-0 flex-1 break-words font-medium">{t.omschrijving}</span>
                   <span className="font-mono text-sm text-muted-foreground">{t.artikelnummer}</span>
-                  <span className={cn("w-28 text-right text-sm", t.pickedAantal >= t.aantal ? "text-emerald-500" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
+                  <span className={cn("w-full pl-20 text-sm sm:w-28 sm:pl-0 sm:text-right", t.pickedAantal >= t.aantal ? "text-emerald-500" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
                 </div>
               ))}
             </CardContent>
@@ -205,9 +207,9 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         ) : (
           groups.map((g) => (
             <Card key={g.chauffeur} className="glass-card break-inside-avoid">
-              <CardContent className="space-y-4 pt-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-bold">{g.chauffeur}</h3>
+              <CardContent className="space-y-4 p-3 sm:p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="min-w-0 break-words text-xl font-bold">{g.chauffeur}</h3>
                   <span className={cn("rounded-full px-3 py-1 text-sm font-medium", g.picked === g.total ? "bg-emerald-500/15 text-emerald-500" : "bg-muted")}>{g.picked === g.total ? "Compleet" : `${g.picked}/${g.total}`}</span>
                 </div>
                 {g.customers.map((c) => {
@@ -216,7 +218,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                   return (
                     <section key={c.klant} className="space-y-2" aria-label={c.klant}>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="font-semibold">{c.klant}</span>
+                        <span className="min-w-0 break-words font-semibold">{c.klant}</span>
                         <span className="text-muted-foreground">{c.picked}/{c.total}</span>
                       </div>
                       {shown.map((l) => <LineRow key={l.id} line={l} />)}
