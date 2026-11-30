@@ -15,10 +15,12 @@ describe("orderPicking", () => {
     expect(dayOf("2026-11-30T00:00:00+00:00")).toBe("2026-11-30");
   });
 
-  it("kiest vandaag, anders de eerstvolgende dag, anders de laatste", () => {
-    expect(pickDefaultDay(["2026-11-27", "2026-11-30"], "2026-11-27")).toBe("2026-11-27");
-    expect(pickDefaultDay(["2026-11-25", "2026-11-30"], "2026-11-27")).toBe("2026-11-30");
-    expect(pickDefaultDay(["2026-11-20", "2026-11-25"], "2026-11-27")).toBe("2026-11-25");
+  it("kiest uitsluitend morgen als uitleverdatum, ook over maand- en jaargrenzen", () => {
+    expect(pickDefaultDay("2026-11-30")).toBe("2026-12-01");
+    expect(pickDefaultDay("2026-12-01")).toBe("2026-12-02");
+    expect(pickDefaultDay("2026-12-31")).toBe("2027-01-01");
+    expect(pickDefaultDay("2028-02-28")).toBe("2028-02-29");
+    expect(pickDefaultDay("2026-11-27")).toBe("2026-11-28");
   });
 
   it("groepeert per chauffeur en klant met pickvoortgang", () => {

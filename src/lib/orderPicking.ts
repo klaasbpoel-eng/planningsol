@@ -34,12 +34,11 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
-/** Today when it has planning, else the first later day, else the last earlier day. */
-export function pickDefaultDay(days: string[], today: string): string {
-  const sorted = [...new Set(days)].sort();
-  if (sorted.length === 0) return today;
-  if (sorted.includes(today)) return today;
-  return sorted.find((d) => d > today) ?? sorted[sorted.length - 1];
+/** Pick today for delivery tomorrow; never fall back to another delivery day. */
+export function pickDefaultDay(today: string): string {
+  const tomorrow = new Date(`${today}T12:00:00`);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return localDay(tomorrow);
 }
 
 const nameOr = (v: string | null, fallback: string) => (v && v.trim() ? v.trim() : fallback);

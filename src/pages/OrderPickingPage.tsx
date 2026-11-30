@@ -63,7 +63,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   const picked = picks.data ?? new Set<string>();
 
   const days = useMemo(() => [...new Set((planning.data ?? []).map((l) => dayOf(l.Datum)).filter(Boolean) as string[])].sort(), [planning.data]);
-  const day = params.get("dag") ?? pickDefaultDay(days, localDay(new Date()));
+  const day = params.get("dag") ?? pickDefaultDay(localDay(new Date()));
   const driver = params.get("chauffeur") ?? "alle";
   const view = params.get("weergave") === "artikel" ? "artikel" : "chauffeur";
   const onlyOpen = params.get("open") === "1";
@@ -152,7 +152,10 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
           <CardContent className="space-y-4 pt-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="icon" aria-label="Vorige dag" onClick={() => goDay(-1)} disabled={!days.some((d) => d < day)}><ChevronLeft className="h-5 w-5" /></Button>
-              <span className="min-w-[14rem] text-center text-lg font-semibold capitalize">{dayLabel(day)}</span>
+              <div className="min-w-[14rem] text-center">
+                <span className="block text-sm text-muted-foreground">Uitleverdatum</span>
+                <span className="text-lg font-semibold capitalize">{dayLabel(day)}</span>
+              </div>
               <Button variant="outline" size="icon" aria-label="Volgende dag" onClick={() => goDay(1)} disabled={!days.some((d) => d > day)}><ChevronRight className="h-5 w-5" /></Button>
               <div className="ml-auto flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => { planning.refetch(); picks.refetch(); }}><RefreshCw className="mr-2 h-4 w-4" />Verversen</Button>
@@ -178,14 +181,14 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
           </CardContent>
         </Card>
 
-        <h2 className="hidden text-xl font-bold capitalize print:block">Picklijst {dayLabel(day)}{driver !== "alle" ? ` — ${driver}` : ""}</h2>
+        <h2 className="hidden text-xl font-bold print:block">Picklijst — uitlevering {dayLabel(day)}{driver !== "alle" ? ` — ${driver}` : ""}</h2>
 
         {planning.isLoading ? (
           <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
         ) : planning.isError ? (
           <Card><CardContent className="py-8 text-center text-destructive">De planning kon niet worden geladen. Probeer het opnieuw met Verversen.</CardContent></Card>
         ) : lines.length === 0 ? (
-          <Card><CardContent className="py-8 text-center text-muted-foreground">Geen orders gepland voor deze dag.</CardContent></Card>
+          <Card><CardContent className="py-8 text-center text-muted-foreground">Geen orders gepland voor uitlevering op {dayLabel(day)}.</CardContent></Card>
         ) : view === "artikel" ? (
           <Card className="glass-card">
             <CardContent className="divide-y pt-6">
