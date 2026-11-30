@@ -65,7 +65,8 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   const days = useMemo(() => [...new Set((planning.data ?? []).map((l) => dayOf(l.Datum)).filter(Boolean) as string[])].sort(), [planning.data]);
   const day = params.get("dag") ?? pickDefaultDay(localDay(new Date()));
   const driver = params.get("chauffeur") ?? "alle";
-  const view = params.get("weergave") === "artikel" ? "artikel" : "chauffeur";
+  const viewParam = params.get("weergave");
+  const view = viewParam === "artikel" ? "artikel" : viewParam === "chauffeur" ? "chauffeur" : "klant";
   const onlyOpen = params.get("open") === "1";
 
   const setParam = (key: string, value: string | null) =>
@@ -81,13 +82,19 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   const lines = driver === "alle" ? dayLines : dayLines.filter((l) => (l.Chauffeur?.trim() || "Zonder chauffeur") === driver);
   const groups = groupByDriver(lines, picked);
   const totals = totalsByArticle(lines, picked);
+  const customerList = groups.flatMap((g) => g.customers.map((c) => ({ ...c, chauffeur: g.chauffeur })));
+  const visibleCustomers = onlyOpen ? customerList.filter((c) => c.picked < c.total) : customerList;
+  const rawIndex = Number(params.get("klant") ?? 0);
+  const customerIndex = Math.min(Math.max(Number.isFinite(rawIndex) ? rawIndex : 0, 0), Math.max(visibleCustomers.length - 1, 0));
+  const currentCustomer = visibleCustomers[customerIndex];
+  const goCustomer = (i: number) => { setParam("klant", i === 0 ? null : String(i)); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const pickedCount = lines.filter((l) => picked.has(l.id)).length;
   const pct = lines.length ? Math.round((pickedCount / lines.length) * 100) : 0;
 
   const dayIndex = days.indexOf(day);
   const goDay = (delta: number) => {
     const target = dayIndex === -1 ? days.find((d) => (delta > 0 ? d > day : d < day)) : days[dayIndex + delta];
-    if (target) setParams((prev) => { const n = new URLSearchParams(prev); n.set("dag", target); n.delete("chauffeur"); return n; });
+    if (target) setParams((prev) => { const n = new URLSearchParams(prev); n.set("dag", target); n.delete("chauffeur"); n.delete("klant"); return n; });
   };
 
   const toggle = useMutation({
@@ -166,13 +173,14 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
             </div>
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Chauffeur">
               {["alle", ...drivers].map((d) => (
-                <Button key={d} size="lg" className="shrink-0" variant={driver === d ? "default" : "outline"} onClick={() => setParam("chauffeur", d === "alle" ? null : d)}>{d === "alle" ? "Alle chauffeurs" : d}</Button>
+                <Button key={d} size="lg" className="shrink-0" variant={driver === d ? "default" : "outline"} onClick={() => setParams((prev) => { const n = new URLSearchParams(prev); if (d === "alle") n.delete("chauffeur"); else n.set("chauffeur", d); n.delete("klant"); return n; })}>{d === "alle" ? "Alle chauffeurs" : d}</Button>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant={view === "chauffeur" ? "secondary" : "ghost"} onClick={() => setParam("weergave", null)}>Per chauffeur</Button>
+              <Button variant={view === "klant" ? "secondary" : "ghost"} onClick={() => setParam("weergave", null)}>Per klant</Button>
+              <Button variant={view === "chauffeur" ? "secondary" : "ghost"} onClick={() => setParam("weergave", "chauffeur")}>Hele lijst</Button>
               <Button variant={view === "artikel" ? "secondary" : "ghost"} onClick={() => setParam("weergave", "artikel")}>Per artikel</Button>
-              <Button className="w-full sm:ml-auto sm:w-auto" variant={onlyOpen ? "secondary" : "ghost"} aria-pressed={onlyOpen} onClick={() => setParam("open", onlyOpen ? null : "1")}>Toon alleen nog te picken</Button>
+              <Button className="w-full sm:ml-auto sm:w-auto" variant={onlyOpen ? "secondary" : "ghost"} aria-pressed={onlyOpen} onClick={() => setParams((prev) => { const n = new URLSearchParams(prev); if (onlyOpen) n.delete("open"); else n.set("open", "1"); n.delete("klant"); return n; })}>Toon alleen nog te picken</Button>
             </div>
             <div className="sticky top-0 z-10 -mx-4 space-y-1 bg-card/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
               <div className="flex justify-between text-sm"><span>Voortgang</span><span className="font-medium">{pickedCount} van {lines.length} gepickt</span></div>
@@ -205,7 +213,40 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
             </CardContent>
           </Card>
         ) : (
-          groups.map((g) => (
+          <>
+          {view === "klant" && (
+            <div className="space-y-4 pb-28 print:hidden">
+              {!currentCustomer ? (
+                <Card><CardContent className="py-8 text-center text-muted-foreground">Alle klanten zijn gepickt.</CardContent></Card>
+              ) : (
+                <Card className="glass-card">
+                  <CardContent className="space-y-3 p-3 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm text-muted-foreground">Klant {customerIndex + 1} van {visibleCustomers.length} · {currentCustomer.chauffeur}</p>
+                        <h3 className="break-words text-xl font-bold">{currentCustomer.klant}</h3>
+                      </div>
+                      <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium", currentCustomer.picked === currentCustomer.total ? "bg-emerald-500/15 text-emerald-500" : "bg-muted")}>{currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}</span>
+                    </div>
+                    {sortLines(currentCustomer.lines).map((l) => <LineRow key={l.id} line={l} />)}
+                  </CardContent>
+                </Card>
+              )}
+              {visibleCustomers.length > 0 && (
+                <nav aria-label="Klantnavigatie" className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-3 backdrop-blur">
+                  <div className="container mx-auto flex items-center gap-2">
+                    <Button size="lg" variant="outline" className="h-14" aria-label="Vorige klant" disabled={customerIndex === 0} onClick={() => goCustomer(customerIndex - 1)}><ChevronLeft className="h-6 w-6" /></Button>
+                    <select aria-label="Kies klant" value={customerIndex} onChange={(e) => goCustomer(Number(e.target.value))} className="h-14 min-w-0 flex-1 truncate rounded-md border bg-background px-3 text-base">
+                      {visibleCustomers.map((c, i) => <option key={c.chauffeur + c.klant} value={i}>{c.picked === c.total ? "✓ " : ""}{i + 1}. {c.klant}</option>)}
+                    </select>
+                    <Button size="lg" className="h-14" variant={currentCustomer && currentCustomer.picked === currentCustomer.total ? "default" : "outline"} aria-label="Volgende klant" disabled={customerIndex >= visibleCustomers.length - 1} onClick={() => goCustomer(customerIndex + 1)}><span className="mr-1 hidden sm:inline">Volgende klant</span><ChevronRight className="h-6 w-6" /></Button>
+                  </div>
+                </nav>
+              )}
+            </div>
+          )}
+          <div className={cn("space-y-4", view === "klant" && "hidden print:block")}>
+          {groups.map((g) => (
             <Card key={g.chauffeur} className="glass-card break-inside-avoid">
               <CardContent className="space-y-4 p-3 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
@@ -227,7 +268,9 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                 })}
               </CardContent>
             </Card>
-          ))
+          ))}
+          </div>
+          </>
         )}
       </div>
     </PageLayout>
