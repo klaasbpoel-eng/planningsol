@@ -875,9 +875,9 @@ export function ProductionReports({
           <StatCard
             value={formatNumber(digitalPhysicalSplit.physical, 0)}
             label={`Fysieke cilinders (${digitalPhysicalSplit.physicalPercent}%)`}
-            icon={<Cylinder className="h-4 w-4 text-accent" />}
-            iconBgColor="bg-accent/10"
-            className="border-accent/20 shadow-sm"
+            icon={<Cylinder className="h-4 w-4 text-primary" />}
+            iconBgColor="bg-primary/10"
+            className="border-primary/20 shadow-sm"
           />
           <StatCard
             value={formatNumber(digitalPhysicalSplit.digital, 0)}
@@ -926,12 +926,12 @@ export function ProductionReports({
             showDryIce ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
           )}>
             {/* Cilinders Hero */}
-            <Card className="border-accent/20 shadow-sm overflow-hidden hover-lift">
+            <Card className="border-primary/20 shadow-sm overflow-hidden hover-lift">
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-accent/10">
-                      <Cylinder className="h-5 w-5 text-accent" />
+                    <div className="p-2.5 rounded-xl bg-primary/10">
+                      <Cylinder className="h-5 w-5 text-primary" />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">
@@ -1012,17 +1012,17 @@ export function ProductionReports({
         return (
           <div className="flex flex-wrap items-center gap-3 px-1 text-sm text-muted-foreground">
             <span className="shrink-0 font-medium">Verdeling locaties:</span>
-            <div className="flex-1 flex items-center h-2 rounded-full overflow-hidden bg-muted/30">
-              <div className="h-full bg-accent/70 transition-all" style={{ width: `${emmenPct}%` }} />
-              <div className="h-full bg-primary/70 transition-all" style={{ width: `${tilburgPct}%` }} />
+            <div className="flex-1 flex items-center h-2 rounded-full overflow-hidden bg-muted/40">
+              <div className="h-full bg-primary transition-all" style={{ width: `${emmenPct}%` }} />
+              <div className="h-full bg-sol-sky transition-all" style={{ width: `${tilburgPct}%` }} />
             </div>
             <span className="flex flex-wrap items-center gap-3">
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-accent/80 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
                 Emmen {formatNumber(locationSplit.emmen, 0)} ({emmenPct}%)
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-primary/80 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-sol-sky shrink-0" />
                 Tilburg {formatNumber(locationSplit.tilburg, 0)} ({tilburgPct}%)
               </span>
             </span>
@@ -1120,8 +1120,8 @@ export function ProductionReports({
                     <ComposedChart data={chartData}>
                       <defs>
                         <linearGradient id="gradientCylinders" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity={0.3} />
-                          <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity={0.02} />
+                          <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.24} />
+                          <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.02} />
                         </linearGradient>
                         <linearGradient id="gradientDryIce" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="hsl(var(--dryice))" stopOpacity={0.3} />
@@ -1166,14 +1166,14 @@ export function ProductionReports({
                       )}
                       {/* Current year areas */}
                       {(productionChartView === "both" || productionChartView === "cylinders") && (
-                        <Area type="monotone" dataKey="cylinders" name="Cilinders" stroke="hsl(var(--accent))" strokeWidth={2} fill="url(#gradientCylinders)" dot={false} activeDot={{ r: 4, strokeWidth: 2 }} />
+                        <Area type="monotone" dataKey="cylinders" name="Cilinders" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#gradientCylinders)" dot={false} activeDot={{ r: 4, strokeWidth: 2, fill: "hsl(var(--primary))" }} />
                       )}
                       {(productionChartView === "both" || productionChartView === "dryIce") && hasDryIceData && (
                         <Area type="monotone" dataKey="dryIce" name="Droogijs" stroke="hsl(var(--dryice))" strokeWidth={2} fill="url(#gradientDryIce)" dot={false} activeDot={{ r: 4, strokeWidth: 2 }} />
                       )}
                       {/* Target ramp line (cumulative mode only) */}
                       {cumulativeChart && chartData.some(d => d.targetRamp !== undefined) && (
-                        <Area type="linear" dataKey="targetRamp" name="Doelstelling" stroke="hsl(var(--warning))" strokeWidth={1.5} strokeDasharray="5 3" fill="none" dot={false} activeDot={false} legendType="plainline" />
+                        <Area type="linear" dataKey="targetRamp" name="Doelstelling" stroke="hsl(var(--sol-coral))" strokeWidth={1.75} strokeDasharray="5 3" fill="none" dot={false} activeDot={false} legendType="plainline" />
                       )}
                     </ComposedChart>
                   </ResponsiveContainer>

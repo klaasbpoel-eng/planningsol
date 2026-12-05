@@ -64,10 +64,10 @@ export function UserLaunchpad({ userEmail, isAdmin, permissions, role, onSwitchT
         {
             title: "Kalender",
             description: "Bekijk de productieplanning in kalenderweergave",
-            icon: <Calendar className="h-8 w-8 text-accent" />,
+            icon: <Calendar className="h-8 w-8 text-sol-coral" />,
             path: "/kalender",
             enabled: true,
-            color: "bg-accent/10 hover:bg-accent/20",
+            color: "bg-sol-coral/10 hover:bg-sol-coral/20",
             hero: true,
         },
         {

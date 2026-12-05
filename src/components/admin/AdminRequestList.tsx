@@ -161,7 +161,7 @@ export function AdminRequestList({ requests, onUpdate }: AdminRequestListProps) 
       case "sick":
         return "bg-destructive/10 text-destructive";
       case "personal":
-        return "bg-accent/10 text-accent";
+        return "bg-sol-sky/15 text-primary";
       default:
         return "bg-muted text-muted-foreground";
     }

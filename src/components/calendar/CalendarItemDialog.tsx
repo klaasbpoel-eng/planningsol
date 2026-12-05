@@ -785,7 +785,7 @@ export function CalendarItemDialog({
           <DialogHeader>
             <div className="flex items-center gap-3">
               <div className={cn("p-2 rounded-lg", getTypeColor(request.type).replace("text-", "bg-").split(" ")[0] + "/10")}>
-                <Palmtree className={cn("h-5 w-5", getTypeColor(request.type).includes("primary") ? "text-primary" : getTypeColor(request.type).includes("destructive") ? "text-destructive" : "text-accent")} />
+                <Palmtree className={cn("h-5 w-5", getTypeColor(request.type).includes("primary") ? "text-primary" : getTypeColor(request.type).includes("destructive") ? "text-destructive" : "text-sol-coral")} />
               </div>
               <div className="flex-1">
                 <DialogTitle className="text-lg">

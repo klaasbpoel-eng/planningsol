@@ -114,7 +114,7 @@ export function TimeOffRequestForm({ onSuccess }: TimeOffRequestFormProps) {
     <Card className="shadow-lg border-0">
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-lg">
-          <PlusCircle className="h-5 w-5 text-accent" />
+          <PlusCircle className="h-5 w-5 text-primary" />
           Verlof Aanvragen
         </CardTitle>
         <CardDescription>Dien een nieuwe verlofaanvraag in</CardDescription>

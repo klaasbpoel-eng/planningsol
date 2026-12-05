@@ -71,7 +71,7 @@ export function CalendarItemPreview({
     switch (leaveType) {
       case "vacation": return "bg-primary/20 text-primary border-primary/30";
       case "sick": return "bg-destructive/20 text-destructive border-destructive/30";
-      case "personal": return "bg-accent/20 text-accent border-accent/30";
+      case "personal": return "bg-sol-sky/15 text-primary border-sol-sky/30";
       default: return "bg-muted text-muted-foreground border-muted";
     }
   };

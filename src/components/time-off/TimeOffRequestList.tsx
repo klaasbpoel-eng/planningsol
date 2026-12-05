@@ -72,7 +72,7 @@ export function TimeOffRequestList({ requests, onDelete }: TimeOffRequestListPro
       case "sick":
         return "bg-destructive/10 text-destructive";
       case "personal":
-        return "bg-accent/10 text-accent";
+        return "bg-sol-sky/15 text-primary";
       default:
         return "bg-muted text-muted-foreground";
     }
@@ -130,7 +130,7 @@ export function TimeOffRequestList({ requests, onDelete }: TimeOffRequestListPro
                       {request.status}
                     </Badge>
                     {(request as any).series_id && (
-                      <Badge variant="outline" className="bg-accent/10 text-accent border-accent/20">
+                      <Badge variant="outline" className="bg-sol-sky/15 text-primary border-sol-sky/30">
                         Reeks
                       </Badge>
                     )}
