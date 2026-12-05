@@ -456,16 +456,21 @@ export function KPIDashboard({
           <CardContent className="pt-0">
             <FadeIn show={true}>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* Volume */}
+                {/* Volume — SOL Deep Blue (#004B86) */}
                 <div
-                  className={cn("p-4 rounded-xl bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20", onNavigateToReports && "cursor-pointer hover:ring-1 hover:ring-orange-500/40 transition-all")}
+                  className={cn(
+                    "p-4 rounded-lg bg-card border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5] shadow-sm",
+                    onNavigateToReports && "cursor-pointer hover:border-[#004B86]/50 hover:shadow-md transition-all"
+                  )}
                   onClick={onNavigateToReports}
                   title={onNavigateToReports ? "Bekijk rapportage" : undefined}
                 >
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2.5">
                     <div className="flex items-center gap-2">
-                      <BarChart3 className="h-4 w-4 text-orange-500" />
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="p-1.5 rounded-md bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
+                        <BarChart3 className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                      </span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {isCustomPeriod ? "Volume periode" : "Volume YTD"}
                       </span>
                     </div>
@@ -473,7 +478,7 @@ export function KPIDashboard({
                       className="flex flex-col items-end gap-0"
                       title={volumeTrend === null ? "Geen vergelijkbare basis in vorige periode" : undefined}
                     >
-                      <div className={cn("flex items-center gap-1 text-xs font-medium", getTrendColor(volumeTrend))}>
+                      <div className={cn("flex items-center gap-1 text-xs font-semibold tabular-nums", getTrendColor(volumeTrend))}>
                         {getTrendIcon(volumeTrend)}
                         <span>{formatTrend(volumeTrend)}</span>
                       </div>
@@ -482,72 +487,77 @@ export function KPIDashboard({
                       )}
                     </div>
                   </div>
-                  <div className="text-3xl font-bold text-orange-500">
+                  <div className="text-3xl font-extrabold font-display tabular-nums text-[#004B86] dark:text-foreground">
                     {formatNumber(currentStats?.total_cylinders || 0, 0)}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">Gevulde cilinders</p>
                 </div>
 
-                {/* Gemiddeld per werkdag */}
+                {/* Gemiddeld per werkdag — SOL Sky Blue (#62B5E5) */}
                 <div
-                  className={cn("p-4 rounded-xl bg-gradient-to-br from-purple-500/10 to-purple-500/5 border border-purple-500/20", onNavigateToReports && "cursor-pointer hover:ring-1 hover:ring-purple-500/40 transition-all")}
+                  className={cn(
+                    "p-4 rounded-lg bg-card border border-border/80 border-t-[3px] border-t-[#62B5E5] shadow-sm",
+                    onNavigateToReports && "cursor-pointer hover:border-[#62B5E5]/60 hover:shadow-md transition-all"
+                  )}
                   onClick={onNavigateToReports}
                   title={onNavigateToReports ? "Bekijk rapportage" : undefined}
                 >
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2.5">
                     <div className="flex items-center gap-2">
-                      <CalendarClock className="h-4 w-4 text-purple-500" />
-                      <span className="text-xs font-medium text-muted-foreground">Gem. per werkdag</span>
+                      <span className="p-1.5 rounded-md bg-[#62B5E5]/15">
+                        <CalendarClock className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                      </span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Gem. / werkdag</span>
                     </div>
                     <div
                       className="flex flex-col items-end gap-0"
                       title={workdayTrend === null ? "Geen vergelijkbare basis in vorige periode" : "vs. zelfde periode vorig jaar"}
                     >
-                      <div className={cn("flex items-center gap-1 text-xs font-medium", getTrendColor(workdayTrend))}>
+                      <div className={cn("flex items-center gap-1 text-xs font-semibold tabular-nums", getTrendColor(workdayTrend))}>
                         {getTrendIcon(workdayTrend)}
                         <span>{formatTrend(workdayTrend)}</span>
                       </div>
                       <span className="text-[10px] text-muted-foreground">vs. {currentYear - 1}</span>
                     </div>
                   </div>
-                  <div className="text-3xl font-bold text-purple-500">
+                  <div className="text-3xl font-extrabold font-display tabular-nums text-foreground">
                     {formatNumber(avgPerWorkday.current, 0)}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    cilinders/werkdag · vorig jaar {formatNumber(avgPerWorkday.previous, 0)}
+                  <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+                    cil./werkdag · vorig jaar {formatNumber(avgPerWorkday.previous, 0)}
                   </p>
                 </div>
 
-                {/* Klanten */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-green-500/10 to-green-500/5 border border-green-500/20">
-                  <div className="flex items-center justify-between mb-2">
+                {/* Klanten — SOL Deep Blue (#004B86) */}
+                <div className="p-4 rounded-lg bg-card border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5] shadow-sm">
+                  <div className="flex items-center justify-between mb-2.5">
                     <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-green-500" />
-                      <span className="text-xs font-medium text-muted-foreground">Klanten</span>
+                      <span className="p-1.5 rounded-md bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
+                        <Users className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                      </span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Klanten</span>
                     </div>
                   </div>
-                  <div className="text-3xl font-bold text-green-500">
+                  <div className="text-3xl font-extrabold font-display tabular-nums text-foreground">
                     {currentStats?.unique_customers || 0}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1 tabular-nums">
                     Gem. {avgPerRecord} cil./regel
                   </p>
                   {!isCustomPeriod && newCustomersYtd > 0 && (
-                    <p className="text-xs text-success mt-0.5 font-medium">
+                    <p className="text-xs text-[#004B86] dark:text-[#62B5E5] mt-0.5 font-semibold">
                       +{newCustomersYtd} nieuw dit jaar
                     </p>
                   )}
                 </div>
 
-                {/* Pace vs vorig-jaar */}
+                {/* Pace vs vorig-jaar — SOL Coral (#F26B43) voor signaal / SOL Blue bij op koers */}
                 <div
                   className={cn(
-                    "p-4 rounded-xl bg-gradient-to-br from-blue-500/10 to-blue-500/5 border relative",
-                    volumeAnomaly?.isAnomaly
-                      ? volumeAnomaly.severity === "high"
-                        ? "border-destructive/40 ring-1 ring-destructive/20"
-                        : "border-warning/40 ring-1 ring-warning/20"
-                      : "border-blue-500/20"
+                    "p-4 rounded-lg bg-card border border-t-[3px] shadow-sm relative",
+                    volumeAnomaly?.isAnomaly || (paceProgress && paceProgress.pct < 90)
+                      ? "border-[#F26B43]/40 border-t-[#F26B43]"
+                      : "border-border/80 border-t-[#62B5E5]"
                   )}
                 >
                   {volumeAnomaly?.isAnomaly && (
@@ -555,10 +565,18 @@ export function KPIDashboard({
                       <AnomalyAlertBadge anomaly={volumeAnomaly} compact />
                     </div>
                   )}
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2.5">
                     <div className="flex items-center gap-2">
-                      <Gauge className="h-4 w-4 text-blue-500" />
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className={cn(
+                        "p-1.5 rounded-md",
+                        paceProgress && paceProgress.pct < 90 ? "bg-[#F26B43]/10" : "bg-[#62B5E5]/15"
+                      )}>
+                        <Gauge className={cn(
+                          "h-4 w-4",
+                          paceProgress && paceProgress.pct < 90 ? "text-[#F26B43]" : "text-[#004B86] dark:text-[#62B5E5]"
+                        )} />
+                      </span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Pace vs vorig jaar
                       </span>
                     </div>
@@ -566,27 +584,35 @@ export function KPIDashboard({
                   {paceProgress ? (
                     <>
                       <div className={cn(
-                        "text-3xl font-bold",
-                        paceProgress.pct >= 100 ? "text-success" : paceProgress.pct >= 90 ? "text-blue-500" : "text-destructive",
+                        "text-3xl font-extrabold font-display tabular-nums",
+                        paceProgress.pct >= 100
+                          ? "text-[#004B86] dark:text-[#62B5E5]"
+                          : paceProgress.pct >= 90
+                            ? "text-foreground"
+                            : "text-[#F26B43]",
                       )}>
                         {paceProgress.pct}%
                       </div>
-                      <div className="w-full bg-muted/40 rounded-full h-1.5 mt-2 overflow-hidden">
+                      <div className="w-full bg-muted rounded-full h-1.5 mt-2 overflow-hidden">
                         <div
                           className={cn(
                             "h-1.5 rounded-full transition-all",
-                            paceProgress.pct >= 100 ? "bg-success" : paceProgress.pct >= 90 ? "bg-blue-500" : "bg-destructive",
+                            paceProgress.pct >= 100
+                              ? "bg-[#004B86] dark:bg-[#62B5E5]"
+                              : paceProgress.pct >= 90
+                                ? "bg-[#62B5E5]"
+                                : "bg-[#F26B43]",
                           )}
                           style={{ width: `${Math.min(100, paceProgress.pct)}%` }}
                         />
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1.5">
+                      <p className="text-xs text-muted-foreground mt-1.5 tabular-nums">
                         {formatNumber(currentStats?.total_cylinders || 0, 0)} t.o.v. {formatNumber(paceProgress.pacePrev, 0)} vorig jaar
                       </p>
                     </>
                   ) : (
                     <>
-                      <div className="text-3xl font-bold text-muted-foreground">—</div>
+                      <div className="text-3xl font-extrabold font-display text-muted-foreground">—</div>
                       <p className="text-xs text-muted-foreground mt-2">
                         Kies een YTD-periode voor pace-vergelijking
                       </p>
@@ -595,14 +621,14 @@ export function KPIDashboard({
                 </div>
               </div>
 
-              {/* Bottom stats row */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-border/50">
+              {/* Bottom stats row — SOL 3-kleuren palet */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-border/60">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-orange-500/10">
-                    <MapPin className="h-4 w-4 text-orange-500" />
+                  <div className="p-2 rounded-lg bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
+                    <MapPin className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">
+                    <p className="text-sm font-bold tabular-nums">
                       {formatNumber(currentStats?.emmen_cylinders || 0, 0)}
                     </p>
                     <p className="text-xs text-muted-foreground">SOL Emmen</p>
@@ -610,11 +636,11 @@ export function KPIDashboard({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <MapPin className="h-4 w-4 text-primary" />
+                  <div className="p-2 rounded-lg bg-[#62B5E5]/15">
+                    <MapPin className="h-4 w-4 text-[#62B5E5]" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">
+                    <p className="text-sm font-bold tabular-nums">
                       {formatNumber(currentStats?.tilburg_cylinders || 0, 0)}
                     </p>
                     <p className="text-xs text-muted-foreground">SOL Tilburg</p>
@@ -622,11 +648,11 @@ export function KPIDashboard({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-green-500/10">
-                    <Cylinder className="h-4 w-4 text-green-500" />
+                  <div className="p-2 rounded-lg bg-[#F26B43]/10">
+                    <Cylinder className="h-4 w-4 text-[#F26B43]" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">{currentStats?.unique_products || 0}</p>
+                    <p className="text-sm font-bold tabular-nums">{currentStats?.unique_products || 0}</p>
                     <p className="text-xs text-muted-foreground">Unieke producten</p>
                   </div>
                 </div>
@@ -640,9 +666,9 @@ export function KPIDashboard({
                   if (!t || (t.emmen === 0 && t.tilburg === 0)) return null;
                   const totalTarget = (t.emmen || 0) + (t.tilburg || 0);
                   const rows = [
-                    { label: "SOL Emmen", color: "bg-orange-500", colorText: "text-orange-500", current: currentStats?.emmen_cylinders || 0, target: t.emmen || 0 },
-                    { label: "SOL Tilburg", color: "bg-blue-500", colorText: "text-blue-500", current: currentStats?.tilburg_cylinders || 0, target: t.tilburg || 0 },
-                    { label: "Totaal", color: "bg-primary", colorText: "text-primary", current: currentStats?.total_cylinders || 0, target: totalTarget },
+                    { label: "SOL Emmen", color: "bg-[#004B86]", colorText: "text-[#004B86] dark:text-[#62B5E5]", current: currentStats?.emmen_cylinders || 0, target: t.emmen || 0 },
+                    { label: "SOL Tilburg", color: "bg-[#62B5E5]", colorText: "text-[#004B86] dark:text-[#62B5E5]", current: currentStats?.tilburg_cylinders || 0, target: t.tilburg || 0 },
+                    { label: "Totaal", color: "bg-[#F26B43]", colorText: "text-[#F26B43]", current: currentStats?.total_cylinders || 0, target: totalTarget },
                   ].filter(r => r.target > 0);
                   return (
                     <div className="mt-4 pt-4 border-t border-border/50">

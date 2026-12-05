@@ -45,50 +45,50 @@ export function AdminRequestsPage({
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="shadow-sm border bg-card hover:shadow-md transition-all duration-200">
-                    <CardContent className="pt-6 flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-primary/10">
-                            <Users className="h-5 w-5 text-primary" />
-                        </div>
+                <Card className="bg-card border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5] hover-lift">
+                    <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-2xl font-bold tracking-tight">{stats.total}</p>
-                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Totaal</p>
+                            <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Totaal</p>
+                            <p className="text-2xl sm:text-3xl font-extrabold font-display tabular-nums tracking-tight mt-1">{stats.total}</p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
+                            <Users className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
                         </div>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-sm border bg-card hover:shadow-md transition-all duration-200">
-                    <CardContent className="pt-6 flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-warning/10">
-                            <Clock className="h-5 w-5 text-warning" />
-                        </div>
+                <Card className="bg-card border border-border/80 border-t-[3px] border-t-[#F26B43] hover-lift">
+                    <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-2xl font-bold tracking-tight">{stats.pending}</p>
-                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">In behandeling</p>
+                            <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">In behandeling</p>
+                            <p className="text-2xl sm:text-3xl font-extrabold font-display tabular-nums tracking-tight mt-1">{stats.pending}</p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#F26B43]/10">
+                            <Clock className="h-5 w-5 text-[#F26B43]" />
                         </div>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-sm border bg-card hover:shadow-md transition-all duration-200">
-                    <CardContent className="pt-6 flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-success/10">
-                            <CalendarCheck className="h-5 w-5 text-success" />
-                        </div>
+                <Card className="bg-card border border-border/80 border-t-[3px] border-t-[#62B5E5] hover-lift">
+                    <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-2xl font-bold tracking-tight">{stats.approved}</p>
-                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Goedgekeurd</p>
+                            <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Goedgekeurd</p>
+                            <p className="text-2xl sm:text-3xl font-extrabold font-display tabular-nums tracking-tight mt-1">{stats.approved}</p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#62B5E5]/15">
+                            <CalendarCheck className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
                         </div>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-sm border bg-card hover:shadow-md transition-all duration-200">
-                    <CardContent className="pt-6 flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-destructive/10">
-                            <XCircle className="h-5 w-5 text-destructive" />
-                        </div>
+                <Card className="bg-card border border-border/80 border-t-[3px] border-t-[#F26B43]/70 hover-lift">
+                    <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-2xl font-bold tracking-tight">{stats.rejected}</p>
-                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Afgewezen</p>
+                            <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Afgewezen</p>
+                            <p className="text-2xl sm:text-3xl font-extrabold font-display tabular-nums tracking-tight mt-1">{stats.rejected}</p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#F26B43]/10">
+                            <XCircle className="h-5 w-5 text-[#F26B43]" />
                         </div>
                     </CardContent>
                 </Card>

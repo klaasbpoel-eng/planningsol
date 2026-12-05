@@ -1051,42 +1051,52 @@ export function DailyOverview() {
           ) : (
             <>
             {/* === PROGRESS BAR + SUMMARY === */}
-            <div className="mb-5 print:hidden space-y-3">
+            <div className="mb-5 print:hidden rounded-lg border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5] bg-card p-4 shadow-sm space-y-3">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold tracking-wide text-foreground uppercase">
+                  <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Voortgang Vandaag
                   </span>
-                  <span className="text-base font-bold text-foreground">
-                    {progressStats.completed} <span className="text-muted-foreground font-medium text-sm">/ {progressStats.total} afgerond</span>
+                  <span className="text-base font-bold font-display tabular-nums text-[#004B86] dark:text-foreground">
+                    {progressStats.completed}{" "}
+                    <span className="text-muted-foreground font-medium text-sm">/ {progressStats.total} afgerond ({progressStats.percentage}%)</span>
                   </span>
                 </div>
-                <Progress value={progressStats.percentage} className={`h-3 w-full shadow-inner ${progressStats.percentage > 75 ? "[&>div]:bg-success [&>div]:shadow-[0_0_8px_rgba(22,101,52,0.6)]" : progressStats.percentage > 40 ? "[&>div]:bg-warning [&>div]:shadow-[0_0_8px_rgba(202,138,4,0.6)]" : "[&>div]:bg-destructive [&>div]:shadow-[0_0_8px_rgba(185,28,28,0.6)]"}`} />
+                <Progress
+                  value={progressStats.percentage}
+                  className={`h-2.5 w-full bg-muted ${
+                    progressStats.percentage >= 75
+                      ? "[&>div]:bg-[#004B86] dark:[&>div]:bg-[#62B5E5]"
+                      : progressStats.percentage >= 40
+                        ? "[&>div]:bg-[#62B5E5]"
+                        : "[&>div]:bg-[#F26B43]"
+                  }`}
+                />
               </div>
               <div className="flex flex-wrap gap-2">
                 {progressStats.ambulanceCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-700 dark:text-red-400">
-                    <Ambulance className="h-3 w-3" /> {progressStats.ambulanceCount}
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F26B43]/12 text-[#C94822] dark:text-[#F26B43] border border-[#F26B43]/25 tabular-nums">
+                    <Ambulance className="h-3.5 w-3.5" /> {progressStats.ambulanceCount}
                   </span>
                 )}
                 {progressStats.gasCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-400">
-                    <Cylinder className="h-3 w-3" /> {progressStats.totalCylinders} cil.
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5] border border-[#004B86]/20 tabular-nums">
+                    <Cylinder className="h-3.5 w-3.5" /> {progressStats.totalCylinders} cil.
                   </span>
                 )}
                 {progressStats.dryIceCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400">
-                    <Snowflake className="h-3 w-3" /> {progressStats.totalDryIceKg} kg
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#62B5E5]/15 text-[#004B86] dark:text-[#62B5E5] border border-[#62B5E5]/30 tabular-nums">
+                    <Snowflake className="h-3.5 w-3.5" /> {progressStats.totalDryIceKg} kg
                   </span>
                 )}
                 {progressStats.taskCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400">
-                    <ClipboardList className="h-3 w-3" /> {progressStats.taskCount}
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5] border border-[#004B86]/20 tabular-nums">
+                    <ClipboardList className="h-3.5 w-3.5" /> {progressStats.taskCount}
                   </span>
                 )}
                 {progressStats.timeOffCount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-green-500/10 text-green-700 dark:text-green-400">
-                    <Palmtree className="h-3 w-3" /> {progressStats.timeOffCount}
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#62B5E5]/15 text-[#004B86] dark:text-[#62B5E5] border border-[#62B5E5]/30 tabular-nums">
+                    <Palmtree className="h-3.5 w-3.5" /> {progressStats.timeOffCount}
                   </span>
                 )}
               </div>

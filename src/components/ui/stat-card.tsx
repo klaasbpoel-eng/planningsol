@@ -9,6 +9,7 @@ interface StatCardProps {
   icon: ReactNode;
   iconBgColor?: string;
   cardBgColor?: string;
+  accentColor?: "blue" | "sky" | "coral";
   trend?: {
     /** Pass `null` to indicate "no comparable baseline" (avoids fake +999% / -999%). */
     value: number | null;
@@ -17,12 +18,19 @@ interface StatCardProps {
   className?: string;
 }
 
+const ACCENT_TOP_BAR: Record<"blue" | "sky" | "coral", string> = {
+  blue: "border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]",
+  sky: "border-t-[3px] border-t-[#62B5E5]",
+  coral: "border-t-[3px] border-t-[#F26B43]",
+};
+
 export function StatCard({
   value,
   label,
   icon,
-  iconBgColor = "bg-primary/10",
+  iconBgColor = "bg-[#004B86]/10 dark:bg-[#62B5E5]/15",
   cardBgColor = "",
+  accentColor = "blue",
   trend,
   className,
 }: StatCardProps) {
@@ -56,18 +64,16 @@ export function StatCard({
   };
 
   return (
-    <Card className={cn("shadow-md border-0 hover-lift overflow-hidden", cardBgColor, className)}>
-      <CardContent className="pt-5 pb-4 px-4 flex items-start gap-3">
-        <div className={cn("p-2.5 rounded-xl shrink-0", iconBgColor)}>
-          {icon}
-        </div>
+    <Card className={cn("bg-card border border-border/80 hover-lift overflow-hidden", ACCENT_TOP_BAR[accentColor], cardBgColor, className)}>
+      <CardContent className="pt-5 pb-4 px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <p className="text-2xl font-bold text-foreground leading-tight">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+          <div className="flex items-baseline gap-2 flex-wrap mt-1.5">
+            <p className="text-2xl sm:text-3xl font-extrabold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
             {trend && (
               <div
                 className={cn(
-                  "flex items-center gap-0.5 text-[11px] font-medium whitespace-nowrap",
+                  "flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
                   getTrendColor()
                 )}
                 title={trendValue === null ? "Geen vergelijkbare basis in vorige periode" : undefined}
@@ -77,10 +83,12 @@ export function StatCard({
               </div>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
           {trend?.label && (
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">{trend.label}</p>
+            <p className="text-xs text-muted-foreground/80 mt-1">{trend.label}</p>
           )}
+        </div>
+        <div className={cn("p-2.5 rounded-lg shrink-0", iconBgColor)}>
+          {icon}
         </div>
       </CardContent>
     </Card>
