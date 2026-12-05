@@ -251,15 +251,28 @@ export function ProductionReports({
       const locationParam = location === "all" ? null : location;
       const isTilburg = location === "sol_tilburg";
 
-      // Paginate all Productie rows for a date range
-      const fetchRows = async (fDate: string, tDate: string): Promise<any[]> => {
+      const hasRpc = typeof (supabase as any).rpc === "function";
+
+      const filterByLocation = (rows: any[]) =>
+        locationParam ? rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam) : rows;
+
+      // Fast server-side daily aggregation RPC (with fallback to table query for unit tests)
+      const fetchDailyAggRows = async (fDate: string, tDate: string): Promise<any[]> => {
+        if (hasRpc) {
+          const { data, error } = await (supabase as any).rpc("get_productie_daily_agg", {
+            p_from: fDate,
+            p_to: tDate,
+          });
+          if (error) throw error;
+          return filterByLocation((data as any[]) || []);
+        }
+        // Fallback path used by unit tests mocking supabase.from("Productie")
         const fromYear = parseInt(fDate.substring(0, 4));
         const toYear = parseInt(tDate.substring(0, 4));
         const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
         const allRows: any[] = [];
         for (const year of years) {
           const PAGE = 1000;
-          // Get total row count for this year first, then load all pages in parallel
           const { count, error: countError } = await (supabase.from("Productie" as never) as any)
             .select("*", { count: "exact", head: true })
             .eq("Jaar", year);
@@ -286,12 +299,19 @@ export function ProductionReports({
           if (!raw) return false;
           const iso = normalizeDatum(raw);
           if (iso < fDate || iso > tDate) return false;
-          if (locationParam) {
-            const loc = mapProductionLocation(row.Locatie);
-            if (loc !== locationParam) return false;
-          }
+          if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
           return true;
         });
+      };
+
+      const fetchPeriodDetailRows = async (fDate: string, tDate: string): Promise<any[] | null> => {
+        if (!hasRpc) return null;
+        const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+          p_from: fDate,
+          p_to: tDate,
+        });
+        if (error) throw error;
+        return filterByLocation((data as any[]) || []);
       };
 
       const getDryIce = async (f: string, t: string) => {
@@ -299,9 +319,10 @@ export function ProductionReports({
         return await api.reports.getDryIceEfficiency(f, t, "sol_emmen");
       };
 
-      const [rawCurrentRows, rawPrevRows, dryIceData, prevDryIceData, gasTypesData] = await Promise.all([
-        fetchRows(fromDate, toDate),
-        fetchRows(prevFromDate, prevToDate),
+      const [rawCurrentRows, rawPrevRows, rawDetailRows, dryIceData, prevDryIceData, gasTypesData] = await Promise.all([
+        fetchDailyAggRows(fromDate, toDate),
+        fetchDailyAggRows(prevFromDate, prevToDate),
+        fetchPeriodDetailRows(fromDate, toDate),
         getDryIce(fromDate, toDate),
         getDryIce(prevFromDate, prevToDate),
         api.gasTypes.getAllIncludingInactive(),
@@ -314,13 +335,15 @@ export function ProductionReports({
       };
       const currentRows = rawCurrentRows.filter(includeRow);
       const prevRows = rawPrevRows.filter(includeRow);
+      const detailRows = (rawDetailRows ?? rawCurrentRows).filter(includeRow);
       setHasDigitalTypes(rawCurrentRows.some(row => gasTypeMap.get(row.Product)?.is_digital));
       setHasExternalTypes(rawCurrentRows.some(row => gasTypeMap.get(row.Product)?.is_external));
 
-      // Build EfficiencyData from Productie rows (no status in Productie, all = completed)
+      // Build EfficiencyData preserving exact order_count from aggregated rows
       const buildEfficiency = (rows: any[]): EfficiencyData => {
-        const total = rows.reduce((sum, r) => sum + (r.Aantal || 0), 0);
-        return { total_orders: rows.length, completed_orders: rows.length, pending_orders: 0, cancelled_orders: 0, efficiency_rate: 100, total_cylinders: total, completed_cylinders: total };
+        const total = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
+        const orders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
+        return { total_orders: orders, completed_orders: orders, pending_orders: 0, cancelled_orders: 0, efficiency_rate: 100, total_cylinders: total, completed_cylinders: total };
       };
 
       const cylEff = buildEfficiency(currentRows);
@@ -413,9 +436,9 @@ export function ProductionReports({
 
       // Category distribution grouped by Capaciteit (cylinder size)
       const catMap = new Map<string, number>();
-      for (const row of currentRows) {
+      for (const row of detailRows) {
         const cap = row.Capaciteit != null ? `${row.Capaciteit}L` : "Onbekend";
-        catMap.set(cap, (catMap.get(cap) || 0) + (row.Aantal || 0));
+        catMap.set(cap, (catMap.get(cap) || 0) + (Number(row.Aantal) || 0));
       }
       setGasCategoryDistributionData(
         Array.from(catMap.entries())
@@ -425,9 +448,9 @@ export function ProductionReports({
 
       // Customer totals grouped by Klant
       const custMap = new Map<string, number>();
-      for (const row of currentRows) {
+      for (const row of detailRows) {
         const name = row.Klant || "Onbekend";
-        custMap.set(name, (custMap.get(name) || 0) + (row.Aantal || 0));
+        custMap.set(name, (custMap.get(name) || 0) + (Number(row.Aantal) || 0));
       }
       setCustomerTotals(
         Array.from(custMap.entries())

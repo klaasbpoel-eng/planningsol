@@ -219,7 +219,7 @@ export function DailyOverview() {
   const currentProfileId = useMemo(() => adminProfiles.find(p => p.user_id === userId)?.id, [adminProfiles, userId]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id));
+    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user?.id));
   }, []);
 
   // Fetch admin-specific data for dialogs
@@ -440,7 +440,7 @@ export function DailyOverview() {
     setLoading(true);
     const db = getPrimarySupabaseClient();
     try {
-    const [tasksRes, timeOffRes, dryIceRes, gasRes, ambulanceRes] = await Promise.all([
+    const [tasksRes, timeOffRes, dryIceRes, gasRes, ambulanceRes, typesRes] = await Promise.all([
       db
         .from("tasks")
         .select("id, title, due_date, start_time, end_time, status, priority, assigned_to, notes, type_id, series_id, task_types:type_id(name, color)")
@@ -462,35 +462,34 @@ export function DailyOverview() {
         .select("id, scheduled_date, cylinders_2l_300_o2, cylinders_2l_200_o2, cylinders_5l_o2_integrated, cylinders_1l_pindex_o2, cylinders_10l_o2_integrated, cylinders_5l_air_integrated, cylinders_2l_air_integrated, model_5l, status, notes, series_id, ambulance_trip_customers(customer_number, customer_name)")
         .gte("scheduled_date", fromStr)
         .lte("scheduled_date", toStr),
+      db
+        .from("time_off_types")
+        .select("id, name, color"),
     ]);
 
     const rawTasks = (tasksRes.data as unknown as TaskItem[]) ?? [];
+    const rawTimeOff = (timeOffRes.data as TimeOffItem[] | null) ?? [];
 
-    const assigneeIds = [...new Set(rawTasks.map(t => t.assigned_to).filter(Boolean))];
+    const assigneeIds = [...new Set(rawTasks.map(t => t.assigned_to).filter(Boolean))] as string[];
+    const leaveProfileIds = [...new Set(rawTimeOff.map(t => t.profile_id).filter(Boolean))] as string[];
+
+    // Run any follow-up profile lookups together in a single parallel batch
+    const [taskProfilesRes, leaveProfilesRes] = await Promise.all([
+      assigneeIds.length > 0
+        ? db.from("profiles_limited").select("id, full_name").in("id", assigneeIds)
+        : Promise.resolve({ data: [] as any[] }),
+      leaveProfileIds.length > 0
+        ? db.from("profiles").select("id, full_name").in("id", leaveProfileIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
     if (assigneeIds.length > 0) {
-      const { data: profiles } = await db
-        .from("profiles_limited")
-        .select("id, full_name")
-        .in("id", assigneeIds as string[]);
-      const nameMap = new Map(profiles?.map(p => [p.id, p.full_name]) ?? []);
+      const nameMap = new Map(taskProfilesRes.data?.map((p: any) => [p.id, p.full_name]) ?? []);
       rawTasks.forEach(t => { t.assignee_name = t.assigned_to ? nameMap.get(t.assigned_to) ?? null : null; });
     }
     setTasks(rawTasks);
 
-    const rawTimeOff = (timeOffRes.data as TimeOffItem[] | null) ?? [];
-
-    // Manually map profiles and time_off_types to avoid PostgREST join issues
-    const leaveProfileIds = [...new Set(rawTimeOff.map(t => t.profile_id).filter(Boolean))] as string[];
-    const leaveTypeIds = [...new Set(rawTimeOff.map(t => t.type_id).filter(Boolean))] as string[];
-    const [profilesRes, typesRes] = await Promise.all([
-      leaveProfileIds.length > 0
-        ? db.from("profiles").select("id, full_name").in("id", leaveProfileIds)
-        : Promise.resolve({ data: [] }),
-      leaveTypeIds.length > 0
-        ? db.from("time_off_types").select("id, name, color").in("id", leaveTypeIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-    const profileMap = new Map((profilesRes.data ?? []).map((p: any) => [p.id, p.full_name]));
+    const profileMap = new Map((leaveProfilesRes.data ?? []).map((p: any) => [p.id, p.full_name]));
     const typeMap = new Map((typesRes.data ?? []).map((t: any) => [t.id, { name: t.name, color: t.color }]));
     const allTimeOff: TimeOffItem[] = rawTimeOff.map(t => ({
       ...t,

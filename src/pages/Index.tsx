@@ -9,6 +9,7 @@ import { PageLayout } from "@/components/layout/PageLayout";
 import { BrandedLoader } from "@/components/ui/branded-loader";
 import { CalendarDays } from "lucide-react";
 import { DailyOverview } from "@/components/dashboard/DailyOverview";
+import { getCachedSessionUser, setCachedSessionUser } from "@/lib/sessionCache";
 import type { User } from "@supabase/supabase-js";
 
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -16,26 +17,33 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 const Index = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const { role, permissions, loading: permissionsLoading, isAdmin } = useUserPermissions(user?.id);
+  const initialUser = getCachedSessionUser();
+  const [user, setUser] = useState<User | null>(() => initialUser ?? null);
+  const [loading, setLoading] = useState<boolean>(() => initialUser === undefined);
+  const { role, loading: permissionsLoading, isAdmin } = useUserPermissions(user?.id);
   const { isApproved, loading: approvalLoading } = useApprovalStatus(user?.id);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setUser(session?.user ?? null);
+        const nextUser = session?.user ?? null;
+        setCachedSessionUser(nextUser);
+        setUser(nextUser);
         setLoading(false);
       }
     );
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    if (initialUser === undefined) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        const nextUser = session?.user ?? null;
+        setCachedSessionUser(nextUser);
+        setUser(nextUser);
+        setLoading(false);
+      });
+    }
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [initialUser]);
 
   useEffect(() => {
     if (searchParams.get("view") === "admin") navigate("/admin", { replace: true });

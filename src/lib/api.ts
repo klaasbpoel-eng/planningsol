@@ -577,10 +577,10 @@ export const api = {
                     { column: "scheduled_date", op: "gte", value: startDate },
                     { column: "scheduled_date", op: "lte", value: endDate }
                 ],
-                orderBy: "updated_at",
-                orderAsc: false,
+                orderBy: "scheduled_date",
+                orderAsc: true,
                 limit: 5000,
-                mysqlQuery: `SELECT * FROM gas_cylinder_orders WHERE scheduled_date >= '${startDate}' AND scheduled_date <= '${endDate}' ORDER BY updated_at DESC LIMIT 5000`
+                mysqlQuery: `SELECT * FROM gas_cylinder_orders WHERE scheduled_date >= '${startDate}' AND scheduled_date <= '${endDate}' ORDER BY scheduled_date ASC LIMIT 5000`
             });
         },
         create: async (item: any) => {

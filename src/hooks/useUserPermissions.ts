@@ -132,20 +132,42 @@ const ROLE_PERMISSIONS: Record<AppRole, RolePermissions> = {
   },
 };
 
+interface CachedUserPerms {
+  role: AppRole;
+  customRole: CustomRole | null;
+  permissions: RolePermissions;
+  productionLocation: ProductionLocation;
+  ts: number;
+}
+
+const PERMS_CACHE_TTL_MS = 5 * 60 * 1000;
+const userPermsCache = new Map<string, CachedUserPerms>();
+
+function getValidCachedPerms(userId: string | undefined): CachedUserPerms | null {
+  if (!userId || import.meta.env.MODE === "test") return null;
+  const hit = userPermsCache.get(userId);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > PERMS_CACHE_TTL_MS) {
+    userPermsCache.delete(userId);
+    return null;
+  }
+  return hit;
+}
+
 export function useUserPermissions(userId: string | undefined) {
-  const [role, setRole] = useState<AppRole>("user");
-  const [permissions, setPermissions] = useState<RolePermissions>(ROLE_PERMISSIONS.user);
-  const [productionLocation, setProductionLocation] = useState<ProductionLocation>(null);
-  const [loading, setLoading] = useState(true);
-  // The user id whose role has finished loading. Until it matches the current
-  // id we report loading, so protected pages never judge a fresh sign-in with
-  // the default "user" role (which bounced admins away from /admin).
-  const [loadedUserId, setLoadedUserId] = useState<string | undefined>(undefined);
-  // Own role made on the Rollen page; it can only switch rights off, never add them.
-  const [customRole, setCustomRole] = useState<CustomRole | null>(null);
+  const initialCache = getValidCachedPerms(userId);
+  const [role, setRole] = useState<AppRole>(() => initialCache?.role ?? "user");
+  const [permissions, setPermissions] = useState<RolePermissions>(() => initialCache?.permissions ?? ROLE_PERMISSIONS.user);
+  const [productionLocation, setProductionLocation] = useState<ProductionLocation>(() => initialCache?.productionLocation ?? null);
+  const [loading, setLoading] = useState<boolean>(() => (userId ? !initialCache : true));
+  const [loadedUserId, setLoadedUserId] = useState<string | undefined>(() => (initialCache ? userId : undefined));
+  const [customRole, setCustomRole] = useState<CustomRole | null>(() => initialCache?.customRole ?? null);
   const [rolesVersion, setRolesVersion] = useState(0);
 
-  useEffect(() => onCustomRolesChanged(() => setRolesVersion((v) => v + 1)), []);
+  useEffect(() => onCustomRolesChanged(() => {
+    userPermsCache.clear();
+    setRolesVersion((v) => v + 1);
+  }), []);
 
   useEffect(() => {
     if (!userId) {
@@ -153,53 +175,72 @@ export function useUserPermissions(userId: string | undefined) {
       return;
     }
 
+    const cached = rolesVersion === 0 ? getValidCachedPerms(userId) : null;
+    if (cached) {
+      setRole(cached.role);
+      setCustomRole(cached.customRole);
+      setPermissions(cached.permissions);
+      setProductionLocation(cached.productionLocation);
+      setLoadedUserId(userId);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+
     const fetchRoleAndLocation = async () => {
       try {
-        // Fetch role
-        const { data: roleData, error: roleError } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", userId)
-          .maybeSingle();
+        // Fetch role, profile location, and custom role config IN PARALLEL instead of sequentially
+        const [roleRes, profileRes, config] = await Promise.all([
+          supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
+          supabase.from("profiles").select("production_location").eq("user_id", userId).maybeSingle(),
+          loadCustomRoleConfig(),
+        ]);
 
-        if (roleError) throw roleError;
-        
-        const userRole = (roleData?.role as AppRole) || "user";
-        setRole(userRole);
-        const config = await loadCustomRoleConfig();
+        if (roleRes.error) throw roleRes.error;
+        if (profileRes.error) throw profileRes.error;
+        if (cancelled) return;
+
+        const userRole = (roleRes.data?.role as AppRole) || "user";
         const ownRole = resolveCustomRole(userId, userRole, config.roles, config.assignments);
+        const effPerms = effectivePermissions(ROLE_PERMISSIONS[userRole], ownRole);
+        const prodLoc: ProductionLocation =
+          userRole === "admin" ? null : (profileRes.data?.production_location || null);
+
+        setRole(userRole);
         setCustomRole(ownRole);
-        setPermissions(effectivePermissions(ROLE_PERMISSIONS[userRole], ownRole));
+        setPermissions(effPerms);
+        setProductionLocation(prodLoc);
 
-        // Fetch production location from profile
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("production_location")
-          .eq("user_id", userId)
-          .maybeSingle();
-
-        if (profileError) throw profileError;
-        
-        // Admins always have access to all locations (null means all)
-        // Operators and supervisors are restricted to their assigned location
-        if (userRole === "admin") {
-          setProductionLocation(null); // null = all locations
-        } else {
-          setProductionLocation(profileData?.production_location || null);
+        if (import.meta.env.MODE !== "test") {
+          userPermsCache.set(userId, {
+            role: userRole,
+            customRole: ownRole,
+            permissions: effPerms,
+            productionLocation: prodLoc,
+            ts: Date.now(),
+          });
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error fetching role/location:", error);
         setRole("user");
         setCustomRole(null);
         setPermissions(ROLE_PERMISSIONS.user);
         setProductionLocation(null);
       } finally {
-        setLoadedUserId(userId);
-        setLoading(false);
+        if (!cancelled) {
+          setLoadedUserId(userId);
+          setLoading(false);
+        }
       }
     };
 
     fetchRoleAndLocation();
+    return () => {
+      cancelled = true;
+    };
   }, [userId, rolesVersion]);
 
   return { 

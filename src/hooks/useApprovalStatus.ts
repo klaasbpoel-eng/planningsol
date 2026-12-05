@@ -1,15 +1,33 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+const approvalCache = new Map<string, { approved: boolean; ts: number }>();
+const APPROVAL_TTL_MS = 5 * 60 * 1000;
+
 export function useApprovalStatus(userId: string | undefined) {
-  const [isApproved, setIsApproved] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = userId && import.meta.env.MODE !== "test" ? approvalCache.get(userId) : undefined;
+  const hasValidCache = Boolean(cached && Date.now() - cached.ts < APPROVAL_TTL_MS);
+
+  const [isApproved, setIsApproved] = useState<boolean | null>(() => (hasValidCache ? cached!.approved : null));
+  const [loading, setLoading] = useState<boolean>(() => (userId ? !hasValidCache : true));
 
   useEffect(() => {
     if (!userId) {
       setLoading(false);
       return;
     }
+
+    if (import.meta.env.MODE !== "test") {
+      const hit = approvalCache.get(userId);
+      if (hit && Date.now() - hit.ts < APPROVAL_TTL_MS) {
+        setIsApproved(hit.approved);
+        setLoading(false);
+        return;
+      }
+    }
+
+    let cancelled = false;
+    setLoading(true);
 
     const checkApproval = async () => {
       try {
@@ -20,16 +38,25 @@ export function useApprovalStatus(userId: string | undefined) {
           .maybeSingle();
 
         if (error) throw error;
-        setIsApproved(data?.is_approved ?? false);
+        if (cancelled) return;
+        const approved = data?.is_approved ?? false;
+        setIsApproved(approved);
+        if (import.meta.env.MODE !== "test") {
+          approvalCache.set(userId, { approved, ts: Date.now() });
+        }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error checking approval status:", error);
         setIsApproved(false);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     checkApproval();
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   return { isApproved, loading };

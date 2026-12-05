@@ -90,7 +90,9 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
   const [sortColumn, setSortColumn] = useState<SortColumn>("scheduled_date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [yearFilter, setYearFilter] = useState<number>(new Date().getFullYear());
-  const [monthFilter, setMonthFilter] = useState<number>(0);
+  // Default to current month so opening /productie fetches ~2,500 rows in 1 fast indexed query instead of 35,000+ rows
+  const [monthFilter, setMonthFilter] = useState<number>(new Date().getMonth() + 1);
+  const [visibleCount, setVisibleCount] = useState<number>(100);
   const [locationTab, setLocationTab] = useState<LocationTab>(getInitialTab());
 
   useEffect(() => {
@@ -125,37 +127,75 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
   };
 
   useEffect(() => {
+    setVisibleCount(100);
+  }, [yearFilter, monthFilter, locationTab, dateFilter, customerFilter, productFilter, sortColumn, sortDirection]);
+
+  useEffect(() => {
     fetchOrders();
-  }, [yearFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearFilter, monthFilter]);
 
   const fetchOrders = async () => {
     setLoading(true);
     try {
       const PAGE = 1000;
+      const BATCH = 10;
       const allData: ProductieRow[] = [];
-      let from = 0;
-      while (true) {
-        const { data, error } = await (supabase.from("Productie" as never) as any)
-          .select("id,Jaar,Datum,Locatie,Product,Capaciteit,Aantal,Klant")
-          .eq("Jaar", yearFilter)
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (error) {
-          console.error("Error fetching Productie:", error);
-          const detail = [error.code, error.hint, error.details].filter(Boolean).join(" | ");
-          toast.error(`Fout bij ophalen productiedata: ${error.message}`, {
-            description: detail || undefined,
-            duration: 10000,
-          });
-          setOrders([]);
-          setLoading(false);
-          return;
+
+      // Build indexed date window when a specific month is selected
+      const monthStartIso =
+        monthFilter > 0
+          ? `${yearFilter}-${String(monthFilter).padStart(2, "0")}-01T00:00:00`
+          : null;
+      const nextMonthYear = monthFilter === 12 ? yearFilter + 1 : yearFilter;
+      const nextMonthNum = monthFilter === 12 ? 1 : monthFilter + 1;
+      const monthEndIso =
+        monthFilter > 0
+          ? `${nextMonthYear}-${String(nextMonthNum).padStart(2, "0")}-01T00:00:00`
+          : null;
+
+      const buildBaseQuery = (headCount = false) => {
+        let q = (supabase.from("Productie" as never) as any).select(
+          headCount ? "id" : "id,Jaar,Datum,Locatie,Product,Capaciteit,Aantal,Klant",
+          headCount ? { count: "exact", head: true } : undefined
+        );
+        if (monthStartIso && monthEndIso) {
+          q = q.gte("Datum", monthStartIso).lt("Datum", monthEndIso);
+        } else {
+          q = q.eq("Jaar", yearFilter);
         }
-        if (!data || data.length === 0) break;
-        allData.push(...data);
-        if (data.length < PAGE) break;
-        from += PAGE;
+        return q;
+      };
+
+      const { count, error: countError } = await buildBaseQuery(true);
+      if (countError) {
+        toast.error(`Fout bij ophalen productiedata: ${countError.message}`);
+        setOrders([]);
+        setLoading(false);
+        return;
       }
+
+      const total = count || 0;
+      const totalPages = Math.ceil(total / PAGE);
+
+      for (let startPage = 0; startPage < totalPages; startPage += BATCH) {
+        const endPage = Math.min(startPage + BATCH, totalPages);
+        const batch = [];
+        for (let p = startPage; p < endPage; p++) {
+          batch.push(
+            buildBaseQuery(false)
+              .order("Datum", { ascending: false })
+              .order("id", { ascending: true })
+              .range(p * PAGE, (p + 1) * PAGE - 1)
+          );
+        }
+        const results = await Promise.all(batch);
+        for (const res of results) {
+          if (res.error) throw res.error;
+          if (res.data) allData.push(...res.data);
+        }
+      }
+
       setOrders(allData.map((row) => ({
         id: row.id,
         customer_name: row.Klant || "",
@@ -232,14 +272,14 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
     customerFilter !== "all" ||
     productFilter !== "" ||
     yearFilter !== new Date().getFullYear() ||
-    monthFilter !== 0;
+    monthFilter !== new Date().getMonth() + 1;
 
   const clearFilters = () => {
     setDateFilter(undefined);
     setCustomerFilter("all");
     setProductFilter("");
     setYearFilter(new Date().getFullYear());
-    setMonthFilter(0);
+    setMonthFilter(new Date().getMonth() + 1);
   };
 
   const renderOrderContent = () => (
@@ -417,7 +457,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedOrders.map((order) => (
+                  {sortedOrders.slice(0, visibleCount).map((order) => (
                     <TableRow key={order.id}>
                       <TableCell className="font-medium">{order.customer_name}</TableCell>
                       <TableCell>
@@ -440,6 +480,20 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                   ))}
                 </TableBody>
               </Table>
+            )}
+            {!loading && sortedOrders.length > visibleCount && (
+              <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
+                <span>
+                  Toont {formatNumber(visibleCount, 0)} van {formatNumber(sortedOrders.length, 0)} vulorders
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVisibleCount((c) => c + 200)}
+                >
+                  Toon 200 meer ({formatNumber(sortedOrders.length - visibleCount, 0)} resterend)
+                </Button>
+              </div>
             )}
           </CardContent>
         </Card>

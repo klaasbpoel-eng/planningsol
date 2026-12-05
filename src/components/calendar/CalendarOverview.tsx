@@ -197,25 +197,32 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
     label: "Voltooid",
     color: "bg-success"
   }];
+  const loadedYearRef = useRef<number | null>(null);
+
   useEffect(() => {
     const getUser = async () => {
       if (currentUser) {
         setCurrentUserId(currentUser.id);
       } else {
-        const {
-          data: {
-            user
-          }
-        } = await supabase.auth.getUser();
-        if (user) {
-          setCurrentUserId(user.id);
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          setCurrentUserId(session.user.id);
         }
       }
     };
     getUser();
-    fetchData();
   }, [currentUser]);
-  const fetchData = async (silent = false) => {
+
+  useEffect(() => {
+    const targetYear = currentDate.getFullYear();
+    if (loadedYearRef.current !== targetYear) {
+      loadedYearRef.current = targetYear;
+      fetchData(false, targetYear);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, currentDate]);
+
+  const fetchData = async (silent = false, targetYear = currentDate.getFullYear()) => {
     if (isFetching.current) return;
     isFetching.current = true;
     if (!silent) setLoading(true);
@@ -223,10 +230,12 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       setFetchError(null);
       let user = currentUser;
       if (!user) {
-        const { data: { user: fetchedUser } } = await supabase.auth.getUser();
-        user = fetchedUser;
+        const { data: { session } } = await supabase.auth.getSession();
+        user = session?.user ?? null;
       }
       if (!user) return;
+      const windowStart = `${targetYear - 1}-11-01`;
+      const windowEnd = `${targetYear + 1}-02-28`;
 
       console.log("Fetching data for user:", user.id);
 
@@ -287,15 +296,15 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
         ),
         safeFetch<Task[]>(api.tasks.getAll(), "tasks"),
         safeFetch<TaskType[]>(api.taskTypes.getAll(), "taskTypes"),
-        safeFetch<DryIceOrder[]>(api.dryIceOrders.getPending("2025-01-01"), "dryIce"),
+        safeFetch<DryIceOrder[]>(api.dryIceOrders.getPending(windowStart), "dryIce"),
         safeFetch<DryIceProductType[]>(api.dryIceProductTypes.getAll(), "dryIceTypes"),
         safeFetch<DryIcePackaging[]>(api.dryIcePackaging.getAll(), "dryIcePkg"),
-        safeFetch<GasCylinderOrder[]>(api.gasCylinderOrders.getAll("2025-01-01", "2099-12-31"), "gasCylinders"),
+        safeFetch<GasCylinderOrder[]>(api.gasCylinderOrders.getAll(windowStart, windowEnd), "gasCylinders"),
         safeFetch<GasType[]>(api.gasTypes.getAll(), "gasTypes"),
         safeFetch<TimeOffType[]>(api.timeOffTypes.getAll().then(data => data as unknown as TimeOffType[]), "timeOffTypes"),
         safeFetch<any[]>(
           (async () => {
-            const { data, error } = await supabase.from("ambulance_trips" as any).select("*").gte("scheduled_date", "2025-01-01").order("scheduled_date");
+            const { data, error } = await supabase.from("ambulance_trips" as any).select("*, ambulance_trip_customers(*)").gte("scheduled_date", windowStart).lte("scheduled_date", windowEnd).order("scheduled_date");
             if (error) throw error;
             return data;
           })(),
@@ -336,27 +345,12 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
         return { ...order, gas_type_info };
       });
 
-      // Fetch ambulance trip customers for all trips
+      // Ambulance trip customers are already embedded via PostgREST select("*, ambulance_trip_customers(*)") — zero second round-trip!
       const tripsRaw = ambulanceTripsData || [];
-      let ambulanceTripsWithCustomers: AmbulanceTripWithCustomers[] = [];
-      if (tripsRaw.length > 0) {
-        const tripIds = tripsRaw.map((t: any) => t.id);
-        const { data: tripCustomers } = await supabase
-          .from("ambulance_trip_customers" as any)
-          .select("*")
-          .in("trip_id", tripIds);
-          
-        const customersByTrip = new Map<string, any[]>();
-        (tripCustomers || []).forEach((c: any) => {
-          if (!customersByTrip.has(c.trip_id)) customersByTrip.set(c.trip_id, []);
-          customersByTrip.get(c.trip_id)!.push(c);
-        });
-
-        ambulanceTripsWithCustomers = tripsRaw.map((t: any) => ({
-          ...t,
-          customers: customersByTrip.get(t.id) || [],
-        }));
-      }
+      const ambulanceTripsWithCustomers: AmbulanceTripWithCustomers[] = tripsRaw.map((t: any) => ({
+        ...t,
+        customers: t.ambulance_trip_customers || [],
+      }));
 
       setRequests(requestsWithProfiles);
       setTasks(tasksWithProfiles);

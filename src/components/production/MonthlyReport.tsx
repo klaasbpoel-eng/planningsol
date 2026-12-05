@@ -162,36 +162,14 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     return options;
   }, []);
 
-  // Paginate all Productie rows for a date range and location
+  // Fetch aggregated Productie rows for a date range and location via single RPC call
   const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
-    const fromYear = parseInt(from.substring(0, 4));
-    const toYear = parseInt(to.substring(0, 4));
-    const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
-    const allRows: any[] = [];
-    for (const year of years) {
-      const PAGE = 1000;
-      let offset = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant")
-          .eq("Jaar", year)
-          .order("id", { ascending: true })
-          .range(offset, offset + PAGE - 1);
-        if (!data || data.length === 0) break;
-        allRows.push(...data);
-        if (data.length < PAGE) break;
-        offset += PAGE;
-      }
-    }
-    return allRows.filter((row: any) => {
-      const raw: string = row.Datum || "";
-      if (!raw) return false;
-      const iso = raw.includes("T") ? raw.substring(0, 10)
-        : (() => { const d = raw.includes("/") ? raw.replace(/\//g, "-") : raw; const p = d.split("-"); if (p.length === 3 && p[0].length === 4) return d; return p.length === 3 ? (p[0].length === 4 ? raw : `${p[2]}-${p[1]}-${p[0]}`) : raw; })();
-      if (iso < from || iso > to) return false;
-      const loc = mapProductionLocation(row.Locatie);
-      return loc === locationParam;
+    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+      p_from: from,
+      p_to: to,
     });
+    if (error) throw error;
+    return ((data as any[]) || []).filter((row: any) => mapProductionLocation(row.Locatie) === locationParam);
   };
 
   const fetchLocationData = async (
@@ -213,8 +191,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
       ? rawRows.filter((r: any) => !digitalNames.has(r.Product))
       : rawRows;
 
-    const totalCyl = rows.reduce((sum, r) => sum + (r.Aantal || 0), 0);
-    const cylOrders = rows.length;
+    const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
+    const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
 
     // Top customers grouped by Klant
     const custMap = new Map<string, number>();

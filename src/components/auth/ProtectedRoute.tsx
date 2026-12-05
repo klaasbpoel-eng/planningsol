@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { BrandedLoader } from "@/components/ui/branded-loader";
+import { getCachedSessionUser, setCachedSessionUser } from "@/lib/sessionCache";
 import type { User } from "@supabase/supabase-js";
 import type { AppRole, RolePermissions, ProductionLocation } from "@/hooks/useUserPermissions";
 
@@ -20,8 +21,9 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialUser = getCachedSessionUser();
+  const [user, setUser] = useState<User | null>(() => initialUser ?? null);
+  const [loading, setLoading] = useState<boolean>(() => initialUser === undefined);
   const { role, permissions, loading: permissionsLoading, isAdmin, productionLocation, canViewAllLocations } =
     useUserPermissions(user?.id);
 
@@ -29,17 +31,23 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      const nextUser = session?.user ?? null;
+      setCachedSessionUser(nextUser);
+      setUser(nextUser);
       setLoading(false);
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    if (initialUser === undefined) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        const nextUser = session?.user ?? null;
+        setCachedSessionUser(nextUser);
+        setUser(nextUser);
+        setLoading(false);
+      });
+    }
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [initialUser]);
 
   if (loading || permissionsLoading) {
     return <BrandedLoader />;

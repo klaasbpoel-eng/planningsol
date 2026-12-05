@@ -70,16 +70,15 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
     const year = currentDate.getFullYear();
 
     try {
-      const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal);
-      const PAGE = 1000;
-      const allRows: any[] = [];
-      let from = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("Datum,Locatie,Product,Aantal").eq("Jaar", year).order("id", { ascending: true }).range(from, from + PAGE - 1);
-        if (!data || data.length === 0) break;
-        allRows.push(...data); if (data.length < PAGE) break; from += PAGE;
-      }
+      const [excludedNames, rpcRes] = await Promise.all([
+        buildExcludedProductNames(hideDigital, hideExternal),
+        (supabase as any).rpc("get_productie_daily_agg", {
+          p_from: fromDate,
+          p_to: toDate,
+        }),
+      ]);
+      if (rpcRes.error) throw rpcRes.error;
+      const allRows: any[] = rpcRes.data || [];
 
       const dataMap = new Map<string, DailyData>();
       for (const row of allRows) {
@@ -90,7 +89,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
         if (iso < fromDate || iso > toDate) continue;
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) continue;
         const existing = dataMap.get(iso) || { date: iso, cylinders: 0, dryIce: 0 };
-        existing.cylinders += row.Aantal || 0;
+        existing.cylinders += Number(row.Aantal) || 0;
         dataMap.set(iso, existing);
       }
       if (location !== "sol_tilburg") {

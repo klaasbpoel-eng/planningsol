@@ -33,21 +33,19 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks: {
-          // Split recharts into its own chunk for better caching
-          charts: ['recharts'],
-          // Split Radix UI components
-          'radix-ui': [
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-select',
-            '@radix-ui/react-tabs',
-            '@radix-ui/react-tooltip',
-            '@radix-ui/react-dropdown-menu',
+          charts: ["recharts"],
+          "radix-ui": [
+            "@radix-ui/react-dialog",
+            "@radix-ui/react-popover",
+            "@radix-ui/react-select",
+            "@radix-ui/react-tabs",
+            "@radix-ui/react-tooltip",
+            "@radix-ui/react-dropdown-menu",
           ],
-          // Split Supabase
-          supabase: ['@supabase/supabase-js'],
-          // Split date-fns
-          'date-utils': ['date-fns'],
+          supabase: ["@supabase/supabase-js"],
+          "date-utils": ["date-fns"],
+          "pdf-tools": ["pdfjs-dist", "pdf-lib", "jspdf"],
+          motion: ["framer-motion"],
         },
       },
     },

@@ -394,33 +394,15 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     const previousYear = selectedYear - 1;
     const locationFilter = location === "all" ? null : location;
 
-    // Helper: paginate Productie table for a given year and optional location
-    const PAGE = 1000;
     const fetchAllRowsForYear = async (year: number, locationParam: string | null): Promise<any[]> => {
-      const locFilter = locationParam === "sol_emmen"
-        ? "SOL Nederland-Depot Emmen"
-        : locationParam === "sol_tilburg"
-        ? "SOL Nederland-Tilburg"
-        : null;
-      const allRows: any[] = [];
-      let from = 0;
-      while (true) {
-        let query = (supabase.from("Productie" as never) as any)
-          .select("Datum, Product, Capaciteit, Aantal, Klant")
-          .eq("Jaar", year)
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (locFilter) {
-          query = query.eq("Locatie", locFilter);
-        }
-        const { data, error } = await query;
-        if (error) throw error;
-        if (!data || data.length === 0) break;
-        allRows.push(...data);
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-      return allRows;
+      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+        p_from: `${year}-01-01`,
+        p_to: `${year}-12-31`,
+      });
+      if (error) throw error;
+      const rows = (data as any[]) || [];
+      if (!locationParam) return rows;
+      return rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam);
     };
 
     // Helper: get month number from a Productie row's Datum field
@@ -440,7 +422,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         if (!month) continue;
         const existing = monthMap.get(month) || { cylinders: 0, orders: 0 };
         existing.cylinders += Number(row.Aantal) || 0;
-        existing.orders += 1;
+        existing.orders += Number(row.order_count) || 1;
         monthMap.set(month, existing);
       }
       return Array.from(monthMap.entries()).map(([month, v]) => ({ month, total_value: v.cylinders }));

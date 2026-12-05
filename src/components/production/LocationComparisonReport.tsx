@@ -145,28 +145,13 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
     setLoading(true);
     setLoadError(false);
     try {
-      // Helper: paginate Productie table for a given year and location
-      const PAGE = 1000;
-      const fetchAllRowsForYear = async (year: number, locationParam: string): Promise<any[]> => {
-        const locFilter = locationParam === "sol_emmen"
-          ? "SOL Nederland-Depot Emmen"
-          : "SOL Nederland-Tilburg";
-        const allRows: any[] = [];
-        let from = 0;
-        while (true) {
-          const { data, error } = await (supabase.from("Productie" as never) as any)
-            .select("Datum, Product, Aantal")
-            .eq("Jaar", year)
-            .eq("Locatie", locFilter)
-            .order("id", { ascending: true })
-            .range(from, from + PAGE - 1);
-          if (error) throw error;
-          if (!data || data.length === 0) break;
-          allRows.push(...data);
-          if (data.length < PAGE) break;
-          from += PAGE;
-        }
-        return allRows;
+      const fetchYearDailyRows = async (year: number): Promise<any[]> => {
+        const { data, error } = await (supabase as any).rpc("get_productie_daily_agg", {
+          p_from: `${year}-01-01`,
+          p_to: `${year}-12-31`,
+        });
+        if (error) throw error;
+        return (data as any[]) || [];
       };
 
       // Helper: get month from a Datum field
@@ -178,15 +163,18 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         return parseInt(iso.substring(5, 7));
       };
 
-      // Fetch rows for both locations + previous year in parallel
+      // Fetch daily-aggregated rows for current + previous year in just 2 RPC calls instead of 80+ paginated calls
       const prevYear = selectedYear - 1;
-      const [emmenRowsRaw, tilburgRowsRaw, emmenRowsPrevRaw, tilburgRowsPrevRaw, gasTypes] = await Promise.all([
-        fetchAllRowsForYear(selectedYear, "sol_emmen"),
-        fetchAllRowsForYear(selectedYear, "sol_tilburg"),
-        fetchAllRowsForYear(prevYear, "sol_emmen"),
-        fetchAllRowsForYear(prevYear, "sol_tilburg"),
+      const [currAllRows, prevAllRows, gasTypes] = await Promise.all([
+        fetchYearDailyRows(selectedYear),
+        fetchYearDailyRows(prevYear),
         api.gasTypes.getAllIncludingInactive(),
       ]);
+
+      const emmenRowsRaw = currAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_emmen");
+      const tilburgRowsRaw = currAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_tilburg");
+      const emmenRowsPrevRaw = prevAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_emmen");
+      const tilburgRowsPrevRaw = prevAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_tilburg");
 
       const cutoffMonthDay = `${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
       const excludedNames = new Set((gasTypes || []).filter((type: any) => (hideDigital && type.is_digital) || (hideExternal && type.is_external)).map((type: any) => type.name));

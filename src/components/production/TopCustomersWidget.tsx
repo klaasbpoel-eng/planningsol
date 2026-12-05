@@ -80,44 +80,21 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     }
   }, [dateRange, location, hideDigital]);
 
-  // Fetch Productie rows for a date range and group by customer
+  // Fetch aggregated Productie rows via PostgreSQL RPC and group by customer
   const fetchProductieByCustomer = async (
     fromDate: string,
     toDate: string,
     locationFilter: string | null,
     digitalNames: Set<string> = new Set(),
   ): Promise<{ totals: Map<string, number>; labels: Map<string, string> }> => {
-    const fromYear = parseInt(fromDate.substring(0, 4));
-    const toYear = parseInt(toDate.substring(0, 4));
-    const yearsNeeded = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
+    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+      p_from: fromDate,
+      p_to: toDate,
+    });
+    if (error) throw error;
 
-    const allRows: any[] = [];
-    for (const year of yearsNeeded) {
-      const PAGE = 1000;
-      let from = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("Datum,Locatie,Product,Aantal,Klant")
-          .eq("Jaar", year)
-          .order("id")
-          .range(from, from + PAGE - 1);
-        if (!data || data.length === 0) break;
-        allRows.push(...data);
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-    }
-
-    const filtered = allRows.filter((row: any) => {
-      const raw: string = row.Datum || "";
-      if (!raw) return false;
-      const iso = raw.includes("T") ? raw.substring(0, 10)
-        : (() => { const p = raw.split("-"); return p.length === 3 ? (p[0].length === 4 ? raw : `${p[2]}-${p[1]}-${p[0]}`) : raw; })();
-      if (iso < fromDate || iso > toDate) return false;
-      if (locationFilter) {
-        const loc = mapProductionLocation(row.Locatie);
-        if (loc !== locationFilter) return false;
-      }
+    const filtered = ((data as any[]) || []).filter((row: any) => {
+      if (locationFilter && mapProductionLocation(row.Locatie) !== locationFilter) return false;
       if (digitalNames.size > 0 && digitalNames.has(row.Product)) return false;
       return true;
     });

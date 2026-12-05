@@ -111,27 +111,16 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
     const locationParam = location !== "all" ? location : null;
 
     const fetchAllRowsForYear = async (year: number): Promise<any[]> => {
-      const PAGE = 1000;
-      const allRows: any[] = [];
-      let from = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("Datum,Locatie,Product,Capaciteit,Aantal")
-          .eq("Jaar", year)
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (!data || data.length === 0) break;
-        if (locationParam) {
-          allRows.push(...data.filter((r: any) =>
-            mapProductionLocation(r.Locatie) === locationParam
-          ));
-        } else {
-          allRows.push(...data);
-        }
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-      return allRows.filter(row => !excludedNames.has(row.Product));
+      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+        p_from: `${year}-01-01`,
+        p_to: `${year}-12-31`,
+      });
+      if (error) throw error;
+      return ((data as any[]) || []).filter((row: any) => {
+        if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
+        if (excludedNames.has(row.Product)) return false;
+        return true;
+      });
     };
 
     const computeMonthlyCylinderTotalsBySize = (rows: any[]): { month: number; cylinder_size: string; capacityLiters: number | null; total_cylinders: number }[] => {
