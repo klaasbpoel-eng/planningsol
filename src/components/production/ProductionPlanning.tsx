@@ -201,38 +201,19 @@ export function ProductionPlanning({
     setDateRange(newRange);
   }, []);
 
-  // Fetch cylinder stats directly from Productie table
+  // Fetch cylinder stats via fast server-side PostgreSQL RPC instead of paginated raw table scan
   const fetchProductieStats = async (
     fromDate: string,
     toDate: string,
     locationParam: string | null
   ): Promise<{ total_cylinders: number; total_records: number }> => {
-    const fromYear = parseInt(fromDate.substring(0, 4));
-    const toYear = parseInt(toDate.substring(0, 4));
-    const yearsNeeded = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
+    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+      p_from: fromDate,
+      p_to: toDate,
+    });
+    if (error) throw error;
 
-    const allRows: any[] = [];
-    for (const year of yearsNeeded) {
-      const PAGE = 1000;
-      let from = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("Datum,Locatie,Aantal")
-          .eq("Jaar", year)
-          .order("id")
-          .range(from, from + PAGE - 1);
-        if (!data || data.length === 0) break;
-        allRows.push(...data);
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-    }
-
-    const filtered = allRows.filter((row: any) => {
-      const raw: string = row.Datum || "";
-      if (!raw) return false;
-      const iso = normalizeDatum(raw);
-      if (iso < fromDate || iso > toDate) return false;
+    const filtered = ((data as any[]) || []).filter((row: any) => {
       if (locationParam) {
         const loc = mapProductionLocation(row.Locatie);
         if (loc !== locationParam) return false;
@@ -241,8 +222,8 @@ export function ProductionPlanning({
     });
 
     return {
-      total_cylinders: filtered.reduce((sum: number, r: any) => sum + (r.Aantal || 0), 0),
-      total_records: filtered.length,
+      total_cylinders: filtered.reduce((sum: number, r: any) => sum + (Number(r.Aantal) || 0), 0),
+      total_records: filtered.reduce((sum: number, r: any) => sum + (Number(r.order_count) || 1), 0),
     };
   };
 
@@ -371,8 +352,8 @@ export function ProductionPlanning({
                 className={cn(
                   "cursor-pointer",
                   selectedLocation === "sol_emmen"
-                    ? "bg-orange-500 hover:bg-orange-600 text-white"
-                    : "hover:bg-orange-100 dark:hover:bg-orange-900/30"
+                    ? "bg-[#004B86] hover:bg-[#004B86]/90 text-white"
+                    : "hover:bg-accent"
                 )}
                 onClick={() => setSelectedLocation("sol_emmen")}
               >
@@ -402,8 +383,8 @@ export function ProductionPlanning({
                 className={cn(
                   "cursor-pointer",
                   selectedLocation === "sol_tilburg"
-                    ? "bg-blue-500 hover:bg-blue-600 text-white"
-                    : "hover:bg-blue-100 dark:hover:bg-blue-900/30"
+                    ? "bg-[#62B5E5] hover:bg-[#62B5E5]/90 text-[#002B4D] border-transparent"
+                    : "hover:bg-accent"
                 )}
                 onClick={() => setSelectedLocation("sol_tilburg")}
               >
@@ -457,9 +438,19 @@ export function ProductionPlanning({
         </button>
       </div>
 
-      {/* KPI Dashboard - only for non-operators */}
+      {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
       {showKPIDashboard && (
-        <KPIDashboard location={selectedLocation} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} onNavigateToReports={() => setActiveTab("rapportage")} />
+        <KPIDashboard
+          location={selectedLocation}
+          refreshKey={refreshKey}
+          dateRange={dateRange}
+          hideDigital={hideDigital}
+          onHideDigitalChange={setHideDigital}
+          hideExternal={hideExternal}
+          onHideExternalChange={setHideExternal}
+          onNavigateToReports={() => setActiveTab("rapportage")}
+          defaultOpen={activeTab === "rapportage"}
+        />
       )}
 
       {/* Quick stats - Only show for planning tabs, hide for reporting to give more space */}
@@ -506,14 +497,15 @@ export function ProductionPlanning({
                 <StatCard
                   value={`${formatNumber(dryIceToday, 0)} kg`}
                   label="Droogijs gepland"
-                  icon={<Snowflake className="h-5 w-5 text-cyan-500" />}
-                  iconBgColor="bg-cyan-500/10"
+                  accentColor="sky"
+                  icon={<Snowflake className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />}
+                  iconBgColor="bg-[#62B5E5]/15"
                   trend={{
                     value: calculateTrend(dryIceToday, previousDryIceToday),
                     label: `vs. ${comparisonLabel}`
                   }}
                   className={cn(
-                    "glass-card transition-all duration-300",
+                    "transition-all duration-300",
                     isRefreshing && "animate-pulse ring-2 ring-primary/30"
                   )}
                 />
@@ -523,19 +515,20 @@ export function ProductionPlanning({
                 <StatCard
                   value={formatNumber(cylindersToday, 0)}
                   label="Cilinders gepland"
-                  icon={<Cylinder className="h-5 w-5 text-orange-500" />}
-                  iconBgColor="bg-orange-500/10"
+                  accentColor="blue"
+                  icon={<Cylinder className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />}
+                  iconBgColor="bg-[#004B86]/10 dark:bg-[#62B5E5]/15"
                   trend={{
                     value: calculateTrend(cylindersToday, previousCylindersToday),
                     label: `vs. ${comparisonLabel}`
                   }}
                   className={cn(
-                    "glass-card transition-all duration-300",
+                    "transition-all duration-300",
                     isRefreshing && "animate-pulse ring-2 ring-primary/30"
                   )}
                 />
                 {selectedLocation !== "all" && (
-                  <Badge variant="outline" className="absolute top-2 right-2 text-[10px] py-0">
+                  <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
                     {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
                   </Badge>
                 )}
@@ -545,19 +538,20 @@ export function ProductionPlanning({
                 <StatCard
                   value={formatNumber(weekOrders, 0)}
                   label="Totaal orders"
-                  icon={<Package className="h-5 w-5 text-green-500" />}
-                  iconBgColor="bg-green-500/10"
+                  accentColor="coral"
+                  icon={<Package className="h-5 w-5 text-[#F26B43]" />}
+                  iconBgColor="bg-[#F26B43]/10"
                   trend={{
                     value: calculateTrend(weekOrders, previousWeekOrders),
                     label: `vs. ${comparisonLabel}`
                   }}
                   className={cn(
-                    "glass-card transition-all duration-300",
+                    "transition-all duration-300",
                     isRefreshing && "animate-pulse ring-2 ring-primary/30"
                   )}
                 />
                 {selectedLocation !== "all" && (
-                  <Badge variant="outline" className="absolute top-2 right-2 text-[10px] py-0">
+                  <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
                     {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
                   </Badge>
                 )}
@@ -598,55 +592,47 @@ export function ProductionPlanning({
           </Select>
         </div>
         <TabsList className={cn(
-          "hidden md:flex w-full max-w-5xl overflow-x-auto bg-muted/50 backdrop-blur-sm h-11 p-1 gap-0.5",
+          "hidden md:inline-flex w-auto max-w-full overflow-x-auto h-11 p-1 gap-1",
         )}>
-
           <TabsTrigger
             value="gascilinders"
-            className="data-[state=active]:bg-blue-500 data-[state=active]:text-white flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
+            className="flex items-center gap-2 text-sm px-3.5"
           >
             <Cylinder className="h-4 w-4 flex-shrink-0" />
-            <span className="hidden sm:inline">Gascilinders</span>
-            <span className="sm:hidden">Cilinders</span>
+            <span>Gascilinders</span>
           </TabsTrigger>
           <TabsTrigger
             value="droogijs"
-            className="data-[state=active]:bg-cyan-500 data-[state=active]:text-white flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
+            className="flex items-center gap-2 text-sm px-3.5"
           >
             <Snowflake className="h-4 w-4 flex-shrink-0" />
-            <span className="hidden sm:inline">Droogijs</span>
-            <span className="sm:hidden">Droogijs</span>
+            <span>Droogijs</span>
           </TabsTrigger>
           {showFillPlanning && (
             <TabsTrigger
               value="vulplanning"
-              className="data-[state=active]:bg-indigo-500 data-[state=active]:text-white flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
+              className="flex items-center gap-2 text-sm px-3.5"
             >
               <CalendarClock className="h-4 w-4 flex-shrink-0" />
-              <span className="hidden sm:inline">Vulplanning</span>
-              <span className="sm:hidden">Vullen</span>
+              <span>Vulplanning</span>
             </TabsTrigger>
           )}
           {showAdvancedTabs && (
-            <>
-              <TabsTrigger
-                value="rapportage"
-                className="data-[state=active]:bg-blue-500 data-[state=active]:text-white flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
-              >
-                <BarChart3 className="h-4 w-4 flex-shrink-0" />
-                <span className="hidden sm:inline">Rapportage</span>
-                <span className="sm:hidden">Stats</span>
-              </TabsTrigger>
-            </>
+            <TabsTrigger
+              value="rapportage"
+              className="flex items-center gap-2 text-sm px-3.5"
+            >
+              <BarChart3 className="h-4 w-4 flex-shrink-0" />
+              <span>Rapportage</span>
+            </TabsTrigger>
           )}
           {showRecipemaker && (
             <TabsTrigger
               value="recepten"
-              className="data-[state=active]:bg-purple-500 data-[state=active]:text-white flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
+              className="flex items-center gap-2 text-sm px-3.5"
             >
               <FlaskConical className="h-4 w-4 flex-shrink-0" />
-              <span className="hidden sm:inline">Recepten</span>
-              <span className="sm:hidden">Recept</span>
+              <span>Recepten</span>
             </TabsTrigger>
           )}
         </TabsList>

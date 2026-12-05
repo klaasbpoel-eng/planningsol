@@ -1045,9 +1045,20 @@ export function DailyOverview() {
               <Skeleton className="h-4 w-full" />
             </div>
           ) : isEmpty ? (
-            <p className="text-muted-foreground text-sm py-4 text-center">
-              Geen items gepland voor {viewMode === "day" ? "de komende dagen" : "deze week"}.
-            </p>
+            <div className="py-12 text-center space-y-2 rounded-lg border border-dashed bg-muted/20">
+              <CalendarDays className="h-10 w-10 mx-auto text-muted-foreground/40" />
+              <p className="font-semibold text-foreground text-sm">Geen geplande activiteiten</p>
+              <p className="text-muted-foreground text-sm">
+                Er staan geen taken, orders of verloven gepland voor {viewMode === "day" ? "de komende dagen" : "deze week"}.
+              </p>
+              {!isToday(currentDate) && (
+                <div className="pt-1">
+                  <Button variant="outline" size="sm" onClick={goToToday}>
+                    Ga naar vandaag
+                  </Button>
+                </div>
+              )}
+            </div>
           ) : (
             <>
             {/* === PROGRESS BAR + SUMMARY === */}

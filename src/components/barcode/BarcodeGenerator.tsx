@@ -1,210 +1,242 @@
 import { useState, useEffect, useRef } from "react";
 import JsBarcode from "jsbarcode";
-import { Copy, RefreshCw, Download, ArrowLeft } from "lucide-react";
+import { Copy, RefreshCw, Download, ScanBarcode, Printer, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { PageLayout } from "@/components/layout/PageLayout";
 import { cn } from "@/lib/utils";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import html2canvas from "html2canvas";
 
 const PREFIXES = ["SOL", "GAS", "CYL", "DRY"];
 
 export function BarcodeGenerator() {
-    const [input, setInput] = useState("");
-    const svgRef = useRef<SVGSVGElement>(null);
-    const cardRef = useRef<HTMLDivElement>(null);
+  return (
+    <ProtectedRoute>
+      {({ user, role, isAdmin }) => (
+        <PageLayout
+          userEmail={user.email}
+          role={role}
+          isAdmin={isAdmin}
+          title="Barcodegenerator"
+          description="Genereer, scan, print of download Code-128 barcodes voor cilinders en pakbonnen."
+          titleIcon={<ScanBarcode className="h-7 w-7 text-primary" />}
+        >
+          <BarcodeGeneratorContent />
+        </PageLayout>
+      )}
+    </ProtectedRoute>
+  );
+}
 
-    // Auto-focus on mount
-    useEffect(() => {
-        const inputEl = document.getElementById("barcode-input");
-        if (inputEl) inputEl.focus();
-    }, []);
+function BarcodeGeneratorContent() {
+  const [input, setInput] = useState("");
+  const [recentCodes, setRecentCodes] = useState<string[]>([]);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
-    // Generate barcode whenever input changes
-    useEffect(() => {
-        if (svgRef.current && input.length > 0) {
-            try {
-                JsBarcode(svgRef.current, input, {
-                    format: "CODE128",
-                    lineColor: "#000",
-                    width: 2.5,
-                    height: 80,
-                    displayValue: true,
-                    fontSize: 20,
-                    font: "monospace",
-                    margin: 10,
-                    background: "#ffffff",
-                });
-            } catch (e) {
-                // Ignore invalid chars during typing
-            }
-        }
-    }, [input]);
+  useEffect(() => {
+    document.getElementById("barcode-input")?.focus();
+  }, []);
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        // Uppercase and alpha-numeric only (allow some basic chars)
-        const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-        setInput(val);
-    };
+  useEffect(() => {
+    if (svgRef.current && input.length > 0) {
+      try {
+        JsBarcode(svgRef.current, input, {
+          format: "CODE128",
+          lineColor: "#000000",
+          width: 2.5,
+          height: 84,
+          displayValue: true,
+          fontSize: 20,
+          font: "monospace",
+          margin: 12,
+          background: "#ffffff",
+        });
+      } catch {
+        // Ignore invalid intermediate input
+      }
+    }
+  }, [input]);
 
-    const addPrefix = (prefix: string) => {
-        // If input already has 3 chars (e.g. 042), prepend prefix
-        // If input is empty, just set prefix
-        if (input.length === 0) {
-            setInput(prefix);
-            document.getElementById("barcode-input")?.focus();
-        } else {
-            // Just replace the first 3 chars or append if short
-            const suffix = input.length > 3 ? input.slice(-3) : input;
-            setInput((prefix + suffix).slice(0, 6));
-            document.getElementById("barcode-input")?.focus();
-        }
-    };
+  const rememberCode = (code: string) => {
+    if (code.length !== 6) return;
+    setRecentCodes((prev) => [code, ...prev.filter((c) => c !== code)].slice(0, 6));
+  };
 
-    const handleClear = () => {
-        setInput("");
-        document.getElementById("barcode-input")?.focus();
-    };
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    setInput(val);
+    if (val.length === 6) rememberCode(val);
+  };
 
-    const generateRandom = () => {
-        const prefix = PREFIXES[Math.floor(Math.random() * PREFIXES.length)];
-        const num = Math.floor(Math.random() * 999).toString().padStart(3, "0");
-        setInput(prefix + num);
-    };
+  const addPrefix = (prefix: string) => {
+    const next = input.length === 0 ? prefix : (prefix + (input.length > 3 ? input.slice(-3) : input)).slice(0, 6);
+    setInput(next);
+    if (next.length === 6) rememberCode(next);
+    document.getElementById("barcode-input")?.focus();
+  };
 
-    const copyToClipboard = () => {
-        navigator.clipboard.writeText(input);
-        toast.success("Code gekopieerd!");
-    };
+  const handleClear = () => {
+    setInput("");
+    document.getElementById("barcode-input")?.focus();
+  };
 
-    const downloadPng = async () => {
-        if (!cardRef.current) return;
-        try {
-            const canvas = await html2canvas(cardRef.current, {
-                backgroundColor: "#ffffff",
-                scale: 2, // Check for high res
-            });
-            const link = document.createElement("a");
-            link.download = `${input}.png`;
-            link.href = canvas.toDataURL("image/png");
-            link.click();
-            toast.success("Gedownload als PNG");
-        } catch (err) {
-            toast.error("Fout bij downloaden");
-        }
-    };
+  const generateRandom = () => {
+    const prefix = PREFIXES[Math.floor(Math.random() * PREFIXES.length)];
+    const num = Math.floor(Math.random() * 999).toString().padStart(3, "0");
+    const next = prefix + num;
+    setInput(next);
+    rememberCode(next);
+  };
 
-    const isValid = input.length === 6;
+  const copyToClipboard = () => {
+    if (!input) return;
+    navigator.clipboard.writeText(input);
+    toast.success("Code gekopieerd naar klembord");
+  };
 
-    return (
-        <div className="min-h-screen bg-[#1a1a2e] text-white flex flex-col items-center p-4">
-            {/* Header */}
-            <div className="w-full max-w-md flex items-center justify-between mb-6">
-                <Link to="/">
-                    <Button variant="ghost" size="icon" className="text-white/70 hover:text-white hover:bg-white/10">
-                        <ArrowLeft className="h-6 w-6" />
-                    </Button>
-                </Link>
-                <h1 className="text-lg font-mono font-bold tracking-wider text-white/90">
-                    BARCODE GEN
-                </h1>
-                <div className="w-10" /> {/* Spacer */}
+  const downloadPng = async () => {
+    if (!cardRef.current || !input) return;
+    try {
+      const canvas = await html2canvas(cardRef.current, {
+        backgroundColor: "#ffffff",
+        scale: 2,
+      });
+      const link = document.createElement("a");
+      link.download = `${input}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      rememberCode(input);
+      toast.success(`Barcode ${input}.png gedownload`);
+    } catch {
+      toast.error("Fout bij downloaden van PNG");
+    }
+  };
+
+  const isValid = input.length === 6;
+
+  return (
+    <div className="max-w-xl">
+      <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+        <CardHeader>
+          <CardTitle>Code-128 Barcode</CardTitle>
+          <CardDescription>
+            Voer een 6-cijferige/alfanumerieke code in of kies direct een standaard SOL-voorvoegsel.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {/* Code input */}
+          <div className="relative">
+            <Input
+              id="barcode-input"
+              value={input}
+              onChange={handleInputChange}
+              className="h-16 text-center text-3xl font-mono font-semibold tracking-[0.25em] uppercase pr-16"
+              placeholder="SOL001"
+              autoComplete="off"
+              autoCapitalize="characters"
+              aria-label="Barcode invoer (6 tekens)"
+            />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground tabular-nums">
+              {input.length}/6
+            </span>
+          </div>
+
+          {/* Prefix shortcuts */}
+          <div className="grid grid-cols-4 gap-2">
+            {PREFIXES.map((prefix) => (
+              <Button
+                key={prefix}
+                type="button"
+                onClick={() => addPrefix(prefix)}
+                variant={input.startsWith(prefix) ? "default" : "outline"}
+                className="font-mono font-semibold"
+              >
+                {prefix}
+              </Button>
+            ))}
+          </div>
+
+          {/* Live barcode preview */}
+          <div className="rounded-lg border bg-muted/30 p-6 flex flex-col items-center justify-center min-h-[190px]">
+            {input.length > 0 ? (
+              <div
+                ref={cardRef}
+                className={cn(
+                  "print-area bg-white p-5 rounded-lg border shadow-sm w-full max-w-[340px] flex flex-col items-center justify-center transition-all duration-200",
+                  isValid ? "opacity-100" : "opacity-65"
+                )}
+              >
+                <svg ref={svgRef} className="w-full max-w-[280px] h-auto" />
+                {!isValid && (
+                  <p className="text-[#F26B43] font-medium text-xs mt-2 print:hidden">
+                    Nog {6 - input.length} teken{6 - input.length === 1 ? "" : "s"} voor een volledige 6-tekencode
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="text-center text-muted-foreground text-sm space-y-1">
+                <ScanBarcode className="h-8 w-8 mx-auto opacity-40" />
+                <p>Typ een code of kies een voorvoegsel om direct een barcode te tonen.</p>
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2.5">
+            <Button type="button" variant="outline" onClick={handleClear} disabled={!input}>
+              <RefreshCw className="h-4 w-4 mr-1.5" />
+              Wissen
+            </Button>
+            <Button type="button" variant="outline" onClick={generateRandom}>
+              <Sparkles className="h-4 w-4 mr-1.5" />
+              Willekeurig
+            </Button>
+            {input.length > 0 && (
+              <Button type="button" variant="outline" onClick={copyToClipboard}>
+                <Copy className="h-4 w-4 mr-1.5" />
+                Kopiëren
+              </Button>
+            )}
+            {isValid && (
+              <>
+                <Button type="button" variant="outline" onClick={() => window.print()} className="ml-auto">
+                  <Printer className="h-4 w-4 mr-1.5" />
+                  Printen
+                </Button>
+                <Button type="button" onClick={downloadPng}>
+                  <Download className="h-4 w-4 mr-1.5" />
+                  Download PNG
+                </Button>
+              </>
+            )}
+          </div>
+
+          {recentCodes.length > 0 && (
+            <div className="pt-3 border-t flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent:</span>
+              {recentCodes.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setInput(code)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md text-xs font-mono border transition-colors",
+                    input === code
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background hover:bg-accent text-foreground border-border"
+                  )}
+                >
+                  {code}
+                </button>
+              ))}
             </div>
-
-            {/* Main Content */}
-            <div className="w-full max-w-md flex flex-col gap-6 flex-1">
-
-                {/* Input Display */}
-                <div className="relative">
-                    <Input
-                        id="barcode-input"
-                        value={input}
-                        onChange={handleInputChange}
-                        className="h-20 text-center text-4xl font-mono tracking-[0.2em] bg-white/5 border-2 border-white/10 focus:border-primary/50 text-white rounded-xl placeholder:text-white/10"
-                        placeholder="______"
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                    />
-                    {input.length > 0 && (
-                        <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-white/30">
-                            {input.length}/6
-                        </div>
-                    )}
-                </div>
-
-                {/* Prefix Buttons */}
-                <div className="grid grid-cols-4 gap-2">
-                    {PREFIXES.map((prefix) => (
-                        <Button
-                            key={prefix}
-                            onClick={() => addPrefix(prefix)}
-                            variant="outline"
-                            className="bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white h-12 font-mono font-bold"
-                        >
-                            {prefix}
-                        </Button>
-                    ))}
-                </div>
-
-                {/* Barcode Preview Card */}
-                <div className="flex-1 flex items-center justify-center min-h-[200px]">
-                    {input.length > 0 ? (
-                        <div
-                            ref={cardRef}
-                            className={cn(
-                                "bg-white p-6 rounded-2xl shadow-[0_0_30px_rgba(255,255,255,0.1)] w-full flex flex-col items-center justify-center transition-all duration-300",
-                                isValid ? "opacity-100 scale-100" : "opacity-50 scale-95 grayscale"
-                            )}
-                        >
-                            <svg ref={svgRef} className="w-full max-w-[300px] h-auto" />
-                            {(!isValid && input.length > 0) && (
-                                <p className="text-red-500 font-mono text-xs mt-2 animate-pulse">
-                                    Vul 6 karakters in
-                                </p>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="text-white/20 font-mono text-sm text-center">
-                            Typ om barcode te genereren...
-                        </div>
-                    )}
-                </div>
-
-                {/* Actions */}
-                <div className="grid grid-cols-2 gap-3 mt-auto mb-6">
-                    <Button
-                        onClick={handleClear}
-                        variant="ghost"
-                        className="h-14 bg-white/5 hover:bg-white/10 text-white border border-white/10"
-                    >
-                        <RefreshCw className="mr-2 h-5 w-5" />
-                        Nieuw
-                    </Button>
-
-                    {isValid ? (
-                        <Button
-                            onClick={downloadPng}
-                            className="h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-[0_0_20px_rgba(var(--primary),0.4)]"
-                        >
-                            <Download className="mr-2 h-5 w-5" />
-                            PNG
-                        </Button>
-                    ) : (
-                        <Button
-                            onClick={generateRandom}
-                            variant="outline"
-                            className="h-14 bg-transparent border-white/20 text-white/50 hover:bg-white/5 hover:text-white"
-                        >
-                            Random
-                        </Button>
-                    )}
-                </div>
-
-                <div className="text-center text-white/30 text-xs font-mono mb-4">
-                    Houd scherm voor scanner • Code 128
-                </div>
-            </div>
-        </div>
-    );
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { openCommandPalette } from "@/lib/command-palette";
@@ -26,11 +27,14 @@ import { useCurrentCustomRole } from "@/hooks/useCustomRole";
 import { filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "bg-destructive/10 text-destructive border-destructive/30",
-  supervisor: "bg-accent/10 text-accent border-accent/30",
+  admin: "bg-[#F26B43]/12 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/30",
+  supervisor: "bg-[#62B5E5]/15 text-[#004B86] dark:text-[#62B5E5] border-[#62B5E5]/35",
   operator: "bg-primary/10 text-primary border-primary/30",
   user: "bg-muted text-muted-foreground border-border",
 };
+
+const isMacPlatform = () =>
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 
 interface HeaderProps {
   userEmail?: string;
@@ -226,8 +230,8 @@ export function Header({
             >
               <Search className="h-3.5 w-3.5" />
               <span className="text-xs">Zoeken</span>
-              <kbd className="pointer-events-none ml-1 hidden lg:inline-flex h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                <span className="text-xs">⌘</span>K
+              <kbd className="pointer-events-none ml-1 hidden lg:inline-flex h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+                {isMacPlatform() ? "⌘K" : "Ctrl K"}
               </kbd>
             </Button>
           )}
@@ -246,15 +250,49 @@ export function Header({
           <ThemeToggle variant="header" />
           <NotificationBell />
 
-          {/* Desktop user & logout */}
+          {/* Desktop user account dropdown & logout */}
           {!isMobile && (
-            <>
-              {userEmail && (
-                <div className="hidden 2xl:flex items-center gap-2 text-primary/80 text-sm ml-1">
-                  <User className="h-4 w-4 shrink-0" />
-                  <span className="max-w-[120px] truncate">{userEmail}</span>
-                </div>
-              )}
+            userEmail ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 gap-2 px-2.5 text-foreground hover:bg-accent shrink-0"
+                    aria-label="Accountmenu"
+                  >
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/12 text-primary text-xs font-bold uppercase shrink-0">
+                      {userEmail.charAt(0)}
+                    </span>
+                    <span className="hidden xl:inline max-w-[140px] truncate text-xs font-medium text-muted-foreground">
+                      {userEmail.split("@")[0]}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuLabel className="font-normal space-y-1">
+                    <p className="text-xs font-semibold text-foreground truncate">{userEmail}</p>
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className={`text-[11px] py-0 ${ROLE_COLORS[role] || ROLE_COLORS.user}`}
+                      >
+                        {roleName}
+                      </Badge>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Uitloggen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
               <Button
                 variant="ghost"
                 size="sm"
@@ -265,7 +303,7 @@ export function Header({
                 <LogOut className="h-4 w-4 mr-2" />
                 <span className="hidden xl:inline">Uitloggen</span>
               </Button>
-            </>
+            )
           )}
 
           {/* Mobile menu */}

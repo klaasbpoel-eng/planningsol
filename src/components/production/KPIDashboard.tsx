@@ -50,16 +50,18 @@ interface KPIDashboardProps {
   hideExternal?: boolean;
   onHideExternalChange?: (value: boolean) => void;
   onNavigateToReports?: () => void;
+  defaultOpen?: boolean;
 }
 
 interface ProductieRow {
-  id: string;
-  Jaar: number;
+  id?: string;
+  Jaar?: number;
   Datum: string;
   Locatie: string;
   Product: string;
   Aantal: number;
   Klant: string;
+  order_count?: number;
 }
 
 interface ProductieStats {
@@ -111,10 +113,10 @@ function calculateStats(
   const tilburgRows = filtered.filter((r) => mapProductionLocation(r.Locatie) === "sol_tilburg");
 
   return {
-    total_cylinders: filtered.reduce((sum, r) => sum + (r.Aantal || 0), 0),
-    total_records: filtered.length,
-    emmen_cylinders: emmenRows.reduce((sum, r) => sum + (r.Aantal || 0), 0),
-    tilburg_cylinders: tilburgRows.reduce((sum, r) => sum + (r.Aantal || 0), 0),
+    total_cylinders: filtered.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0),
+    total_records: filtered.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0),
+    emmen_cylinders: emmenRows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0),
+    tilburg_cylinders: tilburgRows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0),
     unique_customers: new Set(filtered.map((r) => r.Klant).filter(Boolean)).size,
     unique_products: new Set(filtered.map((r) => r.Product).filter(Boolean)).size,
   };
@@ -159,8 +161,9 @@ export function KPIDashboard({
   dateRange,
   hideDigital = false,
   onNavigateToReports,
+  defaultOpen = true,
 }: KPIDashboardProps) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [currentStats, setCurrentStats] = useState<ProductieStats | null>(null);
   const [previousStats, setPreviousStats] = useState<ProductieStats | null>(null);
   const [weeklyData, setWeeklyData] = useState<SparklineData[]>([]);
@@ -169,26 +172,38 @@ export function KPIDashboard({
   const [pacePrevAtSameDay, setPacePrevAtSameDay] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    setIsOpen(defaultOpen);
+  }, [defaultOpen]);
+
   const currentYear = new Date().getFullYear();
   const isCustomPeriod = !!dateRange;
 
-  const fetchProductieForYear = useCallback(async (year: number): Promise<ProductieRow[]> => {
+  const fetchPeriodAgg = useCallback(async (fromStr: string, toStr: string): Promise<ProductieRow[]> => {
     try {
-      const PAGE = 1000;
-      const allRows: ProductieRow[] = [];
-      let from = 0;
-      while (true) {
-        const { data } = await (supabase.from("Productie" as never) as any)
-          .select("id,Jaar,Datum,Locatie,Product,Aantal,Klant")
-          .eq("Jaar", year)
-          .order("id")
-          .range(from, from + PAGE - 1);
-        if (!data || data.length === 0) break;
-        allRows.push(...data);
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-      return allRows;
+      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+        p_from: fromStr,
+        p_to: toStr,
+      });
+      if (error) throw error;
+      return (data as ProductieRow[]) || [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const fetchRecentSparklineRows = useCallback(async (endDate: Date): Promise<ProductieRow[]> => {
+    try {
+      const start = new Date(endDate);
+      start.setDate(endDate.getDate() - 56);
+      const startIso = `${toLocalDateString(start)}T00:00:00`;
+      const endIso = `${toLocalDateString(endDate)}T23:59:59`;
+      const { data } = await (supabase.from("Productie" as never) as any)
+        .select("Datum,Locatie,Product,Aantal")
+        .gte("Datum", startIso)
+        .lte("Datum", endIso)
+        .limit(5000);
+      return (data as ProductieRow[]) || [];
     } catch {
       return [];
     }
@@ -208,19 +223,7 @@ export function KPIDashboard({
       if (dateRange) {
         const fromStr = toLocalDateString(dateRange.from);
         const toStr = toLocalDateString(dateRange.to);
-        const fromYear = dateRange.from.getFullYear();
-        const toYear = dateRange.to.getFullYear();
 
-        // Fetch all years needed for current period
-        const yearsNeeded = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
-        const allCurrentRows = filterDigital(
-          (await Promise.all(yearsNeeded.map(fetchProductieForYear))).flat()
-        );
-
-        setCurrentStats(calculateStats(allCurrentRows, fromStr, toStr, locationParam));
-
-        // Previous period = same calendar window one year earlier (e.g. YTD 2026 vs YTD 2025
-        // same dates). This gives like-for-like seasonal comparison.
         const prevFrom = new Date(dateRange.from);
         prevFrom.setFullYear(prevFrom.getFullYear() - 1);
         const prevTo = new Date(dateRange.to);
@@ -228,70 +231,54 @@ export function KPIDashboard({
         const prevFromStr = toLocalDateString(prevFrom);
         const prevToStr = toLocalDateString(prevTo);
 
-        const prevYears = Array.from(
-          { length: prevTo.getFullYear() - prevFrom.getFullYear() + 1 },
-          (_, i) => prevFrom.getFullYear() + i,
-        );
-        const rawPrevRows = (
-          await Promise.all(prevYears.map(fetchProductieForYear))
-        ).flat();
-        const prevRows = filterDigital(rawPrevRows);
-        setPreviousStats(calculateStats(prevRows, prevFromStr, prevToStr, locationParam));
+        const sparklineEnd = new Date(Math.min(dateRange.to.getTime(), Date.now()));
 
-        // Pace: where did we stand on this same day last year (start-of-year through same calendar day)?
-        // Only meaningful when the current period starts on Jan 1.
+        const [rawCurrentRows, rawPrevRows, rawRecentRows] = await Promise.all([
+          fetchPeriodAgg(fromStr, toStr),
+          fetchPeriodAgg(prevFromStr, prevToStr),
+          fetchRecentSparklineRows(sparklineEnd),
+        ]);
+
+        const allCurrentRows = filterDigital(rawCurrentRows);
+        const prevRows = filterDigital(rawPrevRows);
+        const recentRows = filterDigital(rawRecentRows);
+
+        setCurrentStats(calculateStats(allCurrentRows, undefined, undefined, locationParam));
+        setPreviousStats(calculateStats(prevRows, undefined, undefined, locationParam));
+
         const isYtdLike = dateRange.from.getMonth() === 0 && dateRange.from.getDate() === 1;
         if (isYtdLike) {
-          const paceStart = new Date(prevFrom.getFullYear(), 0, 1);
-          const paceStartStr = toLocalDateString(paceStart);
-          const pace = calculateStats(prevRows, paceStartStr, prevToStr, locationParam);
-          setPacePrevAtSameDay(pace.total_cylinders);
+          setPacePrevAtSameDay(calculateStats(prevRows, undefined, undefined, locationParam).total_cylinders);
         } else {
           setPacePrevAtSameDay(0);
         }
 
-        // New customers in current period that did not appear in same period last year
-        const currKlanten = new Set<string>();
-        for (const r of allCurrentRows) {
-          const d = normalizeDatum(r.Datum);
-          if (d >= fromStr && d <= toStr && r.Klant) currKlanten.add(r.Klant);
-        }
-        const prevKlanten = new Set<string>();
-        for (const r of prevRows) {
-          const d = normalizeDatum(r.Datum);
-          if (d >= prevFromStr && d <= prevToStr && r.Klant) prevKlanten.add(r.Klant);
-        }
+        const currKlanten = new Set<string>(allCurrentRows.map(r => r.Klant).filter(Boolean));
+        const prevKlanten = new Set<string>(prevRows.map(r => r.Klant).filter(Boolean));
         setNewCustomersYtd([...currKlanten].filter((c) => !prevKlanten.has(c)).length);
 
-        const sparklineEnd = new Date(Math.min(dateRange.to.getTime(), Date.now()));
-        const sparkline = computeWeeklySparkline(allCurrentRows, sparklineEnd, locationParam);
+        const sparkline = computeWeeklySparkline(recentRows, sparklineEnd, locationParam);
         setWeeklyData(sparkline);
         setHistoricalWeeklyData(sparkline.slice(0, -1).map((w) => w.value));
       } else {
-        // Year mode
-        const [rawCurrentRows, rawPreviousRows] = await Promise.all([
-          fetchProductieForYear(currentYear),
-          fetchProductieForYear(currentYear - 1),
+        const [rawCurrentRows, rawPreviousRows, rawRecentRows] = await Promise.all([
+          fetchPeriodAgg(`${currentYear}-01-01`, `${currentYear}-12-31`),
+          fetchPeriodAgg(`${currentYear - 1}-01-01`, `${currentYear - 1}-12-31`),
+          fetchRecentSparklineRows(new Date()),
         ]);
         const currentRows = filterDigital(rawCurrentRows);
         const previousRows = filterDigital(rawPreviousRows);
+        const recentRows = filterDigital(rawRecentRows);
 
         setCurrentStats(calculateStats(currentRows, undefined, undefined, locationParam));
         setPreviousStats(calculateStats(previousRows, undefined, undefined, locationParam));
         setPacePrevAtSameDay(0);
 
-        // New customers YTD: in current year but not in previous year
         const currentCustomerSet = new Set(currentRows.map(r => r.Klant).filter(Boolean));
         const prevCustomerSet = new Set(previousRows.map(r => r.Klant).filter(Boolean));
-        const newCount = [...currentCustomerSet].filter(c => !prevCustomerSet.has(c)).length;
-        setNewCustomersYtd(newCount);
+        setNewCustomersYtd([...currentCustomerSet].filter(c => !prevCustomerSet.has(c)).length);
 
-        // Combine both years for sparkline (handles year boundary weeks)
-        const sparkline = computeWeeklySparkline(
-          [...currentRows, ...previousRows],
-          new Date(),
-          locationParam
-        );
+        const sparkline = computeWeeklySparkline(recentRows, new Date(), locationParam);
         setWeeklyData(sparkline);
         setHistoricalWeeklyData(sparkline.slice(0, -1).map((w) => w.value));
       }
@@ -300,7 +287,7 @@ export function KPIDashboard({
     } finally {
       setLoading(false);
     }
-  }, [location, dateRange, currentYear, fetchProductieForYear, hideDigital]);
+  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital]);
 
   useEffect(() => {
     fetchKPIData();
@@ -425,12 +412,12 @@ export function KPIDashboard({
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <Card className="glass-card overflow-hidden">
         <CollapsibleTrigger asChild>
-          <CardHeader className="pb-2 cursor-pointer hover:bg-muted/30 transition-colors">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2 flex-wrap">
+          <CardHeader className="py-3.5 cursor-pointer hover:bg-muted/30 transition-colors">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <CardTitle className="text-base sm:text-lg flex items-center gap-2 flex-wrap">
                 <Activity className="h-5 w-5 text-primary" />
                 KPI Dashboard
-                <Badge variant="outline" className="ml-2 text-xs">
+                <Badge variant="outline" className="ml-1 text-xs">
                   {isCustomPeriod && dateRange
                     ? `${dateRange.from.toLocaleDateString("nl-NL", { day: "numeric", month: "short" })} - ${dateRange.to.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })}`
                     : currentYear}
@@ -438,16 +425,36 @@ export function KPIDashboard({
                 {activeAnomalies.length > 0 && (
                   <Badge
                     variant="outline"
-                    className="ml-1 gap-1 bg-warning/10 text-warning border-warning/30 text-xs animate-pulse"
+                    className="ml-1 gap-1 bg-[#F26B43]/12 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/30 text-xs"
                   >
                     <AlertTriangle className="h-3 w-3" />
                     {activeAnomalies.length} {activeAnomalies.length === 1 ? "alert" : "alerts"}
                   </Badge>
                 )}
               </CardTitle>
-              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </Button>
+              <div className="flex items-center gap-3 ml-auto">
+                {!isOpen && currentStats && (
+                  <div className="hidden sm:flex items-center gap-4 text-xs text-muted-foreground tabular-nums">
+                    <span>
+                      Volume: <strong className="text-foreground">{formatNumber(currentStats.total_cylinders, 0)}</strong>
+                    </span>
+                    <span>
+                      Gem./dag: <strong className="text-foreground">{formatNumber(avgPerWorkday.current, 0)}</strong>
+                    </span>
+                    <span>
+                      Klanten: <strong className="text-foreground">{currentStats.unique_customers}</strong>
+                    </span>
+                    {paceProgress && (
+                      <span>
+                        Pace: <strong className={paceProgress.pct >= 90 ? "text-primary" : "text-[#F26B43]"}>{paceProgress.pct}%</strong>
+                      </span>
+                    )}
+                  </div>
+                )}
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={isOpen ? "KPI Dashboard inklappen" : "KPI Dashboard uitklappen"}>
+                  {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
           </CardHeader>
         </CollapsibleTrigger>

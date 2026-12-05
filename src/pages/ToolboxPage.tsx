@@ -13,7 +13,8 @@ import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageLayout } from "@/components/layout/PageLayout";
-import { useUserPermissions } from "@/hooks/useUserPermissions";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import type { AppRole } from "@/hooks/useUserPermissions";
 import { toast } from "sonner";
 import type { ToolboxItem, ToolboxStatus } from "@/hooks/useToolbox";
 import { useToolboxes, deleteToolbox, duplicateToolbox, saveToolbox } from "@/hooks/useToolbox";
@@ -27,10 +28,26 @@ const STATUS_CONFIG: Record<ToolboxStatus, { label: string; variant: "default" |
   archived: { label: "Gearchiveerd", variant: "outline", icon: <Archive className="h-3 w-3" /> },
 };
 
-const ToolboxPage = () => {
+const ToolboxPage = () => (
+  <ProtectedRoute>
+    {({ user, role, isAdmin }) => (
+      <ToolboxPageContent userId={user.id} userEmail={user.email} role={role} isAdmin={isAdmin} />
+    )}
+  </ProtectedRoute>
+);
+
+function ToolboxPageContent({
+  userId,
+  userEmail,
+  role,
+  isAdmin,
+}: {
+  userId: string;
+  userEmail?: string;
+  role: AppRole;
+  isAdmin: boolean;
+}) {
   const navigate = useNavigate();
-  const [session, setSession] = useState<any>(null);
-  const { isAdmin, role } = useUserPermissions(session?.user?.id);
   const canManage = isAdmin || role === "supervisor";
 
   const { toolboxes, loading, refetch } = useToolboxes(canManage);
@@ -71,23 +88,17 @@ const ToolboxPage = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setSession(session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSession(session));
-    return () => subscription.unsubscribe();
-  }, []);
-
   // Fetch user completions
   useEffect(() => {
-    if (!session?.user?.id) return;
+    if (!userId) return;
     supabase
       .from("toolbox_completions" as any)
       .select("toolbox_id")
-      .eq("user_id", session.user.id)
+      .eq("user_id", userId)
       .then(({ data }) => {
         if (data) setUserCompletions(new Set((data as any[]).map(d => d.toolbox_id)));
       });
-  }, [session?.user?.id, viewerOpen]);
+  }, [userId, viewerOpen]);
 
   const categories = useMemo(() => {
     return ["all", ...new Set(toolboxes.map(t => t.category))].sort();
@@ -155,30 +166,31 @@ const ToolboxPage = () => {
 
   return (
     <PageLayout
-      userEmail={session?.user?.email}
+      userEmail={userEmail}
       role={role}
+      isAdmin={isAdmin}
       title="Toolbox"
       description="Training en instructies voor operators en medewerkers."
+      titleIcon={<BookOpen className="h-7 w-7 text-primary" />}
     >
-      {canManage && (
-        <Button onClick={() => openEditor()} className="shrink-0 gap-2 shadow-lg hover:shadow-primary/20 transition-all">
-          <Plus className="h-4 w-4" />
-          Nieuwe Toolbox
-        </Button>
-      )}
-
-      <div className="flex flex-col md:flex-row gap-4 mb-8 justify-between items-start md:items-center">
-        <div className="relative w-full md:w-96">
+      <div className="flex flex-col md:flex-row gap-4 mb-6 justify-between items-start md:items-center">
+        <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Zoek toolbox..."
-            className="pl-10 bg-background/50 backdrop-blur-sm"
+            className="pl-10 bg-card"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {canManage && (
+            <Button onClick={() => openEditor()} size="sm" className="shrink-0 gap-1.5">
+              <Plus className="h-4 w-4" />
+              Nieuwe Toolbox
+            </Button>
+          )}
           {canManage && (
             <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
               <TabsList className="h-9">

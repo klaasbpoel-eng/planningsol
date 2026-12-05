@@ -137,12 +137,18 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
         onClick={() => toggle.mutate({ id: line.id, isPicked })}
         className={cn(
-          "flex w-full items-center gap-3 sm:gap-4 rounded-lg border px-3 sm:px-4 py-3 text-left transition-colors select-none min-h-[64px]",
-          isPicked ? "border-emerald-500/40 bg-emerald-500/10 text-muted-foreground" : "bg-card hover:bg-accent",
+          "flex w-full items-center gap-3 sm:gap-4 rounded-lg border px-3.5 sm:px-4 py-3 text-left transition-all select-none min-h-[64px]",
+          isPicked
+            ? "border-[#004B86]/30 bg-[#004B86]/[0.06] dark:border-[#62B5E5]/35 dark:bg-[#62B5E5]/10 text-muted-foreground"
+            : "bg-card border-border/80 hover:border-primary/40 hover:bg-accent/60 shadow-sm",
           !pickable && "cursor-default",
         )}
       >
-        {isPicked ? <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-500" /> : <Circle className="h-7 w-7 shrink-0 text-muted-foreground" />}
+        {isPicked ? (
+          <CheckCircle2 className="h-7 w-7 shrink-0 text-[#004B86] dark:text-[#62B5E5]" />
+        ) : (
+          <Circle className="h-7 w-7 shrink-0 text-muted-foreground/70" />
+        )}
         <span className={cn("w-12 sm:w-14 shrink-0 text-2xl font-bold tabular-nums", isPicked && "line-through")}>{line.Aantal}×</span>
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
           <span className={cn("break-words text-base font-medium sm:flex-1", isPicked && "line-through")}>{line.Omschrijving}</span>
@@ -177,16 +183,53 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant={view === "klant" ? "secondary" : "ghost"} onClick={() => setParam("weergave", null)}>Per klant</Button>
-              <Button variant={view === "chauffeur" ? "secondary" : "ghost"} onClick={() => setParam("weergave", "chauffeur")}>Hele lijst</Button>
-              <Button variant={view === "artikel" ? "secondary" : "ghost"} onClick={() => setParam("weergave", "artikel")}>Per artikel</Button>
-              <Button className="w-full sm:ml-auto sm:w-auto" variant={onlyOpen ? "secondary" : "ghost"} aria-pressed={onlyOpen} onClick={() => setParams((prev) => { const n = new URLSearchParams(prev); if (onlyOpen) n.delete("open"); else n.set("open", "1"); n.delete("klant"); return n; })}>Toon alleen nog te picken</Button>
+              <div className="inline-flex rounded-lg border border-border/70 bg-muted/70 p-1 gap-0.5" role="group" aria-label="Weergave">
+                <button
+                  type="button"
+                  onClick={() => setParam("weergave", null)}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition-all",
+                    view === "klant" ? "bg-card text-primary font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Per klant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setParam("weergave", "chauffeur")}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition-all",
+                    view === "chauffeur" ? "bg-card text-primary font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Hele lijst
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setParam("weergave", "artikel")}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition-all",
+                    view === "artikel" ? "bg-card text-primary font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Per artikel
+                </button>
+              </div>
+              <Button
+                className="w-full sm:ml-auto sm:w-auto"
+                variant={onlyOpen ? "default" : "outline"}
+                size="sm"
+                aria-pressed={onlyOpen}
+                onClick={() => setParams((prev) => { const n = new URLSearchParams(prev); if (onlyOpen) n.delete("open"); else n.set("open", "1"); n.delete("klant"); return n; })}
+              >
+                Alleen nog te picken ({Math.max(0, lines.length - pickedCount)})
+              </Button>
             </div>
-            <div className="sticky top-0 z-10 -mx-4 space-y-1 bg-card/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
-              <div className="flex justify-between text-sm"><span>Voortgang</span><span className="font-medium">{pickedCount} van {lines.length} gepickt</span></div>
-              <Progress value={pct} aria-label="Voortgang picken" />
+            <div className="sticky top-0 z-10 -mx-4 space-y-1.5 bg-card/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground font-medium">Voortgang</span><span className="font-semibold tabular-nums">{pickedCount} van {lines.length} gepickt ({pct}%)</span></div>
+              <Progress value={pct} aria-label="Voortgang picken" className="h-2.5 [&>div]:bg-[#004B86] dark:[&>div]:bg-[#62B5E5]" />
             </div>
-            {picksMissing && <p className="text-sm text-amber-500">Afvinken is nog niet beschikbaar: de tabel voor de pickstatus ontbreekt in de database.</p>}
+            {picksMissing && <p className="text-sm text-[#F26B43] font-medium">Afvinken is nog niet beschikbaar: de tabel voor de pickstatus ontbreekt in de database.</p>}
             {!canPick && !picksMissing && <p className="text-sm text-muted-foreground">Je kunt de picklijst bekijken; afvinken kan alleen een operator, supervisor of beheerder.</p>}
           </CardContent>
         </Card>
@@ -198,7 +241,13 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         ) : planning.isError ? (
           <Card><CardContent className="py-8 text-center text-destructive">De planning kon niet worden geladen. Probeer het opnieuw met Verversen.</CardContent></Card>
         ) : lines.length === 0 ? (
-          <Card><CardContent className="py-8 text-center text-muted-foreground">Geen orders gepland voor uitlevering op {dayLabel(day)}.</CardContent></Card>
+          <Card>
+            <CardContent className="py-12 text-center space-y-2">
+              <PackageCheck className="h-10 w-10 mx-auto text-muted-foreground/40" />
+              <p className="font-semibold text-foreground">Geen orders gepland</p>
+              <p className="text-sm text-muted-foreground">Er staan geen orders voor uitlevering op {dayLabel(day)}.</p>
+            </CardContent>
+          </Card>
         ) : view === "artikel" ? (
           <Card className="glass-card">
             <CardContent className="divide-y p-4 sm:p-6">
@@ -207,7 +256,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                   <span className="w-16 sm:w-20 text-2xl font-bold tabular-nums">{nlNumber(t.aantal)}×</span>
                   <span className="min-w-0 flex-1 break-words font-medium">{t.omschrijving}</span>
                   <span className="font-mono text-sm text-muted-foreground">{t.artikelnummer}</span>
-                  <span className={cn("w-full pl-20 text-sm sm:w-28 sm:pl-0 sm:text-right", t.pickedAantal >= t.aantal ? "text-emerald-500" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
+                  <span className={cn("w-full pl-20 text-sm font-medium tabular-nums sm:w-28 sm:pl-0 sm:text-right", t.pickedAantal >= t.aantal ? "text-[#004B86] dark:text-[#62B5E5]" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
                 </div>
               ))}
             </CardContent>
@@ -217,23 +266,29 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
           {view === "klant" && (
             <div className="space-y-4 pb-28 print:hidden">
               {!currentCustomer ? (
-                <Card><CardContent className="py-8 text-center text-muted-foreground">Alle klanten zijn gepickt.</CardContent></Card>
+                <Card>
+                  <CardContent className="py-10 text-center space-y-2">
+                    <CheckCircle2 className="h-10 w-10 mx-auto text-[#004B86] dark:text-[#62B5E5]" />
+                    <p className="font-semibold text-foreground">Alle klanten zijn gepickt</p>
+                    <p className="text-sm text-muted-foreground">Alle openstaande regels voor deze selectie zijn afgevinkt.</p>
+                  </CardContent>
+                </Card>
               ) : (
-                <Card className="glass-card">
+                <Card className="glass-card border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
                   <CardContent className="space-y-3 p-3 sm:p-6">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm text-muted-foreground">Klant {customerIndex + 1} van {visibleCustomers.length} · {currentCustomer.chauffeur}</p>
                         <h3 className="break-words text-xl font-bold">{currentCustomer.klant}</h3>
                       </div>
-                      <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium", currentCustomer.picked === currentCustomer.total ? "bg-emerald-500/15 text-emerald-500" : "bg-muted")}>{currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}</span>
+                      <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-semibold tabular-nums", currentCustomer.picked === currentCustomer.total ? "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]" : "bg-muted text-foreground")}>{currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}</span>
                     </div>
                     {sortLines(currentCustomer.lines).map((l) => <LineRow key={l.id} line={l} />)}
                   </CardContent>
                 </Card>
               )}
               {visibleCustomers.length > 0 && (
-                <nav aria-label="Klantnavigatie" className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-3 backdrop-blur">
+                <nav aria-label="Klantnavigatie" className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-3 pb-safe backdrop-blur">
                   <div className="container mx-auto flex items-center gap-2">
                     <Button size="lg" variant="outline" className="h-14" aria-label="Vorige klant" disabled={customerIndex === 0} onClick={() => goCustomer(customerIndex - 1)}><ChevronLeft className="h-6 w-6" /></Button>
                     <select aria-label="Kies klant" value={customerIndex} onChange={(e) => goCustomer(Number(e.target.value))} className="h-14 min-w-0 flex-1 truncate rounded-md border bg-background px-3 text-base">
@@ -251,7 +306,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
               <CardContent className="space-y-4 p-3 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="min-w-0 break-words text-xl font-bold">{g.chauffeur}</h3>
-                  <span className={cn("rounded-full px-3 py-1 text-sm font-medium", g.picked === g.total ? "bg-emerald-500/15 text-emerald-500" : "bg-muted")}>{g.picked === g.total ? "Compleet" : `${g.picked}/${g.total}`}</span>
+                  <span className={cn("rounded-full px-3 py-1 text-sm font-semibold tabular-nums", g.picked === g.total ? "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]" : "bg-muted")}>{g.picked === g.total ? "Compleet" : `${g.picked}/${g.total}`}</span>
                 </div>
                 {g.customers.map((c) => {
                   const shown = sortLines(c.lines);

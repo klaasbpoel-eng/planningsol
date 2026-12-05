@@ -16,10 +16,11 @@ type ProductionLocation = Database["public"]["Enums"]["production_location"];
 
 const InternalOrdersPage = () => (
   <ProtectedRoute>
-    {({ user, role, productionLocation }) => (
+    {({ user, role, isAdmin, productionLocation }) => (
       <InternalOrdersContent
         userEmail={user.email}
         role={role}
+        isAdmin={isAdmin}
         productionLocation={productionLocation as ProductionLocation | null}
       />
     )}
@@ -29,10 +30,12 @@ const InternalOrdersPage = () => (
 function InternalOrdersContent({
   userEmail,
   role,
+  isAdmin,
   productionLocation,
 }: {
   userEmail?: string;
   role: string;
+  isAdmin?: boolean;
   productionLocation: ProductionLocation | null;
 }) {
   const [activeTab, setActiveTab] = useState("incoming");
@@ -98,16 +101,17 @@ function InternalOrdersContent({
     <PageLayout
       userEmail={userEmail}
       role={role as any}
+      isAdmin={isAdmin}
       title="Interne bestellingen"
       description="Beheer goederenstromen tussen Emmen en Tilburg"
-      titleIcon={<ArrowLeftRight className="h-8 w-8 text-primary" />}
+      titleIcon={<ArrowLeftRight className="h-7 w-7 text-primary" />}
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1 space-y-6">
-          <Card className="glass-card sticky top-24">
+          <Card className="glass-card sticky top-24 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Truck className="h-5 w-5 text-orange-500" />
+                <Truck className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
                 Nieuwe Bestelling
               </CardTitle>
               <CardDescription>Maak een nieuwe verplaatsingsorder aan</CardDescription>

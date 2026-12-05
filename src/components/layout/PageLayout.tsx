@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Header } from "@/components/layout/Header";
 import { PageTransition } from "@/components/ui/page-transition";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -5,7 +6,7 @@ import { useLocation, Link } from "react-router-dom";
 import type { AppRole } from "@/hooks/useUserPermissions";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { WifiOff, Wifi } from "lucide-react";
-import { NAVIGATION_ITEMS } from "@/config/navigation";
+import { NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
 
 // Breadcrumb labels come from the shared menu so names match everywhere.
@@ -46,9 +47,24 @@ export function PageLayout({
   const location = useLocation();
   const { isOnline, wasOffline } = useOnlineStatus();
 
-  // Auto-generate breadcrumbs from route if not provided
+  useEffect(() => {
+    document.title = title ? `${title} — SOL Planner` : "SOL Planner";
+  }, [title]);
+
+  // Auto-generate group-aware breadcrumbs from route + ?tab= query if not explicitly provided
   const autoBreadcrumbs = (() => {
     if (breadcrumbs) return breadcrumbs;
+    if (location.pathname === "/") return [];
+    for (const group of NAVIGATION_GROUPS) {
+      const matchedItem = group.items.find((item) => isNavigationItemActive(item, location.pathname, location.search));
+      if (matchedItem) {
+        return [
+          { label: "Vandaag", href: "/" },
+          { label: group.label },
+          { label: matchedItem.label },
+        ];
+      }
+    }
     const segments = location.pathname.split("/").filter(Boolean);
     if (segments.length === 0) return [];
     return [
@@ -86,9 +102,9 @@ export function PageLayout({
         )}
 
         <main id="main-content" className={`flex-1 w-full container py-4 sm:py-6 lg:py-8 ${wide ? "max-w-none" : ""} ${className}`}>
-          {autoBreadcrumbs.length > 2 && (
-            <Breadcrumb className="mb-4">
-              <BreadcrumbList>
+          {autoBreadcrumbs.length >= 2 && (
+            <Breadcrumb className="mb-3 print:hidden">
+              <BreadcrumbList className="text-xs">
                 {autoBreadcrumbs.map((crumb, i) => (
                   <span key={i} className="inline-flex items-center gap-1.5">
                     {i > 0 && <BreadcrumbSeparator />}

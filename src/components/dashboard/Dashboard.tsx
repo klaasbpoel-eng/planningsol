@@ -125,47 +125,8 @@ export function Dashboard({ userEmail, isAdmin, onSwitchToAdmin, permissions, ro
   }
 
   return (
-    <PageLayout userEmail={userEmail} role={role} title="Verlof" description="Beheer uw verlofaanvragen en bekijk uw saldo" titleIcon={<Clock className="h-7 w-7" />}>
+    <PageLayout userEmail={userEmail} isAdmin={isAdmin} role={role} title="Verlof" description="Beheer uw verlofaanvragen en bekijk uw saldo" titleIcon={<Clock className="h-7 w-7 text-primary" />}>
       <FadeIn show={!loading}>
-
-          {/* Quick navigation */}
-          {(isAdmin || permissions?.canViewOrders || role === "admin") && (
-            <div className="flex flex-wrap gap-2 mb-6">
-              {isAdmin && onSwitchToAdmin && (
-                <Button
-                  onClick={onSwitchToAdmin}
-                  variant="outline"
-                  size="sm"
-                >
-                  <Shield className="h-4 w-4 mr-2" />
-                  Beheerderspaneel
-                </Button>
-              )}
-
-              {permissions?.canViewOrders && (
-                <Button
-                  onClick={() => navigate("/productie")}
-                  variant="outline"
-                  size="sm"
-                >
-                  <Factory className="h-4 w-4 mr-2" />
-                  Productieplanning
-                </Button>
-              )}
-
-              {role === "admin" && (
-                <Button
-                  onClick={() => navigate("/klanten")}
-                  variant="outline"
-                  size="sm"
-                >
-                  <Users2 className="h-4 w-4 mr-2" />
-                  Klanten
-                </Button>
-              )}
-            </div>
-          )}
-
           {/* Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
             <StatCard

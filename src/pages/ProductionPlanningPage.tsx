@@ -4,9 +4,11 @@ import { ProductionPlanning } from "@/components/production/ProductionPlanning";
 
 const ProductionPlanningPage = () => (
   <ProtectedRoute>
-    {({ role, permissions, productionLocation, canViewAllLocations }) => (
+    {({ user, role, isAdmin, permissions, productionLocation, canViewAllLocations }) => (
       <PageLayout
+        userEmail={user.email}
         role={role}
+        isAdmin={isAdmin}
         title="Productieplanning"
         description="Plan en beheer de productie van droogijs en gascilinders"
       >

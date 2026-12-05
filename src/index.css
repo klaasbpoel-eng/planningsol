@@ -68,6 +68,7 @@ All colors MUST be HSL.
        Teal #289AAB | Amber #E6A400 | Charcoal #424242 | Slate #74787B | Light #E7E6E6 */
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
+    --sol-coral: 14 87% 60%;
 
     --background: 204 25% 98%;
     --foreground: 0 0% 26%;
@@ -87,8 +88,9 @@ All colors MUST be HSL.
     --muted: 204 16% 94%;
     --muted-foreground: 206 3% 47%;
 
-    --accent: 14 87% 60%;
-    --accent-foreground: 0 0% 100%;
+    /* Calm SOL Sky-tinted interactive hover/focus surface for buttons, menus & selects */
+    --accent: 204 45% 93%;
+    --accent-foreground: 206 100% 24%;
 
     --destructive: 0 78% 55%;
     --destructive-foreground: 0 0% 100%;
@@ -121,6 +123,7 @@ All colors MUST be HSL.
   .dark {
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
+    --sol-coral: 14 87% 62%;
 
     --background: 208 42% 9%;
     --foreground: 204 20% 95%;
@@ -140,8 +143,8 @@ All colors MUST be HSL.
     --muted: 208 30% 17%;
     --muted-foreground: 206 12% 64%;
 
-    --accent: 14 87% 62%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 208 34% 20%;
+    --accent-foreground: 204 20% 96%;
 
     --destructive: 0 70% 48%;
     --destructive-foreground: 0 0% 100%;

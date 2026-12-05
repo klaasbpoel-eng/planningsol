@@ -14,6 +14,16 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 
 import { Navigate } from "react-router-dom";
@@ -54,6 +64,7 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingTask, setEditingTask] = useState<SqlSyncTask | undefined>(undefined);
+    const [taskToDelete, setTaskToDelete] = useState<{ id: string; name: string } | null>(null);
     const { toast } = useToast();
 
     const fetchTasks = async () => {
@@ -86,19 +97,19 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
         setIsFormOpen(true);
     };
 
-    const handleDelete = async (id: string, name: string) => {
-        if (!confirm(`Weet je zeker dat je de taak "${name}" wilt verwijderen?`)) return;
+    const handleConfirmDelete = async () => {
+        if (!taskToDelete) return;
 
         try {
             const { error } = await (supabase as any)
                 .from("sql_sync_saved_queries")
                 .delete()
-                .eq("query_id", id);
+                .eq("query_id", taskToDelete.id);
             if (error) throw error;
 
             toast({
                 title: "Taak verwijderd",
-                description: "De synchronisatie taak is succesvol verwijderd.",
+                description: `Synchronisatietaak "${taskToDelete.name}" is succesvol verwijderd.`,
             });
             fetchTasks();
         } catch (error: any) {
@@ -107,6 +118,8 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                 description: error.message,
                 variant: "destructive",
             });
+        } finally {
+            setTaskToDelete(null);
         }
     };
 
@@ -256,7 +269,8 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                                onClick={() => handleDelete(task.id!, task.name)}
+                                                                aria-label={`Verwijder ${task.name}`}
+                                                                onClick={() => setTaskToDelete({ id: task.id!, name: task.name })}
                                                             >
                                                                 <Trash2 className="h-4 w-4" />
                                                             </Button>
@@ -279,6 +293,26 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                 onSuccess={fetchTasks}
                 task={editingTask}
             />
+
+            <AlertDialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Synchronisatietaak verwijderen?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Weet je zeker dat je de taak <strong>"{taskToDelete?.name}"</strong> wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Annuleren</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmDelete}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            Verwijderen
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </PageLayout>
     );
 }
