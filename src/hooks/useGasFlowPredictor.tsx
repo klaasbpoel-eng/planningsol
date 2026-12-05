@@ -123,27 +123,74 @@ function safeStr(val: any, fallback = 'Onbekend'): string {
   return String(val);
 }
 
-async function fetchAllRows(tableName: string) {
-  let all: any[] = [];
-  let page = 0;
-  while (true) {
-    // @ts-ignore
-    const { data, error } = await supabase.from(tableName).select('*').range(page * 1000, (page + 1) * 1000 - 1);
-    if (error) throw error;
-    if (data && data.length > 0) all.push(...data);
-    if (!data || data.length < 1000) break;
-    page++;
+const PAGE_SIZE = 1000;
+const PARALLEL_BATCH_SIZE = 10;
+
+async function fetchAllRows(tableName: string, columns = '*') {
+  // 1. Get exact row count so we can fetch pages in parallel batches instead of sequentially
+  // @ts-ignore
+  const { count, error: countError } = await supabase
+    .from(tableName)
+    .select('id', { count: 'exact', head: true });
+
+  if (countError || count === null) {
+    // Fallback to sequential paging if count is unavailable
+    const all: any[] = [];
+    let page = 0;
+    while (true) {
+      // @ts-ignore
+      const { data, error } = await supabase
+        .from(tableName)
+        .select(columns)
+        .order('id', { ascending: true })
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+      if (error) throw error;
+      if (data && data.length > 0) all.push(...data);
+      if (!data || data.length < PAGE_SIZE) break;
+      page++;
+    }
+    return all;
   }
+
+  if (count === 0) return [];
+
+  const totalPages = Math.ceil(count / PAGE_SIZE);
+  const all: any[] = [];
+
+  for (let startPage = 0; startPage < totalPages; startPage += PARALLEL_BATCH_SIZE) {
+    const endPage = Math.min(startPage + PARALLEL_BATCH_SIZE, totalPages);
+    const batchPromises = [];
+    for (let p = startPage; p < endPage; p++) {
+      // @ts-ignore
+      batchPromises.push(
+        supabase
+          .from(tableName)
+          .select(columns)
+          .order('id', { ascending: true })
+          .range(p * PAGE_SIZE, (p + 1) * PAGE_SIZE - 1)
+      );
+    }
+    const results = await Promise.all(batchPromises);
+    for (const res of results) {
+      if (res.error) throw res.error;
+      if (res.data && res.data.length > 0) all.push(...res.data);
+    }
+  }
+
   return all;
 }
+
+const VOORRAAD_COLUMNS = 'SyncID,Locatie,Product,TypeVerpakking,Capaciteit,Aantal';
+const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker';
 
 export function useGasFlowPredictor() {
   return useQuery({
     queryKey: ['gasFlowPredictions'],
+    staleTime: 10 * 60 * 1000,
     queryFn: async () => {
       const [voorraadRows, afnameRows] = await Promise.all([
-        fetchAllRows('Voorraad'),
-        fetchAllRows('Afname')
+        fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
+        fetchAllRows('Afname', AFNAME_COLUMNS)
       ]);
 
       // ── Bundel/pakket mapping: 1 bundel rij telt als N individuele cilinders ──

@@ -21,7 +21,16 @@ import RamsesCorrectionsPage from "./pages/RamsesCorrectionsPage";
 import RolesPage from "./pages/RolesPage";
 import OrderPickingPage from "./pages/OrderPickingPage";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000,
+      gcTime: 30 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 const App = () => (
   <ErrorBoundary>
