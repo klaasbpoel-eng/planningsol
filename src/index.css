@@ -173,29 +173,82 @@ All colors MUST be HSL.
 @layer base {
   * {
     @apply border-border;
-    -webkit-user-select: none;
-    user-select: none;
   }
 
-  body {
-    @apply bg-background text-foreground antialiased font-sans overflow-x-hidden;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  /* Allow text selection in inputs, textareas and content areas */
-  input, textarea, [contenteditable="true"], .select-text {
-    -webkit-user-select: text;
-    user-select: text;
-  }
-
-  /* Smooth theme transition */
   html {
+    /* Fluid resolution-aware base scale: ~14.5px on 1366px laptops, ~15.4px on 1080p, 16px on QHD/4K */
+    font-size: clamp(14px, 0.84rem + 0.14vw, 16px);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
+  body {
+    @apply bg-background text-foreground antialiased font-sans overflow-x-hidden leading-normal;
+    font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* SOL corporate headings in Noto Sans with balanced line wrapping */
+  h1, h2, h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Slashed zero for unambiguous codes, order numbers & SQL */
+  code, pre, kbd, .font-mono {
+    font-feature-settings: "zero" 1;
+  }
+
+  /* Keep interactive controls non-selectable while allowing users to copy data/order numbers/names */
+  button, [role="tab"], [role="button"], nav a {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Tabular numbers for clean vertical alignment in KPI cards, tables and charts */
+  table, .tabular-nums, .recharts-wrapper {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Clean, subtle scrollbars for wide data tables and panels */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Respect OS reduced-motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Smooth theme transition */
   html.transitioning,
   html.transitioning * {
     transition: background-color 0.4s ease-out,

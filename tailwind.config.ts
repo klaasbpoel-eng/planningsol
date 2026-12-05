@@ -7,14 +7,21 @@ export default {
   theme: {
     container: {
       center: true,
-      padding: { DEFAULT: "1rem", sm: "1.5rem", "2xl": "2.5rem" },
+      padding: { DEFAULT: "0.875rem", sm: "1.25rem", lg: "1.75rem", xl: "2rem", "2xl": "2.5rem" },
       screens: {
-        "2xl": "1800px",
+        sm: "640px",
+        md: "768px",
+        lg: "1024px",
+        xl: "1280px",
+        "2xl": "1536px",
+        "3xl": "1800px",
       },
     },
     extend: {
       fontFamily: {
-        sans: ['"Noto Sans"', "Arial", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Inter"', '"Noto Sans"', "Arial", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Noto Sans"', '"Inter"', "Arial", "ui-sans-serif", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Consolas", "monospace"],
       },
       colors: {
         border: "hsl(var(--border))",
