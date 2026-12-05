@@ -107,14 +107,15 @@ export function PageLayout({
             </Breadcrumb>
           )}
           {title && (
-            <div className="mb-8">
-              <h1 className="text-3xl font-bold text-gradient flex items-center gap-3">
+            <div className="mb-8 pb-4 border-b border-primary/15 relative">
+              <h1 className="text-3xl font-extrabold tracking-tight text-gradient flex items-center gap-3">
                 {titleIcon}
                 {title}
               </h1>
               {description && (
-                <p className="text-muted-foreground mt-1">{description}</p>
+                <p className="text-muted-foreground mt-1.5 text-sm">{description}</p>
               )}
+              <div className="absolute bottom-0 left-0 h-0.5 w-24 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]" aria-hidden="true" />
             </div>
           )}
           {children}

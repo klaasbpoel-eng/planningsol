@@ -135,7 +135,9 @@ export function Header({
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-background/80 backdrop-blur-xl shadow-sm border-b border-border/50">
+    <header className="sticky top-0 z-50 w-full bg-card/95 backdrop-blur-xl shadow-sm border-b border-primary/15">
+      {/* SOL Group signature top accent stripe */}
+      <div className="h-1 w-full sol-accent-bar" aria-hidden="true" />
       <div className={cn("container h-16", layoutWidth === "full" && "max-w-none", " flex items-center justify-between overflow-x-hidden")}>
         {/* Left side - Logo */}
         <div className="flex items-center gap-3 shrink-0">

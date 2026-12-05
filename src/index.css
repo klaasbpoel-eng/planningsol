@@ -63,101 +63,110 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 215 25% 20%;
+    /* Official SOL Group corporate palette (extracted from SOL template.pptx)
+       Primary Blue #004B86 | Sky Blue #62B5E5 | Coral #F26B43 | Green #78BE20
+       Teal #289AAB | Amber #E6A400 | Charcoal #424242 | Slate #74787B | Light #E7E6E6 */
+    --sol-blue: 206 100% 26%;
+    --sol-sky: 202 72% 64%;
+
+    --background: 204 25% 98%;
+    --foreground: 0 0% 26%;
 
     --card: 0 0% 100%;
-    --card-foreground: 215 25% 20%;
+    --card-foreground: 0 0% 26%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 215 25% 20%;
+    --popover-foreground: 0 0% 26%;
 
-    --primary: 210 70% 35%;
+    --primary: 206 100% 26%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 30% 94%;
-    --secondary-foreground: 210 70% 35%;
+    --secondary: 202 45% 94%;
+    --secondary-foreground: 206 100% 26%;
 
-    --muted: 210 20% 96%;
-    --muted-foreground: 215 15% 50%;
+    --muted: 204 16% 94%;
+    --muted-foreground: 206 3% 47%;
 
-    --accent: 32 95% 52%;
+    --accent: 14 87% 60%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 78% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 70% 40%;
+    --success: 87 71% 44%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 43 100% 45%;
     --warning-foreground: 0 0% 100%;
 
-    --dryice: 189 94% 43%;
+    --dryice: 188 62% 41%;
     --dryice-foreground: 0 0% 100%;
 
-    --border: 214 30% 88%;
-    --input: 214 30% 88%;
-    --ring: 210 70% 35%;
+    --border: 206 18% 86%;
+    --input: 206 18% 86%;
+    --ring: 202 72% 64%;
 
-    --radius: 0.625rem;
+    --radius: 0.5rem;
 
-    --sidebar-background: 210 70% 35%;
+    --sidebar-background: 206 100% 26%;
     --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 32 95% 52%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 60% 45%;
+    --sidebar-primary: 202 72% 64%;
+    --sidebar-primary-foreground: 206 100% 16%;
+    --sidebar-accent: 206 85% 33%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 210 50% 45%;
-    --sidebar-ring: 32 95% 52%;
+    --sidebar-border: 206 75% 34%;
+    --sidebar-ring: 202 72% 64%;
   }
 
   .dark {
-    --background: 215 25% 10%;
-    --foreground: 210 20% 95%;
+    --sol-blue: 206 100% 26%;
+    --sol-sky: 202 72% 64%;
 
-    --card: 215 25% 14%;
-    --card-foreground: 210 20% 95%;
+    --background: 208 42% 9%;
+    --foreground: 204 20% 95%;
 
-    --popover: 215 25% 14%;
-    --popover-foreground: 210 20% 95%;
+    --card: 208 38% 13%;
+    --card-foreground: 204 20% 95%;
 
-    --primary: 210 60% 50%;
-    --primary-foreground: 0 0% 100%;
+    --popover: 208 38% 13%;
+    --popover-foreground: 204 20% 95%;
 
-    --secondary: 215 20% 20%;
-    --secondary-foreground: 210 20% 95%;
+    --primary: 202 72% 60%;
+    --primary-foreground: 208 55% 10%;
 
-    --muted: 215 20% 18%;
-    --muted-foreground: 215 15% 60%;
+    --secondary: 208 32% 19%;
+    --secondary-foreground: 204 20% 95%;
 
-    --accent: 32 95% 52%;
+    --muted: 208 30% 17%;
+    --muted-foreground: 206 12% 64%;
+
+    --accent: 14 87% 62%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 70% 45%;
+    --destructive: 0 70% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 60% 35%;
+    --success: 87 62% 46%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 85% 45%;
-    --warning-foreground: 0 0% 100%;
+    --warning: 43 92% 48%;
+    --warning-foreground: 208 55% 10%;
 
-    --dryice: 189 85% 38%;
+    --dryice: 188 62% 45%;
     --dryice-foreground: 0 0% 100%;
 
-    --border: 215 20% 22%;
-    --input: 215 20% 22%;
-    --ring: 210 60% 50%;
+    --border: 208 26% 22%;
+    --input: 208 26% 22%;
+    --ring: 202 72% 64%;
 
-    --sidebar-background: 215 25% 12%;
-    --sidebar-foreground: 210 20% 95%;
-    --sidebar-primary: 32 95% 52%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 20% 18%;
-    --sidebar-accent-foreground: 210 20% 95%;
-    --sidebar-border: 215 20% 18%;
-    --sidebar-ring: 32 95% 52%;
+    --sidebar-background: 208 48% 10%;
+    --sidebar-foreground: 204 20% 95%;
+    --sidebar-primary: 202 72% 64%;
+    --sidebar-primary-foreground: 208 55% 10%;
+    --sidebar-accent: 208 36% 17%;
+    --sidebar-accent-foreground: 204 20% 95%;
+    --sidebar-border: 208 30% 19%;
+    --sidebar-ring: 202 72% 64%;
   }
 }
 
@@ -242,28 +251,28 @@ All colors MUST be HSL.
   }
 
   .bg-mesh-animate {
-    background-color: hsla(215, 25%, 12%, 1);
+    background-color: hsla(208, 52%, 11%, 1);
     background-image:
-      radial-gradient(at 15% 85%, hsla(210, 70%, 25%, 0.8) 0px, transparent 50%),
-      radial-gradient(at 85% 15%, hsla(210, 55%, 30%, 0.6) 0px, transparent 50%),
-      radial-gradient(at 50% 50%, hsla(215, 25%, 15%, 1) 0px, transparent 70%),
-      radial-gradient(at 0% 0%, hsla(210, 60%, 20%, 0.5) 0px, transparent 60%),
-      radial-gradient(at 100% 100%, hsla(32, 80%, 45%, 0.15) 0px, transparent 50%);
+      radial-gradient(at 15% 85%, hsla(206, 100%, 26%, 0.9) 0px, transparent 52%),
+      radial-gradient(at 85% 15%, hsla(202, 72%, 64%, 0.45) 0px, transparent 48%),
+      radial-gradient(at 50% 50%, hsla(208, 48%, 14%, 1) 0px, transparent 70%),
+      radial-gradient(at 0% 0%, hsla(206, 100%, 26%, 0.65) 0px, transparent 58%),
+      radial-gradient(at 100% 100%, hsla(14, 87%, 60%, 0.16) 0px, transparent 48%);
     background-size: 150% 150%;
     animation: mesh-move 20s ease infinite alternate;
   }
 
   /* Dark mode mesh adjustment */
   .dark .bg-mesh-animate {
-    background-color: hsla(215, 25%, 12%, 1);
+    background-color: hsla(208, 52%, 9%, 1);
     background-image:
-      radial-gradient(at 0% 0%, hsla(210, 70%, 35%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 50% 0%, hsla(32, 95%, 52%, 0.2) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, hsla(210, 70%, 35%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsla(215, 25%, 12%, 1) 0px, transparent 50%),
-      radial-gradient(at 100% 50%, hsla(215, 25%, 14%, 1) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsla(210, 70%, 35%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, hsla(32, 95%, 52%, 0.2) 0px, transparent 50%);
+      radial-gradient(at 0% 0%, hsla(206, 100%, 26%, 0.55) 0px, transparent 50%),
+      radial-gradient(at 50% 0%, hsla(202, 72%, 64%, 0.22) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, hsla(206, 100%, 26%, 0.45) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, hsla(208, 48%, 10%, 1) 0px, transparent 50%),
+      radial-gradient(at 100% 50%, hsla(208, 42%, 13%, 1) 0px, transparent 50%),
+      radial-gradient(at 0% 100%, hsla(206, 100%, 26%, 0.45) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, hsla(14, 87%, 60%, 0.18) 0px, transparent 50%);
   }
 
   @keyframes mesh-move {
@@ -335,24 +344,35 @@ All colors MUST be HSL.
   }
 
   .gradient-primary {
-    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(210 60% 45%) 100%);
+    background: linear-gradient(135deg, hsl(206 100% 26%) 0%, hsl(204 88% 36%) 65%, hsl(202 72% 64%) 100%);
   }
 
   .gradient-accent {
-    background: linear-gradient(135deg, hsl(var(--accent)) 0%, hsl(32 95% 60%) 100%);
+    background: linear-gradient(135deg, hsl(14 87% 60%) 0%, hsl(24 90% 58%) 100%);
   }
 
   .gradient-mesh {
-    background:
-      radial-gradient(at 40% 20%, hsl(var(--primary)/0.1) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, hsl(var(--accent)/0.08) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsl(var(--primary)/0.05) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, hsl(var(--accent)/0.05) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsl(var(--primary)/0.08) 0px, transparent 50%);
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(at 12% 0%, hsl(202 72% 64% / 0.14) 0px, transparent 48%),
+      radial-gradient(at 88% 4%, hsl(206 100% 26% / 0.08) 0px, transparent 45%),
+      radial-gradient(at 96% 96%, hsl(202 72% 64% / 0.09) 0px, transparent 45%);
+  }
+
+  .dark .gradient-mesh {
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(at 15% 0%, hsl(206 100% 26% / 0.32) 0px, transparent 50%),
+      radial-gradient(at 88% 8%, hsl(202 72% 64% / 0.14) 0px, transparent 45%),
+      radial-gradient(at 0% 100%, hsl(206 100% 26% / 0.18) 0px, transparent 50%);
   }
 
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70;
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-[#004B86] via-[#005B9F] to-[#289AAB] dark:from-white dark:via-[#9DD4F3] dark:to-[#62B5E5];
+  }
+
+  .sol-accent-bar {
+    background: linear-gradient(90deg, #004B86 0%, #004B86 62%, #62B5E5 62%, #62B5E5 92%, #F26B43 92%, #F26B43 100%);
   }
 
   .shimmer {
