@@ -84,25 +84,15 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
       const fromYear = parseInt(fDate.substring(0, 4));
       const toYear = parseInt(tDate.substring(0, 4));
 
-      const fetchRows = async (from: string, to: string): Promise<any[]> => {
-        const years = Array.from({ length: parseInt(to.substring(0,4)) - parseInt(from.substring(0,4)) + 1 }, (_, i) => parseInt(from.substring(0,4)) + i);
-        const all: any[] = [];
-        for (const yr of years) {
-          const PAGE = 1000; let offset = 0;
-          while (true) {
-            const { data } = await (supabase.from("Productie" as never) as any)
-              .select("Datum,Locatie,Product,Aantal,Klant").eq("Jaar", yr).order("id", { ascending: true }).range(offset, offset + PAGE - 1);
-            if (!data || data.length === 0) break;
-            all.push(...data); if (data.length < PAGE) break; offset += PAGE;
-          }
-        }
-        return all.filter((row: any) => {
-          const raw: string = row.Datum || "";
-          if (!raw) return false;
-          const iso = raw.includes("T") ? raw.substring(0,10) : (() => { const p = raw.split("-"); return p.length===3 ? (p[0].length===4 ? raw : `${p[2]}-${p[1]}-${p[0]}`) : raw; })();
-          if (iso < from || iso > to) return false;
-          if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
-          if (excludedNames.has(row.Product)) return false;
+      const fetchAggRows = async (from: string, to: string): Promise<any[]> => {
+        const { data, error } = await (supabase as any).rpc("get_productie_customer_segments_agg", {
+          p_from: from,
+          p_to: to,
+        });
+        if (error) throw error;
+        return ((data as any[]) || []).filter((row: any) => {
+          if (locationParam && mapProductionLocation(row.locatie) !== locationParam) return false;
+          if (excludedNames.has(row.product)) return false;
           return true;
         });
       };
@@ -111,19 +101,26 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
       const prevFDate = format(comparison.from, "yyyy-MM-dd");
       const prevTDate = format(comparison.to, "yyyy-MM-dd");
 
-      const [currentRows, prevRows] = await Promise.all([fetchRows(fDate, tDate), fetchRows(prevFDate, prevTDate)]);
+      const [currentRows, prevRows] = await Promise.all([fetchAggRows(fDate, tDate), fetchAggRows(prevFDate, prevTDate)]);
 
       // Group by customer
-      const custMap = new Map<string, { total: number; count: number; dates: string[] }>();
+      const custMap = new Map<string, { total: number; count: number; firstDate: string; lastDate: string }>();
       for (const row of currentRows) {
-        const name = row.Klant || "Onbekend";
-        const iso = (row.Datum || "").includes("T") ? row.Datum.substring(0,10) : row.Datum;
-        const c = custMap.get(name) || { total: 0, count: 0, dates: [] };
-        c.total += row.Aantal || 0; c.count++; if (iso) c.dates.push(iso);
+        const name = row.klant || "Onbekend";
+        const first = row.first_order_date || "";
+        const last = row.last_order_date || "";
+        const c = custMap.get(name) || { total: 0, count: 0, firstDate: first, lastDate: last };
+        c.total += Number(row.totaal_aantal) || 0;
+        c.count += Number(row.order_count) || 0;
+        if (first && (!c.firstDate || first < c.firstDate)) c.firstDate = first;
+        if (last && (!c.lastDate || last > c.lastDate)) c.lastDate = last;
         custMap.set(name, c);
       }
       const prevMap = new Map<string, number>();
-      for (const row of prevRows) { const n = row.Klant || "Onbekend"; prevMap.set(n, (prevMap.get(n)||0) + (row.Aantal||0)); }
+      for (const row of prevRows) {
+        const n = row.klant || "Onbekend";
+        prevMap.set(n, (prevMap.get(n) || 0) + (Number(row.totaal_aantal) || 0));
+      }
 
       const sorted = Array.from(custMap.entries()).sort((a, b) => b[1].total - a[1].total);
       const goldCut = Math.ceil(sorted.length * 0.2);
@@ -138,23 +135,22 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
         const prev = prevMap.get(name) || 0;
         const trend: "new"|"growing"|"stable"|"declining" = prev === 0 ? "new"
           : d.total > prev * 1.1 ? "growing" : d.total < prev * 0.9 ? "declining" : "stable";
-        const dates = [...d.dates].sort();
-        const lastOrderStr = dates[dates.length - 1] || "";
+        const lastOrderStr = d.lastDate || "";
         let churnRisk = false;
         if (isCurrentPeriod && lastOrderStr) {
           const daysSinceLast = Math.floor((today.getTime() - new Date(lastOrderStr).getTime()) / 86400000);
           let threshold = 60;
-          if (dates.length >= 2) {
+          if (d.count >= 2 && d.firstDate && d.lastDate) {
             const totalSpan = Math.floor(
-              (new Date(dates[dates.length - 1]).getTime() - new Date(dates[0]).getTime()) / 86400000
+              (new Date(d.lastDate).getTime() - new Date(d.firstDate).getTime()) / 86400000
             );
-            const avgInterval = totalSpan / (dates.length - 1);
+            const avgInterval = totalSpan / (d.count - 1);
             threshold = Math.max(60, avgInterval * 1.5);
           }
           churnRisk = daysSinceLast > threshold;
         }
         return { customer_id: name, customer_name: name, total_cylinders: d.total, total_dry_ice_kg: 0,
-          order_count: d.count, first_order_date: dates[0]||"", last_order_date: lastOrderStr,
+          order_count: d.count, first_order_date: d.firstDate || "", last_order_date: lastOrderStr,
           avg_order_size: d.count > 0 ? Math.round((d.total/d.count)*10)/10 : 0, tier, trend, churnRisk };
       });
       setCustomers(segments);

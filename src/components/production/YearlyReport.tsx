@@ -222,36 +222,12 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
   // (Removed parseDatum in favor of normalizeDatum from utils)
 
   const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
-    const year = parseInt(from.substring(0, 4));
-    const PAGE = 1000;
-    const allRows: any[] = [];
-    const { count } = await (supabase.from("Productie" as never) as any)
-      .select("*", { count: "exact", head: true })
-      .eq("Jaar", year);
-    const totalRows = count || 0;
-    if (totalRows > 0) {
-      const numPages = Math.ceil(totalRows / PAGE);
-      const pageResults = await Promise.all(
-        Array.from({ length: numPages }, (_, i) =>
-          (supabase.from("Productie" as never) as any)
-            .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant")
-            .eq("Jaar", year)
-            .order("id")
-            .range(i * PAGE, (i + 1) * PAGE - 1)
-        )
-      );
-      for (const { data } of pageResults) {
-        if (data) allRows.push(...data);
-      }
-    }
-    return allRows.filter((row: any) => {
-      const raw = String(row.Datum || "");
-      if (!raw) return false;
-      const iso = normalizeDatum(raw);
-      if (!iso || iso < from || iso > to) return false;
-      const loc = mapProductionLocation(row.Locatie);
-      return loc === locationParam;
+    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+      p_from: from,
+      p_to: to,
     });
+    if (error) throw error;
+    return ((data as any[]) || []).filter((row: any) => mapProductionLocation(row.Locatie) === locationParam);
   };
 
   const fetchLocationData = async (
@@ -279,7 +255,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       : rawRows;
 
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
-    const cylOrders = rows.length;
+    const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
 
     // Monthly breakdown
     const monthlyMap = new Map<number, { cylinders: number; orders: number }>();
@@ -292,7 +268,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
         const entry = monthlyMap.get(month);
         if (!entry) continue;
         entry.cylinders += Number(row.Aantal) || 0;
-        entry.orders += 1;
+        entry.orders += Number(row.order_count) || 1;
       }
     }
     const monthlyBreakdown: MonthlyBreakdown[] = Array.from(monthlyMap.entries()).map(([month, d]) => ({

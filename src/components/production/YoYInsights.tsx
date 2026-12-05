@@ -153,32 +153,12 @@ export function YoYInsights({
         }
 
         const fetchRange = async (f: string, t: string): Promise<Row[]> => {
-          const fy = parseInt(f.substring(0, 4));
-          const ty = parseInt(t.substring(0, 4));
-          const years = Array.from({ length: ty - fy + 1 }, (_, i) => fy + i);
-          const all: Row[] = [];
-          for (const yr of years) {
-            const PAGE = 1000;
-            const { count } = await (supabase.from("Productie" as never) as any)
-              .select("*", { count: "exact", head: true })
-              .eq("Jaar", yr);
-            const total = count || 0;
-            if (!total) continue;
-            const numPages = Math.ceil(total / PAGE);
-            const results = await Promise.all(
-              Array.from({ length: numPages }, (_, i) =>
-                (supabase.from("Productie" as never) as any)
-                  .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant")
-                  .eq("Jaar", yr)
-                  .order("id")
-                  .range(i * PAGE, (i + 1) * PAGE - 1),
-              ),
-            );
-            for (const { data } of results) if (data) all.push(...(data as Row[]));
-          }
-          return all.filter((row) => {
-            const iso = normalizeDatum(row.Datum);
-            if (!iso || iso < f || iso > t) return false;
+          const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
+            p_from: f,
+            p_to: t,
+          });
+          if (error) throw error;
+          return ((data as Row[]) || []).filter((row) => {
             if (locationParam) {
               const loc = mapProductionLocation(row.Locatie);
               if (loc !== locationParam) return false;

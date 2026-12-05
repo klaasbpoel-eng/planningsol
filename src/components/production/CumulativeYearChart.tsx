@@ -91,40 +91,32 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
         const allYearData: YearlyMonthlyData[] = [];
 
         if (type === "cylinders") {
-          // Fetch from Productie for each year in parallel
-          const yearResults = await Promise.all(
-            years.map(async (year) => {
-              const PAGE = 1000;
-              const allRows: any[] = [];
-              let from = 0;
-              while (true) {
-                const { data } = await (supabase.from("Productie" as never) as any)
-                  .select("Datum,Locatie,Aantal").eq("Jaar", year).order("id", { ascending: true }).range(from, from + PAGE - 1);
-                if (!data || data.length === 0) break;
-                allRows.push(...data);
-                if (data.length < PAGE) break;
-                from += PAGE;
-              }
-              const filtered = locationParam
-                ? allRows.filter(row => {
-                    const loc = mapProductionLocation(row.Locatie);
-                    return loc === locationParam;
-                  })
-                : allRows;
-              return { year, rows: filtered };
-            })
+          // Single server-side aggregated RPC instead of 160+ paginated raw row requests
+          const { data: aggRows, error: rpcError } = await (supabase as any).rpc(
+            "get_productie_yearly_monthly_totals",
+            { p_start_year: startYear }
           );
+          if (rpcError) throw rpcError;
 
-          for (const { year, rows } of yearResults) {
-            const monthly = new Array(12).fill(0);
-            for (const row of rows) {
-              const raw: string = row.Datum || "";
-              if (!raw) continue;
-              const iso = raw.includes("T") ? raw.substring(0, 10) : (() => { const p = raw.split("-"); return p.length === 3 ? (p[0].length === 4 ? raw : `${p[2]}-${p[1]}-${p[0]}`) : raw; })();
-              const month = parseInt(iso.substring(5, 7), 10) - 1;
-              if (month >= 0 && month < 12) monthly[month] += row.Aantal || 0;
+          const byYear = new Map<number, number[]>();
+          for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; totaal_aantal: number }>) {
+            if (locationParam && mapProductionLocation(row.locatie) !== locationParam) continue;
+            const y = Number(row.jaar);
+            const m = Number(row.maand) - 1;
+            if (m < 0 || m >= 12) continue;
+            let months = byYear.get(y);
+            if (!months) {
+              months = new Array(12).fill(0);
+              byYear.set(y, months);
             }
-            if (monthly.some(v => v > 0)) allYearData.push({ year, months: monthly });
+            months[m] += Number(row.totaal_aantal) || 0;
+          }
+
+          for (const year of years) {
+            const months = byYear.get(year);
+            if (months && months.some(v => v > 0)) {
+              allYearData.push({ year, months });
+            }
           }
 
           setHasDigitalTypes(false);
