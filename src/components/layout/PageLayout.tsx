@@ -108,12 +108,12 @@ export function PageLayout({
           )}
           {title && (
             <div className="mb-6 sm:mb-8 pb-3.5 sm:pb-4 border-b border-primary/15 relative">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3">
+              <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3 leading-tight">
                 {titleIcon}
                 {title}
               </h1>
               {description && (
-                <p className="text-muted-foreground mt-1.5 text-sm max-w-3xl leading-relaxed">{description}</p>
+                <p className="text-muted-foreground mt-1.5 text-[0.9375rem] max-w-3xl leading-relaxed">{description}</p>
               )}
               <div className="absolute bottom-0 left-0 h-0.5 w-24 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]" aria-hidden="true" />
             </div>

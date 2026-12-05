@@ -168,7 +168,7 @@ export function Header({
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "h-8 gap-1.5 px-2.5 text-sm",
+                  "h-9 gap-1.5 px-3 text-sm font-medium",
                   isActive(HOME_ITEM) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -185,7 +185,7 @@ export function Header({
                       variant="ghost"
                       size="sm"
                       className={cn(
-                        "h-8 gap-1.5 px-2.5 text-sm",
+                        "h-9 gap-1.5 px-3 text-sm font-medium",
                         groupActive ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
                       )}
                     >

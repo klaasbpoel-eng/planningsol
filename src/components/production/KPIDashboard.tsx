@@ -483,11 +483,11 @@ export function KPIDashboard({
                         <span>{formatTrend(volumeTrend)}</span>
                       </div>
                       {!isCustomPeriod && (
-                        <span className="text-[10px] text-muted-foreground">vs. {currentYear - 1}</span>
+                        <span className="text-xs text-muted-foreground">vs. {currentYear - 1}</span>
                       )}
                     </div>
                   </div>
-                  <div className="text-3xl font-extrabold font-display tabular-nums text-[#004B86] dark:text-foreground">
+                  <div className="text-3xl font-bold font-display tabular-nums text-[#004B86] dark:text-foreground">
                     {formatNumber(currentStats?.total_cylinders || 0, 0)}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">Gevulde cilinders</p>
@@ -517,10 +517,10 @@ export function KPIDashboard({
                         {getTrendIcon(workdayTrend)}
                         <span>{formatTrend(workdayTrend)}</span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">vs. {currentYear - 1}</span>
+                      <span className="text-xs text-muted-foreground">vs. {currentYear - 1}</span>
                     </div>
                   </div>
-                  <div className="text-3xl font-extrabold font-display tabular-nums text-foreground">
+                  <div className="text-3xl font-bold font-display tabular-nums text-foreground">
                     {formatNumber(avgPerWorkday.current, 0)}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 tabular-nums">
@@ -538,7 +538,7 @@ export function KPIDashboard({
                       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Klanten</span>
                     </div>
                   </div>
-                  <div className="text-3xl font-extrabold font-display tabular-nums text-foreground">
+                  <div className="text-3xl font-bold font-display tabular-nums text-foreground">
                     {currentStats?.unique_customers || 0}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 tabular-nums">
@@ -584,7 +584,7 @@ export function KPIDashboard({
                   {paceProgress ? (
                     <>
                       <div className={cn(
-                        "text-3xl font-extrabold font-display tabular-nums",
+                        "text-3xl font-bold font-display tabular-nums",
                         paceProgress.pct >= 100
                           ? "text-[#004B86] dark:text-[#62B5E5]"
                           : paceProgress.pct >= 90
@@ -672,7 +672,7 @@ export function KPIDashboard({
                   ].filter(r => r.target > 0);
                   return (
                     <div className="mt-4 pt-4 border-t border-border/50">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-3">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
                         <Target className="h-3 w-3" />
                         Jaardoelstelling {currentYear} — YTD voortgang
                       </div>

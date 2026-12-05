@@ -176,8 +176,8 @@ All colors MUST be HSL.
   }
 
   html {
-    /* Fluid resolution-aware base scale: ~14.5px on 1366px laptops, ~15.4px on 1080p, 16px on QHD/4K */
-    font-size: clamp(14px, 0.84rem + 0.14vw, 16px);
+    /* Standard 100% (16px) root so every Tailwind rem token renders at its true designed size and respects browser zoom */
+    font-size: 100%;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -185,19 +185,34 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground antialiased font-sans overflow-x-hidden leading-normal;
+    @apply bg-background text-foreground antialiased font-sans overflow-x-hidden leading-relaxed;
     font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* SOL corporate headings in Noto Sans with balanced line wrapping */
+  /* SOL corporate headings in Noto Sans with balanced line wrapping & crisp optical tracking */
   h1, h2, h3 {
     @apply font-display;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 
   p {
     text-wrap: pretty;
+  }
+
+  /* Prevent unreadable microscopic text (< 11.5px) across legacy badges & sub-labels on screen */
+  @media screen {
+    .text-\[8px\],
+    .text-\[9px\],
+    .text-\[10px\] {
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+    .text-\[11px\] {
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
   }
 
   /* Slashed zero for unambiguous codes, order numbers & SQL */
