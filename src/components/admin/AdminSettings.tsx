@@ -25,6 +25,7 @@ export function AdminSettings() {
   const activeSubtab = VALID_SUBTABS.includes(subtabParam as any) ? (subtabParam as string) : "general";
 
   const handleSubtabChange = (next: string) => {
+    if (searchParams.get("subtab") === next) return;
     setSearchParams(
       (prev) => {
         const updated = new URLSearchParams(prev);

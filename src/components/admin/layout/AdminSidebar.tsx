@@ -67,7 +67,7 @@ export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSi
 
   useEffect(() => {
     void fetchBadgeCounts();
-  }, [fetchBadgeCounts, refreshKey, activeTab]);
+  }, [fetchBadgeCounts, refreshKey]);
 
   const badgeKeys: Record<string, keyof BadgeCounts> = {
     requests: "requests",
@@ -132,7 +132,7 @@ export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSi
     );
   };
 
-  const NavContent = () => (
+  const navContent = (
     <div className="flex flex-col h-full bg-card/70 backdrop-blur-sm border-r border-border/70">
       <div className="px-5 pt-5 pb-3.5 border-b border-border/60">
         <div className="flex items-center gap-2.5">
@@ -191,7 +191,7 @@ export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSi
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-72">
-            <NavContent />
+            {navContent}
           </SheetContent>
         </Sheet>
       </div>
@@ -200,7 +200,7 @@ export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSi
 
   return (
     <div className="hidden md:block w-64 shrink-0 h-[calc(100vh-4rem)] sticky top-16">
-      <NavContent />
+      {navContent}
     </div>
   );
 }

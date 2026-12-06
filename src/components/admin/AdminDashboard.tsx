@@ -41,7 +41,43 @@ export function AdminDashboard({ userEmail, onSwitchView, role }: AdminDashboard
   const [badgeRefreshKey, setBadgeRefreshKey] = useState(0);
   const [employeeRefreshKey, setEmployeeRefreshKey] = useState(0);
 
-  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "requests");
+  const VALID_TABS = [
+    "requests",
+    "tasks",
+    "calendar",
+    "logbook",
+    "employees",
+    "settings",
+  ] as const;
+
+  const tabParam = searchParams.get("tab");
+  const activeTab =
+    tabParam && (VALID_TABS as readonly string[]).includes(tabParam)
+      ? tabParam
+      : "requests";
+
+  const handleTabChange = useCallback(
+    (nextTab: string) => {
+      if (
+        searchParams.get("tab") === nextTab &&
+        (nextTab === "settings" || !searchParams.has("subtab"))
+      ) {
+        return;
+      }
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", nextTab);
+          if (nextTab !== "settings") {
+            next.delete("subtab");
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [searchParams, setSearchParams]
+  );
 
   const [filters, setFilters] = useState<FilterState>({
     employeeId: null,
@@ -49,26 +85,6 @@ export function AdminDashboard({ userEmail, onSwitchView, role }: AdminDashboard
     startDate: undefined,
     endDate: undefined,
   });
-
-  useEffect(() => {
-    if (activeTab) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set("tab", activeTab);
-          return next;
-        },
-        { replace: true }
-      );
-    }
-  }, [activeTab, setSearchParams]);
-
-  useEffect(() => {
-    const tabFromUrl = searchParams.get("tab");
-    if (tabFromUrl && tabFromUrl !== activeTab) {
-      setActiveTab(tabFromUrl);
-    }
-  }, [searchParams]);
 
   const fetchRequests = useCallback(async () => {
     try {
@@ -161,7 +177,7 @@ export function AdminDashboard({ userEmail, onSwitchView, role }: AdminDashboard
       >
         <AdminSidebar
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           refreshKey={badgeRefreshKey}
         />
 

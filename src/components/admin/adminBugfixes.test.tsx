@@ -1,7 +1,9 @@
 import "@/test/access/browserStubs";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ReactNode } from "react";
 import { getPermissionsForRole } from "@/hooks/useUserPermissions";
 import type { ProtectedRouteChildProps } from "@/components/auth/ProtectedRoute";
@@ -107,9 +109,25 @@ vi.mock("@/integrations/supabase/client", () => {
     };
 
     const chain: Record<string, any> = {};
-    chain.select = () => chain;
-    chain.order = () => chain;
-    chain.eq = () => chain;
+    for (const method of [
+      "select",
+      "order",
+      "eq",
+      "neq",
+      "not",
+      "in",
+      "gte",
+      "lte",
+      "gt",
+      "lt",
+      "or",
+      "limit",
+      "range",
+    ]) {
+      chain[method] = () => chain;
+    }
+    chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
+    chain.single = () => Promise.resolve({ data: null, error: null });
     chain.update = (payload: any) => ({
       eq: (col: string, val: any) => {
         mockDb.updates.push({ table, payload, eqCol: col, eqVal: val });
@@ -117,19 +135,40 @@ vi.mock("@/integrations/supabase/client", () => {
       },
     });
     chain.then = (onFulfilled: any, onRejected: any) =>
-      Promise.resolve(resolveData()).then(onFulfilled, onRejected);
+      Promise.resolve({ ...resolveData(), count: 0 }).then(onFulfilled, onRejected);
     return chain;
   };
+
+  const mockChannel: Record<string, any> = {};
+  mockChannel.on = () => mockChannel;
+  mockChannel.subscribe = () => mockChannel;
 
   return {
     supabase: {
       from,
-      auth: { signOut: vi.fn(), getUser: vi.fn() },
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+      channel: () => mockChannel,
+      removeChannel: vi.fn(),
+      auth: {
+        signOut: vi.fn(),
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "u-admin", email: "admin@sol.nl" } },
+          error: null,
+        }),
+        getSession: vi.fn().mockResolvedValue({
+          data: { session: { user: { id: "u-admin", email: "admin@sol.nl" } } },
+          error: null,
+        }),
+        onAuthStateChange: vi.fn(() => ({
+          data: { subscription: { unsubscribe: vi.fn() } },
+        })),
+      },
     },
   };
 });
 
 import SqlSyncTasksPage from "@/pages/SqlSyncTasksPage";
+import { AdminDashboard } from "./AdminDashboard";
 import { EmployeeLeaveBalances } from "./EmployeeLeaveBalances";
 import { TaskList } from "./TaskList";
 
@@ -179,5 +218,44 @@ describe("Beheer bugfixes", () => {
     expect(await screen.findByText("Cilinders keuren hal B")).toBeInTheDocument();
     expect(screen.getByText("Jan de Vries")).toBeInTheDocument();
     expect(screen.getByText(/08:30/)).toBeInTheDocument();
+  });
+
+  it("opent AdminDashboard zonder oneindige setSearchParams-lus en wisselt soepel tussen tabbladen", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <MemoryRouter initialEntries={["/admin"]}>
+            <Routes>
+              <Route
+                path="/admin"
+                element={
+                  <AdminDashboard
+                    userEmail="admin@sol.nl"
+                    role="admin"
+                    onSwitchView={() => {}}
+                  />
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Verlofaanvragen" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Taken/i }));
+    expect(await screen.findByText("Cilinders keuren hal B")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Medewerkers/i }));
+    expect(
+      await screen.findByRole("heading", { name: /Medewerkers & Toegang/i })
+    ).toBeInTheDocument();
   });
 });
