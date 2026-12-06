@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Download, ExternalLink, FileText, CheckCircle2, XCircle, Image as ImageIcon, Video, ListChecks, HelpCircle } from "lucide-react";
+import { Download, ExternalLink, FileText, CheckCircle2, XCircle, Image as ImageIcon, Video, ListChecks, HelpCircle, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { SectionType } from "@/hooks/useToolbox";
 
 interface SectionData {
@@ -30,7 +31,7 @@ function renderTextContent(text: string) {
   if (isHtml) {
     return (
       <div
-        className="prose prose-sm dark:prose-invert max-w-none [&>p]:mb-4 [&>h2]:text-xl [&>h2]:font-bold [&>h2]:text-primary [&>h2]:mt-8 [&>h2]:mb-4 [&>h3]:text-lg [&>h3]:font-semibold [&>h3]:text-primary/90 [&>h3]:mt-6 [&>h3]:mb-3 [&>ul]:list-disc [&>ul]:ml-4 [&>ol]:list-decimal [&>ol]:ml-4"
+        className="sol-toolbox-prose max-w-none"
         dangerouslySetInnerHTML={{ __html: text }}
       />
     );
@@ -90,7 +91,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
     switch (section.section_type) {
       case "text":
         return (
-          <div className="prose prose-sm dark:prose-invert max-w-none">
+          <div className="sol-toolbox-prose max-w-none">
             {renderTextContent(section.content)}
           </div>
         );
@@ -102,7 +103,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
               <img
                 src={section.content}
                 alt={section.title || "Afbeelding"}
-                className="w-full rounded-lg border shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+                className="w-full max-h-[420px] object-contain bg-muted/20 rounded-lg border shadow-sm cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => window.open(section.content, "_blank")}
               />
             )}
@@ -153,47 +154,76 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
 
         return (
           <div className="space-y-4">
-            {questions.map((q, qIdx) => (
-              <div key={qIdx} className="space-y-2 p-4 bg-muted/30 rounded-lg border">
-                <p className="font-medium">
-                  <span className="text-primary mr-1.5">V{qIdx + 1}.</span>
-                  {q.question}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {q.options.filter(o => o.trim()).map((opt, oIdx) => {
-                    const isSelected = quizAnswers[qIdx] === oIdx;
-                    const isCorrect = quizSubmitted && oIdx === q.correct;
-                    const isWrong = quizSubmitted && isSelected && oIdx !== q.correct;
+            {questions.map((q, qIdx) => {
+              const validOptions = q.options.filter(o => o.trim());
+              const hasLongOption = validOptions.some(o => o.trim().length > 38);
 
-                    return (
-                      <Button
-                        key={oIdx}
-                        variant={isSelected ? "default" : "outline"}
-                        className={`justify-start text-left h-auto py-2 px-3 ${isCorrect ? "border-green-500 bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300" :
-                          isWrong ? "border-destructive bg-destructive/10 text-destructive" : ""
-                          }`}
-                        onClick={() => {
-                          if (quizSubmitted) return;
-                          const newAnswers = [...quizAnswers];
-                          newAnswers[qIdx] = oIdx;
-                          setQuizAnswers(newAnswers);
-                        }}
-                        disabled={quizSubmitted}
-                      >
-                        {quizSubmitted && isCorrect && <CheckCircle2 className="h-4 w-4 mr-1.5 shrink-0" />}
-                        {quizSubmitted && isWrong && <XCircle className="h-4 w-4 mr-1.5 shrink-0" />}
-                        {opt}
-                      </Button>
-                    );
-                  })}
+              return (
+                <div key={qIdx} className="space-y-3 p-4 sm:p-5 bg-muted/25 rounded-xl border border-border/80">
+                  <p className="font-semibold text-sm sm:text-base leading-snug text-foreground">
+                    <span className="inline-block font-bold text-[#004B86] dark:text-[#62B5E5] mr-2">
+                      V{qIdx + 1}.
+                    </span>
+                    {q.question}
+                  </p>
+                  <div className={cn(
+                    "grid gap-2.5",
+                    hasLongOption ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
+                  )}>
+                    {validOptions.map((opt, oIdx) => {
+                      const isSelected = quizAnswers[qIdx] === oIdx;
+                      const isCorrect = quizSubmitted && oIdx === q.correct;
+                      const isWrong = quizSubmitted && isSelected && oIdx !== q.correct;
+                      const letter = String.fromCharCode(65 + oIdx);
+
+                      return (
+                        <button
+                          key={oIdx}
+                          type="button"
+                          onClick={() => {
+                            if (quizSubmitted) return;
+                            const newAnswers = [...quizAnswers];
+                            newAnswers[qIdx] = oIdx;
+                            setQuizAnswers(newAnswers);
+                          }}
+                          disabled={quizSubmitted}
+                          className={cn(
+                            "w-full min-w-0 flex items-start gap-3 text-left rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed whitespace-normal break-words transition-all",
+                            !quizSubmitted && !isSelected && "bg-card border-border hover:border-[#004B86]/50 hover:bg-[#004B86]/[0.03] text-foreground cursor-pointer",
+                            !quizSubmitted && isSelected && "bg-[#004B86] border-[#004B86] text-white font-medium shadow-sm cursor-pointer",
+                            quizSubmitted && isCorrect && "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium dark:bg-emerald-950/50 dark:text-emerald-100 dark:border-emerald-500 cursor-default",
+                            quizSubmitted && isWrong && "border-[#F26B43] bg-[#F26B43]/12 text-[#9e3312] font-medium dark:text-[#ffb49e] cursor-default",
+                            quizSubmitted && !isCorrect && !isWrong && "bg-card/70 border-border/60 text-muted-foreground cursor-default"
+                          )}
+                        >
+                          {quizSubmitted && isCorrect ? (
+                            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          ) : quizSubmitted && isWrong ? (
+                            <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-[#F26B43]" />
+                          ) : (
+                            <span
+                              className={cn(
+                                "inline-flex items-center justify-center h-5 w-5 rounded text-xs font-bold shrink-0 mt-0.5",
+                                !quizSubmitted && isSelected
+                                  ? "bg-white/20 text-white"
+                                  : "bg-muted text-muted-foreground"
+                              )}
+                            >
+                              {letter}
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1 whitespace-normal break-words">{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {interactive && !quizSubmitted && (
               <Button
                 onClick={() => {
                   setQuizSubmitted(true);
-                  const score = questions.reduce((acc, q, i) => acc + (quizAnswers[i] === q.correct ? 1 : 0), 0);
                   onQuizAnswer?.(section.id, quizAnswers);
                 }}
                 disabled={quizAnswers.length < questions.length || quizAnswers.some(a => a === undefined)}
@@ -202,13 +232,34 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
                 <CheckCircle2 className="h-4 w-4" /> Antwoorden controleren
               </Button>
             )}
-            {quizSubmitted && (
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-sm">
-                  Score: {questions.reduce((acc, q, i) => acc + (quizAnswers[i] === q.correct ? 1 : 0), 0)} / {questions.length}
-                </Badge>
-              </div>
-            )}
+            {quizSubmitted && (() => {
+              const correctCount = questions.reduce((acc, q, i) => acc + (quizAnswers[i] === q.correct ? 1 : 0), 0);
+              const pct = Math.round((correctCount / questions.length) * 100);
+              const passed = pct >= 70;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-sm">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <Badge className={passed ? "bg-emerald-600 hover:bg-emerald-600 text-white border-none px-2.5 py-1" : "bg-[#F26B43] hover:bg-[#F26B43] text-white border-none px-2.5 py-1"}>
+                      Score: {correctCount} / {questions.length} ({pct}%)
+                    </Badge>
+                    <span className="text-sm font-medium text-foreground">
+                      {passed ? "Geslaagd — je kunt de toolbox hieronder afronden." : "Nog niet alle kernvragen juist — bekijk de antwoorden of oefen opnieuw."}
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 shrink-0"
+                    onClick={() => {
+                      setQuizSubmitted(false);
+                      setQuizAnswers([]);
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Opnieuw oefenen
+                  </Button>
+                </div>
+              );
+            })()}
           </div>
         );
       }
@@ -222,7 +273,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
         return (
           <div className="space-y-2">
             {items.map((item, idx) => (
-              <label key={idx} className="flex items-start gap-3 p-3 rounded-lg border bg-card hover:bg-muted/30 transition-colors cursor-pointer">
+              <label key={idx} className="flex items-start gap-3 p-3.5 rounded-lg border bg-card hover:bg-muted/30 transition-colors cursor-pointer">
                 <Checkbox
                   checked={checkedItems[idx] || false}
                   onCheckedChange={(checked) => {
@@ -232,9 +283,9 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
                     onChecklistChange?.(section.id, newChecked);
                   }}
                   disabled={!interactive}
-                  className="mt-0.5"
+                  className="mt-0.5 shrink-0"
                 />
-                <span className={`text-sm ${checkedItems[idx] ? "line-through text-muted-foreground" : ""}`}>
+                <span className={cn("text-sm leading-relaxed min-w-0 flex-1 break-words", checkedItems[idx] && "line-through text-muted-foreground")}>
                   {item.text}
                 </span>
               </label>
@@ -263,11 +314,14 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
   };
 
   return (
-    <div className="animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}>
+    <div className="animate-fade-in-up" style={{ animationDelay: `${index * 40}ms` }}>
       {section.title && (
-        <div className="flex items-center gap-2 mb-3 border-l-4 border-primary/40 pl-3">
+        <div className="flex items-center gap-2.5 mb-3.5 border-l-4 border-[#004B86] pl-3.5 py-0.5">
+          <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5] text-xs font-bold tabular-nums">
+            {String(index + 1).padStart(2, "0")}
+          </span>
           {sectionIcons[section.section_type]}
-          <h3 className="text-lg font-semibold text-foreground/90">{section.title}</h3>
+          <h3 className="text-lg font-bold text-[#004B86] dark:text-[#62B5E5]">{section.title}</h3>
         </div>
       )}
       {renderContent()}

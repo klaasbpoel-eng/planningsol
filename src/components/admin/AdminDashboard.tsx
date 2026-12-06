@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { Header } from "@/components/layout/Header";
 import { AdminRequestsPage } from "@/components/admin/pages/AdminRequestsPage";
 import { TeamCalendar } from "@/components/admin/TeamCalendar";
@@ -12,7 +12,7 @@ import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { DailyOverview } from "@/components/dashboard/DailyOverview";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandedLoader } from "@/components/ui/branded-loader";
-import { parseISO, isWithinInterval, isAfter, isBefore, startOfDay, endOfDay } from "date-fns";
+import { parseISO, isAfter, isBefore, startOfDay, endOfDay } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 import type { RolePermissions, AppRole } from "@/hooks/useUserPermissions";
 import { useSearchParams } from "react-router-dom";
@@ -32,13 +32,15 @@ interface AdminDashboardProps {
   role?: AppRole;
 }
 
-export function AdminDashboard({ userEmail, onSwitchView, permissions, role }: AdminDashboardProps) {
+export function AdminDashboard({ userEmail, onSwitchView, role }: AdminDashboardProps) {
   const { width: layoutWidth } = useLayoutWidth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [requests, setRequests] = useState<RequestWithProfile[]>([]);
+  const [allEmployees, setAllEmployees] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [badgeRefreshKey, setBadgeRefreshKey] = useState(0);
+  const [employeeRefreshKey, setEmployeeRefreshKey] = useState(0);
 
-  // Initialize active tab from URL or default to 'requests'
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "requests");
 
   const [filters, setFilters] = useState<FilterState>({
@@ -48,17 +50,19 @@ export function AdminDashboard({ userEmail, onSwitchView, permissions, role }: A
     endDate: undefined,
   });
 
-  // Update URL when tab changes
   useEffect(() => {
     if (activeTab) {
-      setSearchParams(prev => {
-        prev.set("tab", activeTab);
-        return prev;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", activeTab);
+          return next;
+        },
+        { replace: true }
+      );
     }
   }, [activeTab, setSearchParams]);
 
-  // Sync state if URL changes externally (e.g. back button)
   useEffect(() => {
     const tabFromUrl = searchParams.get("tab");
     if (tabFromUrl && tabFromUrl !== activeTab) {
@@ -66,30 +70,30 @@ export function AdminDashboard({ userEmail, onSwitchView, permissions, role }: A
     }
   }, [searchParams]);
 
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     try {
-      // Fetch requests
-      const { data: requestsData, error: requestsError } = await supabase
-        .from("time_off_requests")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const [requestsRes, profilesRes] = await Promise.all([
+        supabase.from("time_off_requests").select("*").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("*").order("full_name", { ascending: true }),
+      ]);
 
-      if (requestsError) throw requestsError;
+      if (requestsRes.error) throw requestsRes.error;
 
-      // Fetch profiles
-      const { data: profilesData } = await supabase
-        .from("profiles")
-        .select("*");
+      const profilesData = profilesRes.data || [];
+      setAllEmployees(profilesData);
 
-      // Map profiles to requests
-      const profilesById = new Map((profilesData || []).map(p => [p.id, p]));
-      const profilesByUserId = new Map((profilesData || []).map(p => [p.user_id, p]));
+      const profilesById = new Map(profilesData.map((p) => [p.id, p]));
+      const profilesByUserId = new Map(
+        profilesData.filter((p) => p.user_id).map((p) => [p.user_id!, p])
+      );
 
-      const requestsWithProfiles = (requestsData || []).map(request => {
+      const requestsWithProfiles = (requestsRes.data || []).map((request) => {
         const requestAny = request as any;
         const profile = requestAny.profile_id
           ? profilesById.get(requestAny.profile_id)
-          : profilesByUserId.get(request.user_id) || null;
+          : request.user_id
+          ? profilesByUserId.get(request.user_id) || null
+          : null;
         return {
           ...request,
           profiles: profile || null,
@@ -97,62 +101,50 @@ export function AdminDashboard({ userEmail, onSwitchView, permissions, role }: A
       });
 
       setRequests(requestsWithProfiles);
+      setBadgeRefreshKey((k) => k + 1);
     } catch (error) {
       console.error("Error fetching requests:", error);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchRequests();
   }, []);
 
-  // Get unique employees from requests for filter dropdown
-  const employees = useMemo(() => {
-    const uniqueProfiles = new Map<string, Profile>();
-    requests.forEach(r => {
-      if (r.profiles && !uniqueProfiles.has(r.profiles.id)) {
-        uniqueProfiles.set(r.profiles.id, r.profiles);
-      }
-    });
-    return Array.from(uniqueProfiles.values());
-  }, [requests]);
+  useEffect(() => {
+    void fetchRequests();
+  }, [fetchRequests]);
 
-  // Filter requests logic
   const filteredRequests = useMemo(() => {
-    return requests.filter(request => {
-      // Filter by employee
+    return requests.filter((request) => {
       const requestAny = request as any;
       const profileId = requestAny.profile_id || request.profiles?.id;
       if (filters.employeeId && profileId !== filters.employeeId) {
         return false;
       }
 
-      // Filter by status
       if (filters.status !== "all" && request.status !== filters.status) {
         return false;
       }
 
-      // Filter by date range
       const requestStart = parseISO(request.start_date);
       const requestEnd = parseISO(request.end_date);
 
-      if (filters.startDate) {
-        if (isBefore(requestEnd, startOfDay(filters.startDate))) {
-          return false;
-        }
+      if (filters.startDate && isBefore(requestEnd, startOfDay(filters.startDate))) {
+        return false;
       }
 
-      if (filters.endDate) {
-        if (isAfter(requestStart, endOfDay(filters.endDate))) {
-          return false;
-        }
+      if (filters.endDate && isAfter(requestStart, endOfDay(filters.endDate))) {
+        return false;
       }
 
       return true;
     });
   }, [requests, filters]);
+
+  const handleEmployeesOrApprovalsChanged = () => {
+    setBadgeRefreshKey((k) => k + 1);
+    setEmployeeRefreshKey((k) => k + 1);
+    void fetchRequests();
+  };
 
   if (loading) {
     return <BrandedLoader />;
@@ -162,76 +154,76 @@ export function AdminDashboard({ userEmail, onSwitchView, permissions, role }: A
     <div className="min-h-screen bg-background flex flex-col">
       <Header userEmail={userEmail} isAdmin onSwitchView={onSwitchView} role={role} />
 
-      <div className={`flex-1 flex mx-auto w-full ${layoutWidth === "full" ? "max-w-none" : "max-w-[1800px]"}`}>
-        {/* Navigation adapts internally for desktop and mobile. */}
-        <AdminSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <div
+        className={`flex-1 flex flex-col md:flex-row mx-auto w-full ${
+          layoutWidth === "full" ? "max-w-none" : "max-w-[1800px]"
+        }`}
+      >
+        <AdminSidebar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          refreshKey={badgeRefreshKey}
+        />
 
-        {/* Main Content Area */}
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto w-full">
-          <div className={`mx-auto w-full space-y-6 ${layoutWidth === "full" ? "max-w-none" : "max-w-[1400px]"}`}>
-            {activeTab === 'requests' && <DailyOverview />}
-
-            {activeTab === 'requests' && (
-              <AdminRequestsPage
-                requests={filteredRequests}
-                filters={filters}
-                onFiltersChange={setFilters}
-                employees={employees}
-                onUpdate={fetchRequests}
-              />
+        <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto w-full min-w-0">
+          <div
+            className={`mx-auto w-full space-y-6 ${
+              layoutWidth === "full" ? "max-w-none" : "max-w-[1400px]"
+            }`}
+          >
+            {activeTab === "requests" && (
+              <>
+                <DailyOverview />
+                <AdminRequestsPage
+                  requests={filteredRequests}
+                  filters={filters}
+                  onFiltersChange={setFilters}
+                  employees={allEmployees}
+                  onUpdate={fetchRequests}
+                />
+              </>
             )}
 
-            {activeTab === 'tasks' && (
-              <div className="animate-fade-in space-y-6">
-                <div className="flex flex-col gap-2 mb-6">
-                  <h2 className="text-2xl font-bold tracking-tight">Taken Overzicht</h2>
-                  <p className="text-muted-foreground">Beheer openstaande taken.</p>
-                </div>
+            {activeTab === "tasks" && (
+              <div className="animate-fade-in">
                 <TaskList />
               </div>
             )}
 
-            {activeTab === 'calendar' && (
-              <div className="animate-fade-in space-y-6">
-                <div className="flex flex-col gap-2 mb-6">
-                  <h2 className="text-2xl font-bold tracking-tight">Teamkalender</h2>
-                  <p className="text-muted-foreground">Overzicht van verlof en aanwezigheid.</p>
-                </div>
+            {activeTab === "calendar" && (
+              <div className="animate-fade-in">
                 <TeamCalendar requests={filteredRequests} />
               </div>
             )}
 
-            {activeTab === 'logbook' && (
-              <div className="animate-fade-in space-y-6">
-                <div className="flex flex-col gap-2 mb-6">
-                  <h2 className="text-2xl font-bold tracking-tight">Toolbox-logboek</h2>
-                  <p className="text-muted-foreground">Overzicht van voltooide toolboxen.</p>
-                </div>
+            {activeTab === "logbook" && (
+              <div className="animate-fade-in">
                 <ToolboxLogbook />
               </div>
             )}
 
-            {activeTab === 'employees' && (
+            {activeTab === "employees" && (
               <div className="animate-fade-in space-y-6">
-                <div className="flex flex-col gap-2 mb-6">
-                  <h2 className="text-2xl font-bold tracking-tight">Medewerkers</h2>
-                  <p className="text-muted-foreground">Beheer profielen, toegang en nieuwe aanmeldingen.</p>
+                <div className="flex flex-col gap-1 pb-3 border-b border-primary/15 relative">
+                  <h2 className="text-2xl font-bold tracking-tight">Medewerkers &amp; Toegang</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Beheer medewerkerprofielen, vestigingstoewijzingen, verlofsaldi en nieuwe registraties.
+                  </p>
+                  <div
+                    className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]"
+                    aria-hidden="true"
+                  />
                 </div>
-                <EmployeeList />
-                <div className="space-y-2 pt-4 border-t">
-                  <h3 className="text-lg font-medium">Nieuwe aanmeldingen</h3>
-                  <p className="text-sm text-muted-foreground">Keur nieuwe accountaanvragen goed of wijs ze af.</p>
-                  <UserApprovalManagement />
-                </div>
+                <UserApprovalManagement onChanged={handleEmployeesOrApprovalsChanged} />
+                <EmployeeList
+                  refreshKey={employeeRefreshKey}
+                  onEmployeesChanged={() => setBadgeRefreshKey((k) => k + 1)}
+                />
               </div>
             )}
 
-            {activeTab === 'settings' && (
-              <div className="animate-fade-in space-y-6">
-                <div className="flex flex-col gap-2 mb-6">
-                  <h2 className="text-2xl font-bold tracking-tight">Instellingen</h2>
-                  <p className="text-muted-foreground">Pas systeemconfiguraties aan.</p>
-                </div>
+            {activeTab === "settings" && (
+              <div className="animate-fade-in">
                 <AdminSettings />
               </div>
             )}

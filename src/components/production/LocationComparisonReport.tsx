@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
 import { periodLabel, yearWithYtdSuffix, totalsRowLabel } from "@/lib/periodLabels";
-import { calculatePercentageChange } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation } from "@/lib/productionMetrics";
 import {
   BarChart,
   Bar,

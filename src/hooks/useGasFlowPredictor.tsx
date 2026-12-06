@@ -127,9 +127,9 @@ const PAGE_SIZE = 1000;
 const PARALLEL_BATCH_SIZE = 10;
 
 async function fetchAllRows(tableName: string, columns = '*') {
+  const dynamicDb = supabase as any;
   // 1. Get exact row count so we can fetch pages in parallel batches instead of sequentially
-  // @ts-ignore
-  const { count, error: countError } = await supabase
+  const { count, error: countError } = await dynamicDb
     .from(tableName)
     .select('id', { count: 'exact', head: true });
 
@@ -138,8 +138,7 @@ async function fetchAllRows(tableName: string, columns = '*') {
     const all: any[] = [];
     let page = 0;
     while (true) {
-      // @ts-ignore
-      const { data, error } = await supabase
+      const { data, error } = await dynamicDb
         .from(tableName)
         .select(columns)
         .order('id', { ascending: true })
@@ -161,9 +160,8 @@ async function fetchAllRows(tableName: string, columns = '*') {
     const endPage = Math.min(startPage + PARALLEL_BATCH_SIZE, totalPages);
     const batchPromises = [];
     for (let p = startPage; p < endPage; p++) {
-      // @ts-ignore
       batchPromises.push(
-        supabase
+        dynamicDb
           .from(tableName)
           .select(columns)
           .order('id', { ascending: true })

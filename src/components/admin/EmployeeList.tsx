@@ -1,11 +1,25 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Users, Edit, Mail, Briefcase, Building, UserPlus, Trash2, MoreHorizontal, MapPin, KeyRound } from "lucide-react";
+import {
+  Search,
+  Users,
+  Edit,
+  Mail,
+  Briefcase,
+  Building,
+  UserPlus,
+  Trash2,
+  MoreHorizontal,
+  MapPin,
+  KeyRound,
+  Factory,
+  Loader2,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,13 +37,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { EmployeeDetailDialog } from "./EmployeeDetailDialog";
 import { EmployeeLeaveBalances } from "./EmployeeLeaveBalances";
 import { CreateAccountDialog, type AccountTarget } from "./CreateAccountDialog";
 import { format } from "date-fns";
+import { nl } from "date-fns/locale";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"] & {
@@ -44,12 +59,20 @@ type Profile = Database["public"]["Tables"]["profiles"]["Row"] & {
   address?: string | null;
   emergency_contact_name?: string | null;
   emergency_contact_phone?: string | null;
+  production_location?: Database["public"]["Enums"]["production_location"] | null;
 };
 
-export function EmployeeList() {
+interface EmployeeListProps {
+  refreshKey?: number;
+  onEmployeesChanged?: () => void;
+}
+
+export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeListProps) {
   const [employees, setEmployees] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [accountFilter, setAccountFilter] = useState<string>("all");
+  const [siteFilter, setSiteFilter] = useState<string>("all");
   const [selectedEmployee, setSelectedEmployee] = useState<Profile | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [balanceDialogOpen, setBalanceDialogOpen] = useState(false);
@@ -61,7 +84,11 @@ export function EmployeeList() {
   const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
 
   const openAccountDialog = (employee: Profile | null) => {
-    setAccountTarget(employee ? { id: employee.id, full_name: employee.full_name, email: employee.email } : null);
+    setAccountTarget(
+      employee
+        ? { id: employee.id, full_name: employee.full_name, email: employee.email }
+        : null
+    );
     setAccountDialogOpen(true);
   };
 
@@ -82,38 +109,94 @@ export function EmployeeList() {
   };
 
   useEffect(() => {
-    fetchEmployees();
-  }, []);
+    void fetchEmployees();
+  }, [refreshKey]);
 
-  const filteredEmployees = employees.filter(emp => {
-    const search = searchTerm.toLowerCase();
-    return (
-      emp.full_name?.toLowerCase().includes(search) ||
-      emp.email?.toLowerCase().includes(search) ||
-      emp.department?.toLowerCase().includes(search) ||
-      emp.job_title?.toLowerCase().includes(search) ||
-      emp.location?.toLowerCase().includes(search)
-    );
-  });
+  const handleChanged = () => {
+    void fetchEmployees();
+    onEmployeesChanged?.();
+  };
+
+  const filteredEmployees = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+    return employees.filter((emp) => {
+      if (accountFilter === "with_account" && !emp.user_id) return false;
+      if (accountFilter === "without_account" && emp.user_id) return false;
+      if (siteFilter !== "all" && emp.production_location !== siteFilter) return false;
+      if (!search) return true;
+      return (
+        emp.full_name?.toLowerCase().includes(search) ||
+        emp.email?.toLowerCase().includes(search) ||
+        emp.department?.toLowerCase().includes(search) ||
+        emp.job_title?.toLowerCase().includes(search) ||
+        emp.location?.toLowerCase().includes(search)
+      );
+    });
+  }, [employees, searchTerm, accountFilter, siteFilter]);
+
+  const stats = useMemo(() => {
+    return {
+      total: employees.length,
+      withAccount: employees.filter((e) => Boolean(e.user_id)).length,
+      emmen: employees.filter((e) => e.production_location === "sol_emmen").length,
+      tilburg: employees.filter((e) => e.production_location === "sol_tilburg").length,
+    };
+  }, [employees]);
 
   const getInitials = (name: string | null) => {
     if (!name) return "?";
-    return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
   };
 
   const getEmploymentTypeBadge = (type: string | null | undefined) => {
     switch (type) {
       case "full-time":
-        return <Badge variant="default" className="bg-success/10 text-success border-success/20">Voltijd</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+          >
+            Voltijd
+          </Badge>
+        );
       case "part-time":
         return <Badge variant="secondary">Deeltijd</Badge>;
       case "contract":
         return <Badge variant="outline">Contract</Badge>;
       case "intern":
-        return <Badge variant="outline" className="bg-primary/10 text-primary">Stagiair</Badge>;
+        return (
+          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+            Stagiair
+          </Badge>
+        );
       default:
-        return null;
+        return <span className="text-muted-foreground text-xs">—</span>;
     }
+  };
+
+  const getProductionSiteBadge = (loc: string | null | undefined) => {
+    if (loc === "sol_emmen") {
+      return (
+        <Badge variant="outline" className="text-xs gap-1 border-[#004B86]/25 text-[#004B86] dark:text-[#62B5E5]">
+          <Factory className="h-3 w-3" />
+          SOL Emmen
+        </Badge>
+      );
+    }
+    if (loc === "sol_tilburg") {
+      return (
+        <Badge variant="outline" className="text-xs gap-1 border-[#62B5E5]/40 text-[#004B86] dark:text-[#62B5E5]">
+          <Factory className="h-3 w-3" />
+          SOL Tilburg
+        </Badge>
+      );
+    }
+    return null;
   };
 
   const handleEditEmployee = (employee: Profile) => {
@@ -149,7 +232,7 @@ export function EmployeeList() {
 
       if (error) throw error;
       toast.success("Medewerker en gekoppeld inlogaccount verwijderd");
-      fetchEmployees();
+      handleChanged();
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -162,58 +245,137 @@ export function EmployeeList() {
   if (loading) {
     return (
       <Card>
-        <CardContent className="flex items-center justify-center py-12">
-          <div className="animate-pulse text-muted-foreground">Medewerkers laden...</div>
+        <CardContent className="flex items-center justify-center py-12 gap-2 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Medewerkers laden...
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <>
-      <Card className="shadow-md border-0">
-        <CardHeader className="pb-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Medewerkers ({filteredEmployees.length})
+    <div className="space-y-4">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Medewerkers
+              </p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.total}</p>
+            </div>
+            <Users className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+          </CardContent>
+        </Card>
+
+        <Card className="border-t-[3px] border-t-emerald-500">
+          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Met inlogaccount
+              </p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.withAccount}</p>
+            </div>
+            <KeyRound className="h-5 w-5 text-emerald-600" />
+          </CardContent>
+        </Card>
+
+        <Card className="border-t-[3px] border-t-[#62B5E5]">
+          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                SOL Emmen
+              </p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.emmen}</p>
+            </div>
+            <Factory className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+          </CardContent>
+        </Card>
+
+        <Card className="border-t-[3px] border-t-[#F26B43]">
+          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                SOL Tilburg
+              </p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.tilburg}</p>
+            </div>
+            <Factory className="h-5 w-5 text-[#F26B43]" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Directory Card */}
+      <Card className="border border-border/80">
+        <CardHeader className="pb-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Users className="h-5 w-5 text-primary" />
+              Medewerkersoverzicht ({filteredEmployees.length})
             </CardTitle>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={() => openAccountDialog(null)} className="gap-2">
                 <KeyRound className="h-4 w-4" />
                 Medewerker met account
               </Button>
               <Button onClick={handleAddEmployee} className="gap-2">
                 <UserPlus className="h-4 w-4" />
-                Medewerker Toevoegen
+                Profiel toevoegen
               </Button>
             </div>
           </div>
-          <div className="relative mt-4">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Zoeken op naam, e-mail, afdeling, functie of locatie..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Zoek op naam, e-mail, afdeling, functie of plaats..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <SelectTrigger className="w-full sm:w-[175px]">
+                <SelectValue placeholder="Accountstatus" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Alle accounts</SelectItem>
+                <SelectItem value="with_account">Met inlogaccount</SelectItem>
+                <SelectItem value="without_account">Zonder account</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={siteFilter} onValueChange={setSiteFilter}>
+              <SelectTrigger className="w-full sm:w-[170px]">
+                <SelectValue placeholder="Vestiging" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Alle vestigingen</SelectItem>
+                <SelectItem value="sol_emmen">SOL Emmen</SelectItem>
+                <SelectItem value="sol_tilburg">SOL Tilburg</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
+
         <CardContent>
           {filteredEmployees.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              {searchTerm ? "Geen medewerkers gevonden" : "Geen medewerkers gevonden"}
+              Geen medewerkers gevonden voor de geselecteerde zoekcriteria.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="rounded-lg border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Medewerker</TableHead>
-                    <TableHead>Afdeling</TableHead>
-                    <TableHead>Locatie</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Datum in dienst</TableHead>
+                    <TableHead>Afdeling &amp; Functie</TableHead>
+                    <TableHead>Locatie / Vestiging</TableHead>
+                    <TableHead>Dienstverband</TableHead>
+                    <TableHead>In dienst</TableHead>
                     <TableHead className="text-right">Acties</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -222,67 +384,79 @@ export function EmployeeList() {
                     <TableRow key={employee.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-primary/10 text-primary font-medium">
+                          <Avatar className="h-9 w-9 shrink-0">
+                            <AvatarFallback className="bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] text-xs font-semibold">
                               {getInitials(employee.full_name)}
                             </AvatarFallback>
                           </Avatar>
-                          <div>
-                            <div className="font-medium">{employee.full_name || "Onbekend"}</div>
-                            <div className="text-sm text-muted-foreground flex items-center gap-1">
-                              <Mail className="h-3 w-3" />
-                              {employee.email || "Geen e-mail"}
+                          <div className="min-w-0">
+                            <div className="font-semibold text-sm truncate">
+                              {employee.full_name || "Onbekend"}
+                            </div>
+                            <div className="text-xs text-muted-foreground flex items-center gap-1 truncate">
+                              <Mail className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{employee.email || "Geen e-mail"}</span>
                             </div>
                             <Badge
                               variant={employee.user_id ? "secondary" : "outline"}
-                              className="mt-1 text-[10px] font-normal"
+                              className="mt-1 text-[10px] font-medium px-1.5 py-0"
                             >
                               {employee.user_id ? "Kan inloggen" : "Geen account"}
                             </Badge>
-                            {employee.job_title && (
-                              <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                                <Briefcase className="h-3 w-3" />
-                                {employee.job_title}
-                              </div>
-                            )}
                           </div>
                         </div>
                       </TableCell>
+
                       <TableCell>
-                        {employee.department ? (
-                          <div className="flex items-center gap-1.5">
-                            <Building className="h-4 w-4 text-muted-foreground" />
-                            {employee.department}
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        <div className="space-y-0.5 text-sm">
+                          {employee.department ? (
+                            <div className="flex items-center gap-1.5 font-medium">
+                              <Building className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              {employee.department}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                          {employee.job_title && (
+                            <div className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Briefcase className="h-3 w-3 shrink-0" />
+                              {employee.job_title}
+                            </div>
+                          )}
+                        </div>
                       </TableCell>
+
                       <TableCell>
-                        {employee.location ? (
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="h-4 w-4 text-muted-foreground" />
-                            {employee.location}
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        <div className="space-y-1">
+                          {getProductionSiteBadge(employee.production_location)}
+                          {employee.location && (
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              {employee.location}
+                            </div>
+                          )}
+                          {!employee.production_location && !employee.location && (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </div>
                       </TableCell>
-                      <TableCell>
-                        {getEmploymentTypeBadge(employee.employment_type)}
-                      </TableCell>
-                      <TableCell>
+
+                      <TableCell>{getEmploymentTypeBadge(employee.employment_type)}</TableCell>
+
+                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                         {employee.hire_date ? (
-                          format(new Date(employee.hire_date), "MMM d, yyyy")
+                          format(new Date(employee.hire_date), "d MMM yyyy", { locale: nl })
                         ) : (
-                          <span className="text-muted-foreground">—</span>
+                          <span>—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+
+                      <TableCell className="text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
+                            className="h-8 text-xs"
                             onClick={() => handleManageLeaveBalances(employee)}
                           >
                             Verlofsaldi
@@ -296,7 +470,7 @@ export function EmployeeList() {
                             <DropdownMenuContent align="end" className="bg-popover z-50">
                               <DropdownMenuItem onClick={() => handleEditEmployee(employee)}>
                                 <Edit className="h-4 w-4 mr-2" />
-                                Details Bewerken
+                                Gegevens bewerken
                               </DropdownMenuItem>
                               {!employee.user_id && (
                                 <DropdownMenuItem onClick={() => openAccountDialog(employee)}>
@@ -305,12 +479,12 @@ export function EmployeeList() {
                                 </DropdownMenuItem>
                               )}
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem 
+                              <DropdownMenuItem
                                 onClick={() => handleDeleteClick(employee)}
                                 className="text-destructive focus:text-destructive"
                               >
                                 <Trash2 className="h-4 w-4 mr-2" />
-                                Medewerker Verwijderen
+                                Medewerker verwijderen
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -329,7 +503,7 @@ export function EmployeeList() {
         employee={selectedEmployee}
         open={detailDialogOpen}
         onOpenChange={setDetailDialogOpen}
-        onUpdate={fetchEmployees}
+        onUpdate={handleChanged}
         allEmployees={employees}
         mode={dialogMode}
       />
@@ -338,23 +512,26 @@ export function EmployeeList() {
         open={accountDialogOpen}
         onOpenChange={setAccountDialogOpen}
         employee={accountTarget}
-        onCreated={fetchEmployees}
+        onCreated={handleChanged}
       />
 
       <EmployeeLeaveBalances
         employee={selectedEmployee}
         open={balanceDialogOpen}
         onOpenChange={setBalanceDialogOpen}
+        onRequestCreateAccount={(emp) => openAccountDialog(emp)}
       />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Medewerker Verwijderen</AlertDialogTitle>
+            <AlertDialogTitle>Medewerker verwijderen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Weet u zeker dat u {employeeToDelete?.full_name || employeeToDelete?.email} wilt verwijderen? 
-              Dit verwijdert ook het gekoppelde inlogaccount en alle verlofaanvragen en saldi. Deze actie kan niet ongedaan worden gemaakt.
+              Weet je zeker dat je{" "}
+              <strong>{employeeToDelete?.full_name || employeeToDelete?.email}</strong> wilt
+              verwijderen? Dit verwijdert ook het gekoppelde inlogaccount en alle bijbehorende
+              verlofaanvragen en saldi. Deze actie kan niet ongedaan worden gemaakt.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -370,6 +547,6 @@ export function EmployeeList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

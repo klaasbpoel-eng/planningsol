@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Search, BookOpen, FileText, Plus, Pencil, Trash2, Copy, MoreVertical, Clock, AlertTriangle, CheckCircle2, Send, Archive, Eye, Loader2, Users } from "lucide-react";
+import { Search, BookOpen, FileText, Plus, Pencil, Trash2, Copy, MoreVertical, Clock, AlertTriangle, CheckCircle2, Send, Archive, Eye, Users, ShieldCheck, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -21,6 +21,7 @@ import { useToolboxes, deleteToolbox, duplicateToolbox, saveToolbox } from "@/ho
 import { ToolboxEditorDialog } from "@/components/toolbox/ToolboxEditorDialog";
 import { ToolboxViewer } from "@/components/toolbox/ToolboxViewer";
 import { ToolboxSessionDialog } from "@/components/toolbox/ToolboxSessionDialog";
+import { getSolToolboxVisualMeta } from "@/components/toolbox/solToolboxTheme";
 
 const STATUS_CONFIG: Record<ToolboxStatus, { label: string; variant: "default" | "secondary" | "outline"; icon: React.ReactNode }> = {
   draft: { label: "Concept", variant: "secondary", icon: <Pencil className="h-3 w-3" /> },
@@ -164,15 +165,91 @@ function ToolboxPageContent({
     return userCompletions.has(id) ? "completed" : "not_started";
   };
 
+  const publishedToolboxes = useMemo(
+    () => toolboxes.filter((t) => t.status === "published"),
+    [toolboxes]
+  );
+  const mandatoryCount = useMemo(
+    () => publishedToolboxes.filter((t) => t.is_mandatory).length,
+    [publishedToolboxes]
+  );
+  const completedPublishedCount = useMemo(
+    () => publishedToolboxes.filter((t) => userCompletions.has(t.id)).length,
+    [publishedToolboxes, userCompletions]
+  );
+  const completionPct = publishedToolboxes.length > 0
+    ? Math.round((completedPublishedCount / publishedToolboxes.length) * 100)
+    : 0;
+
   return (
     <PageLayout
       userEmail={userEmail}
       role={role}
       isAdmin={isAdmin}
-      title="Toolbox"
-      description="Training en instructies voor operators en medewerkers."
+      title="SOL Toolbox & Veiligheidsinstructies"
+      description="Officiële werkinstructies, veiligheidsprotocollen en kennistoetsen voor SOL Nederland."
       titleIcon={<BookOpen className="h-7 w-7 text-primary" />}
     >
+      {/* SOL Corporate Summary Strip */}
+      {!loading && publishedToolboxes.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <Card className="border-t-[3px] border-t-[#004B86] shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Beschikbare Toolboxen</p>
+                <p className="text-2xl font-bold text-[#004B86] dark:text-[#62B5E5] tabular-nums mt-0.5">
+                  {publishedToolboxes.length}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Verdeeld over {Math.max(1, categories.length - 1)} categorieën
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5]">
+                <BookOpen className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-t-[3px] border-t-[#F26B43] shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verplichte Modules</p>
+                <p className="text-2xl font-bold text-[#F26B43] tabular-nums mt-0.5">
+                  {mandatoryCount}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Veiligheid, GMP & kritische processen
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#F26B43]/10 text-[#F26B43]">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-t-[3px] border-t-[#62B5E5] shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Jouw Voortgang</p>
+                  <p className="text-2xl font-bold text-foreground tabular-nums mt-0.5">
+                    {completedPublishedCount} <span className="text-sm font-normal text-muted-foreground">/ {publishedToolboxes.length}</span>
+                  </p>
+                </div>
+                <span className="text-sm font-bold text-[#004B86] dark:text-[#62B5E5] tabular-nums">
+                  {completionPct}%
+                </span>
+              </div>
+              <div className="mt-2.5 h-2 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#004B86] to-[#62B5E5] transition-all duration-500"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
       <div className="flex flex-col md:flex-row gap-4 mb-6 justify-between items-start md:items-center">
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -250,52 +327,89 @@ function ToolboxPageContent({
           {filteredToolboxes.map((toolbox) => {
             const status = getCompletionStatus(toolbox.id);
             const statusConfig = STATUS_CONFIG[toolbox.status];
+            const visualMeta = getSolToolboxVisualMeta(
+              toolbox.title,
+              toolbox.category,
+              toolbox.description,
+              toolbox.is_mandatory
+            );
+            const TopicIcon = visualMeta.Icon;
 
             return (
-              <Card key={toolbox.id} className="glass-card overflow-hidden flex flex-col h-full hover:shadow-lg transition-all duration-300 group cursor-pointer" onClick={() => openViewer(toolbox)}>
-                <div className="relative h-48 w-full overflow-hidden bg-muted">
+              <Card key={toolbox.id} className="overflow-hidden flex flex-col h-full border border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 group cursor-pointer" onClick={() => openViewer(toolbox)}>
+                <div className="relative h-44 w-full overflow-hidden bg-[#004B86]">
                   {(toolbox.cover_image_url || toolbox.thumbnail_url) ? (
-                    <img
-                      src={toolbox.cover_image_url || toolbox.thumbnail_url || ""}
-                      alt={toolbox.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+                    <>
+                      <img
+                        src={toolbox.cover_image_url || toolbox.thumbnail_url || ""}
+                        alt={toolbox.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#00284A]/75 via-transparent to-black/35" />
+                    </>
                   ) : (
-                    <div className="h-full w-full flex items-center justify-center bg-primary/5">
-                      <BookOpen className="h-12 w-12 text-primary/40" />
+                    <div className="h-full w-full relative overflow-hidden bg-gradient-to-br from-[#004B86] via-[#003E70] to-[#00284A] flex items-center justify-center p-5">
+                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#62B5E5]/15 blur-sm" />
+                      <div className="absolute right-12 -bottom-12 h-32 w-32 rounded-full bg-[#F26B43]/15" />
+                      <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-white">
+                        <TopicIcon className="h-8 w-8 text-[#62B5E5]" />
+                      </div>
                     </div>
                   )}
-                  <div className="absolute top-3 right-3 flex gap-1.5">
+
+                  {/* SOL 3-Color Corporate Accent Bar */}
+                  <div className="absolute bottom-0 left-0 right-0 h-1 flex z-20">
+                    <div className="w-3/5 bg-[#004B86]" />
+                    <div className="w-1/4 bg-[#62B5E5]" />
+                    <div className="w-[15%] bg-[#F26B43]" />
+                  </div>
+
+                  {/* Top row: Category left, Verplicht right (never collides on narrow cards) */}
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-1.5 z-20">
+                    <Badge className="shadow-sm backdrop-blur-md bg-[#00284A]/80 hover:bg-[#00284A] border border-white/15 text-white text-[11px] px-2 py-0.5 truncate max-w-[65%]">
+                      {toolbox.category}
+                    </Badge>
                     {toolbox.is_mandatory && (
-                      <Badge className="bg-accent text-accent-foreground shadow-sm border-none">
+                      <Badge className="bg-[#F26B43] hover:bg-[#e05d35] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
                         <AlertTriangle className="h-3 w-3 mr-1" /> Verplicht
                       </Badge>
                     )}
-                    <Badge className="shadow-sm backdrop-blur-md bg-black/50 hover:bg-black/70 border-none text-white">
-                      {toolbox.category}
-                    </Badge>
                   </div>
-                  {canManage && (
-                    <div className="absolute top-3 left-3">
-                      <Badge variant={statusConfig.variant} className="gap-1">
-                        {statusConfig.icon} {statusConfig.label}
-                      </Badge>
+
+                  {/* Bottom row: Doc code + Location left, Voltooid / Draft status right */}
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-end justify-between gap-1.5 z-20">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      {visualMeta.docCode && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#00284A]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
+                          {visualMeta.docCode}
+                        </span>
+                      )}
+                      {visualMeta.locationBadge && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#00284A]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
+                          <MapPin className="h-3 w-3 text-[#62B5E5]" />
+                          {visualMeta.locationBadge}
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {/* Completion indicator */}
-                  {status === "completed" && (
-                    <div className="absolute bottom-3 left-3">
-                      <Badge className="bg-success text-success-foreground gap-1 border-none">
-                        <CheckCircle2 className="h-3 w-3" /> Voltooid
-                      </Badge>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {status === "completed" && (
+                        <Badge className="bg-success text-success-foreground gap-1 border-none shadow-sm text-[11px] px-2 py-0.5">
+                          <CheckCircle2 className="h-3 w-3" /> Voltooid
+                        </Badge>
+                      )}
+                      {canManage && toolbox.status !== "published" && (
+                        <Badge variant={statusConfig.variant} className="gap-1 shadow-sm text-[11px] px-2 py-0.5">
+                          {statusConfig.icon} {statusConfig.label}
+                        </Badge>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
 
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xl line-clamp-2 leading-tight group-hover:text-primary transition-colors">
+                <CardHeader className="pb-2 pt-4 px-5">
+                  <CardTitle className="text-lg font-bold line-clamp-2 leading-snug group-hover:text-primary transition-colors">
                     {toolbox.title}
                   </CardTitle>
                   <CardDescription className="flex items-center gap-3 text-xs mt-1">

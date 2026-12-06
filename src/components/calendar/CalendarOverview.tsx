@@ -327,7 +327,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
 
       // Map profiles and task types to tasks
       const tasksWithProfiles: TaskWithProfile[] = (tasksData || []).map((task: any) => {
-        const profile = task.assigned_to ? profilesData?.find((p: any) => p.user_id === task.assigned_to) || null : null;
+        const profile = task.assigned_to
+          ? profilesData?.find((p: any) => p.id === task.assigned_to || (p.user_id && p.user_id === task.assigned_to)) || null
+          : null;
         const task_type = taskTypesData?.find((t: any) => t.id === task.type_id) || null;
         return { ...task, profile, task_type };
       });
@@ -424,7 +426,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       if (deletedType === "task") {
         const enriched = {
           ...updatedItem,
-          profile: updatedItem.assigned_to ? profiles.find(p => p.user_id === updatedItem.assigned_to) || null : null,
+          profile: updatedItem.assigned_to
+            ? profiles.find(p => p.id === updatedItem.assigned_to || (p.user_id && p.user_id === updatedItem.assigned_to)) || null
+            : null,
           task_type: taskTypes.find(t => t.id === updatedItem.type_id) || null
         };
         setTasks(prev => prev.map(t => t.id === updatedItem.id ? enriched : t));
@@ -468,7 +472,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
     if (createdTasks && createdTasks.length > 0) {
       const enrichedTasks = createdTasks.map(task => ({
         ...task,
-        profile: task.assigned_to ? profiles.find(p => p.user_id === task.assigned_to) || null : null,
+        profile: task.assigned_to
+          ? profiles.find(p => p.id === task.assigned_to || (p.user_id && p.user_id === task.assigned_to)) || null
+          : null,
         task_type: taskTypes.find(t => t.id === task.type_id) || null
       }));
       setTasks(prev => [...prev, ...enrichedTasks]);
@@ -774,7 +780,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
   const filteredRequests = useMemo(() => {
     let filtered = requests;
     if (selectedEmployee !== "all") {
-      filtered = filtered.filter(r => r.user_id === selectedEmployee);
+      filtered = filtered.filter(
+        r => r.profile?.id === selectedEmployee || r.profile_id === selectedEmployee || r.user_id === selectedEmployee
+      );
     }
     if (selectedType !== "all") {
       filtered = filtered.filter(r => r.type === selectedType);
@@ -789,7 +797,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
   const filteredTasks = useMemo(() => {
     let filtered = tasks;
     if (selectedEmployee !== "all") {
-      filtered = filtered.filter(t => t.assigned_to === selectedEmployee);
+      filtered = filtered.filter(
+        t => t.profile?.id === selectedEmployee || t.assigned_to === selectedEmployee
+      );
     }
     if (selectedTaskCategory !== "all") {
       // Check if the selected category is a parent category
@@ -1080,7 +1090,7 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
               cylinders_10l_o2_integrated: templateTrip.cylinders_10l_o2_integrated,
               cylinders_5l_air_integrated: templateTrip.cylinders_5l_air_integrated,
               cylinders_2l_air_integrated: templateTrip.cylinders_2l_air_integrated,
-              created_by: currentProfileId || templateTrip.created_at, // use current user's profile
+              created_by: currentProfileId || (templateTrip as any).created_by || null, // use current user's profile
               notes: templateTrip.notes,
               series_id: series.seriesId,
             })
@@ -1337,9 +1347,10 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
 
     // Add employees from requests
     requests.forEach(request => {
-      if (!employeeMap.has(request.user_id)) {
+      const empKey = request.profile?.id || request.profile_id || request.user_id;
+      if (empKey && !employeeMap.has(empKey)) {
         const name = getEmployeeName(request);
-        employeeMap.set(request.user_id, {
+        employeeMap.set(empKey, {
           name,
           color: colors[colorIndex % colors.length]
         });
@@ -1349,9 +1360,10 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
 
     // Add employees from tasks
     tasks.forEach(task => {
-      if (!employeeMap.has(task.assigned_to)) {
+      const empKey = task.profile?.id || task.assigned_to;
+      if (empKey && !employeeMap.has(empKey)) {
         const name = getEmployeeName(task);
-        employeeMap.set(task.assigned_to, {
+        employeeMap.set(empKey, {
           name,
           color: colors[colorIndex % colors.length]
         });
@@ -1662,7 +1674,7 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                       </div>
                       {request.reason && <div className="text-xs text-muted-foreground/70 mt-1 truncate italic">{request.reason}</div>}
                     </div>
-                    <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(request.user_id))} />
+                    <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(request.profile?.id || request.profile_id || request.user_id))} />
                   </motion.div>
                 </CalendarItemPreview>;
               } else if (calendarItem.type === "task") {
@@ -1692,7 +1704,7 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                               </span>}
                             </div>
                           </div>
-                          <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(task.assigned_to))} />
+                          <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(task.profile?.id || task.assigned_to))} />
                         </motion.div>
                       </CalendarItemPreview>
                     </div>
@@ -1898,7 +1910,7 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: (dayRequests.length + index) * 0.05 }} onClick={e => handleItemClick({ type: "task", data: task }, e)} className={cn("p-4 rounded-xl text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md border-l-4 cursor-pointer", getTaskStatusColor(task.status))}>
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className={cn("w-3 h-3 rounded-full ring-2 ring-white/30", getEmployeeColor(task.assigned_to))} />
+                          <div className={cn("w-3 h-3 rounded-full ring-2 ring-white/30", getEmployeeColor(task.profile?.id || task.assigned_to))} />
                           <span className="font-semibold">{getEmployeeName(task)}</span>
                         </div>
                         {hasTimeInfo(task.start_time, task.end_time) && <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/20 text-xs font-medium">
@@ -1906,7 +1918,7 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                           <span>{formatTimeRange(task.start_time, task.end_time)}</span>
                         </div>}
                       </div>
-                      <div className="font-medium mt-2">{task.task_type?.name || "Taak"}</div>
+                      <div className="font-medium mt-2">{task.title || task.task_type?.name || "Taak"}</div>
                       <div className="flex items-center gap-2 mt-2">
                         <Badge variant="outline" className={cn("text-xs", getTaskPriorityColor(task.priority))}>
                           {task.priority === "high" ? "Hoog" : task.priority === "medium" ? "Gemiddeld" : "Laag"}

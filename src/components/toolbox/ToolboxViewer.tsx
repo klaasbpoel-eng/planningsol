@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CheckCircle2, Clock, BookOpen, X, Printer } from "lucide-react";
+import { CheckCircle2, Clock, BookOpen, X, Printer, AlertTriangle, MapPin, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { ToolboxItem } from "@/hooks/useToolbox";
 import { useToolboxSections } from "@/hooks/useToolbox";
 import { ToolboxSectionRenderer } from "./ToolboxSectionRenderer";
+import { getSolToolboxVisualMeta } from "./solToolboxTheme";
 import siteLogo from "@/assets/site_logo.png";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -109,22 +110,43 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
 
   if (!toolbox) return null;
 
+  const visualMeta = getSolToolboxVisualMeta(
+    toolbox.title,
+    toolbox.category,
+    toolbox.description,
+    toolbox.is_mandatory
+  );
+  const TopicIcon = visualMeta.Icon;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[95vh] flex flex-col p-0 gap-0 overflow-hidden print-area print:h-auto print:overflow-visible print:translate-x-0 print:translate-y-0 print:max-w-none bg-white dark:bg-zinc-950 [&>button:last-child]:hidden">
+      <DialogContent className="w-[96vw] max-w-5xl h-[92vh] flex flex-col p-0 gap-0 overflow-hidden print-area print:h-auto print:overflow-visible print:translate-x-0 print:translate-y-0 print:max-w-none bg-white dark:bg-zinc-950 [&>button:last-child]:hidden">
+
+        {/* SOL Corporate Tri-Color Top Bar */}
+        <div className="h-1.5 w-full flex shrink-0">
+          <div className="w-3/5 bg-[#004B86]" />
+          <div className="w-1/4 bg-[#62B5E5]" />
+          <div className="w-[15%] bg-[#F26B43]" />
+        </div>
 
         {/* Branding Header */}
         <div className="h-16 border-b flex items-center justify-between px-6 bg-white dark:bg-zinc-900 shrink-0">
           <div className="flex items-center gap-3">
-            <img src={siteLogo} alt="SOL Logo" className="h-10 w-auto" />
+            <img src={siteLogo} alt="SOL Group Logo" className="h-9 w-auto" />
             <div className="h-8 w-px bg-border mx-2" />
             <div>
-              <h2 className="font-bold text-primary text-lg leading-tight">Toolbox Meeting</h2>
+              <h2 className="font-bold text-[#004B86] dark:text-[#62B5E5] text-base md:text-lg leading-tight">
+                SOL Nederland — Toolbox & Werkinstructie
+              </h2>
               <p className="text-xs text-muted-foreground">{format(new Date(), "d MMMM yyyy", { locale: nl })}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => window.print()} title="Afdrukken">
+            <Button variant="outline" size="sm" className="gap-1.5 hidden sm:inline-flex" onClick={() => window.print()} title="Afdrukken">
+              <Printer className="h-4 w-4 text-muted-foreground" />
+              Afdrukken
+            </Button>
+            <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => window.print()} title="Afdrukken">
               <Printer className="h-4 w-4 text-muted-foreground" />
             </Button>
             <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} title="Sluiten">
@@ -136,72 +158,110 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
         {/* Progress bar */}
         {checklistTotal > 0 && (
           <div className="px-0 py-0 border-b shrink-0 bg-secondary/30">
-            <Progress value={progress} className="h-1 rounded-none" />
+            <Progress value={progress} className="h-1.5 rounded-none" />
           </div>
         )}
 
         {/* Content */}
-        <ScrollArea className="flex-1 bg-muted/5">
-          <div className="max-w-4xl mx-auto bg-card min-h-full shadow-sm my-8 border rounded-xl overflow-hidden">
+        <ScrollArea className="flex-1 bg-muted/15">
+          <div className="max-w-[56rem] mx-3 sm:mx-6 md:mx-auto bg-card min-h-full shadow-sm my-4 sm:my-6 border rounded-xl overflow-hidden">
 
-            {/* Cover / Title Section */}
+            {/* Cover / Title Section in SOL Corporate Identity (flexible height so long titles never clip) */}
             <div className="relative">
               {(toolbox.cover_image_url || toolbox.thumbnail_url) ? (
-                <div className="h-48 md:h-64 w-full overflow-hidden relative">
+                <div className="min-h-[13.5rem] md:min-h-[16rem] w-full overflow-hidden relative flex flex-col justify-end">
                   <img
                     src={toolbox.cover_image_url || toolbox.thumbnail_url || ""}
                     alt=""
-                    className="w-full h-full object-cover"
+                    className="absolute inset-0 w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-8">
-                    <Badge className="mb-3 bg-primary text-primary-foreground border-none text-sm px-3 py-1">
-                      {toolbox.category}
-                    </Badge>
-                    <h1 className="text-3xl md:text-4xl font-bold text-white shadow-sm leading-tight max-w-2xl">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#002240]/95 via-[#003B6D]/60 to-black/20" />
+                  <div className="relative z-10 p-5 sm:p-7 md:p-8 pt-14">
+                    <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                      <Badge className="bg-[#62B5E5] text-[#00284A] hover:bg-[#62B5E5] font-semibold border-none">
+                        {toolbox.category}
+                      </Badge>
+                      {visualMeta.docCode && (
+                        <Badge variant="outline" className="bg-black/35 text-white border-white/25 font-mono">
+                          {visualMeta.docCode}
+                        </Badge>
+                      )}
+                      {visualMeta.locationBadge && (
+                        <Badge variant="outline" className="bg-white/15 text-white border-white/25 gap-1">
+                          <MapPin className="h-3 w-3 text-[#62B5E5]" /> {visualMeta.locationBadge}
+                        </Badge>
+                      )}
+                    </div>
+                    <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white shadow-sm leading-snug break-words max-w-3xl">
                       {toolbox.title}
                     </h1>
                   </div>
                 </div>
               ) : (
-                <div className="p-8 bg-gradient-to-br from-primary/5 to-primary/10 border-b">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Badge variant="outline" className="mb-3 border-primary/20 text-primary bg-primary/5">
-                        {toolbox.category}
-                      </Badge>
-                      <h1 className="text-3xl md:text-4xl font-bold text-primary leading-tight max-w-2xl">
+                <div className="relative overflow-hidden p-5 sm:p-7 md:p-9 bg-gradient-to-br from-[#004B86] via-[#003E70] to-[#00284A] text-white">
+                  <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#62B5E5]/15" />
+                  <div className="absolute right-20 -bottom-16 h-40 w-40 rounded-full bg-[#F26B43]/15" />
+                  <div className="relative z-10 flex items-start justify-between gap-6">
+                    <div className="space-y-3 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-[#62B5E5] text-[#00284A] hover:bg-[#62B5E5] font-semibold border-none">
+                          {toolbox.category}
+                        </Badge>
+                        {visualMeta.docCode && (
+                          <Badge variant="outline" className="bg-white/10 text-white border-white/25 font-mono">
+                            {visualMeta.docCode}
+                          </Badge>
+                        )}
+                        {visualMeta.locationBadge && (
+                          <Badge variant="outline" className="bg-white/10 text-white border-white/25 gap-1">
+                            <MapPin className="h-3 w-3 text-[#62B5E5]" /> {visualMeta.locationBadge}
+                          </Badge>
+                        )}
+                      </div>
+                      <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white leading-snug break-words max-w-2xl">
                         {toolbox.title}
                       </h1>
                     </div>
-                    <BookOpen className="h-24 w-24 text-primary/10 -mt-4 -mr-4" />
+                    <div className="hidden sm:flex p-4 rounded-2xl bg-white/10 border border-white/15 shrink-0">
+                      <TopicIcon className="h-12 w-12 text-[#62B5E5]" />
+                    </div>
                   </div>
                 </div>
               )}
+              <div className="h-1 w-full flex">
+                <div className="w-3/5 bg-[#004B86]" />
+                <div className="w-1/4 bg-[#62B5E5]" />
+                <div className="w-[15%] bg-[#F26B43]" />
+              </div>
             </div>
 
             {/* Meta Info Bar */}
-            <div className="flex flex-wrap gap-4 px-8 py-4 bg-muted/30 border-b text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 sm:px-7 md:px-9 py-3.5 bg-muted/30 border-b text-sm text-muted-foreground">
               {toolbox.is_mandatory && (
-                <span className="flex items-center gap-1.5 text-accent-foreground font-medium">
-                  <span className="h-2 w-2 rounded-full bg-accent" /> Verplicht
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#c84720] dark:text-[#F26B43]">
+                  <AlertTriangle className="h-4 w-4 text-[#F26B43]" /> Verplichte training
                 </span>
               )}
               {toolbox.estimated_duration_minutes && (
-                <span className="flex items-center gap-1.5">
-                  <Clock className="h-4 w-4" /> {toolbox.estimated_duration_minutes} minuten
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" /> {toolbox.estimated_duration_minutes} minuten
+                </span>
+              )}
+              {toolbox.validity_months && (
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" /> Geldigheid: {toolbox.validity_months} maanden
                 </span>
               )}
               {isCompleted && (
-                <span className="flex items-center gap-1.5 text-green-600 font-medium ml-auto">
-                  <CheckCircle2 className="h-4 w-4" /> Voltooid op {format(new Date(), "d-M-yyyy")}
+                <span className="inline-flex items-center gap-1.5 text-success font-semibold ml-auto">
+                  <CheckCircle2 className="h-4 w-4" /> Voltooid
                 </span>
               )}
             </div>
 
-            <div className="p-8 md:p-12 space-y-10">
+            <div className="p-5 sm:p-7 md:p-9 space-y-8">
               {toolbox.description && (
-                <div className="prose prose-lg dark:prose-invert max-w-none text-muted-foreground leading-relaxed border-l-4 border-primary/20 pl-6 py-1">
+                <div className="text-base text-foreground/85 leading-relaxed border-l-4 border-[#62B5E5] bg-[#004B86]/[0.03] rounded-r-lg px-5 py-3.5">
                   {toolbox.description}
                 </div>
               )}
@@ -252,9 +312,9 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
             </div>
           </div>
 
-          <div className="text-center py-8 text-muted-foreground text-sm">
-            <p className="font-semibold text-primary/40 mb-1">PlanningSOL</p>
-            <p>&copy; {new Date().getFullYear()} PlanningSOL. Alle rechten voorbehouden.</p>
+          <div className="text-center py-6 text-muted-foreground text-xs">
+            <p className="font-semibold text-[#004B86] dark:text-[#62B5E5] mb-0.5">SOL Nederland B.V. — SOL Group</p>
+            <p>&copy; {new Date().getFullYear()} SOL Group · Kwaliteit, Veiligheid &amp; Compliance</p>
           </div>
         </ScrollArea>
       </DialogContent>

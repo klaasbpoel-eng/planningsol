@@ -36,11 +36,15 @@ export function AdminRequestsPage({
 
     return (
         <div className="space-y-6 animate-fade-in">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1 pb-3 border-b border-primary/15 relative">
                 <h2 className="text-2xl font-bold tracking-tight">Verlofaanvragen</h2>
-                <p className="text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                     Beheer en beoordeel verlofaanvragen van medewerkers.
                 </p>
+                <div
+                    className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]"
+                    aria-hidden="true"
+                />
             </div>
 
             {/* Stats Cards */}

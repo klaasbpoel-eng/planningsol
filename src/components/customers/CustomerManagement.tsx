@@ -123,6 +123,7 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
   };
 
   const handleToggleActive = async (customer: Customer) => {
+    if (!isAdmin) return;
     try {
       await api.customers.toggleActive(customer.id, customer.is_active);
       toast.success(customer.is_active ? "Klant gedeactiveerd" : "Klant geactiveerd");
@@ -134,6 +135,7 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
   };
 
   const handleToggleLocation = async (customer: Customer, loc: string) => {
+    if (!isAdmin) return;
     try {
       const hasLocation = customer.locations?.includes(loc);
       if (hasLocation) {
@@ -310,24 +312,26 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
                         <Badge
                           variant={customer.locations?.includes("sol_emmen") ? "default" : "outline"}
                           className={cn(
-                            "cursor-pointer text-xs px-2 py-0.5",
+                            "text-xs px-2 py-0.5",
+                            isAdmin && "cursor-pointer",
                             customer.locations?.includes("sol_emmen") 
-                              ? "bg-accent text-accent-foreground hover:bg-accent/80" 
-                              : "opacity-50 hover:opacity-75"
+                              ? "bg-[#004B86] text-white hover:bg-[#003B6D] dark:bg-[#62B5E5] dark:text-slate-950" 
+                              : "opacity-50 hover:opacity-80"
                           )}
-                          onClick={() => handleToggleLocation(customer, "sol_emmen")}
+                          onClick={() => isAdmin && handleToggleLocation(customer, "sol_emmen")}
                         >
                           Emmen
                         </Badge>
                         <Badge
                           variant={customer.locations?.includes("sol_tilburg") ? "default" : "outline"}
                           className={cn(
-                            "cursor-pointer text-xs px-2 py-0.5",
+                            "text-xs px-2 py-0.5",
+                            isAdmin && "cursor-pointer",
                             customer.locations?.includes("sol_tilburg") 
-                              ? "bg-accent text-accent-foreground hover:bg-accent/80" 
-                              : "opacity-50 hover:opacity-75"
+                              ? "bg-[#004B86] text-white hover:bg-[#003B6D] dark:bg-[#62B5E5] dark:text-slate-950" 
+                              : "opacity-50 hover:opacity-80"
                           )}
-                          onClick={() => handleToggleLocation(customer, "sol_tilburg")}
+                          onClick={() => isAdmin && handleToggleLocation(customer, "sol_tilburg")}
                         >
                           Tilburg
                         </Badge>
@@ -337,6 +341,7 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
                       <div className="flex items-center gap-2">
                         <Switch
                           checked={customer.is_active}
+                          disabled={!isAdmin}
                           onCheckedChange={() => handleToggleActive(customer)}
                           className="data-[state=checked]:bg-primary"
                         />

@@ -28,7 +28,7 @@ interface Props {
   categories: string[];
 }
 
-const DEFAULT_CATEGORIES = ["Veiligheid", "Training", "Instructie", "Onderhoud", "Algemeen"];
+const DEFAULT_CATEGORIES = ["Veiligheid & Gassen", "Kwaliteit & GMP", "Arbeidsmiddelen & Arbo", "Veiligheid", "Kwaliteit", "Algemeen"];
 
 export function ToolboxEditorDialog({ open, onOpenChange, toolbox, onSaved, categories }: Props) {
   const isEditing = !!toolbox?.id;

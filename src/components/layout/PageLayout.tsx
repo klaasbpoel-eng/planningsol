@@ -122,6 +122,33 @@ export function PageLayout({
               </BreadcrumbList>
             </Breadcrumb>
           )}
+          {isAdmin &&
+            ["/rollen", "/sync-instellingen", "/ramses-correcties"].includes(location.pathname) && (
+              <nav
+                aria-label="Beheernavigatie"
+                className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-1.5 border-b border-border/60 print:hidden"
+              >
+                {(NAVIGATION_GROUPS.find((g) => g.id === "beheer")?.items ?? []).map((item) => {
+                  const Icon = item.icon;
+                  const active = isNavigationItemActive(item, location.pathname, location.search);
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                        active
+                          ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
           {title && (
             <div className="mb-6 sm:mb-8 pb-3.5 sm:pb-4 border-b border-primary/15 relative">
               <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3 leading-tight">

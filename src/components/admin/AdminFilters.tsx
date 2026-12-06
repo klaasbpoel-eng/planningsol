@@ -362,15 +362,25 @@ export function AdminFilters({ employees, filters, onFiltersChange }: AdminFilte
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {filters.startDate ? format(filters.startDate, "d MMM yyyy", { locale: nl }) : "Elke startdatum"}
                       {filters.startDate && (
-                        <button
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label="Startdatum wissen"
                           onClick={(e) => {
                             e.stopPropagation();
                             updateFilter("startDate", undefined);
                           }}
-                          className="ml-auto hover:bg-muted rounded-full p-0.5"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              updateFilter("startDate", undefined);
+                            }
+                          }}
+                          className="ml-auto hover:bg-muted rounded-full p-0.5 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
-                        </button>
+                        </span>
                       )}
                     </Button>
                   </PopoverTrigger>
@@ -404,15 +414,25 @@ export function AdminFilters({ employees, filters, onFiltersChange }: AdminFilte
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {filters.endDate ? format(filters.endDate, "d MMM yyyy", { locale: nl }) : "Elke einddatum"}
                       {filters.endDate && (
-                        <button
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label="Einddatum wissen"
                           onClick={(e) => {
                             e.stopPropagation();
                             updateFilter("endDate", undefined);
                           }}
-                          className="ml-auto hover:bg-muted rounded-full p-0.5"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              updateFilter("endDate", undefined);
+                            }
+                          }}
+                          className="ml-auto hover:bg-muted rounded-full p-0.5 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
-                        </button>
+                        </span>
                       )}
                     </Button>
                   </PopoverTrigger>

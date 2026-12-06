@@ -49,7 +49,11 @@ interface Profile {
 
 type ActionType = "approve" | "reject" | null;
 
-export function UserApprovalManagement() {
+interface UserApprovalManagementProps {
+  onChanged?: () => void;
+}
+
+export function UserApprovalManagement({ onChanged }: UserApprovalManagementProps) {
   const queryClient = useQueryClient();
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
   const [actionType, setActionType] = useState<ActionType>(null);
@@ -72,7 +76,9 @@ export function UserApprovalManagement() {
 
   const approveMutation = useMutation({
     mutationFn: async ({ profileId, role }: { profileId: string; role: string }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) throw new Error("Niet ingelogd");
 
       const { data: adminProfile } = await supabase
@@ -125,8 +131,9 @@ export function UserApprovalManagement() {
       queryClient.invalidateQueries({ queryKey: ["pending-users"] });
       queryClient.invalidateQueries({ queryKey: ["all-users"] });
       queryClient.invalidateQueries({ queryKey: ["user-roles"] });
-      toast.success("Gebruiker goedgekeurd");
+      toast.success("Registratie goedgekeurd en toegang geactiveerd");
       closeDialogs();
+      onChanged?.();
     },
     onError: (error) => {
       toast.error("Fout bij goedkeuren: " + error.message);
@@ -147,6 +154,7 @@ export function UserApprovalManagement() {
       queryClient.invalidateQueries({ queryKey: ["user-roles"] });
       toast.success("Registratie afgewezen en account verwijderd");
       closeDialogs();
+      onChanged?.();
     },
     onError: (error) => {
       toast.error("Fout bij afwijzen: " + error.message);
@@ -170,27 +178,36 @@ export function UserApprovalManagement() {
   };
 
   if (isLoading) {
+    return null;
+  }
+
+  if (!pendingUsers || pendingUsers.length === 0) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="rounded-xl border border-border/70 bg-card px-4 py-3 flex items-center gap-3 text-sm">
+        <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
+          <UserCheck className="h-4 w-4" />
+        </div>
+        <span className="text-muted-foreground">
+          Geen wachtende zelf-registraties — alle nieuwe aanmeldingen zijn verwerkt.
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            Wachtende registraties
+    <div className="space-y-4">
+      <Card className="border border-[#F26B43]/35 border-t-[3px] border-t-[#F26B43]">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Clock className="h-5 w-5 text-[#F26B43]" />
+            Wachtende zelf-registraties ({pendingUsers.length})
           </CardTitle>
           <CardDescription>
-            Nieuwe zelf-registraties die wachten op goedkeuring van een beheerder
+            Nieuwe accountaanvragen die wachten op beoordeling en roltoewijzing door een beheerder
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {pendingUsers && pendingUsers.length > 0 ? (
+          <div className="rounded-lg border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -203,18 +220,18 @@ export function UserApprovalManagement() {
               <TableBody>
                 {pendingUsers.map((user) => (
                   <TableRow key={user.id}>
-                    <TableCell className="font-medium">
+                    <TableCell className="font-semibold">
                       {user.full_name || "Onbekend"}
                     </TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>
+                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                       {format(new Date(user.created_at), "d MMM yyyy HH:mm", { locale: nl })}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
                         <Button
                           size="sm"
-                          variant="default"
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
                           onClick={() => {
                             setSelectedProfile(user);
                             setActionType("approve");
@@ -226,7 +243,8 @@ export function UserApprovalManagement() {
                         </Button>
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="outline"
+                          className="border-destructive/40 text-destructive hover:bg-destructive hover:text-destructive-foreground"
                           onClick={() => {
                             setSelectedProfile(user);
                             setActionType("reject");
@@ -241,24 +259,20 @@ export function UserApprovalManagement() {
                 ))}
               </TableBody>
             </Table>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              <UserCheck className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>Geen wachtende registraties</p>
-            </div>
-          )}
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={actionType === "approve" && !!selectedProfile} onOpenChange={closeDialogs}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Gebruiker goedkeuren</DialogTitle>
+            <DialogTitle>Registratie goedkeuren</DialogTitle>
             <DialogDescription>
-              Kies een rol voor {selectedProfile?.full_name || selectedProfile?.email}
+              Kies de standaardrol voor{" "}
+              <strong>{selectedProfile?.full_name || selectedProfile?.email}</strong>.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
+          <div className="py-3">
             <Label htmlFor="approve-role">Rol toewijzen</Label>
             <Select value={selectedRole} onValueChange={setSelectedRole}>
               <SelectTrigger id="approve-role" className="mt-2">
@@ -268,7 +282,7 @@ export function UserApprovalManagement() {
                 <SelectItem value="user">Gebruiker</SelectItem>
                 <SelectItem value="operator">Operator</SelectItem>
                 <SelectItem value="supervisor">Supervisor</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="admin">Beheerder (Admin)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -287,16 +301,18 @@ export function UserApprovalManagement() {
       <AlertDialog open={actionType === "reject" && !!selectedProfile} onOpenChange={closeDialogs}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Gebruiker afwijzen?</AlertDialogTitle>
+            <AlertDialogTitle>Registratie afwijzen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Weet u zeker dat u {selectedProfile?.full_name || selectedProfile?.email} wilt afwijzen? Zowel het profiel als het inlogaccount worden volledig verwijderd.
+              Weet je zeker dat je{" "}
+              <strong>{selectedProfile?.full_name || selectedProfile?.email}</strong> wilt afwijzen?
+              Zowel het profiel als het inlogaccount worden volledig verwijderd.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuleren</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleReject}
-              className="bg-destructive hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Afwijzen
             </AlertDialogAction>

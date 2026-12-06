@@ -484,7 +484,12 @@ export function DailyOverview() {
     ]);
 
     if (assigneeIds.length > 0) {
-      const nameMap = new Map(taskProfilesRes.data?.map((p: any) => [p.id, p.full_name]) ?? []);
+      const nameMap = new Map<string, string | null>(
+        (taskProfilesRes.data ?? []).map((p: any): [string, string | null] => [
+          String(p.id),
+          typeof p.full_name === "string" ? p.full_name : null,
+        ]),
+      );
       rawTasks.forEach(t => { t.assignee_name = t.assigned_to ? nameMap.get(t.assigned_to) ?? null : null; });
     }
     setTasks(rawTasks);

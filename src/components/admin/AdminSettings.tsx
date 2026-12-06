@@ -11,23 +11,45 @@ import { DataSourceSettings } from "./DataSourceSettings";
 import { DirectAdminExport } from "./DirectAdminExport";
 import { DeploymentManual } from "./DeploymentManual";
 import { DeploymentControl } from "./DeploymentControl";
+import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Settings, Factory, Calendar, Building2, Download, Server } from "lucide-react";
+
+const VALID_SUBTABS = ["general", "production", "planning", "customers", "deployment", "migration"] as const;
 
 export function AdminSettings() {
   // Own roles can switch customer management off; the list itself stays readable.
   const { permissions } = useCurrentPermissions();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const subtabParam = searchParams.get("subtab");
+  const activeSubtab = VALID_SUBTABS.includes(subtabParam as any) ? (subtabParam as string) : "general";
+
+  const handleSubtabChange = (next: string) => {
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        updated.set("subtab", next);
+        return updated;
+      },
+      { replace: true }
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Instellingen</h2>
-        <p className="text-muted-foreground">
-          Beheer hier alle systeeminstellingen en configuraties.
+      <div className="pb-3 border-b border-primary/15 relative">
+        <h2 className="text-2xl font-bold tracking-tight">Systeeminstellingen</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Beheer stamgegevens, productiecapaciteit, verloftypes, klanten en databaseconfiguraties.
         </p>
+        <div
+          className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]"
+          aria-hidden="true"
+        />
       </div>
 
-      <Tabs defaultValue="general" className="space-y-4">
-        <TabsList className="bg-muted/50 h-auto flex flex-wrap justify-start gap-2 p-1">
+      <Tabs value={activeSubtab} onValueChange={handleSubtabChange} className="space-y-5">
+        <TabsList className="bg-muted/50 h-auto flex flex-wrap justify-start gap-1.5 p-1.5 rounded-xl border border-border/60">
           <TabsTrigger value="general" className="gap-2 data-[state=active]:bg-background">
             <Settings className="h-4 w-4" />
             Algemeen

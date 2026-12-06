@@ -1,5 +1,5 @@
 import { reportChange } from "@/lib/reportPresentation";
-import { calculatePercentageChange } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation } from "@/lib/productionMetrics";
 import { normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

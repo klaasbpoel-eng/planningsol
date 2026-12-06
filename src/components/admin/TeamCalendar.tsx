@@ -65,16 +65,17 @@ export function TeamCalendar({ requests }: TeamCalendarProps) {
 
   const weekDays = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 
-  // Get unique employees with time off
+  // Get unique employees with time off (use profile_id fallback so profiles without user_id never collide on null)
   const employeesOnLeave = useMemo(() => {
     const uniqueUsers = new Map<string, { name: string; count: number }>();
     requests.filter(r => r.status !== "rejected").forEach(request => {
-      const name = request.profiles?.full_name || request.profiles?.email || "Unknown";
-      const existing = uniqueUsers.get(request.user_id);
+      const key = (request as any).profile_id || request.profiles?.id || request.user_id || request.id;
+      const name = request.profiles?.full_name || request.profiles?.email || "Onbekend";
+      const existing = uniqueUsers.get(key);
       if (existing) {
         existing.count++;
       } else {
-        uniqueUsers.set(request.user_id, { name, count: 1 });
+        uniqueUsers.set(key, { name, count: 1 });
       }
     });
     return Array.from(uniqueUsers.values());
@@ -99,6 +100,14 @@ export function TeamCalendar({ requests }: TeamCalendarProps) {
               <CardDescription className="mt-1.5">Overzicht van alle geplande verloven</CardDescription>
             </div>
             <div className="flex items-center gap-2 bg-background/50 backdrop-blur-sm rounded-xl p-1.5 border border-border/30">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs font-medium border-primary/25 text-primary hover:bg-primary/10"
+                onClick={() => setCurrentMonth(new Date())}
+              >
+                Vandaag
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
