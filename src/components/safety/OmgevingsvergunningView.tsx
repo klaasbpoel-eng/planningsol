@@ -8,12 +8,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Container,
   Cylinder,
   Database,
   Download,
+  FileCheck2,
   FileSpreadsheet,
   FileText,
-  Flame,
   HeartPulse,
   Info,
   Loader2,
@@ -58,7 +59,9 @@ import { cn, formatNumber } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   buildPermitComplianceModel,
+  EMMEN_PERMIT_METADATA,
   getPermitStatusLabel,
+  type OxygenAssessmentMode,
   type PermitComplianceStatus,
   type PermitSubstanceRow,
   type VoorraadGemeenteCilinderRow,
@@ -75,6 +78,7 @@ interface OmgevingsvergunningViewProps {
 }
 
 type ViewMode = "substances" | "cylinders";
+type SubstanceScopeFilter = "all" | "regulated" | "inert";
 type CylinderSegmentFilter = "all" | "medical" | "industrial";
 type StatusFilter = "all" | "attention" | "exceeded";
 type SortField = "pct" | "actueelKg" | "vergundKg" | "name" | "cylinders";
@@ -106,6 +110,8 @@ function getStatusBadgeClasses(status: PermitComplianceStatus): string {
       return "bg-[#F26B43]/15 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/40 font-semibold";
     case "warning":
       return "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/35 font-medium";
+    case "exempt":
+      return "bg-muted text-muted-foreground border-border font-normal";
     default:
       return "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-medium";
   }
@@ -137,10 +143,12 @@ export function OmgevingsvergunningView({
   const [medischRows, setMedischRows] = useState<VoorraadGemeenteMedischRow[]>([]);
   const [syncTaskUpdatedAt, setSyncTaskUpdatedAt] = useState<string | null>(null);
   const [limitOverrides, setLimitOverrides] = useState<Record<string, number>>({});
-  const [showBaselineWhenEmpty, setShowBaselineWhenEmpty] = useState(false);
+  const [showBaselineWhenEmpty, setShowBaselineWhenEmpty] = useState(true);
+  const [oxygenMode, setOxygenMode] = useState<OxygenAssessmentMode>("cylinders_only");
 
   // UI filters & state
   const [viewMode, setViewMode] = useState<ViewMode>("substances");
+  const [scopeFilter, setScopeFilter] = useState<SubstanceScopeFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [adrFilter, setAdrFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -217,9 +225,18 @@ export function OmgevingsvergunningView({
         medischRows,
         locationFilter: location as "all" | ProductionLocationKey,
         limitOverrides,
-        includeZeroBaseline: !hasSyncedData && showBaselineWhenEmpty,
+        oxygenMode,
+        includeZeroBaseline: showBaselineWhenEmpty,
       }),
-    [hoofdRows, cilinderRows, medischRows, location, limitOverrides, hasSyncedData, showBaselineWhenEmpty]
+    [
+      hoofdRows,
+      cilinderRows,
+      medischRows,
+      location,
+      limitOverrides,
+      oxygenMode,
+      showBaselineWhenEmpty,
+    ]
   );
 
   const persistLimitOverrides = async (nextOverrides: Record<string, number>) => {
@@ -243,7 +260,8 @@ export function OmgevingsvergunningView({
         : await supabase.from("app_settings").insert({
             key: OVERRIDES_SETTING_KEY,
             value: serialized,
-            description: "Handmatige overrides op Vergunde_Max_Kg per Handelsnaam voor de Omgevingsvergunning",
+            description:
+              "Handmatige overrides op Vergunde_Max_Kg per Handelsnaam voor de Omgevingsvergunning",
           });
 
       if (error) throw error;
@@ -281,11 +299,14 @@ export function OmgevingsvergunningView({
   const filteredSubstances = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = model.substances.filter((s) => {
+      if (scopeFilter === "regulated" && s.vergundMaxKg === null) return false;
+      if (scopeFilter === "inert" && s.vergundMaxKg !== null) return false;
       if (adrFilter !== "all" && s.adrKlasse !== adrFilter) return false;
-      if (statusFilter === "attention" && s.status === "ok") return false;
+      if (statusFilter === "attention" && (s.status === "ok" || s.status === "exempt"))
+        return false;
       if (statusFilter === "exceeded" && s.status !== "exceeded") return false;
       if (!q) return true;
-      const matchesMain = `${s.handelsnaam} ${s.unNummer} ${s.adrKlasse}`
+      const matchesMain = `${s.displayName} ${s.handelsnaam} ${s.unNummer} ${s.adrKlasse} ${s.erpCodes.join(" ")}`
         .toLowerCase()
         .includes(q);
       const matchesCyl = s.cylinderBreakdown.some((c) =>
@@ -298,20 +319,35 @@ export function OmgevingsvergunningView({
       const dir = sortAsc ? 1 : -1;
       switch (sortField) {
         case "name":
-          return dir * a.handelsnaam.localeCompare(b.handelsnaam);
+          return dir * a.displayName.localeCompare(b.displayName);
         case "actueelKg":
           return dir * (a.actueelKg - b.actueelKg);
         case "vergundKg":
-          return dir * (a.vergundMaxKg - b.vergundMaxKg);
+          return dir * ((a.vergundMaxKg ?? -1) - (b.vergundMaxKg ?? -1));
         case "cylinders":
           return dir * (a.totalCylinders - b.totalCylinders);
         case "pct":
-        default:
-          return dir * (a.utilizationPct - b.utilizationPct);
+        default: {
+          const aReg = a.utilizationPct !== null ? 1 : 0;
+          const bReg = b.utilizationPct !== null ? 1 : 0;
+          if (aReg !== bReg) return bReg - aReg;
+          if (a.utilizationPct !== null && b.utilizationPct !== null) {
+            return dir * (a.utilizationPct - b.utilizationPct);
+          }
+          return b.actueelKg - a.actueelKg;
+        }
       }
     });
     return list;
-  }, [model.substances, adrFilter, statusFilter, searchQuery, sortField, sortAsc]);
+  }, [
+    model.substances,
+    scopeFilter,
+    adrFilter,
+    statusFilter,
+    searchQuery,
+    sortField,
+    sortAsc,
+  ]);
 
   const filteredCylinderMatrix = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -354,15 +390,6 @@ export function OmgevingsvergunningView({
     }
   };
 
-  const activeLocationLabel = useMemo(() => {
-    if (model.detectedLocationLabels.length > 0) {
-      return model.detectedLocationLabels.join(" · ");
-    }
-    if (location === "sol_emmen") return "SOL Emmen";
-    if (location === "sol_tilburg") return "SOL Tilburg";
-    return "SOL Nederland (ERP Locatie 140)";
-  }, [model.detectedLocationLabels, location]);
-
   const syncTimestampLabel = useMemo(() => {
     const ts = model.latestSyncedAt || syncTaskUpdatedAt;
     if (!ts) return "Nog niet gesynchroniseerd";
@@ -373,29 +400,59 @@ export function OmgevingsvergunningView({
     }
   }, [model.latestSyncedAt, syncTaskUpdatedAt]);
 
+  const oxygenRow = useMemo(
+    () => model.substances.find((s) => s.permitCategoryKey === "zuurstof"),
+    [model.substances]
+  );
+
   const exportToExcel = async () => {
     try {
       const XLSX = await import("xlsx");
       const wb = XLSX.utils.book_new();
 
+      const catSheetRows = model.permitCategories.map((c) => ({
+        "Vergunningscategorie (Besluit 97809)": c.title,
+        "BRZO-categorie": c.brzoCode,
+        "Wm-aanduiding": c.wmsClassification,
+        "ADR-klasse": c.adrLabel,
+        "Cilinders (kg)": Number(c.cylinderKg.toFixed(1)),
+        "Bulk tank/auto (kg)": Number(c.bulkKg.toFixed(1)),
+        "Totaal Actueel (kg)": Number(c.actueelKg.toFixed(1)),
+        "Vergund Maximum (kg)": Number(c.vergundMaxKg.toFixed(1)),
+        "Vrije Ruimte (kg)": Number(c.remainingKg.toFixed(1)),
+        "Benutting Vergunning (%)": Number(c.utilizationPct.toFixed(1)),
+        "BRZO-drempel (kg)": c.brzoThresholdKg,
+        "Afstand tot BRZO (%)": Number(c.brzoRatioPct.toFixed(1)),
+        Status: getPermitStatusLabel(c.status),
+      }));
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(catSheetRows),
+        "1. Vergunningscategorieen"
+      );
+
       const mainSheetRows = model.substances.map((s) => ({
-        Handelsnaam: s.handelsnaam,
+        Stofnaam: s.displayName,
+        "ERP-sleutel": s.handelsnaam,
         "UN-nummer": s.unNummer,
         "ADR-klasse": s.adrKlasse,
+        "BRZO-referentie": s.brzoReference || "Vrijgesteld (Inert)",
         "Cilinders (Totaal)": s.totalCylinders,
         "Cilinders (Medisch)": s.medicalCylinders,
         "Cilinders (Industrieel)": s.industrialCylinders,
         "Waterinhoud (L)": Math.round(s.liters),
-        "Actueel Gewicht (kg)": Number(s.actueelKg.toFixed(1)),
-        "Vergund Maximum (kg)": Number(s.vergundMaxKg.toFixed(1)),
-        "Vrije Ruimte (kg)": Number(s.remainingKg.toFixed(1)),
-        "Benutting (%)": Number(s.utilizationPct.toFixed(1)),
+        "Cilindergewicht (kg)": Number(s.cylinderActueelKg.toFixed(1)),
+        "Gereserveerd Bulk (kg)": Number(s.bulkReservedKg.toFixed(1)),
+        "Totaal Toetsgewicht (kg)": Number(s.actueelKg.toFixed(1)),
+        "Vergund Maximum (kg)": s.vergundMaxKg !== null ? Number(s.vergundMaxKg.toFixed(1)) : "Vrijgesteld",
+        "Vrije Ruimte (kg)": s.remainingKg !== null ? Number(s.remainingKg.toFixed(1)) : "—",
+        "Benutting (%)": s.utilizationPct !== null ? Number(s.utilizationPct.toFixed(1)) : "—",
         Status: getPermitStatusLabel(s.status),
       }));
       XLSX.utils.book_append_sheet(
         wb,
         XLSX.utils.json_to_sheet(mainSheetRows),
-        "1. Vergunningstoets"
+        "2. Voorraad per Stof"
       );
 
       const cylSheetRows = model.allCylinderRows.map((c) => ({
@@ -413,25 +470,11 @@ export function OmgevingsvergunningView({
       XLSX.utils.book_append_sheet(
         wb,
         XLSX.utils.json_to_sheet(cylSheetRows),
-        "2. Cilinderopbouw & Medisch"
-      );
-
-      const adrSheetRows = model.adrSummaries.map((a) => ({
-        "ADR-klasse": a.adrKlasse,
-        "Aantal Stoffen": a.substanceCount,
-        "Aantal Cilinders": a.totalCylinders,
-        "Actueel Gewicht (kg)": Number(a.actueelKg.toFixed(1)),
-        "Vergund Maximum (kg)": Number(a.vergundMaxKg.toFixed(1)),
-        "Benutting (%)": Number(a.utilizationPct.toFixed(1)),
-      }));
-      XLSX.utils.book_append_sheet(
-        wb,
-        XLSX.utils.json_to_sheet(adrSheetRows),
-        "3. Samenvatting ADR"
+        "3. Cilinderopbouw & Medisch"
       );
 
       const dateSlug = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `SOL_Omgevingsvergunning_Toetsing_${dateSlug}.xlsx`);
+      XLSX.writeFile(wb, `SOL_Emmen_Omgevingsvergunning_97809_${dateSlug}.xlsx`);
       toast.success("Excel-inspectierapport gedownload");
     } catch (err) {
       console.error(err);
@@ -448,72 +491,102 @@ export function OmgevingsvergunningView({
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const nowStr = format(new Date(), "d MMMM yyyy HH:mm", { locale: nl });
 
-      // SOL Header Banner
       doc.setFillColor(0, 75, 134);
-      doc.rect(0, 0, 297, 22, "F");
+      doc.rect(0, 0, 297, 23, "F");
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.text("SOL Nederland B.V. — Toetsing Omgevingsvergunning Actuele Voorraad", 14, 11);
-      doc.setFontSize(9);
+      doc.setFontSize(13.5);
       doc.text(
-        `Vestiging: ${activeLocationLabel}   |   Laatste ERP-sync: ${syncTimestampLabel}   |   Gegenereerd: ${nowStr}`,
+        "SOL Nederland B.V. — Toetsing Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809)",
+        14,
+        10.5
+      );
+      doc.setFontSize(8.5);
+      doc.text(
+        `Inrichting: ${EMMEN_PERMIT_METADATA.address} (${EMMEN_PERMIT_METADATA.cadastral})   |   Besluit: ${EMMEN_PERMIT_METADATA.decisionDate}   |   Laatste ERP-sync: ${syncTimestampLabel}   |   Rapport: ${nowStr}`,
         14,
         17.5
       );
 
-      // Summary Line
       doc.setTextColor(30, 41, 59);
-      doc.setFontSize(10);
+      doc.setFontSize(9.5);
       doc.text(
-        `Algehele status: ${getPermitStatusLabel(model.overallStatus)}   |   Conform: ${model.totals.compliantSubstanceCount}/${model.totals.substanceCount} stoffen   |   Totaal: ${formatNumber(model.totals.actueelKg, 1)} / ${formatNumber(model.totals.vergundMaxKg, 0)} kg (${formatNumber(model.totals.utilizationPct, 1)}%)   |   Cilinders: ${formatNumber(model.totals.totalCylinders, 0)} (waarvan ${formatNumber(model.totals.medicalCylinders, 0)} medisch)`,
+        `Status: ${getPermitStatusLabel(model.overallStatus)}   |   Vergunningscategorieën conform: ${model.totals.compliantCategoryCount}/${model.totals.totalCategoryCount}   |   Verpakte gevaarlijke stoffen (BEVI/PGS 15): ${formatNumber(model.totals.beviPackagedHazardousKg, 1)} / 10.000 kg   |   Totaal cilinders: ${formatNumber(model.totals.totalCylinders, 0)} (${formatNumber(model.totals.medicalCylinders, 0)} medisch)`,
         14,
         29
       );
 
+      // Table 1: Official Permit Categories (Besluit 28-03-2014)
       autoTable(doc, {
-        startY: 34,
+        startY: 33,
         head: [
           [
-            "Handelsnaam",
+            "Vergunningscategorie (Besluit 28-03-2014)",
+            "BRZO",
+            "Wm",
+            "ADR",
+            "Actueel (kg)",
+            "Vergund max (kg)",
+            "Vrije ruimte",
+            "Benutting",
+            "BRZO-drempel",
+            "Status",
+          ],
+        ],
+        body: model.permitCategories.map((c) => [
+          c.title,
+          c.brzoCode,
+          c.wmsClassification,
+          c.adrLabel,
+          `${formatNumber(c.actueelKg, 1)} kg`,
+          `${formatNumber(c.vergundMaxKg, 0)} kg`,
+          `${c.remainingKg >= 0 ? "+" : ""}${formatNumber(c.remainingKg, 1)} kg`,
+          `${formatNumber(c.utilizationPct, 1)}%`,
+          `${formatNumber(c.brzoThresholdKg, 0)} kg (${formatNumber(c.brzoRatioPct, 1)}%)`,
+          getPermitStatusLabel(c.status),
+        ]),
+        headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
+        bodyStyles: { fontSize: 7.8 },
+        alternateRowStyles: { fillColor: [246, 249, 252] },
+      });
+
+      const afterCatY = ((doc as any).lastAutoTable?.finalY || 95) + 7;
+      doc.setFontSize(10);
+      doc.setTextColor(0, 75, 134);
+      doc.text("Actuele voorraad per gassoort (Vergunningsplichtig & Inerte ADR 2.2 gassen)", 14, afterCatY);
+
+      autoTable(doc, {
+        startY: afterCatY + 3,
+        head: [
+          [
+            "Stofnaam",
             "UN-nr.",
             "ADR-klasse",
             "Cilinders (Tot / Med)",
-            "Waterinhoud (L)",
+            "Waterinhoud",
             "Actueel (kg)",
             "Vergund max (kg)",
-            "Vrije ruimte (kg)",
-            "Benutting",
+            "Vrije ruimte",
             "Status",
           ],
         ],
         body: model.substances.map((s) => [
-          s.handelsnaam,
+          s.displayName,
           s.unNummer,
           s.adrKlasse,
           `${formatNumber(s.totalCylinders, 0)} (${formatNumber(s.medicalCylinders, 0)} med.)`,
           `${formatNumber(s.liters, 0)} L`,
           `${formatNumber(s.actueelKg, 1)} kg`,
-          `${formatNumber(s.vergundMaxKg, 0)} kg`,
-          `${s.remainingKg >= 0 ? "+" : ""}${formatNumber(s.remainingKg, 1)} kg`,
-          `${formatNumber(s.utilizationPct, 1)}%`,
-          getPermitStatusLabel(s.status),
+          s.vergundMaxKg !== null ? `${formatNumber(s.vergundMaxKg, 0)} kg` : "Vrijgesteld",
+          s.remainingKg !== null
+            ? `${s.remainingKg >= 0 ? "+" : ""}${formatNumber(s.remainingKg, 1)} kg`
+            : "—",
+          s.utilizationPct !== null
+            ? `${getPermitStatusLabel(s.status)} (${formatNumber(s.utilizationPct, 1)}%)`
+            : getPermitStatusLabel(s.status),
         ]),
-        headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8.5 },
-        bodyStyles: { fontSize: 8 },
+        headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
+        bodyStyles: { fontSize: 7.5 },
         alternateRowStyles: { fillColor: [246, 249, 252] },
-        didParseCell: (data) => {
-          if (data.section === "body" && (data.column.index === 8 || data.column.index === 9)) {
-            const row = model.substances[data.row.index];
-            if (!row) return;
-            if (row.status === "exceeded" || row.status === "critical") {
-              data.cell.styles.textColor = [201, 72, 34];
-              data.cell.styles.fontStyle = "bold";
-            } else if (row.status === "warning") {
-              data.cell.styles.textColor = [180, 83, 9];
-              data.cell.styles.fontStyle = "bold";
-            }
-          }
-        },
       });
 
       if (model.allCylinderRows.length > 0) {
@@ -521,15 +594,15 @@ export function OmgevingsvergunningView({
         doc.setFillColor(0, 75, 134);
         doc.rect(0, 0, 297, 16, "F");
         doc.setTextColor(255, 255, 255);
-        doc.setFontSize(12);
-        doc.text("Bijlage: Cilinderopbouw & Splitsing Medisch / Industrieel", 14, 10.5);
+        doc.setFontSize(11.5);
+        doc.text("Bijlage: Cilinderopbouw & Splitsing Medisch (M) / Industrieel", 14, 10.5);
 
         autoTable(doc, {
-          startY: 22,
+          startY: 21,
           head: [
             [
               "Handelsnaam",
-              "ERP-code (CdContentType)",
+              "ERP-code",
               "Inhoud (L)",
               "Totaal cilinders",
               "Medisch (M)",
@@ -548,8 +621,8 @@ export function OmgevingsvergunningView({
             `${formatNumber(c.totalLiters, 0)} L`,
             `${formatNumber(c.totalKg, 1)} kg`,
           ]),
-          headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8.5 },
-          bodyStyles: { fontSize: 8 },
+          headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
+          bodyStyles: { fontSize: 7.5 },
           alternateRowStyles: { fillColor: [246, 249, 252] },
         });
       }
@@ -560,14 +633,14 @@ export function OmgevingsvergunningView({
         doc.setFontSize(7.5);
         doc.setTextColor(130);
         doc.text(
-          `SOL Nederland B.V. — Inspectierapport Omgevingsvergunning — Pagina ${i} van ${pageCount}`,
+          `SOL Nederland B.V. — Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809) — Pagina ${i} van ${pageCount}`,
           14,
           203
         );
       }
 
       const dateSlug = new Date().toISOString().slice(0, 10);
-      doc.save(`SOL_Omgevingsvergunning_Inspectierapport_${dateSlug}.pdf`);
+      doc.save(`SOL_Emmen_Omgevingsvergunning_97809_${dateSlug}.pdf`);
       toast.success("PDF-inspectierapport gedownload");
     } catch (err) {
       console.error(err);
@@ -580,20 +653,39 @@ export function OmgevingsvergunningView({
       <Card>
         <CardContent className="py-14 flex items-center justify-center gap-2.5 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin text-[#004B86] dark:text-[#62B5E5]" />
-          Vergunningstoets en actuele voorraad laden...
+          Omgevingsvergunning en actuele voorraad laden...
         </CardContent>
       </Card>
     );
   }
 
-  const exceededNames = model.substances
-    .filter((s) => s.status === "exceeded")
-    .map((s) => `${s.handelsnaam} (+${formatNumber(Math.abs(s.remainingKg), 1)} kg)`);
+  // If user specifically filtered on Tilburg while permit 97809 is for Emmen
+  if (location === "sol_tilburg" && model.substances.length === 0) {
+    return (
+      <Card className="border border-border/80">
+        <CardContent className="py-12 text-center space-y-2">
+          <Scale className="h-8 w-8 mx-auto text-muted-foreground" />
+          <h3 className="font-semibold text-base">
+            Omgevingsvergunning (Zaaknr. 97809) geldt voor vestiging SOL Emmen
+          </h3>
+          <p className="text-sm text-muted-foreground max-w-lg mx-auto">
+            De gekoppelde <code>Voorraad_Gemeente</code>-tabellen en vergunning van Gemeente Emmen
+            (James Cookstraat 3) hebben betrekking op locatie Emmen. Kies bovenaan{" "}
+            <strong>Alle locaties</strong> of <strong>Emmen</strong> om de toetsing te bekijken.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const exceededNames = model.regulatedSubstances
+    .filter((s) => s.status === "exceeded" && s.remainingKg !== null)
+    .map((s) => `${s.displayName} (+${formatNumber(Math.abs(s.remainingKg!), 1)} kg)`);
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Inspection Compliance Header Banner */}
-      <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm">
+      {/* Official Permit Header Banner (Gemeente Emmen — Zaaknummer 97809) */}
+      <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div
@@ -616,16 +708,25 @@ export function OmgevingsvergunningView({
             </div>
 
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                  Toetsing Omgevingsvergunning
+                  Toetsing Omgevingsvergunning — Gemeente Emmen
                 </h2>
-                {model.substances.length > 0 && (
+                <Badge
+                  variant="outline"
+                  className="font-mono text-xs border-[#004B86]/30 text-[#004B86] dark:text-[#62B5E5]"
+                >
+                  Zaaknr. {EMMEN_PERMIT_METADATA.caseNumber} · {EMMEN_PERMIT_METADATA.decisionDate}
+                </Badge>
+                {model.permitCategories.length > 0 && (
                   <Badge
                     variant="outline"
-                    className={cn("text-xs px-2.5 py-0.5", getStatusBadgeClasses(model.overallStatus))}
+                    className={cn(
+                      "text-xs px-2.5 py-0.5",
+                      getStatusBadgeClasses(model.overallStatus)
+                    )}
                   >
-                    {model.overallStatus === "ok" && "Volledig conform vergunning"}
+                    {model.overallStatus === "ok" && "Volledig conform vergunning & niet-BRZO"}
                     {model.overallStatus === "warning" && "Conform · Aandachtsdrempel (≥80%)"}
                     {model.overallStatus === "critical" && "Conform · Kritieke drempel (≥95%)"}
                     {model.overallStatus === "exceeded" && "Overschrijding vergunde limiet"}
@@ -633,16 +734,16 @@ export function OmgevingsvergunningView({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>
-                  Vestiging: <strong className="text-foreground">{activeLocationLabel}</strong>
+                  Inrichting:{" "}
+                  <strong className="text-foreground">{EMMEN_PERMIT_METADATA.address}</strong> (
+                  {EMMEN_PERMIT_METADATA.cadastral})
                 </span>
                 <span>•</span>
                 <span>
                   Laatste ERP-sync: <strong className="text-foreground">{syncTimestampLabel}</strong>
                 </span>
-                <span>•</span>
-                <span>Bron: 3 gekoppelde Voorraad_Gemeente-tabellen (excl. klantcilinders CL*)</span>
               </div>
             </div>
           </div>
@@ -673,12 +774,12 @@ export function OmgevingsvergunningView({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="text-xs">
-                  Rapportage Gemeente / Omgevingsdienst
+                  Rapportage Gemeente Emmen / Omgevingsdienst
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void exportToPDF()}>
                   <FileText className="h-4 w-4 mr-2 text-[#004B86] dark:text-[#62B5E5]" />
-                  PDF-inspectierapport (incl. bijlage)
+                  PDF-inspectierapport (Zaaknr. 97809)
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void exportToExcel()}>
                   <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" />
@@ -689,59 +790,89 @@ export function OmgevingsvergunningView({
           </div>
         </div>
 
+        {/* Oxygen Bulk Toggle Bar (per page 3 of Besluit 97809) */}
+        <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="text-muted-foreground flex items-center gap-2">
+            <Container className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5] shrink-0" />
+            <span>
+              <strong>Zuurstof-toetswijze (p. 3 besluit):</strong> Vergund totaal{" "}
+              <strong>37.350 kg</strong> = <strong>6.000 kg</strong> bulktank +{" "}
+              <strong>25.000 kg</strong> bulkauto (31.000 kg bulk) + <strong>6.350 kg</strong>{" "}
+              verpakte cilinders.
+            </span>
+          </div>
+
+          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 shrink-0 self-start">
+            <button
+              type="button"
+              onClick={() => setOxygenMode("cylinders_only")}
+              className={cn(
+                "px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
+                oxygenMode === "cylinders_only"
+                  ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Cilinderopslag (max 6.350 kg O₂)
+            </button>
+            <button
+              type="button"
+              onClick={() => setOxygenMode("including_bulk")}
+              className={cn(
+                "px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
+                oxygenMode === "including_bulk"
+                  ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Totaal incl. tank &amp; bulkauto (37.350 kg)
+            </button>
+          </div>
+        </div>
+
         {exceededNames.length > 0 && (
-          <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 flex items-start gap-3 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 flex items-start gap-3 text-sm text-destructive">
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">
                 Let op: Vergunde opslaglimiet overschreden voor {exceededNames.join(", ")}
               </p>
               <p className="text-xs opacity-90 mt-0.5">
-                Controleer de cilinderopbouw hieronder of plan afvoer / herverdeling in om binnen de
-                omgevingsvergunning te blijven.
+                Controleer de cilinderopbouw hieronder of plan afvoer / herverdeling in om binnen
+                voorschrift 1.2 van de omgevingsvergunning te blijven.
               </p>
             </div>
           </div>
         )}
 
         {loadError && (
-          <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             Fout bij laden van gegevens: {loadError}
           </div>
         )}
       </div>
 
-      {/* Empty Sync State Notice (before first desktop SQL sync run) */}
+      {/* Empty Sync State Notice */}
       {!hasSyncedData && (
         <Card className="border border-[#62B5E5]/40 bg-[#62B5E5]/5">
-          <CardContent className="py-6 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <CardContent className="py-5 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div className="p-2.5 rounded-xl bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] shrink-0">
                 <Database className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <h3 className="font-semibold text-sm sm:text-base">
-                  Wachtend op eerste ERP-synchronisatie van Voorraad_Gemeente
+                  Nog geen gesynchroniseerde cilinders geladen — vergunde limieten uit Besluit 97809
+                  worden alvast getoond
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-                  De drie tabellen (<code>Voorraad_Gemeente</code>,{" "}
-                  <code>Voorraad_Gemeente_Cilinders</code> en{" "}
-                  <code>Voorraad_Gemeente_Cilinders_Medisch</code>) staan geconfigureerd op{" "}
-                  <strong>Volledige verversing (Hard Sync)</strong>. Zodra de SOL SQL Sync
-                  desktop-app draait, verschijnt hier automatisch de actuele voorraadtoetsing.
+                <p className="text-xs text-muted-foreground max-w-2xl">
+                  Zodra de SOL SQL Sync desktop-app synchroniseert met{" "}
+                  <code>Voorraad_Gemeente</code>, worden de actuele gewichten hier automatisch
+                  ingevuld.
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                variant={showBaselineWhenEmpty ? "secondary" : "outline"}
-                size="sm"
-                onClick={() => setShowBaselineWhenEmpty((v) => !v)}
-              >
-                {showBaselineWhenEmpty
-                  ? "Referentielimieten verbergen"
-                  : "Vergunde referentielimieten tonen"}
-              </Button>
               {isAdmin && (
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/sync-instellingen">Sync-instellingen</Link>
@@ -753,136 +884,140 @@ export function OmgevingsvergunningView({
       )}
 
       {/* 4 Compliance KPI Cards */}
-      {model.substances.length > 0 && (
+      {model.permitCategories.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {/* KPI 1: Stoffen binnen vergunning */}
+          {/* KPI 1: Officiële Vergunningscategorieën */}
           <Card className="border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Stoffen binnen limiet
+                  Vergunningscategorieën
                 </span>
-                <Scale className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                <FileCheck2 className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                  {model.totals.compliantSubstanceCount} / {model.totals.substanceCount}
+                  {model.totals.compliantCategoryCount} / {model.totals.totalCategoryCount}
                 </span>
-                <span className="text-xs text-muted-foreground">conform</span>
+                <span className="text-xs text-muted-foreground">conform besluit 97809</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {model.totals.exceededCount > 0 && (
+                {model.totals.exceededCount > 0 ? (
                   <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
                     {model.totals.exceededCount} overschrijding
                   </Badge>
+                ) : (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Ruim onder alle BRZO-drempels
+                  </span>
                 )}
-                {model.totals.criticalCount > 0 && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-1.5 py-0 border-[#F26B43]/40 text-[#F26B43]"
-                  >
-                    {model.totals.criticalCount} kritiek (≥95%)
-                  </Badge>
-                )}
-                {model.totals.warningCount > 0 && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-1.5 py-0 border-amber-500/40 text-amber-600"
-                  >
-                    {model.totals.warningCount} aandacht (≥80%)
-                  </Badge>
-                )}
-                {model.totals.exceededCount === 0 &&
-                  model.totals.criticalCount === 0 &&
-                  model.totals.warningCount === 0 && (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Alle stoffen ruim onder 80%
-                    </span>
-                  )}
               </div>
             </CardContent>
           </Card>
 
-          {/* KPI 2: Totale massa vs. Totaal vergund */}
-          <Card className="border border-border/80 border-t-[3px] border-t-[#62B5E5]">
+          {/* KPI 2: BEVI / PGS 15 Grens Verpakte Gevaarlijke Stoffen (10.000 kg) */}
+          <Card className="border border-border/80 border-t-[3px] border-t-[#F26B43]">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Totale opslag vs. vergund
+                  Verpakte gevaarlijke stoffen
                 </span>
-                <Cylinder className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                <Scale className="h-4 w-4 text-[#F26B43]" />
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-2xl font-extrabold tabular-nums">
-                  {formatNumber(model.totals.actueelKg, 0)}{" "}
+                  {formatNumber(model.totals.beviPackagedHazardousKg, 0)}{" "}
                   <span className="text-sm font-normal text-muted-foreground">
-                    / {formatNumber(model.totals.vergundMaxKg, 0)} kg
+                    / {formatNumber(model.totals.beviLimitKg, 0)} kg
                   </span>
                 </span>
                 <span className="text-sm font-bold tabular-nums text-[#004B86] dark:text-[#62B5E5]">
-                  {formatNumber(model.totals.utilizationPct, 1)}%
+                  {formatNumber(model.totals.beviUtilizationPct, 1)}%
                 </span>
               </div>
               <div className="space-y-1">
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#004B86] dark:bg-[#62B5E5] transition-all"
-                    style={{ width: `${Math.min(100, model.totals.utilizationPct)}%` }}
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      model.totals.beviUtilizationPct > 100
+                        ? "bg-destructive"
+                        : model.totals.beviUtilizationPct >= 80
+                        ? "bg-amber-500"
+                        : "bg-[#004B86] dark:bg-[#62B5E5]"
+                    )}
+                    style={{ width: `${Math.min(100, model.totals.beviUtilizationPct)}%` }}
                   />
                 </div>
-                <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>{formatNumber(model.totals.liters, 0)} L waterinhoud</span>
-                  <span>
-                    Restruimte: {model.totals.remainingKg >= 0 ? "+" : ""}
-                    {formatNumber(model.totals.remainingKg, 0)} kg
-                  </span>
-                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  BEVI-vrijstellingsgrens: max. 10 ton per opslagvoorziening (p. 3)
+                </p>
               </div>
             </CardContent>
           </Card>
 
-          {/* KPI 3: Opbouw per ADR-gevarenklasse */}
-          <Card className="border border-border/80 border-t-[3px] border-t-[#F26B43]">
-            <CardContent className="pt-4 pb-4 px-5 space-y-2">
+          {/* KPI 3: Zuurstof Cilinders vs. Bulk (37.350 kg) */}
+          <Card className="border border-border/80 border-t-[3px] border-t-[#62B5E5]">
+            <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Opbouw per ADR-klasse
+                  Zuurstof (UN 1072)
                 </span>
-                <Flame className="h-4 w-4 text-[#F26B43]" />
+                <Cylinder className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
               </div>
-              <div className="space-y-1.5 pt-0.5">
-                {model.adrSummaries.map((adr) => (
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-2xl font-extrabold tabular-nums">
+                  {formatNumber(oxygenRow?.cylinderActueelKg ?? 0, 0)}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    / {formatNumber(EMMEN_PERMIT_METADATA.oxygenCylinderPermittedKg, 0)} kg
+                  </span>
+                </span>
+                <span className="text-xs font-bold tabular-nums text-[#004B86] dark:text-[#62B5E5]">
+                  {formatNumber(
+                    ((oxygenRow?.cylinderActueelKg ?? 0) /
+                      EMMEN_PERMIT_METADATA.oxygenCylinderPermittedKg) *
+                      100,
+                    1
+                  )}
+                  % cil.
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
-                    key={adr.adrKlasse}
-                    className="flex items-center justify-between text-xs gap-2"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <img
-                        src={adr.adrIconSrc}
-                        alt={adr.adrKlasse}
-                        className="w-4 h-4 shrink-0"
-                      />
-                      <span className="font-medium truncate">{adr.adrKlasse}</span>
-                    </div>
-                    <span className="tabular-nums text-muted-foreground shrink-0">
-                      <strong className="text-foreground">
-                        {formatNumber(adr.actueelKg, 0)}
-                      </strong>{" "}
-                      / {formatNumber(adr.vergundMaxKg, 0)} kg
-                    </span>
-                  </div>
-                ))}
+                    className="h-full rounded-full bg-[#62B5E5] transition-all"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        ((oxygenRow?.cylinderActueelKg ?? 0) /
+                          EMMEN_PERMIT_METADATA.oxygenCylinderPermittedKg) *
+                          100
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  + 31.000 kg bulk (6t tank + 25t auto) ={" "}
+                  <strong>
+                    {formatNumber(
+                      (oxygenRow?.cylinderActueelKg ?? 0) +
+                        EMMEN_PERMIT_METADATA.oxygenBulkTotalKg,
+                      0
+                    )}
+                  </strong>{" "}
+                  / 37.350 kg
+                </p>
               </div>
             </CardContent>
           </Card>
 
-          {/* KPI 4: Medisch vs. Industrieel */}
+          {/* KPI 4: Totaal Cilinders & Medisch vs. Industrieel */}
           <Card className="border border-border/80 border-t-[3px] border-t-emerald-500">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Medisch vs. Industrieel
+                  Cilinders (Medisch / Ind.)
                 </span>
                 <HeartPulse className="h-4 w-4 text-emerald-600" />
               </div>
@@ -891,7 +1026,7 @@ export function OmgevingsvergunningView({
                   {formatNumber(model.totals.totalCylinders, 0)}{" "}
                   <span className="text-sm font-normal text-muted-foreground">cilinders</span>
                 </span>
-                <span className="text-xs font-semibold text-[#004B86] dark:text-[#62B5E5] tabular-nums">
+                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {formatNumber(model.totals.medicalCylinderSharePct, 0)}% medisch
                 </span>
               </div>
@@ -900,16 +1035,20 @@ export function OmgevingsvergunningView({
                   <div
                     className="h-full bg-emerald-500 transition-all"
                     style={{ width: `${Math.min(100, model.totals.medicalCylinderSharePct)}%` }}
-                    title="Medische cilinders"
                   />
                 </div>
                 <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
                   <span>
-                    Medisch: <strong className="text-foreground">{formatNumber(model.totals.medicalCylinders, 0)}</strong> (
-                    {formatNumber(model.totals.medicalKg, 0)} kg)
+                    Medisch:{" "}
+                    <strong className="text-foreground">
+                      {formatNumber(model.totals.medicalCylinders, 0)}
+                    </strong>
                   </span>
                   <span>
-                    Ind.: <strong className="text-foreground">{formatNumber(model.totals.industrialCylinders, 0)}</strong>
+                    Industrieel:{" "}
+                    <strong className="text-foreground">
+                      {formatNumber(model.totals.industrialCylinders, 0)}
+                    </strong>
                   </span>
                 </div>
               </div>
@@ -918,7 +1057,135 @@ export function OmgevingsvergunningView({
         </div>
       )}
 
-      {/* Main Content Card: Mode Toggle + Filters + Master-Detail or Flat Cylinder Matrix */}
+      {/* Official Permit Table (Pages 2 & 3 of Besluit Gemeente Emmen d.d. 28 maart 2014) */}
+      {model.permitCategories.length > 0 && (
+        <Card className="border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+              <Scale className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+              Wettelijke Vergunningstoets per Categorie (Besluit Gemeente Emmen d.d. 28 maart 2014)
+            </CardTitle>
+            <CardDescription>
+              Exacte toetsing aan de tabel uit de omgevingsvergunning (pagina 2–3, zaaknr. 97809)
+              inclusief afstand tot de BRZO-drempelwaarden.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/35 text-xs">
+                    <TableHead>Gevaarlijke stof (BRZO deel, categorie)</TableHead>
+                    <TableHead>Wm &amp; ADR-etikettering</TableHead>
+                    <TableHead className="text-right">Actueel aanwezig</TableHead>
+                    <TableHead className="text-right">Vergund max. (kg)</TableHead>
+                    <TableHead className="text-right">Vrije ruimte</TableHead>
+                    <TableHead className="text-right">BRZO-drempel</TableHead>
+                    <TableHead className="min-w-[185px]">Benutting vergunning</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {model.permitCategories.map((cat) => (
+                    <TableRow
+                      key={cat.id}
+                      className={cn(cat.status === "exceeded" && "bg-destructive/5")}
+                    >
+                      <TableCell>
+                        <div className="font-semibold text-sm text-foreground">{cat.title}</div>
+                        <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-mono">
+                            {cat.brzoCode}
+                          </Badge>
+                          {cat.footnote && <span>· {cat.footnote}</span>}
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <img
+                            src={cat.adrIconSrc}
+                            alt={cat.adrLabel}
+                            className="w-6 h-6 shrink-0"
+                          />
+                          <div className="text-xs">
+                            <div className="font-medium">{cat.adrLabel}</div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {cat.wmsClassification}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="text-right tabular-nums">
+                        <div className="font-bold text-sm">{formatNumber(cat.actueelKg, 1)} kg</div>
+                        {cat.bulkKg > 0 && (
+                          <div className="text-[10px] text-muted-foreground">
+                            {formatNumber(cat.cylinderKg, 1)} cil. + {formatNumber(cat.bulkKg, 0)}{" "}
+                            bulk
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="text-right tabular-nums font-semibold text-sm">
+                        {formatNumber(cat.vergundMaxKg, 0)} kg
+                      </TableCell>
+
+                      <TableCell
+                        className={cn(
+                          "text-right tabular-nums text-xs font-semibold",
+                          cat.remainingKg < 0
+                            ? "text-destructive"
+                            : "text-emerald-700 dark:text-emerald-400"
+                        )}
+                      >
+                        {cat.remainingKg >= 0 ? "+" : ""}
+                        {formatNumber(cat.remainingKg, 1)} kg
+                      </TableCell>
+
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                        <div>{formatNumber(cat.brzoThresholdKg, 0)} kg</div>
+                        <div className="text-[10px]">
+                          ({formatNumber(cat.brzoRatioPct, 1)}% van BRZO)
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "text-[10px] px-1.5 py-0",
+                                getStatusBadgeClasses(cat.status)
+                              )}
+                            >
+                              {getPermitStatusLabel(cat.status)}
+                            </Badge>
+                            <span className="text-xs font-bold tabular-nums">
+                              {formatNumber(cat.utilizationPct, 1)}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all",
+                                getProgressBarColor(cat.status)
+                              )}
+                              style={{ width: `${Math.min(100, cat.utilizationPct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Detailed Stock Card: All Substances (Regulated + Exempt Inert ADR 2.2) & Cylinder Matrix */}
       {model.substances.length > 0 && (
         <Card className="border border-border/80">
           <CardHeader className="pb-4 space-y-4">
@@ -926,12 +1193,12 @@ export function OmgevingsvergunningView({
               <div>
                 <CardTitle className="text-lg">
                   {viewMode === "substances"
-                    ? "Vergunningstoets per Handelsnaam & UN-nummer"
+                    ? "Actuele Voorraad per Gassoort & Cilinderonderbouwing"
                     : "Volledige Cilinderopbouw (Totaal vs. Medisch)"}
                 </CardTitle>
                 <CardDescription>
                   {viewMode === "substances"
-                    ? "Klik op een stof om de onderliggende cilindermaten en de splitsing Medisch (M) / Industrieel te bekijken."
+                    ? "Vergunningsplichtige gassen bovenaan, gevolgd door vrijgestelde inerte gassen (ADR 2.2). Klik op een rij voor de cilindermaten en splitsing Medisch (M) / Industrieel."
                     : "Gecombineerde detailweergave van Voorraad_Gemeente_Cilinders en Voorraad_Gemeente_Cilinders_Medisch."}
                 </CardDescription>
               </div>
@@ -948,7 +1215,7 @@ export function OmgevingsvergunningView({
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  Vergunningstoets ({model.substances.length})
+                  Per gassoort ({model.substances.length})
                 </button>
                 <button
                   type="button"
@@ -974,8 +1241,8 @@ export function OmgevingsvergunningView({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={
                     viewMode === "substances"
-                      ? "Zoek op handelsnaam, UN-nummer, ADR-klasse of ERP-code..."
-                      : "Zoek op handelsnaam, ERP-code (CdContentType) of cilindermaat..."
+                      ? "Zoek op stofnaam, UN-nummer, ADR-klasse of ERP-code..."
+                      : "Zoek op stofnaam, ERP-code (CdContentType) of cilindermaat..."
                   }
                   className="pl-9 h-9"
                 />
@@ -983,8 +1250,28 @@ export function OmgevingsvergunningView({
 
               {viewMode === "substances" ? (
                 <>
+                  <Select
+                    value={scopeFilter}
+                    onValueChange={(v) => setScopeFilter(v as SubstanceScopeFilter)}
+                  >
+                    <SelectTrigger className="w-full sm:w-[215px] h-9">
+                      <SelectValue placeholder="Reikwijdte vergunning" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        Alle gassen ({model.substances.length})
+                      </SelectItem>
+                      <SelectItem value="regulated">
+                        Vergunningsplichtig ({model.regulatedSubstances.length})
+                      </SelectItem>
+                      <SelectItem value="inert">
+                        Inert / Vrijgesteld ADR 2.2 ({model.inertSubstances.length})
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+
                   <Select value={adrFilter} onValueChange={setAdrFilter}>
-                    <SelectTrigger className="w-full sm:w-[185px] h-9">
+                    <SelectTrigger className="w-full sm:w-[195px] h-9">
                       <SelectValue placeholder="ADR-klasse" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1001,7 +1288,7 @@ export function OmgevingsvergunningView({
                     value={statusFilter}
                     onValueChange={(v) => setStatusFilter(v as StatusFilter)}
                   >
-                    <SelectTrigger className="w-full sm:w-[195px] h-9">
+                    <SelectTrigger className="w-full sm:w-[190px] h-9">
                       <SelectValue placeholder="Status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1027,7 +1314,7 @@ export function OmgevingsvergunningView({
                   value={segmentFilter}
                   onValueChange={(v) => setSegmentFilter(v as CylinderSegmentFilter)}
                 >
-                  <SelectTrigger className="w-full sm:w-[210px] h-9">
+                  <SelectTrigger className="w-full sm:w-[225px] h-9">
                     <SelectValue placeholder="Bestemming" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1056,7 +1343,7 @@ export function OmgevingsvergunningView({
                           Stof &amp; UN-nummer
                         </button>
                       </TableHead>
-                      <TableHead>ADR-klasse</TableHead>
+                      <TableHead>ADR &amp; Vergunning</TableHead>
                       <TableHead className="text-right">
                         <button
                           type="button"
@@ -1092,7 +1379,7 @@ export function OmgevingsvergunningView({
                           onClick={() => toggleSort("pct")}
                           className="font-semibold hover:text-foreground inline-flex items-center gap-1"
                         >
-                          Benutting vergunning
+                          Status / Benutting
                         </button>
                       </TableHead>
                     </TableRow>
@@ -1102,7 +1389,7 @@ export function OmgevingsvergunningView({
                     {filteredSubstances.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
-                          Geen stoffen gevonden voor het huidige filter.
+                          Geen gassen gevonden voor het huidige filter.
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1118,7 +1405,9 @@ export function OmgevingsvergunningView({
                               className={cn(
                                 "transition-colors",
                                 hasBreakdown && "cursor-pointer hover:bg-muted/40",
-                                s.status === "exceeded" && "bg-destructive/5 hover:bg-destructive/10",
+                                s.status === "exceeded" &&
+                                  "bg-destructive/5 hover:bg-destructive/10",
+                                s.status === "exempt" && "opacity-90",
                                 isExpanded && "bg-muted/25"
                               )}
                             >
@@ -1143,22 +1432,33 @@ export function OmgevingsvergunningView({
                                   />
                                   <div>
                                     <div className="font-semibold text-sm text-foreground">
-                                      {s.handelsnaam}
+                                      {s.displayName}
                                     </div>
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px] font-mono px-1.5 py-0 mt-0.5"
-                                    >
-                                      {s.unNummer}
-                                    </Badge>
+                                    <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] font-mono px-1.5 py-0"
+                                      >
+                                        {s.unNummer}
+                                      </Badge>
+                                      {s.erpCodes.length > 0 &&
+                                        s.erpCodes[0] !== s.displayName && (
+                                          <span className="text-[10px] font-mono text-muted-foreground">
+                                            ERP: {s.erpCodes.join(", ")}
+                                          </span>
+                                        )}
+                                    </div>
                                   </div>
                                 </div>
                               </TableCell>
 
                               <TableCell>
-                                <span className="text-xs font-medium text-muted-foreground">
+                                <div className="text-xs font-medium text-foreground">
                                   {s.adrKlasse}
-                                </span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground">
+                                  {s.brzoReference || "Niet-BRZO (Inert)"}
+                                </div>
                               </TableCell>
 
                               <TableCell className="text-right tabular-nums">
@@ -1176,8 +1476,15 @@ export function OmgevingsvergunningView({
                                 {formatNumber(s.liters, 0)} L
                               </TableCell>
 
-                              <TableCell className="text-right tabular-nums font-bold text-sm">
-                                {formatNumber(s.actueelKg, 1)} kg
+                              <TableCell className="text-right tabular-nums">
+                                <div className="font-bold text-sm">
+                                  {formatNumber(s.actueelKg, 1)} kg
+                                </div>
+                                {s.bulkReservedKg > 0 && (
+                                  <div className="text-[10px] text-muted-foreground">
+                                    incl. {formatNumber(s.bulkReservedKg, 0)} kg bulk
+                                  </div>
+                                )}
                               </TableCell>
 
                               <TableCell
@@ -1221,14 +1528,19 @@ export function OmgevingsvergunningView({
                                   </div>
                                 ) : (
                                   <div className="inline-flex items-center justify-end gap-1.5 group">
-                                    <span>{formatNumber(s.vergundMaxKg, 0)} kg</span>
+                                    {s.vergundMaxKg !== null ? (
+                                      <span>{formatNumber(s.vergundMaxKg, 0)} kg</span>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">
+                                        Geen limiet
+                                      </span>
+                                    )}
                                     {s.hasCustomOverride && (
                                       <Badge
                                         variant="outline"
                                         className="text-[9px] px-1 py-0 border-[#62B5E5]/50 text-[#004B86] dark:text-[#62B5E5]"
-                                        title={`Aangepaste limiet (standaard SQL: ${formatNumber(s.defaultVergundMaxKg, 0)} kg)`}
                                       >
-                                        Aangepast
+                                        Richtwaarde
                                       </Badge>
                                     )}
                                     {isAdmin && (
@@ -1236,11 +1548,20 @@ export function OmgevingsvergunningView({
                                         type="button"
                                         onClick={() => {
                                           setEditingSubstance(s.handelsnaam);
-                                          setEditingMaxInput(String(s.vergundMaxKg));
+                                          setEditingMaxInput(
+                                            String(
+                                              s.vergundMaxKg ??
+                                                Math.max(1000, Math.ceil(s.cylinderActueelKg))
+                                            )
+                                          );
                                         }}
                                         className="opacity-60 hover:opacity-100 text-muted-foreground hover:text-foreground p-0.5 rounded"
-                                        title="Vergunde limiet aanpassen"
-                                        aria-label={`Vergunde limiet aanpassen voor ${s.handelsnaam}`}
+                                        title={
+                                          s.vergundMaxKg !== null
+                                            ? "Vergunde cilinderlimiet aanpassen"
+                                            : "Interne richtwaarde instellen"
+                                        }
+                                        aria-label={`Limiet aanpassen voor ${s.displayName}`}
                                       >
                                         <Pencil className="h-3 w-3" />
                                       </button>
@@ -1250,8 +1571,8 @@ export function OmgevingsvergunningView({
                                         type="button"
                                         onClick={() => void handleResetLimit(s.handelsnaam)}
                                         className="opacity-60 hover:opacity-100 text-muted-foreground hover:text-destructive p-0.5 rounded"
-                                        title="Terugzetten naar standaard SQL-limiet"
-                                        aria-label={`Standaardlimiet herstellen voor ${s.handelsnaam}`}
+                                        title="Terugzetten naar vergunningswaarde"
+                                        aria-label={`Standaardlimiet herstellen voor ${s.displayName}`}
                                       >
                                         <RotateCcw className="h-3 w-3" />
                                       </button>
@@ -1263,41 +1584,59 @@ export function OmgevingsvergunningView({
                               <TableCell
                                 className={cn(
                                   "text-right tabular-nums text-xs font-semibold",
-                                  s.remainingKg < 0
+                                  s.remainingKg === null
+                                    ? "text-muted-foreground font-normal"
+                                    : s.remainingKg < 0
                                     ? "text-destructive"
                                     : "text-emerald-700 dark:text-emerald-400"
                                 )}
                               >
-                                {s.remainingKg >= 0 ? "+" : ""}
-                                {formatNumber(s.remainingKg, 1)} kg
+                                {s.remainingKg === null
+                                  ? "—"
+                                  : `${s.remainingKg >= 0 ? "+" : ""}${formatNumber(
+                                      s.remainingKg,
+                                      1
+                                    )} kg`}
                               </TableCell>
 
                               <TableCell>
-                                <div className="space-y-1.5">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <Badge
-                                      variant="outline"
-                                      className={cn(
-                                        "text-[10px] px-1.5 py-0",
-                                        getStatusBadgeClasses(s.status)
-                                      )}
-                                    >
-                                      {getPermitStatusLabel(s.status)}
-                                    </Badge>
-                                    <span className="text-xs font-bold tabular-nums">
-                                      {formatNumber(s.utilizationPct, 1)}%
-                                    </span>
+                                {s.utilizationPct !== null ? (
+                                  <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          "text-[10px] px-1.5 py-0",
+                                          getStatusBadgeClasses(s.status)
+                                        )}
+                                      >
+                                        {getPermitStatusLabel(s.status)}
+                                      </Badge>
+                                      <span className="text-xs font-bold tabular-nums">
+                                        {formatNumber(s.utilizationPct, 1)}%
+                                      </span>
+                                    </div>
+                                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                      <div
+                                        className={cn(
+                                          "h-full rounded-full transition-all",
+                                          getProgressBarColor(s.status)
+                                        )}
+                                        style={{ width: `${Math.min(100, s.utilizationPct)}%` }}
+                                      />
+                                    </div>
                                   </div>
-                                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                                    <div
-                                      className={cn(
-                                        "h-full rounded-full transition-all",
-                                        getProgressBarColor(s.status)
-                                      )}
-                                      style={{ width: `${Math.min(100, s.utilizationPct)}%` }}
-                                    />
-                                  </div>
-                                </div>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-[10px] px-2 py-0.5",
+                                      getStatusBadgeClasses("exempt")
+                                    )}
+                                  >
+                                    Vrijgesteld (Inert 2.2)
+                                  </Badge>
+                                )}
                               </TableCell>
                             </TableRow>
 
@@ -1309,11 +1648,13 @@ export function OmgevingsvergunningView({
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <span className="font-semibold text-foreground flex items-center gap-1.5">
                                         <Cylinder className="h-3.5 w-3.5 text-[#004B86] dark:text-[#62B5E5]" />
-                                        Cilinderonderbouwing voor {s.handelsnaam} ({s.unNummer})
+                                        Cilinderonderbouwing voor {s.displayName} ({s.unNummer})
                                       </span>
                                       <span className="text-muted-foreground tabular-nums">
-                                        Medisch: <strong>{formatNumber(s.medicalKg, 1)} kg</strong> ·
-                                        Industrieel: <strong>{formatNumber(s.industrialKg, 1)} kg</strong>
+                                        {s.permitNote && <span className="mr-3">{s.permitNote} ·</span>}
+                                        Medisch: <strong>{formatNumber(s.medicalKg, 1)} kg</strong>{" "}
+                                        · Industrieel:{" "}
+                                        <strong>{formatNumber(s.industrialKg, 1)} kg</strong>
                                       </span>
                                     </div>
 
@@ -1321,14 +1662,30 @@ export function OmgevingsvergunningView({
                                       <Table>
                                         <TableHeader>
                                           <TableRow className="text-xs">
-                                            <TableHead className="h-8">ERP-code (CdContentType)</TableHead>
-                                            <TableHead className="h-8 text-right">Cilindermaat</TableHead>
-                                            <TableHead className="h-8 text-right">Totaal aantal</TableHead>
-                                            <TableHead className="h-8 text-right">Waarvan Medisch (M)</TableHead>
-                                            <TableHead className="h-8 text-right">Waarvan Industrieel</TableHead>
-                                            <TableHead className="h-8 text-right">Waterinhoud</TableHead>
-                                            <TableHead className="h-8 text-right">Gewicht (kg)</TableHead>
-                                            <TableHead className="h-8 text-right">Aandeel stof</TableHead>
+                                            <TableHead className="h-8">
+                                              ERP-code (CdContentType)
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Cilindermaat
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Totaal aantal
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Waarvan Medisch (M)
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Waarvan Industrieel
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Waterinhoud
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Gewicht (kg)
+                                            </TableHead>
+                                            <TableHead className="h-8 text-right">
+                                              Aandeel stof
+                                            </TableHead>
                                           </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -1446,15 +1803,20 @@ export function OmgevingsvergunningView({
               </div>
             )}
 
-            {/* Footnote explaining methodology */}
+            {/* Legal & Calculation Footnote */}
             <div className="mt-4 flex items-start gap-2 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3.5 py-2.5 border border-border/50">
               <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#004B86] dark:text-[#62B5E5]" />
               <span>
-                <strong>Rekenmethodiek Omgevingsvergunning:</strong> Gebaseerd op gevulde cilinders
-                op locatie (unieke serienummers, exclusief klanteigendom <code>CL*</code>).
-                Gasgewichten worden berekend uit waterinhoud (L) × soortelijke vulfactor (o.a. O₂
-                0,286 · Ar 0,364 · N₂ 0,250 · CO₂/N₂O 0,750 · Acetyleen 0,185 · He 0,036 · H₂
-                0,018 kg/L).
+                <strong>Grondslag Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809, 28-03-2014):</strong>{" "}
+                Acetyleen max. <strong>2.000 kg</strong> · Waterstof max. <strong>175 kg</strong> ·
+                Zeer licht ontvlambare (vloeibare) gassen &amp; aardgas max.{" "}
+                <strong>4.275 kg</strong> · Zuurstof max. <strong>37.350 kg</strong> (waarvan
+                6.000 kg bulktank + 25.000 kg bulkauto = 31.000 kg bulk, netto{" "}
+                <strong>6.350 kg</strong> cilinders) · Oxiderend totaal max.{" "}
+                <strong>38.350 kg</strong> (netto <strong>1.000 kg</strong> overige oxiderende
+                gassen naast Zuurstof) · Verpakte gevaarlijke stoffen max.{" "}
+                <strong>10.000 kg</strong> per opslagvoorziening (BEVI/PGS 15). Inerte gassen (ADR
+                2.2 niet-brandbaar, niet-oxiderend) kennen geen vergunningsplafond in dit besluit.
               </span>
             </div>
           </CardContent>

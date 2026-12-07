@@ -40,34 +40,50 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { OmgevingsvergunningView } from "@/components/safety/OmgevingsvergunningView";
 
-describe("omgevingsvergunning toetsingsmodel", () => {
-  it("telt Vergunde_Max_Kg nooit dubbel als meerdere ERP-regels naar dezelfde Handelsnaam mappen", () => {
+describe("omgevingsvergunning Gemeente Emmen (zaaknr. 97809, 28-03-2014)", () => {
+  it("past de wettelijke limieten uit besluit 97809 toe (Waterstof 175 kg, Zuurstof 6.350 kg cil. / 37.350 kg totaal, MXI vrijgesteld)", () => {
     const model = buildPermitComplianceModel({
       hoofdRows: [
         {
           Handelsnaam: "Zuurstof",
           UN_Nummer: "UN 1072",
           ADR_Klasse: "2.2 (Oxiderend)",
-          Liters: 5000,
-          Totaal_Kg: 1430,
-          Vergunde_Max_Kg: 6500,
+          Liters: 17361,
+          Totaal_Kg: 4965.25,
+          Vergunde_Max_Kg: 6500, // Oude SQL-waarde wordt genegeerd t.g.v. besluit 97809
         },
         {
-          Handelsnaam: "Zuurstof",
-          UN_Nummer: "UN 1072",
+          Handelsnaam: "Waterstof",
+          UN_Nummer: "UN 1049",
+          ADR_Klasse: "2.1 (Brandbaar)",
+          Liters: 1120,
+          Totaal_Kg: 20.16,
+          Vergunde_Max_Kg: 10000, // Oude SQL-fallback wordt gecorrigeerd naar 175 kg
+        },
+        {
+          Handelsnaam: "Lachgas",
+          UN_Nummer: "UN 1070",
           ADR_Klasse: "2.2 (Oxiderend)",
-          Liters: 10000,
-          Totaal_Kg: 2860,
-          Vergunde_Max_Kg: 6500,
+          Liters: 108,
+          Totaal_Kg: 81,
+          Vergunde_Max_Kg: 10000, // Wordt 1.000 kg (38.350 - 37.350)
+        },
+        {
+          Handelsnaam: "MXI",
+          UN_Nummer: "UN 1956",
+          ADR_Klasse: "2.2 (Inert)",
+          Liters: 50195,
+          Totaal_Kg: 50195,
+          Vergunde_Max_Kg: 10000, // Inert ADR 2.2: vrijgesteld, geen valse overschrijding
         },
       ],
       cilinderRows: [
         { CdContentType: "O2", Capacity: 50, Aantal: 200, Liters: 10000, Kg: 2860 },
-        { CdContentType: "Zuurstof Medicinaal", Capacity: 10, Aantal: 500, Liters: 5000, Kg: 1430 },
+        { CdContentType: "O2", Capacity: 10, Aantal: 736, Liters: 7361, Kg: 2105.25 },
       ],
       medischRows: [
         {
-          CdContentType: "Zuurstof Medicinaal",
+          CdContentType: "O2",
           Capacity: 10,
           Aantal: 500,
           Liters: 5000,
@@ -75,37 +91,49 @@ describe("omgevingsvergunning toetsingsmodel", () => {
           CdUseDestination: "M",
         },
       ],
+      oxygenMode: "cylinders_only",
     });
 
-    expect(model.substances).toHaveLength(1);
-    const zuurstof = model.substances[0];
-    expect(zuurstof.actueelKg).toBe(4290);
-    expect(zuurstof.vergundMaxKg).toBe(6500);
-    expect(zuurstof.remainingKg).toBe(2210);
-    expect(zuurstof.totalCylinders).toBe(700);
+    expect(model.overallStatus).toBe("ok");
+    expect(model.totals.exceededCount).toBe(0);
+
+    const zuurstof = model.substances.find((s) => s.handelsnaam === "Zuurstof")!;
+    expect(zuurstof.vergundMaxKg).toBe(6350);
+    expect(zuurstof.actueelKg).toBe(4965.25);
     expect(zuurstof.medicalCylinders).toBe(500);
-    expect(zuurstof.industrialCylinders).toBe(200);
-    expect(zuurstof.status).toBe("ok");
+
+    const waterstof = model.substances.find((s) => s.handelsnaam === "Waterstof")!;
+    expect(waterstof.vergundMaxKg).toBe(175);
+    expect(waterstof.remainingKg).toBeCloseTo(154.84, 2);
+
+    const lachgas = model.substances.find((s) => s.handelsnaam === "Lachgas")!;
+    expect(lachgas.vergundMaxKg).toBe(1000);
+
+    const mxi = model.substances.find((s) => s.handelsnaam === "MXI")!;
+    expect(mxi.vergundMaxKg).toBeNull();
+    expect(mxi.status).toBe("exempt");
+
+    // In bulk-modus wordt 31.000 kg (6t tank + 25t auto) opgeteld tegen 37.350 kg Zuurstof en 38.350 kg Oxiderend
+    const bulkModel = buildPermitComplianceModel({
+      hoofdRows: [{ Handelsnaam: "Zuurstof", Liters: 17361, Totaal_Kg: 4965.25 }],
+      cilinderRows: [],
+      medischRows: [],
+      oxygenMode: "including_bulk",
+    });
+    const zuurstofCat = bulkModel.permitCategories.find((c) => c.id === "cat-zuurstof")!;
+    expect(zuurstofCat.vergundMaxKg).toBe(37350);
+    expect(zuurstofCat.actueelKg).toBe(35965.25);
   });
 
-  it("signaleert overschrijding (>100%) en sorteert hoogste benutting bovenaan", () => {
+  it("signaleert overschrijding (>100%) op een vergunningsplichtig gas zoals Acetyleen (> 2.000 kg)", () => {
     const model = buildPermitComplianceModel({
       hoofdRows: [
-        {
-          Handelsnaam: "Argon",
-          UN_Nummer: "UN 1006",
-          ADR_Klasse: "2.2 (Inert)",
-          Liters: 4000,
-          Totaal_Kg: 1456,
-          Vergunde_Max_Kg: 6000,
-        },
         {
           Handelsnaam: "Acetyleen",
           UN_Nummer: "UN 1001",
           ADR_Klasse: "2.1 (Brandbaar)",
           Liters: 12000,
           Totaal_Kg: 2220,
-          Vergunde_Max_Kg: 2000,
         },
       ],
       cilinderRows: [],
@@ -114,14 +142,15 @@ describe("omgevingsvergunning toetsingsmodel", () => {
 
     expect(model.overallStatus).toBe("exceeded");
     expect(model.substances[0].handelsnaam).toBe("Acetyleen");
-    expect(model.substances[0].status).toBe("exceeded");
+    expect(model.substances[0].vergundMaxKg).toBe(2000);
     expect(model.substances[0].remainingKg).toBe(-220);
-    expect(model.totals.exceededCount).toBe(1);
   });
 
-  it("classificeert Synthetische Lucht niet per ongeluk als Helium door 'he' in de naam", () => {
+  it("classificeert Synthetische Lucht niet als Helium en MXF als brandbaar menggas (4.275 kg)", () => {
     expect(classifyCdContentType("Synthetische Lucht").handelsnaam).toBe("Synthetische Lucht");
     expect(classifyCdContentType("HE").handelsnaam).toBe("Helium");
+    expect(classifyCdContentType("MXF").defaultVergundMaxKg).toBe(4275);
+    expect(classifyCdContentType("MXF").isRegulatedHazardous).toBe(true);
   });
 });
 
@@ -129,7 +158,7 @@ describe("OmgevingsvergunningView component", () => {
   beforeEach(() => {
     mockSupabaseData.hoofd = [
       {
-        Locatie: "SOL Nederland-Tilburg",
+        Locatie: "warehouse distribution gas NLE NTG-Depot NTG Emmen",
         Handelsnaam: "Zuurstof",
         UN_Nummer: "UN 1072",
         ADR_Klasse: "2.2 (Oxiderend)",
@@ -140,7 +169,7 @@ describe("OmgevingsvergunningView component", () => {
     ];
     mockSupabaseData.cilinders = [
       {
-        Locatie: "SOL Nederland-Tilburg",
+        Locatie: "warehouse distribution gas NLE NTG-Depot NTG Emmen",
         Handelsnaam: "Zuurstof",
         CdContentType: "O2 MED",
         Capacity: 10,
@@ -149,7 +178,7 @@ describe("OmgevingsvergunningView component", () => {
         Kg: 858,
       },
       {
-        Locatie: "SOL Nederland-Tilburg",
+        Locatie: "warehouse distribution gas NLE NTG-Depot NTG Emmen",
         Handelsnaam: "Zuurstof",
         CdContentType: "O2 TECH",
         Capacity: 50,
@@ -160,7 +189,7 @@ describe("OmgevingsvergunningView component", () => {
     ];
     mockSupabaseData.medisch = [
       {
-        Locatie: "SOL Nederland-Tilburg",
+        Locatie: "warehouse distribution gas NLE NTG-Depot NTG Emmen",
         Handelsnaam: "Zuurstof",
         CdContentType: "O2 MED",
         Capacity: 10,
@@ -172,23 +201,30 @@ describe("OmgevingsvergunningView component", () => {
     ];
   });
 
-  it("toont de vergunningstoets en klapt de cilinder- en medische onderbouwing open", async () => {
+  it("toont de vergunningstoets van Gemeente Emmen (Zaaknr. 97809), schakelt bulkmodus en klapt cilinderopbouw open", async () => {
     render(
       <MemoryRouter>
         <OmgevingsvergunningView location="all" isAdmin={true} />
       </MemoryRouter>
     );
 
-    expect(await screen.findByText("Toetsing Omgevingsvergunning")).toBeInTheDocument();
-    expect(screen.getByText("Volledig conform vergunning")).toBeInTheDocument();
-    expect(screen.getByText("Zuurstof")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Toetsing Omgevingsvergunning — Gemeente Emmen/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Zaaknr\. 97809/i).length).toBeGreaterThan(0);
     expect(screen.getByText("waarvan 300 med.")).toBeInTheDocument();
 
-    // Klik op de Zuurstof-rij om de cilindermatrix (Tabel 2 + Tabel 3) open te klappen
-    fireEvent.click(screen.getByText("Zuurstof"));
+    // Klik op Zuurstof in de stoffentabel om de cilindermatrix open te klappen
+    const zuurstofCells = screen.getAllByText("Zuurstof");
+    fireEvent.click(zuurstofCells[zuurstofCells.length - 1]);
 
     expect(await screen.findByText("O2 MED")).toBeInTheDocument();
     expect(screen.getByText("O2 TECH")).toBeInTheDocument();
-    expect(screen.getByText("300 med.")).toBeInTheDocument();
+
+    // Schakel naar Totaal incl. tank & bulkauto (37.350 kg)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Totaal incl\. tank & bulkauto \(37\.350 kg\)/i })
+    );
+    expect(screen.getAllByText(/37\.350 kg/i).length).toBeGreaterThan(0);
   });
 });
