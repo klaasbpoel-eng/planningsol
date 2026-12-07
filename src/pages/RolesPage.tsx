@@ -231,7 +231,9 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
   };
 
   const baseRights = draft ? getPermissionsForRole(draft.baseRole) : null;
-  const draftMenuGroups = draft ? getNavigationGroups(draft.baseRole === "admin") : [];
+  const draftMenuGroups = draft
+    ? getNavigationGroups(draft.baseRole === "admin", Boolean(baseRights?.canViewPGSRegister))
+    : [];
   const draftAssignedCount = draft?.id ? peopleCount[draft.id] ?? 0 : 0;
 
   const toggleIn = (list: string[], value: string, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((v) => v !== value));

@@ -10,6 +10,11 @@ vi.mock("@/components/production/PGSRegistry", () => ({
     <div data-testid="pgs-registry" data-location={location} data-admin={String(isAdmin)} />
   ),
 }));
+vi.mock("@/components/safety/OmgevingsvergunningView", () => ({
+  OmgevingsvergunningView: ({ location, isAdmin }: { location: string; isAdmin: boolean }) => (
+    <div data-testid="omgevingsvergunning-view" data-location={location} data-admin={String(isAdmin)} />
+  ),
+}));
 vi.mock("@/components/production/SiteMap", () => ({
   SiteMap: ({ location }: { location: string }) => <div data-testid="site-map" data-location={location} />,
 }));
@@ -50,6 +55,12 @@ describe("PGS-pagina met een beheerdersaccount", () => {
     renderSafety("admin", { path: "/pgs-register?tab=plattegrond" });
     expect(screen.getByRole("tab", { name: "Plattegrond" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByTestId("site-map")).toBeInTheDocument();
+  });
+
+  it("opent de omgevingsvergunning direct via ?tab=vergunning", async () => {
+    renderSafety("admin", { path: "/pgs-register?tab=vergunning" });
+    expect(screen.getByRole("tab", { name: "Omgevingsvergunning" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("omgevingsvergunning-view")).toHaveAttribute("data-admin", "true");
   });
 });
 

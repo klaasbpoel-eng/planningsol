@@ -21,9 +21,16 @@ describe("gedeelde navigatie", () => {
     expect(getNavigationGroups(false).map(group => group.label)).toEqual(["Planning", "Aanvragen", "Veiligheid"]);
   });
 
-  it("plaatst PGS-register en Toolbox onder Veiligheid", () => {
-    const veiligheid = getNavigationGroups(false).find(group => group.label === "Veiligheid");
-    expect(veiligheid?.items.map(item => item.path)).toEqual(["/pgs-register", "/toolbox"]);
+  it("plaatst PGS-register en Toolbox onder Veiligheid, en voegt Omgevingsvergunning toe bij PGS-rechten", () => {
+    const veiligheidBasis = getNavigationGroups(false, false).find(group => group.label === "Veiligheid");
+    expect(veiligheidBasis?.items.map(item => item.path)).toEqual(["/pgs-register", "/toolbox"]);
+
+    const veiligheidMetPgs = getNavigationGroups(false, true).find(group => group.label === "Veiligheid");
+    expect(veiligheidMetPgs?.items.map(item => item.path)).toEqual([
+      "/pgs-register",
+      "/pgs-register?tab=vergunning",
+      "/toolbox",
+    ]);
   });
 
   it("heeft één startpunt voor het dagoverzicht", () => {

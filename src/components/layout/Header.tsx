@@ -8,7 +8,7 @@ import { Link, useLocation } from "react-router-dom";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import siteLogo from "@/assets/site_logo.png";
-import type { AppRole } from "@/hooks/useUserPermissions";
+import { getPermissionsForRole, type AppRole } from "@/hooks/useUserPermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { openCommandPalette } from "@/lib/command-palette";
 import { useCurrentCustomRole } from "@/hooks/useCustomRole";
-import { filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
+import { effectivePermissions, filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
 
 const ROLE_COLORS: Record<string, string> = {
   admin: "bg-[#F26B43]/12 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/30",
@@ -66,7 +66,13 @@ export function Header({
 
   const customRole = useCurrentCustomRole(role);
   const roleName = roleDisplayName(role, customRole);
-  const navigationGroups = filterNavigationForRole(getNavigationGroups(Boolean(isAdmin) || role === "admin"), customRole);
+  const adminAccess = Boolean(isAdmin) || role === "admin";
+  const canViewPGSRegister =
+    adminAccess || effectivePermissions(getPermissionsForRole(role), customRole).canViewPGSRegister;
+  const navigationGroups = filterNavigationForRole(
+    getNavigationGroups(adminAccess, canViewPGSRegister),
+    customRole
+  );
   const isActive = (item: NavigationItem) => isNavigationItemActive(item, location.pathname, location.search);
 
 

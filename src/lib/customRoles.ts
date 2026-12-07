@@ -27,7 +27,7 @@ export const CONFIGURABLE_PERMISSIONS: { key: PermissionKey; label: string; desc
   { key: "canViewReports", label: "Rapporten bekijken", description: "Tabblad Rapportage bij Productie, met grafieken en exports." },
   { key: "canApproveRequests", label: "Aanvragen goedkeuren", description: "Verlofaanvragen en PGS-uitbreidingsaanvragen goedkeuren of afwijzen." },
   { key: "canManageCustomers", label: "Klanten beheren", description: "Klanten toevoegen, wijzigen, samenvoegen en verwijderen, ook vanuit een order." },
-  { key: "canViewPGSRegister", label: "PGS-register bekijken", description: "Tabblad Register op de PGS-pagina." },
+  { key: "canViewPGSRegister", label: "PGS-register bekijken", description: "Tabbladen PGS-register en Omgevingsvergunning op de PGS-pagina." },
   { key: "canManageUsers", label: "PGS-register bewerken", description: "Stoffen en opslagplaatsen in het register aanpassen." },
 ];
 

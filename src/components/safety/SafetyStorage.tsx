@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Lock, MapPin, ShieldAlert } from "lucide-react";
+import { Lock, MapPin, Scale, ShieldAlert } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/skeletons";
@@ -8,6 +8,9 @@ import type { ProductionLocation, RolePermissions } from "@/hooks/useUserPermiss
 
 const SiteMap = lazy(() => import("@/components/production/SiteMap").then(m => ({ default: m.SiteMap })));
 const PGSRegistry = lazy(() => import("@/components/production/PGSRegistry").then(m => ({ default: m.PGSRegistry })));
+const OmgevingsvergunningView = lazy(() =>
+  import("@/components/safety/OmgevingsvergunningView").then(m => ({ default: m.OmgevingsvergunningView }))
+);
 
 type LocationFilter = "all" | "sol_emmen" | "sol_tilburg";
 
@@ -29,7 +32,11 @@ export function SafetyStorage({ permissions, userProductionLocation, canViewAllL
   const canViewRegister = permissions.canViewPGSRegister;
   const defaultTab = canViewRegister ? "register" : "plattegrond";
   const requestedTab = searchParams.get("tab");
-  const activeTab = requestedTab === "plattegrond" || (requestedTab === "register" && canViewRegister) ? requestedTab : defaultTab;
+  const activeTab =
+    requestedTab === "plattegrond" ||
+    ((requestedTab === "register" || requestedTab === "vergunning") && canViewRegister)
+      ? requestedTab
+      : defaultTab;
 
   const [location, setLocation] = useState<LocationFilter>(
     canViewAllLocations ? "all" : ((userProductionLocation as LocationFilter | null) ?? "all")
@@ -79,6 +86,12 @@ export function SafetyStorage({ permissions, userProductionLocation, canViewAllL
               PGS-register
             </TabsTrigger>
           )}
+          {canViewRegister && (
+            <TabsTrigger value="vergunning" className="gap-2">
+              <Scale className="h-4 w-4" />
+              Omgevingsvergunning
+            </TabsTrigger>
+          )}
           <TabsTrigger value="plattegrond" className="gap-2">
             <MapPin className="h-4 w-4" />
             Plattegrond
@@ -89,6 +102,14 @@ export function SafetyStorage({ permissions, userProductionLocation, canViewAllL
           <TabsContent value="register" className="mt-6">
             <Suspense fallback={<TableSkeleton rows={6} columns={5} />}>
               <PGSRegistry location={location} isAdmin={permissions.canManageUsers} />
+            </Suspense>
+          </TabsContent>
+        )}
+
+        {canViewRegister && (
+          <TabsContent value="vergunning" className="mt-6">
+            <Suspense fallback={<TableSkeleton rows={6} columns={5} />}>
+              <OmgevingsvergunningView location={location} isAdmin={permissions.canManageUsers} />
             </Suspense>
           </TabsContent>
         )}

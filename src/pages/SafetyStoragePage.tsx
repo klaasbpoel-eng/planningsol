@@ -10,7 +10,7 @@ const SafetyStoragePage = () => (
         role={role}
         isAdmin={isAdmin}
         title="PGS-register & opslag"
-        description="Gevaarlijke stoffen per opslagplaats en de plattegrond van het terrein"
+        description="Gevaarlijke stoffen per opslagplaats, toetsing aan de omgevingsvergunning en de plattegrond van het terrein"
       >
         <SafetyStorage
           permissions={permissions}

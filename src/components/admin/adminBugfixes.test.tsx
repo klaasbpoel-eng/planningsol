@@ -250,10 +250,10 @@ describe("Beheer bugfixes", () => {
       await screen.findByRole("heading", { name: "Verlofaanvragen" })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Taken/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Taken$/i }));
     expect(await screen.findByText("Cilinders keuren hal B")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Medewerkers/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Medewerkers$/i }));
     expect(
       await screen.findByRole("heading", { name: /Medewerkers & Toegang/i })
     ).toBeInTheDocument();

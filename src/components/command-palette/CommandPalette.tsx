@@ -26,9 +26,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { useUserRole } from "@/hooks/useUserRole";
+import { getPermissionsForRole } from "@/hooks/useUserPermissions";
 import { HOME_ITEM, NAVIGATION_ITEMS, getNavigationGroups } from "@/config/navigation";
 import { useCustomRole } from "@/hooks/useCustomRole";
-import { filterNavigationForRole } from "@/lib/customRoles";
+import { effectivePermissions, filterNavigationForRole } from "@/lib/customRoles";
 import { OPEN_COMMAND_PALETTE_EVENT } from "@/lib/command-palette";
 
 const RECENT_KEY = "command-palette-recent";
@@ -121,7 +122,12 @@ export function CommandPalette() {
 
   // Build a lookup for rendering recent items
   const allItems = [...QUICK_ACTIONS, ...NAVIGATION_ITEMS, ...PRODUCTION_ITEMS];
-  const navigationGroups = filterNavigationForRole(getNavigationGroups(isAdmin), customRole);
+  const canViewPGS =
+    isAdmin || effectivePermissions(getPermissionsForRole(role), customRole).canViewPGSRegister;
+  const navigationGroups = filterNavigationForRole(
+    getNavigationGroups(isAdmin, canViewPGS),
+    customRole
+  );
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
