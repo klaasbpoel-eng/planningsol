@@ -1,0 +1,226 @@
+import "@/test/access/browserStubs";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  buildVulwachtrijExportPayload,
+  filterAndSortFillings,
+  GasCylinderPlanning,
+  type CylinderFilling,
+} from "./GasCylinderPlanning";
+
+const xlsxMocks = vi.hoisted(() => ({
+  writeFile: vi.fn(),
+  book_new: vi.fn(() => ({ Sheets: {}, SheetNames: [] })),
+  json_to_sheet: vi.fn((rows: unknown[]) => ({ rows })),
+  book_append_sheet: vi.fn(),
+}));
+
+vi.mock("xlsx", () => ({
+  utils: {
+    book_new: xlsxMocks.book_new,
+    json_to_sheet: xlsxMocks.json_to_sheet,
+    book_append_sheet: xlsxMocks.book_append_sheet,
+  },
+  writeFile: xlsxMocks.writeFile,
+}));
+
+const currentYear = new Date().getFullYear();
+const currentMonth = new Date().getMonth() + 1;
+const padMonth = String(currentMonth).padStart(2, "0");
+
+const mockRows = vi.hoisted(() => [
+  {
+    id: "r1",
+    Jaar: new Date().getFullYear(),
+    Datum: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-09T00:00:00.000Z`,
+    Locatie: "SOL Nederland-Depot Emmen",
+    Product: "Weldmix 15",
+    Capaciteit: 600,
+    Aantal: 12,
+    Klant: "Gasco",
+  },
+  {
+    id: "r2",
+    Jaar: new Date().getFullYear(),
+    Datum: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-09T00:00:00.000Z`,
+    Locatie: "SOL Nederland-Depot Emmen",
+    Product: "Zuurstof Medicinaal Gasv. SOL",
+    Capaciteit: 2,
+    Aantal: 28,
+    Klant: "VIVISOL NL",
+  },
+  {
+    id: "r3",
+    Jaar: new Date().getFullYear(),
+    Datum: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-08T00:00:00.000Z`,
+    Locatie: "SOL Nederland-Tilburg",
+    Product: "Argon 4.8",
+    Capaciteit: 50,
+    Aantal: 10,
+    Klant: "Gasco",
+  },
+]);
+
+vi.mock("@/integrations/supabase/client", () => {
+  const from = () => {
+    let isHead = false;
+    const chain: Record<string, any> = {};
+    chain.select = (_cols: string, opts?: { head?: boolean }) => {
+      isHead = Boolean(opts?.head);
+      return chain;
+    };
+    chain.gte = () => chain;
+    chain.lt = () => chain;
+    chain.eq = () => chain;
+    chain.order = () => chain;
+    chain.range = () => Promise.resolve({ data: mockRows, error: null });
+    chain.then = (onFulfilled: any, onRejected: any) =>
+      Promise.resolve(
+        isHead ? { count: mockRows.length, error: null } : { data: mockRows, error: null }
+      ).then(onFulfilled, onRejected);
+    return chain;
+  };
+  return { supabase: { from } };
+});
+
+describe("Vulwachtrij filter- en Excel-exportlogica", () => {
+  const sampleFillings: CylinderFilling[] = [
+    {
+      id: "1",
+      customer_name: "Gasco",
+      gas_type: "Weldmix 15",
+      cylinder_count: 12,
+      cylinder_size: 600,
+      scheduled_date: `${currentYear}-${padMonth}-09`,
+      location: "sol_emmen",
+    },
+    {
+      id: "2",
+      customer_name: "Gasco",
+      gas_type: "Weldmix 15",
+      cylinder_count: 36,
+      cylinder_size: 10,
+      scheduled_date: `${currentYear}-${padMonth}-09`,
+      location: "sol_emmen",
+    },
+    {
+      id: "3",
+      customer_name: "VIVISOL NL",
+      gas_type: "Zuurstof Medicinaal",
+      cylinder_count: 28,
+      cylinder_size: 2,
+      scheduled_date: `${currentYear}-${padMonth}-08`,
+      location: "sol_emmen",
+    },
+    {
+      id: "4",
+      customer_name: "Gasco",
+      gas_type: "Weldmix 15",
+      cylinder_count: 15,
+      cylinder_size: 600,
+      scheduled_date: `${currentYear}-${padMonth}-09`,
+      location: "sol_tilburg",
+    },
+  ];
+
+  it("filtert op locatie, klant, product en capaciteit en behoudt de gekozen sortering", () => {
+    const result = filterAndSortFillings(sampleFillings, {
+      locationTab: "sol_emmen",
+      monthFilter: currentMonth,
+      customerFilter: "Gasco",
+      productFilter: "weldmix",
+      capacityFilter: "all",
+      sortColumn: "cylinder_count",
+      sortDirection: "desc",
+    });
+
+    expect(result).toHaveLength(2);
+    expect(result[0].cylinder_count).toBe(36);
+    expect(result[1].cylinder_count).toBe(12);
+
+    const only600L = filterAndSortFillings(sampleFillings, {
+      locationTab: "sol_emmen",
+      monthFilter: currentMonth,
+      customerFilter: "Gasco",
+      productFilter: "weldmix",
+      capacityFilter: "600",
+      sortColumn: "cylinder_count",
+      sortDirection: "desc",
+    });
+    expect(only600L).toHaveLength(1);
+    expect(only600L[0].cylinder_size).toBe(600);
+  });
+
+  it("bouwt een Excel-payload met alle gefilterde rijen (ook boven 100 zichtbare rijen) en filterbestandsnaam", () => {
+    const manyRows: CylinderFilling[] = Array.from({ length: 145 }, (_, idx) => ({
+      id: `b-${idx}`,
+      customer_name: "Gasco",
+      gas_type: "Weldmix 15",
+      cylinder_count: 2,
+      cylinder_size: 50,
+      scheduled_date: "2026-12-09",
+      location: "sol_emmen",
+    }));
+
+    const payload = buildVulwachtrijExportPayload(manyRows, {
+      locationTab: "sol_emmen",
+      periodLabel: "December 2026",
+      yearFilter: 2026,
+      monthFilter: 12,
+      customerFilter: "Gasco",
+      productFilter: "Weldmix",
+      capacityFilter: "50",
+      sortColumn: "scheduled_date",
+      sortDirection: "desc",
+      exportedAt: new Date("2026-12-09T15:15:00Z"),
+    });
+
+    expect(payload.fileName).toBe("Vulwachtrij_SOL_Emmen_2026-12_Gasco_Weldmix_50L.xlsx");
+    expect(payload.dataRows).toHaveLength(145);
+    expect(payload.dataRows[0]).toEqual({
+      Datum: "09-12-2026",
+      Locatie: "SOL Emmen",
+      Klant: "Gasco",
+      Product: "Weldmix 15",
+      Aantal: 2,
+      "Capaciteit (L)": 50,
+      "Totaal Volume (L)": 100,
+    });
+    expect(payload.productBreakdownRows[0]).toEqual({
+      Product: "Weldmix 15",
+      Regels: 145,
+      Cilinders: 290,
+      "Totaal Volume (L)": 14500,
+    });
+  });
+
+  beforeEach(() => {
+    xlsxMocks.writeFile.mockClear();
+    xlsxMocks.json_to_sheet.mockClear();
+  });
+
+  it("exporteert vanuit de Vulwachtrij-UI alleen de gefilterde selectie naar Excel", async () => {
+    render(<GasCylinderPlanning location="sol_emmen" />);
+
+    expect(await screen.findByText("Weldmix 15")).toBeInTheDocument();
+    expect(screen.getByText("Zuurstof Medicinaal Gasv. SOL")).toBeInTheDocument();
+
+    // Filter op product 'Weldmix' -> aantal zakt van 2 (Emmen) naar 1
+    fireEvent.change(screen.getByPlaceholderText("Filter..."), {
+      target: { value: "Weldmix" },
+    });
+
+    expect(screen.queryByText("Zuurstof Medicinaal Gasv. SOL")).not.toBeInTheDocument();
+
+    const excelBtn = screen.getByTitle(
+      "Download de huidige gefilterde selectie als Excel-bestand (.xlsx)"
+    );
+    fireEvent.click(excelBtn);
+
+    await waitFor(() => expect(xlsxMocks.writeFile).toHaveBeenCalledTimes(1));
+    const exportedMainSheetRows = xlsxMocks.json_to_sheet.mock.calls[0][0] as any[];
+    expect(exportedMainSheetRows).toHaveLength(1);
+    expect(exportedMainSheetRows[0].Product).toBe("Weldmix 15");
+    expect(exportedMainSheetRows[0].Klant).toBe("Gasco");
+  });
+});
