@@ -1,3 +1,5 @@
+import { ReportExcelButton, ReportSlot } from "./ReportHeader";
+import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { splitSeriesName, reportChange } from "@/lib/reportPresentation";
 import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { Button } from "@/components/ui/button";
@@ -58,9 +60,11 @@ interface CumulativeGasTypeChartProps {
   hasExternalTypes?: boolean;
   periodYear?: number;
   periodYtd?: boolean;
+  /** Zet de Excel-knop van deze tabel in de rapportkop (rapport Producten). */
+  exportInHeader?: boolean;
 }
 
-export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, periodYear, periodYtd }: CumulativeGasTypeChartProps) {
+export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, periodYear, periodYtd, exportInHeader = false }: CumulativeGasTypeChartProps) {
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
   const [selectedGasTypes, setSelectedGasTypes] = useState<string[]>([]);
@@ -344,7 +348,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
 
   if (loading) {
     return (
-      <Card className="glass-card">
+      <Card className="">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </CardContent>
@@ -353,21 +357,45 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
   }
 
   return (
-    <Card className="glass-card border-orange-500/20">
+    <Card className=" border-primary/20">
       <CardHeader>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
               <LineChartIcon className="h-4 w-4" />
               Cilinders per gastype — jaarvergelijking
             </CardTitle>
             <CardDescription>
-              Cumulatief = som vanaf januari. YTD vergelijkt beide jaren t/m dezelfde kalenderdag ({new Date().getDate()} {MONTH_NAMES[currentMonth].toLowerCase()}); de lopende maand is daardoor in beide jaren even lang.
+              Cumulatief = som vanaf januari. ‘T/m vandaag’ vergelijkt beide jaren t/m dezelfde kalenderdag ({new Date().getDate()} {MONTH_NAMES[currentMonth].toLowerCase()}); de lopende maand is daardoor in beide jaren even lang.
             </CardDescription>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant={ytdMode ? "default" : "outline"} size="sm" aria-pressed={ytdMode} onClick={() => setYtdMode(v => !v)}>{ytdMode ? `YTD t/m ${new Date().getDate()} ${MONTH_NAMES[currentMonth].toLowerCase()}` : "Volledige jaren"}</Button>
+            {exportInHeader && (
+              <ReportSlot name="actions">
+                <ReportExcelButton
+                  filename={`producten-gastype-${selectedYear1}-${selectedYear2}.xlsx`}
+                  getData={() => ({
+                    title: `Cilinders per gastype ${selectedYear1} t.o.v. ${selectedYear2}`,
+                    subtitle: ytdMode ? "1 jan t/m vandaag in beide jaren" : "hele jaren",
+                    columns: [
+                      { header: "Gastype", key: "naam", width: 30 },
+                      { header: String(selectedYear1), key: "jaar1", width: 12 },
+                      { header: String(selectedYear2), key: "jaar2", width: 12 },
+                      { header: "Verschil", key: "verschil", width: 12 },
+                      { header: "Verschil (%)", key: "procent", width: 14 },
+                    ],
+                    rows: growthData.map((row) => ({
+                      naam: row.name,
+                      jaar1: row.total1,
+                      jaar2: row.total2,
+                      verschil: row.difference,
+                      procent: excelChange(row.total1, row.total2),
+                    })),
+                  })}
+                />
+              </ReportSlot>
+            )}
+            <Button variant={ytdMode ? "default" : "outline"} size="sm" aria-pressed={ytdMode} onClick={() => setYtdMode(v => !v)}>{ytdMode ? `T/m ${new Date().getDate()} ${MONTH_NAMES[currentMonth].toLowerCase()}` : "Volledige jaren"}</Button>
             <div className="flex items-center gap-2">
               <Label className="text-sm text-muted-foreground">Jaar 1:</Label>
               <Select value={selectedYear1.toString()} onValueChange={(v) => setSelectedYear1(parseInt(v))}>
@@ -446,7 +474,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
                     <TooltipTrigger asChild>
                       <Badge
                         variant={isSelected ? "default" : "outline"}
-                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 hover:shadow-md active:scale-95 ${shouldAnimate
+                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 active:scale-95 ${shouldAnimate
                           ? "animate-[pulse_0.3s_ease-in-out_2] scale-110"
                           : ""
                           }`}
@@ -459,9 +487,9 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
                       >
                         {isTopFive && (
                           <Trophy
-                            className={`h-3 w-3 ${topRank === 0 ? "text-yellow-400" :
-                              topRank === 1 ? "text-gray-300" :
-                                topRank === 2 ? "text-amber-600" :
+                            className={`h-3 w-3 ${topRank === 0 ? "text-warning" :
+                              topRank === 1 ? "text-muted-foreground" :
+                                topRank === 2 ? "text-warning" :
                                   isSelected ? "text-white/70" : "opacity-50"
                               }`}
                           />
@@ -513,9 +541,9 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
                     <div>{formatNumber(item.total2, 0)} ({selectedYear2}{ytdMode ? ` YTD` : ''})</div>
                   </div>
                   <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${item.percentChange > 0
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    ? 'bg-success/10 text-success'
                     : item.percentChange < 0
-                      ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                      ? 'bg-destructive/10 text-destructive'
                       : 'bg-muted text-muted-foreground'
                     }`}>
                     {item.percentChange > 0 ? (

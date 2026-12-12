@@ -1,6 +1,7 @@
 import "@/test/access/browserStubs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { ProductionReports } from "./ProductionReports";
 
 const state = vi.hoisted(() => ({ chart: [] as Array<{ cylinders: number; prevCylinders: number }>, dryIce: vi.fn() }));
@@ -26,6 +27,12 @@ vi.mock("@/lib/api", () => ({ api: {
   ] },
 } }));
 vi.mock("./TopCustomersWidget", () => ({ TopCustomersWidget: () => null }));
+vi.mock("./KPIDashboard", () => ({ KPIDashboard: ({ leadingTiles }: { leadingTiles?: React.ReactNode }) => <div>{leadingTiles}</div> }));
+vi.mock("./MonthlyReport", () => ({ MonthlyReport: () => <div>maandrapport-inhoud</div> }));
+
+function renderReports(props: React.ComponentProps<typeof ProductionReports>, path = "/productie?tab=rapportage") {
+  return render(<MemoryRouter initialEntries={[path]}><ProductionReports {...props} /></MemoryRouter>);
+}
 vi.mock("./ReportExportButtons", () => ({ ReportExportButtons: () => null }));
 vi.mock("recharts", () => {
   const passthrough = ({ children }: { children?: React.ReactNode }) => children;
@@ -44,16 +51,30 @@ describe("rapportagesamenvatting", () => {
     state.dryIce.mockResolvedValue([{ total_kg: 0, total_orders: 0 }]);
   });
   it("gebruikt digitale en externe uitsluitingen ook voor de dagelijkse grafiek en de vergelijkingsperiode", async () => {
-    render(<ProductionReports dateRange={{ from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) }} hideDigital hideExternal />);
+    renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) }, hideDigital: true, hideExternal: true });
     await waitFor(() => expect(state.chart.reduce((total, row) => total + row.cylinders, 0)).toBe(20));
     expect(state.chart[0]?.prevCylinders).toBe(10);
   });
   it("toont geen nultotaal als de droogijsgegevens niet geladen zijn", async () => {
     state.dryIce.mockRejectedValue(new Error("Geen gegevens beschikbaar"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    render(<ProductionReports dateRange={{ from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) }} />);
+    renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) } });
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(state.chart).toEqual([]);
     error.mockRestore();
+  });
+  it("toont de schakelaar voor digitaal precies één keer", async () => {
+    renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) } });
+    expect(await screen.findAllByRole("switch", { name: "Digitaal meetellen" })).toHaveLength(1);
+    expect(screen.queryByText(/Verberg digitaal|Toon digitaal/)).not.toBeInTheDocument();
+  });
+  it("toont de gedeelde periodekeuze op het Overzicht maar niet op het Maandrapport", async () => {
+    const view = renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) } });
+    expect(await screen.findByRole("combobox", { name: "Periode" })).toBeInTheDocument();
+    view.unmount();
+    renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) } }, "/productie?tab=rapportage&rapport=maandrapport");
+    expect(await screen.findByText("maandrapport-inhoud")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Maandrapport" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Periode" })).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,153 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { FileSpreadsheet, Info, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { exportToExcel, type ExportData } from "@/lib/export-utils";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { ReportReadingGuide } from "./ReportReadingGuide";
+
+type SlotName = "controls" | "period" | "actions";
+type Slots = Record<SlotName, HTMLElement | null>;
+const SlotContext = createContext<Slots | null>(null);
+
+/**
+ * Plaatst de periodekeuze, periodetekst of exportknoppen van een rapport in de gedeelde rapportkop.
+ * Zonder rapportkop (losse weergave of test) blijft de inhoud op zijn eigen plek staan.
+ */
+export function ReportSlot({ name, children }: { name: SlotName; children: ReactNode }) {
+  const slots = useContext(SlotContext);
+  if (!slots) return <>{children}</>;
+  const target = slots[name];
+  return target ? createPortal(children, target) : null;
+}
+
+/** True wanneer het rapport binnen de gedeelde rapportkop staat en zijn eigen titel kan weglaten. */
+export function useInsideReportHeader() {
+  return useContext(SlotContext) !== null;
+}
+
+interface ReportToggle {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+interface ReportHeaderProps {
+  title: string;
+  guideSection: string;
+  toggles?: ReportToggle[];
+  /** Periodekeuze van de kop zelf; rapporten met een eigen keuze vullen dit via ReportSlot. */
+  controls?: ReactNode;
+  period?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+export function ReportHeader({ title, guideSection, toggles = [], controls, period, actions, children }: ReportHeaderProps) {
+  const [controlsEl, setControlsEl] = useState<HTMLElement | null>(null);
+  const [periodEl, setPeriodEl] = useState<HTMLElement | null>(null);
+  const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
+  const slots = useMemo<Slots>(() => ({ controls: controlsEl, period: periodEl, actions: actionsEl }), [controlsEl, periodEl, actionsEl]);
+
+  return (
+    <SlotContext.Provider value={slots}>
+      <header className="report-header space-y-3 border-b pb-4 print:hidden">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <h2 className="text-xl font-semibold leading-tight">{title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {controls}
+            <div ref={setControlsEl} className="contents" />
+          </div>
+        </div>
+        <div className="text-sm text-muted-foreground">
+          {period}
+          <div ref={setPeriodEl} className="contents" />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {toggles.map((toggle) => (
+            <div key={toggle.id} className="flex items-center gap-2">
+              <Switch id={toggle.id} checked={toggle.checked} onCheckedChange={toggle.onChange} />
+              <Label htmlFor={toggle.id} className="text-sm font-normal">{toggle.label}</Label>
+            </div>
+          ))}
+          <div className={cn("flex flex-wrap items-center gap-2", "sm:ml-auto")}>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-1.5"><Info className="h-4 w-4" />Toelichting</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[min(92vw,40rem)] max-h-[70vh] overflow-y-auto">
+                <ReportReadingGuide section={guideSection} />
+              </PopoverContent>
+            </Popover>
+            {actions}
+            <div ref={setActionsEl} className="contents" />
+            <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" />Afdrukken
+            </Button>
+          </div>
+        </div>
+      </header>
+      <div className="print-area space-y-4">
+        <p className="hidden text-lg font-semibold print:block">{title}</p>
+        {children}
+      </div>
+    </SlotContext.Provider>
+  );
+}
+
+interface ReportKpiTileProps {
+  label: string;
+  value: ReactNode;
+  /** Verschil t.o.v. de vergelijkingsperiode, al opgemaakt (bijv. "+4,2%"). */
+  change?: string;
+  changeTone?: "up" | "down" | "neutral";
+  note?: ReactNode;
+  children?: ReactNode;
+}
+
+export function ReportKpiTile({ label, value, change, changeTone = "neutral", note, children }: ReportKpiTileProps) {
+  return (
+    <div className="rounded-md border bg-card p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        {change && (
+          <span className={cn("text-sm font-medium tabular-nums", changeTone === "up" && "text-success", changeTone === "down" && "text-destructive", changeTone === "neutral" && "text-muted-foreground")}>
+            {change}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-2xl font-semibold tabular-nums leading-tight">{value}</p>
+      {note && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{note}</p>}
+      {children}
+    </div>
+  );
+}
+
+/** Excel-knop voor de rapportkop; exporteert de tabel die het rapport op dat moment toont. */
+export function ReportExcelButton({ getData, filename, disabled }: { getData: () => ExportData; filename: string; disabled?: boolean }) {
+  const handleClick = () => {
+    try {
+      const data = getData();
+      if (data.rows.length === 0) {
+        toast.error("Geen gegevens om te exporteren");
+        return;
+      }
+      exportToExcel(data, filename);
+      toast.success("Excel-bestand gedownload");
+    } catch (error) {
+      console.error("Excel export error:", error);
+      toast.error("Exporteren is niet gelukt");
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" className="gap-1.5" onClick={handleClick} disabled={disabled}>
+      <FileSpreadsheet className="h-3.5 w-3.5" />
+      Excel
+    </Button>
+  );
+}

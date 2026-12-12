@@ -1,3 +1,5 @@
+import { cn as cnReport } from "@/lib/utils";
+import { ReportSlot, useInsideReportHeader } from "./ReportHeader";
 import { useState, useEffect, useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,7 +112,10 @@ const loadToggles = (): SectionToggles => {
   return DEFAULT_TOGGLES;
 };
 
+const nlDate = (value: string) => format(new Date(`${value}T00:00:00`), "d MMM yyyy", { locale: nl });
+
 export function MonthlyReport({ hideDigital = false, hideExternal = false }: MonthlyReportProps) {
+  const inHeader = useInsideReportHeader();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -363,8 +368,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     const badge = trend === 0
       ? <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground cursor-help"><Minus className="h-3 w-3" />0%</span>
       : trend > 0
-        ? <span className="inline-flex items-center gap-0.5 text-[11px] text-green-600 cursor-help"><TrendingUp className="h-3 w-3" />+{trend}%</span>
-        : <span className="inline-flex items-center gap-0.5 text-[11px] text-red-500 cursor-help"><TrendingDown className="h-3 w-3" />{trend}%</span>;
+        ? <span className="inline-flex items-center gap-0.5 text-[11px] text-success cursor-help"><TrendingUp className="h-3 w-3" />+{trend}%</span>
+        : <span className="inline-flex items-center gap-0.5 text-[11px] text-destructive cursor-help"><TrendingDown className="h-3 w-3" />{trend}%</span>;
     return (
       <TooltipProvider delayDuration={200}>
         <Tooltip>
@@ -689,12 +694,12 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
                 return (
                   <div key={c.name} className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/30">
                     <span className="flex items-center gap-1.5 truncate">
-                      <span className={`font-bold w-4 text-center ${i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-orange-600" : "text-muted-foreground"}`}>
+                      <span className={`font-bold w-4 text-center ${i === 0 ? "text-muted-foreground" : i === 1 ? "text-muted-foreground" : i === 2 ? "text-muted-foreground" : "text-muted-foreground"}`}>
                         {i + 1}
                       </span>
                       <span className="truncate">{c.name}</span>
                       {isNew && (
-                        <Badge variant="outline" className="text-[10px] h-4 px-1 border-green-500/50 text-green-600 bg-green-500/10 font-normal shrink-0">
+                        <Badge variant="outline" className="text-[10px] h-4 px-1 border-success/50 text-success bg-success/10 font-normal shrink-0">
                           Nieuw
                         </Badge>
                       )}
@@ -726,13 +731,10 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
 
   return (
     <Card>
-      <CardHeader className="pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <CardHeader className={inHeader ? "pb-0 pt-0" : "pb-4"}>
+        <div className={cnReport("flex flex-col sm:flex-row sm:items-center justify-between gap-3", inHeader && "hidden")}>
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-primary" />
-              Maandrapport
-            </CardTitle>
+            <CardTitle className="text-lg">Maandrapport</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
               {trendMode === "ytd"
                 ? `Jan – ${format(monthDate, "MMMM yyyy", { locale: nl })} versus dezelfde periode vorig jaar`
@@ -740,8 +742,9 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ReportSlot name="controls">
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-[180px] h-9 text-sm">
+              <SelectTrigger className="w-[180px] h-9 text-sm" aria-label="Maand">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -753,13 +756,13 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
               </SelectContent>
             </Select>
             <Select value={trendMode} onValueChange={(v) => setTrendMode(v as "prev_month" | "prev_year" | "ytd")}>
-              <SelectTrigger className="w-[190px] h-9 text-sm">
+              <SelectTrigger className="w-[190px] h-9 text-sm" aria-label="Vergelijking">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="prev_month">t.o.v. vorige maand</SelectItem>
                 <SelectItem value="prev_year">t.o.v. vorig jaar</SelectItem>
-                <SelectItem value="ytd">YTD (jan t/m maand)</SelectItem>
+                <SelectItem value="ytd">Jaar t/m deze maand</SelectItem>
               </SelectContent>
             </Select>
             <Button
@@ -771,6 +774,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
               <Settings2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Secties</span>
             </Button>
+            </ReportSlot>
+            <ReportSlot name="actions">
             <Button
               variant="outline"
               size="sm"
@@ -791,10 +796,11 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
               <FileText className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">PDF</span>
             </Button>
+            </ReportSlot>
           </div>
         </div>
 
-        <p className="text-sm text-muted-foreground mt-3">{fromDate} t/m {toDate} · vergelijking: {prevFromDate} t/m {prevToDate}. {monthDate.getMonth() === new Date().getMonth() && monthDate.getFullYear() === new Date().getFullYear() ? "Lopende maand: registratie is nog onvolledig." : ""}</p>
+        <ReportSlot name="period"><p className={inHeader ? undefined : "text-sm text-muted-foreground mt-3"}>{nlDate(fromDate)} t/m {nlDate(toDate)} · vergelijking: {nlDate(prevFromDate)} t/m {nlDate(prevToDate)}. {monthDate.getMonth() === new Date().getMonth() && monthDate.getFullYear() === new Date().getFullYear() ? "Lopende maand: registratie is nog onvolledig." : ""}</p></ReportSlot>
         {/* Section toggles */}
         {showSettings && (
           <div className="mt-4 p-3 bg-muted/30 rounded-lg border">
@@ -825,10 +831,10 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="min-w-0 md:pr-4">
-                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-blue-500" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-report-emmen" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0 md:border-l md:px-4">
-                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sky-400" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-report-tilburg" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0 md:border-l md:pl-4">
                 <LocationColumn data={totalData} prevData={prevTotalData} color="text-primary" />
@@ -871,7 +877,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
                         <span className={`font-medium ${colorText}`}>{label}</span>
                         <span className="text-muted-foreground font-mono">
                           {formatNumber(current, 0)} / {formatNumber(target, 0)}
-                          <span className={`ml-2 font-semibold ${pct >= 100 ? "text-green-500" : pct >= 80 ? "text-foreground" : "text-destructive"}`}>{pct}%</span>
+                          <span className={`ml-2 font-semibold ${pct >= 100 ? "text-success" : pct >= 80 ? "text-foreground" : "text-destructive"}`}>{pct}%</span>
                         </span>
                       </div>
                       <div className="w-full bg-muted/50 rounded-full h-1.5">
@@ -891,8 +897,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
                           Maand doelstelling (1/12 van jaar {year})
                         </div>
                         <div className="space-y-2.5 mb-4">
-                          <ProgressBar label="SOL Emmen" colorBar="bg-blue-500" colorText="text-blue-500" current={emmenData.totalCylinders} target={mE} />
-                          <ProgressBar label="SOL Tilburg" colorBar="bg-sky-400" colorText="text-sky-400" current={tilburgData.totalCylinders} target={mT} />
+                          <ProgressBar label="SOL Emmen" colorBar="bg-report-emmen" colorText="text-report-emmen" current={emmenData.totalCylinders} target={mE} />
+                          <ProgressBar label="SOL Tilburg" colorBar="bg-report-tilburg" colorText="text-report-tilburg" current={tilburgData.totalCylinders} target={mT} />
                           <ProgressBar label="Totaal" colorBar="bg-primary" colorText="text-primary" current={totalData.totalCylinders} target={mTot} />
                         </div>
                       </>
@@ -908,8 +914,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
                             : `YTD voortgang t/m ${format(monthDate, "MMMM", { locale: nl })} (${monthIndex}/12 van jaar)`}
                         </div>
                         <div className="space-y-2.5">
-                          <ProgressBar label="SOL Emmen" colorBar={isYtdMode ? "bg-blue-500" : "bg-blue-500/60"} colorText="text-blue-500" current={ytdE} target={ytdTargE} />
-                          <ProgressBar label="SOL Tilburg" colorBar={isYtdMode ? "bg-sky-400" : "bg-sky-400/60"} colorText="text-sky-400" current={ytdT} target={ytdTargT} />
+                          <ProgressBar label="SOL Emmen" colorBar={isYtdMode ? "bg-report-emmen" : "bg-report-emmen/60"} colorText="text-report-emmen" current={ytdE} target={ytdTargE} />
+                          <ProgressBar label="SOL Tilburg" colorBar={isYtdMode ? "bg-report-tilburg" : "bg-report-tilburg/60"} colorText="text-report-tilburg" current={ytdT} target={ytdTargT} />
                           <ProgressBar label="Totaal" colorBar={isYtdMode ? "bg-primary" : "bg-primary/60"} colorText="text-primary" current={ytdTot} target={ytdTargTot} />
                         </div>
                       </>

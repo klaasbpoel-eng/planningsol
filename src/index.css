@@ -46,7 +46,27 @@
   .production-reports .tracking-wide {
     letter-spacing: 0;
   }
+  /* Zakelijke rapportstijl: vlakke kaarten zonder schaduw of zweefeffect */
+  .production-reports :is(.shadow-sm, .shadow) {
+    box-shadow: none;
+  }
+  .production-reports tfoot :is(th, td),
+  .production-reports tr.font-bold :is(th, td) {
+    font-weight: 600;
+    border-top: 1px solid hsl(var(--border));
+  }
   @media (max-width: 767px) {
+    .production-reports td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: hsl(var(--card));
+    }
+    .production-reports th:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+    }
     .production-reports th,
     .production-reports td {
       white-space: nowrap;
@@ -69,6 +89,10 @@ All colors MUST be HSL.
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 60%;
+    --report-current: 206 100% 26%;
+    --report-previous: 205 22% 68%;
+    --report-emmen: 206 100% 26%;
+    --report-tilburg: 202 72% 58%;
 
     --background: 204 25% 98%;
     --foreground: 0 0% 26%;
@@ -124,6 +148,10 @@ All colors MUST be HSL.
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 62%;
+    --report-current: 202 72% 64%;
+    --report-previous: 205 14% 52%;
+    --report-emmen: 202 72% 64%;
+    --report-tilburg: 188 55% 45%;
 
     --background: 208 42% 9%;
     --foreground: 204 20% 95%;

@@ -159,11 +159,15 @@ interface ProductionReportsProps {
   onHideDigitalChange?: (value: boolean) => void;
   hideExternal?: boolean;
   onHideExternalChange?: (value: boolean) => void;
+  /** Toon ook gemiddelde per werkdag, klanten, tempo en afwijkingen (recht: KPI-dashboard bekijken). */
+  showKpis?: boolean;
 }
 
 import { getGasColor } from "@/constants/gasColors";
-import { ReportReadingGuide } from "./ReportReadingGuide";
-import { calendarYearProgress, reportChange } from "@/lib/reportPresentation";
+import { ReportHeader, ReportKpiTile } from "./ReportHeader";
+import { KPIDashboard } from "./KPIDashboard";
+import { useSearchParams } from "react-router-dom";
+import { calendarYearProgress, reportChange, REPORT_TABS, reportUsesSharedPeriod, resolveReportTab, type ReportTabValue } from "@/lib/reportPresentation";
 import { calculatePercentageChange, getComparisonRange, isYearToDateRange, mapProductionLocation } from "@/lib/productionMetrics";
 
 export function ProductionReports({
@@ -175,7 +179,8 @@ export function ProductionReports({
   hideDigital: externalHideDigital,
   onHideDigitalChange,
   hideExternal: externalHideExternal,
-  onHideExternalChange
+  onHideExternalChange,
+  showKpis = true
 }: ProductionReportsProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -215,8 +220,14 @@ export function ProductionReports({
 
   const [cylinderOrders, setCylinderOrders] = useState<GasCylinderOrder[]>([]);
   const [dryIceOrders, setDryIceOrders] = useState<DryIceOrder[]>([]);
-  const [activeTab, setActiveTab] = useState("overview");
-  const [productieView, setProductieView] = useState<"monthly" | "yearly">("monthly");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = resolveReportTab(searchParams.get("rapport"));
+  const setActiveTab = (tab: ReportTabValue) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "overzicht") next.delete("rapport");
+    else next.set("rapport", tab);
+    setSearchParams(next, { replace: true });
+  };
   const [productionChartView, setProductionChartView] = useState<"both" | "cylinders" | "dryIce">("both");
   const [distributionView, setDistributionView] = useState<"type" | "category">("type");
 
@@ -682,7 +693,7 @@ export function ProductionReports({
     const periodLabel = `${format(dateRange.from, "d MMM yyyy", { locale: nl })} – ${format(dateRange.to, "d MMM yyyy", { locale: nl })}`;
     const locLabel = location === "all" ? "Alle locaties" : location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg";
 
-    if (activeTab === "cylinders") {
+    if (activeTab === "producten") {
       return {
         title: "Cilinder maten",
         subtitle: `${locLabel} | ${periodLabel}`,
@@ -704,7 +715,7 @@ export function ProductionReports({
       };
     }
 
-    if (activeTab === "insights") {
+    if (activeTab === "klanten") {
       return {
         title: "Dagelijkse productie",
         subtitle: `${locLabel} | ${periodLabel}`,
@@ -718,7 +729,7 @@ export function ProductionReports({
       };
     }
 
-    if (activeTab === "locations") {
+    if (activeTab === "locaties") {
       return {
         title: "Locatieverdeling",
         subtitle: `${periodLabel}`,
@@ -775,301 +786,154 @@ export function ProductionReports({
     );
   }
 
-  return (
-    <div className="production-reports space-y-5">
-      {/* Compact Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center bg-card/60 backdrop-blur-md border rounded-lg p-2 shadow-sm sticky top-0 z-10">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Periode preset dropdown */}
-          <Select value={getActivePreset() || "custom"} onValueChange={(val) => val !== "custom" && setPresetRange(val)}>
-            <SelectTrigger className="w-52 h-9">
-              <SelectValue placeholder="Kies periode" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="week">Deze week</SelectItem>
-              <SelectItem value="mtd">Maand t/m vandaag</SelectItem>
-              <SelectItem value="month">Deze maand</SelectItem>
-              <SelectItem value="last-month">Vorige maand</SelectItem>
-              <SelectItem value="quarter">Laatste 3 maanden</SelectItem>
-              <SelectItem value="last-year">Vorig jaar</SelectItem>
-              <SelectItem value="this-year">Jaar t/m vandaag</SelectItem>
-              <SelectItem value="full-year">Heel jaar</SelectItem>
-              {getActivePreset() === "" && <SelectItem value="custom">Aangepast</SelectItem>}
-            </SelectContent>
-          </Select>
+  const sharedPeriod = reportUsesSharedPeriod(activeTab);
+  const locationLabel = location === "all" ? "Alle locaties" : location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg";
+  const includeType = (item: GasTypeDistributionData) => (!hideDigital || !item.is_digital) && (!hideExternal || !item.is_external);
+  const cylinderValue = gasTypeDistributionData.filter(includeType).reduce((sum, item) => sum + Number(item.total_cylinders || 0), 0);
+  const previousCylinderValue = previousGasTypeDistributionData.filter(includeType).reduce((sum, item) => sum + Number(item.total_cylinders || 0), 0);
+  const trendTone = (trend: number | null) => (trend === null || Math.abs(trend) < 5 ? "neutral" : trend > 0 ? "up" : "down");
+  const cylinderTrend = calculateTrend(cylinderValue, previousCylinderValue);
+  const dryIceTrend = calculateTrend(dryIceStats.totalKg, previousPeriodStats.totalDryIce);
+  const cylinderLabel = hideDigital && hideExternal
+    ? "Fysieke interne cilinders"
+    : hideDigital
+      ? "Fysieke cilinders"
+      : hideExternal
+        ? "Interne cilinders"
+        : "Cilinders";
+  const kpiTiles = (
+    <>
+      <ReportKpiTile
+        label={cylinderLabel}
+        value={formatNumber(cylinderValue, 0)}
+        change={reportChange(cylinderValue, previousCylinderValue)}
+        changeTone={trendTone(cylinderTrend)}
+        note={`${formatNumber(cylinderStats.total, 0)} ${cylinderStats.total === 1 ? "productieregel" : "productieregels"} · geregistreerd volume`}
+      />
+      {showDryIce && (
+        <ReportKpiTile
+          label="Droogijs · ordervolume"
+          value={<>{formatNumber(dryIceStats.totalKg, 0)} <span className="text-base font-normal text-muted-foreground">kg</span></>}
+          change={reportChange(dryIceStats.totalKg, previousPeriodStats.totalDryIce)}
+          changeTone={trendTone(dryIceTrend)}
+          note={`${formatNumber(dryIceStats.total, 0)} orders · ${formatNumber(dryIceStats.completed, 0)} voltooid${dryIceStats.pending > 0 ? ` · ${formatNumber(dryIceStats.pending, 0)} gepland` : ""}`}
+        />
+      )}
+    </>
+  );
+  const locationTotal = locationSplit.emmen + locationSplit.tilburg;
+  const emmenPct = locationTotal > 0 ? Math.round((locationSplit.emmen / locationTotal) * 100) : 0;
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-9 px-3 gap-2 font-medium">
-                <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-sm">
-                  {format(dateRange.from, "d MMM", { locale: nl })} – {format(dateRange.to, "d MMM yyyy", { locale: nl })}
-                </span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="range"
-                selected={{ from: dateRange.from, to: dateRange.to }}
-                onSelect={(range) => {
-                  if (range?.from && range?.to) {
-                    setDateRange({ from: range.from, to: range.to });
-                  } else if (range?.from) {
-                    setDateRange({ from: range.from, to: range.from });
-                  }
-                }}
-                locale={nl}
-                numberOfMonths={2}
-                defaultMonth={dateRange.from}
-                className="p-3 pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          {isYtdMode && (
-            <Badge variant="outline" className="text-[10px] h-7 px-2 text-primary border-primary/40 font-medium">
-              YTD vs. vorig jaar
-            </Badge>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {hasDigitalTypes && (
-            <Button
-              variant={hideDigital ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs gap-1"
-              onClick={() => setHideDigital(!hideDigital)}
-            >
-              <Sparkles className="h-3 w-3" />
-              {hideDigital ? "Toon digitaal" : "Verberg digitaal"}
-            </Button>
-          )}
-          {hasExternalTypes && (
-            <Button
-              variant={hideExternal ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs gap-1"
-              onClick={() => setHideExternal(!hideExternal)}
-            >
-              <EyeOff className="h-3 w-3" />
-              {hideExternal ? "Toon extern" : "Verberg extern"}
-            </Button>
-          )}
-          {activeTab === "overview" && <ReportExportButtons
-            tableData={activeExportData}
-            chartElementId={activeTab === "overview" ? "production-chart" : undefined}
-            chartTitle={activeTab === "overview" ? "Productie Grafiek" : undefined}
-            chartOptions={{
-              dateRange: { from: dateRange.from, to: dateRange.to },
-              location: location === "all" ? "Alle locaties" : location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg",
+  const periodControls = (
+    <>
+      <Select value={getActivePreset() || "custom"} onValueChange={(val) => val !== "custom" && setPresetRange(val)}>
+        <SelectTrigger className="w-48 h-9" aria-label="Periode">
+          <SelectValue placeholder="Kies periode" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="week">Deze week</SelectItem>
+          <SelectItem value="mtd">Maand t/m vandaag</SelectItem>
+          <SelectItem value="month">Deze maand</SelectItem>
+          <SelectItem value="last-month">Vorige maand</SelectItem>
+          <SelectItem value="quarter">Laatste 3 maanden</SelectItem>
+          <SelectItem value="last-year">Vorig jaar</SelectItem>
+          <SelectItem value="this-year">Jaar t/m vandaag</SelectItem>
+          <SelectItem value="full-year">Heel jaar</SelectItem>
+          {getActivePreset() === "" && <SelectItem value="custom">Aangepast</SelectItem>}
+        </SelectContent>
+      </Select>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm" className="h-9 px-3 gap-2 font-medium">
+            <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-sm">
+              {format(dateRange.from, "d MMM", { locale: nl })} – {format(dateRange.to, "d MMM yyyy", { locale: nl })}
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="end">
+          <Calendar
+            mode="range"
+            selected={{ from: dateRange.from, to: dateRange.to }}
+            onSelect={(range) => {
+              if (range?.from && range?.to) {
+                setDateRange({ from: range.from, to: range.to });
+              } else if (range?.from) {
+                setDateRange({ from: range.from, to: range.from });
+              }
             }}
-          />}
-        </div>
-      </div>
+            locale={nl}
+            numberOfMonths={2}
+            defaultMonth={dateRange.from}
+            className="p-3 pointer-events-auto"
+          />
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+  const periodText = (
+    <span>
+      {format(dateRange.from, "d MMM yyyy", { locale: nl })} t/m {format(dateRange.to, "d MMM yyyy", { locale: nl })} · {locationLabel} · vergelijking: {format(comparisonRange.from, "d MMM yyyy", { locale: nl })} t/m {format(comparisonRange.to, "d MMM yyyy", { locale: nl })} ({comparisonRange.label})
+    </span>
+  );
+  const toggles = [
+    ...(hasDigitalTypes ? [{ id: "rapport-digitaal", label: "Digitaal meetellen", checked: !hideDigital, onChange: (checked: boolean) => setHideDigital(!checked) }] : []),
+    ...(hasExternalTypes ? [{ id: "rapport-extern", label: "Extern meetellen", checked: !hideExternal, onChange: (checked: boolean) => setHideExternal(!checked) }] : []),
+  ];
 
+  return (
+    <div className="production-reports">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(resolveReportTab(value))}>
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-0 border-b bg-transparent p-0 scrollbar-none">
+          {REPORT_TABS.map((tab) => (
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+            >
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <div className="space-y-4 pt-5">
+          <ReportHeader
+            title={REPORT_TABS.find((tab) => tab.value === activeTab)?.label ?? "Overzicht"}
+            guideSection={activeTab}
+            toggles={toggles}
+            controls={sharedPeriod ? periodControls : undefined}
+            period={sharedPeriod ? periodText : undefined}
+            actions={activeTab === "overzicht" ? (
+              <ReportExportButtons
+                tableData={activeExportData}
+                chartElementId="production-chart"
+                chartTitle="Productie per dag"
+                chartOptions={{ dateRange: { from: dateRange.from, to: dateRange.to }, location: locationLabel }}
+              />
+            ) : undefined}
+          >
       {loadError && <div role="alert" className="border border-destructive/40 bg-destructive/5 p-4 rounded-lg space-y-2"><p className="text-destructive">{loadError}</p><Button variant="outline" onClick={fetchReportData}>Opnieuw proberen</Button></div>}
       {!loadError && <>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-        <span><span className="font-medium text-foreground">Samenvatting:</span> {format(dateRange.from, "d MMM yyyy", { locale: nl })} – {format(dateRange.to, "d MMM yyyy", { locale: nl })} · {location === "all" ? "Alle locaties" : location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg"}</span>
-        <span><span className="font-medium text-foreground">Verschil t.o.v.:</span> {format(comparisonRange.from, "d MMM yyyy", { locale: nl })} – {format(comparisonRange.to, "d MMM yyyy", { locale: nl })} ({comparisonRange.label})</span>
-        {(hideDigital || hideExternal) && <Badge variant="secondary">{[hideDigital && "Zonder digitaal", hideExternal && "Zonder extern"].filter(Boolean).join(" · ")}</Badge>}
-      </div>
-      {/* Digital vs Physical split */}
-      {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard
-            value={formatNumber(digitalPhysicalSplit.physical, 0)}
-            label={`Fysieke cilinders (${digitalPhysicalSplit.physicalPercent}%)`}
-            icon={<Cylinder className="h-4 w-4 text-primary" />}
-            iconBgColor="bg-primary/10"
-            className="border-primary/20 shadow-sm"
-          />
-          <StatCard
-            value={formatNumber(digitalPhysicalSplit.digital, 0)}
-            label={`Digitale cilinders (${digitalPhysicalSplit.digitalPercent}%)`}
-            icon={<Sparkles className="h-4 w-4 text-primary" />}
-            iconBgColor="bg-primary/10"
-            className="border-primary/20 shadow-sm"
-          />
-        </div>
-      )}
-
-      {/* Hero KPIs: Cilinders + Droogijs (large, with completion ratio bar) */}
-      {(() => {
-        const includeType = (item: GasTypeDistributionData) => (!hideDigital || !item.is_digital) && (!hideExternal || !item.is_external);
-        const cylinderValue = gasTypeDistributionData.filter(includeType).reduce((sum, item) => sum + Number(item.total_cylinders || 0), 0);
-        const previousCylinderValue = previousGasTypeDistributionData.filter(includeType).reduce((sum, item) => sum + Number(item.total_cylinders || 0), 0);
-        const cylinderTrend = calculateTrend(cylinderValue, previousCylinderValue);
-        const cylinderLabel = hideDigital && hideExternal
-          ? "Fysieke interne cilinders"
-          : hideDigital
-            ? "Fysieke cilinders"
-            : hideExternal
-              ? "Interne cilinders"
-              : "Cilinders";
-        const cylinderTrendMeaningful = cylinderTrend !== null && Math.abs(cylinderTrend) >= 5;
-        const cylinderTrendColor = !cylinderTrendMeaningful
-          ? "text-muted-foreground"
-          : (cylinderTrend ?? 0) > 0
-            ? "text-success"
-            : "text-destructive";
-        const dryIceTrend = calculateTrend(dryIceStats.totalKg, previousPeriodStats.totalDryIce);
-        const dryIceTrendMeaningful = dryIceTrend !== null && Math.abs(dryIceTrend) >= 5;
-        const dryIceTrendColor = !dryIceTrendMeaningful
-          ? "text-muted-foreground"
-          : (dryIceTrend ?? 0) > 0
-            ? "text-success"
-            : "text-destructive";
-        const formatTrendDisplay = (t: number | null) => {
-          if (t === null) return "Geen basis";
-          return `${t > 0 ? "+" : ""}${formatNumber(t, 1)}%`;
-        };
-
-        return (
-          <div className={cn(
-            "grid gap-4",
-            showDryIce ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
-          )}>
-            {/* Cilinders Hero */}
-            <Card className="border-primary/20 shadow-sm overflow-hidden hover-lift">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-primary/10">
-                      <Cylinder className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">
-                        {cylinderLabel}
-                      </p>
-                      <p className="text-3xl font-bold leading-tight">{formatNumber(cylinderValue, 0)}</p>
-                    </div>
-                  </div>
-                  <div className={cn("flex items-center gap-1 text-sm font-medium", cylinderTrendColor)}
-                       title={cylinderTrend === null ? "Geen vergelijkbare basis in vorige periode" : "vs. vorige periode"}>
-                    {!cylinderTrendMeaningful ? (
-                      <Minus className="h-3.5 w-3.5" />
-                    ) : (cylinderTrend ?? 0) > 0 ? (
-                      <TrendingUp className="h-3.5 w-3.5" />
-                    ) : (
-                      <TrendingDown className="h-3.5 w-3.5" />
-                    )}
-                    <span>{formatTrendDisplay(cylinderTrend)}</span>
-                  </div>
-                </div>
-                <div className="mt-3 text-sm text-muted-foreground">{formatNumber(cylinderStats.total, 0)} {cylinderStats.total === 1 ? "productieregel" : "productieregels"} · geregistreerd volume</div>
-              </CardContent>
-            </Card>
-
-            {/* Droogijs Hero */}
-            {showDryIce && (
-              <Card className="border-dryice/20 shadow-sm overflow-hidden hover-lift">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-3 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2.5 rounded-xl bg-dryice/10">
-                        <Snowflake className="h-5 w-5 text-dryice" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Droogijs · ordervolume</p>
-                        <p className="text-3xl font-bold leading-tight">{formatNumber(dryIceStats.totalKg, 0)} <span className="text-base text-muted-foreground font-normal">kg</span></p>
-                      </div>
-                    </div>
-                    <div className={cn("flex items-center gap-1 text-sm font-medium", dryIceTrendColor)}
-                         title={dryIceTrend === null ? "Geen vergelijkbare basis in vorige periode" : "vs. vorige periode"}>
-                      {!dryIceTrendMeaningful ? (
-                        <Minus className="h-3.5 w-3.5" />
-                      ) : (dryIceTrend ?? 0) > 0 ? (
-                        <TrendingUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <TrendingDown className="h-3.5 w-3.5" />
-                      )}
-                      <span>{formatTrendDisplay(dryIceTrend)}</span>
-                    </div>
-                  </div>
-                  <div className="mt-3 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>{formatNumber(dryIceStats.total, 0)} orders</span>
-                      <span>
-                        <span className="text-success font-medium">{formatNumber(dryIceStats.completed, 0)}</span> voltooid
-                        {dryIceStats.pending > 0 && <> · <span className="text-warning font-medium">{formatNumber(dryIceStats.pending, 0)}</span> gepland</>}
-                      </span>
-                    </div>
-                    {dryIceStats.total > 0 && (
-                      <div className="flex h-1.5 rounded-full overflow-hidden bg-muted/40">
-                        <div className="bg-success/80 transition-all" style={{ width: `${(dryIceStats.completed / dryIceStats.total) * 100}%` }} />
-                        <div className="bg-warning/70 transition-all" style={{ width: `${(dryIceStats.pending / dryIceStats.total) * 100}%` }} />
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Locatie uitsplitsing — shown when location is "all" and data loaded */}
-      {location === "all" && (locationSplit.emmen > 0 || locationSplit.tilburg > 0) && (() => {
-        const total = locationSplit.emmen + locationSplit.tilburg;
-        const emmenPct = total > 0 ? Math.round((locationSplit.emmen / total) * 100) : 0;
-        const tilburgPct = total > 0 ? 100 - emmenPct : 0;
-        return (
-          <div className="flex flex-wrap items-center gap-3 px-1 text-sm text-muted-foreground">
-            <span className="shrink-0 font-medium">Verdeling locaties:</span>
-            <div className="flex-1 flex items-center h-2 rounded-full overflow-hidden bg-muted/40">
-              <div className="h-full bg-primary transition-all" style={{ width: `${emmenPct}%` }} />
-              <div className="h-full bg-sol-sky transition-all" style={{ width: `${tilburgPct}%` }} />
-            </div>
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
-                Emmen {formatNumber(locationSplit.emmen, 0)} ({emmenPct}%)
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-sol-sky shrink-0" />
-                Tilburg {formatNumber(locationSplit.tilburg, 0)} ({tilburgPct}%)
-              </span>
-            </span>
-          </div>
-        );
-      })()}
-
-      {/* Detailed Tabs & Dashboard — sidebar layout */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="flex flex-col md:flex-row gap-4 items-start">
-          {/* Sidebar navigation */}
-          <TabsList className="flex justify-start md:flex-col h-auto w-full md:w-44 bg-card border shadow-sm rounded-xl p-1.5 gap-0.5 overflow-x-auto md:overflow-x-visible scrollbar-none md:shrink-0 md:sticky md:top-[4.5rem]">
-            <TabsTrigger value="overview" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <BarChart3 className="h-4 w-4 shrink-0" />
-              Dashboard
-            </TabsTrigger>
-            <TabsTrigger value="productie" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <CalendarIcon className="h-4 w-4 shrink-0" />
-              Productie
-            </TabsTrigger>
-            <TabsTrigger value="insights" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <Sparkles className="h-4 w-4 shrink-0" />
-              Jaaranalyse
-            </TabsTrigger>
-            <TabsTrigger value="cylinders" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <Cylinder className="h-4 w-4 shrink-0" />
-              Cilinderanalyse
-            </TabsTrigger>
-            <TabsTrigger value="locations" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <Building2 className="h-4 w-4 shrink-0" />
-              Locaties
-            </TabsTrigger>
-            <TabsTrigger value="comparison" className="text-sm gap-2 justify-start w-auto md:w-full px-3 py-2 shrink-0">
-              <GitCompare className="h-4 w-4 shrink-0" />
-              Vergelijking
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Content area */}
-          <div className="flex-1 min-w-0 w-full space-y-4">
-        <ReportReadingGuide section={activeTab} />
-        <TabsContent value="overview" className="mt-0 space-y-4">
+        <TabsContent value="overzicht" className="mt-0 space-y-4">
+          {showKpis ? (
+            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} />
+          ) : (
+            <div className="grid grid-cols-2 gap-3">{kpiTiles}</div>
+          )}
+          {(locationTotal > 0 && location === "all") || (hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0) ? (
+            <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+              {location === "all" && locationTotal > 0 && (
+                <span>
+                  <span className="font-medium text-foreground">Locaties:</span> Emmen {formatNumber(locationSplit.emmen, 0)} ({emmenPct}%) · Tilburg {formatNumber(locationSplit.tilburg, 0)} ({100 - emmenPct}%)
+                </span>
+              )}
+              {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0 && (
+                <span>
+                  <span className="font-medium text-foreground">Soort:</span> fysiek {formatNumber(digitalPhysicalSplit.physical, 0)} ({digitalPhysicalSplit.physicalPercent}%) · digitaal {formatNumber(digitalPhysicalSplit.digital, 0)} ({digitalPhysicalSplit.digitalPercent}%)
+                </span>
+              )}
+            </p>
+          ) : null}
           {/* Dashboard Grid */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
             {/* Main Chart - Spans 2 cols */}
@@ -1079,7 +943,7 @@ export function ProductionReports({
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-base font-medium">{cumulativeChart ? "Cumulatieve productie" : "Productie per dag"}</CardTitle>
                     {isYtdMode && (
-                      <Badge variant="outline" className="text-[10px] h-5 text-primary border-primary/40">YTD</Badge>
+                      <Badge variant="outline" className="h-5 text-primary border-primary/40">Jaar t/m vandaag</Badge>
                     )}
                     {cumulativeChart && (
                       <Badge variant="outline" className="text-[10px] h-5 text-warning border-warning/40">Cumulatief</Badge>
@@ -1198,16 +1062,6 @@ export function ProductionReports({
               <CardHeader className="flex flex-col items-start gap-2 pb-2">
                 <CardTitle className="text-base font-medium">Verdeling</CardTitle>
                 <div className="flex items-center gap-2">
-                  {hasDigitalTypes && distributionView === "type" && (
-                    <Button
-                      variant={hideDigital ? "default" : "outline"}
-                      size="sm"
-                      className="h-7 text-xs gap-1"
-                      onClick={() => setHideDigital(!hideDigital)}
-                    >
-                      ⓓ {hideDigital ? "Toon digitaal" : "Verberg digitaal"}
-                    </Button>
-                  )}
                   <ToggleGroup type="single" value={distributionView} onValueChange={(v) => v && setDistributionView(v as any)} size="sm">
                     <ToggleGroupItem value="type" size="sm" className="h-7 text-xs">Gastype</ToggleGroupItem>
                     <ToggleGroupItem value="category" size="sm" className="h-7 text-xs">Inhoud (L)</ToggleGroupItem>
@@ -1262,39 +1116,20 @@ export function ProductionReports({
           </div>
         </TabsContent>
 
-        {/* Productie: Maand / Jaar sub-toggle */}
-        <TabsContent value="productie" className="mt-0 space-y-4">
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant={productieView === "monthly" ? "default" : "outline"}
-              className="h-8 text-xs px-4"
-              onClick={() => setProductieView("monthly")}
-            >
-              <CalendarIcon className="h-3.5 w-3.5 mr-1.5" />
-              Maand
-            </Button>
-            <Button
-              size="sm"
-              variant={productieView === "yearly" ? "default" : "outline"}
-              className="h-8 text-xs px-4"
-              onClick={() => setProductieView("yearly")}
-            >
-              <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
-              Jaar
-            </Button>
-          </div>
+        <TabsContent value="maandrapport" className="mt-0 space-y-4">
           <Suspense fallback={<ChartLoadingFallback />}>
-            {productieView === "monthly" ? (
-              <MonthlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
-            ) : (
-              <YearlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
-            )}
+            <MonthlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
+          </Suspense>
+        </TabsContent>
+
+        <TabsContent value="jaarrapport" className="mt-0 space-y-4">
+          <Suspense fallback={<ChartLoadingFallback />}>
+            <YearlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
           </Suspense>
         </TabsContent>
 
         {/* Other tabs content placeholders (using existing components) */}
-        <TabsContent value="insights" className="mt-0">
+        <TabsContent value="klanten" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
             <YoYInsights
               location={location}
@@ -1318,9 +1153,10 @@ export function ProductionReports({
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="cylinders" className="mt-0 space-y-4">
+        <TabsContent value="producten" className="mt-0 space-y-4">
           <Suspense fallback={<ChartLoadingFallback />}>
             <CumulativeGasTypeChart
+              exportInHeader
               location={location === "all" ? undefined : location}
               hideDigital={hideDigital}
               hideExternal={hideExternal}
@@ -1346,22 +1182,22 @@ export function ProductionReports({
         </TabsContent>
 
 
-        <TabsContent value="locations" className="mt-0">
+        <TabsContent value="locaties" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
             <LocationComparisonReport hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="comparison" className="mt-0">
+        <TabsContent value="jaarvergelijking" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
             <YearComparisonReport location={location} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 
-          </div>
+      </>}
+          </ReportHeader>
         </div>
       </Tabs>
-      </>}
     </div>
   );
 }

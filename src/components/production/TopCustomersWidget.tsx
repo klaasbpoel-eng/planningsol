@@ -191,16 +191,16 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   };
 
   const getTrendIcon = useCallback((change: number) => {
-    if (change > 5) return <TrendingUp className="h-3 w-3 text-green-500" />;
-    if (change < -5) return <TrendingDown className="h-3 w-3 text-red-500" />;
+    if (change > 5) return <TrendingUp className="h-3 w-3 text-success" />;
+    if (change < -5) return <TrendingDown className="h-3 w-3 text-destructive" />;
     return <Minus className="h-3 w-3 text-muted-foreground" />;
   }, []);
 
   const getMedalColor = useCallback((index: number) => {
     switch (index) {
-      case 0: return "text-yellow-500";
-      case 1: return "text-gray-400";
-      case 2: return "text-amber-600";
+      case 0: return "text-muted-foreground";
+      case 1: return "text-muted-foreground";
+      case 2: return "text-muted-foreground";
       default: return "text-muted-foreground";
     }
   }, []);
@@ -212,15 +212,15 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   return (
     <FadeIn show={!loading}>
       <Card className={cn(
-        "glass-card transition-all duration-300",
+        " transition-all duration-300",
         isRefreshing && "animate-pulse ring-2 ring-primary/30"
       )}>
         <CardHeader className="pb-2">
           <CardDescription className="flex items-center gap-2 flex-wrap">
-            <Trophy className="h-4 w-4 text-yellow-500" />
-            <span>Top 5 Klanten {dateRange
+            <span className="text-base font-medium text-foreground">Top 5 klanten</span>
+            <span>{dateRange
               ? `${format(dateRange.from, "d MMM", { locale: nl })} - ${format(dateRange.to, "d MMM yyyy", { locale: nl })}`
-              : `YTD ${new Date().getFullYear()}`
+              : `${new Date().getFullYear()} t/m vandaag`
             }</span>
             {location !== "all" && (
               <Badge variant="outline" className="text-[10px] py-0">
@@ -285,7 +285,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
                     <span
                       className={cn(
                         "text-[10px] tabular-nums",
-                        customer.deltaAbs >= 0 ? "text-green-600" : "text-red-600",
+                        customer.deltaAbs >= 0 ? "text-success" : "text-destructive",
                       )}
                     >
                       {customer.deltaAbs >= 0 ? "+" : ""}{formatNumber(customer.deltaAbs, 0)} cil.

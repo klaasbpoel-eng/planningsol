@@ -1,3 +1,5 @@
+import { cn as cnReport } from "@/lib/utils";
+import { ReportSlot, useInsideReportHeader } from "./ReportHeader";
 import { useState, useEffect, useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -125,6 +127,7 @@ const loadToggles = (): SectionToggles => {
 };
 
 export function YearlyReport({ hideDigital = false, hideExternal = false }: { hideDigital?: boolean; hideExternal?: boolean }) {
+  const inHeader = useInsideReportHeader();
   const currentYear = new Date().getFullYear();
   const today = new Date();
   const todayMMDD = `${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -460,11 +463,11 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
           <Minus className="h-3 w-3" />0%
         </span>
       ) : trend > 0 ? (
-        <span className="inline-flex items-center gap-0.5 text-[11px] text-green-600 cursor-help">
+        <span className="inline-flex items-center gap-0.5 text-[11px] text-success cursor-help">
           <TrendingUp className="h-3 w-3" />+{trend}%
         </span>
       ) : (
-        <span className="inline-flex items-center gap-0.5 text-[11px] text-red-500 cursor-help">
+        <span className="inline-flex items-center gap-0.5 text-[11px] text-destructive cursor-help">
           <TrendingDown className="h-3 w-3" />{trend}%
         </span>
       );
@@ -713,8 +716,8 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                   let barColor = "bg-primary/70 hover:bg-primary";
                   if (!isFuture && monthlyTarget > 0) {
                     const compareVal = isCumulative ? monthTarget : monthlyTarget;
-                    if (m.cylinders >= compareVal) barColor = "bg-green-500/70 hover:bg-green-500";
-                    else if (m.cylinders < compareVal * 0.8) barColor = "bg-red-500/70 hover:bg-red-500";
+                    if (m.cylinders >= compareVal) barColor = "bg-success/70 hover:bg-success";
+                    else if (m.cylinders < compareVal * 0.8) barColor = "bg-destructive/70 hover:bg-destructive";
                   }
 
                   return (
@@ -733,7 +736,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                               {/* Dashed target line */}
                               {!isFuture && monthTarget > 0 && targetPct > 0 && (
                                 <div
-                                  className="absolute w-full border-t-2 border-dashed border-amber-500/80 pointer-events-none"
+                                  className="absolute w-full border-t-2 border-dashed border-warning/80 pointer-events-none"
                                   style={{ bottom: `${Math.min(targetPct, 98)}%` }}
                                 />
                               )}
@@ -760,14 +763,14 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                                 <p className="text-muted-foreground/80">
                                   {prevYear}: {formatNumber(prevM.cylinders, 0)}
                                   {trendVsPrev !== null && (
-                                    <span className={trendVsPrev > 0 ? " text-green-600" : " text-red-500"}>
+                                    <span className={trendVsPrev > 0 ? " text-success" : " text-destructive"}>
                                       {" "}{trendVsPrev > 0 ? "+" : ""}{trendVsPrev}%
                                     </span>
                                   )}
                                 </p>
                               )}
                               {monthTarget > 0 && (
-                                <p className={m.cylinders >= monthTarget ? "text-green-600" : "text-amber-500"}>
+                                <p className={m.cylinders >= monthTarget ? "text-success" : "text-warning"}>
                                   Doel: {formatNumber(monthTarget, 0)}{" "}
                                   ({m.cylinders >= monthTarget ? "✓" : `${Math.round((m.cylinders / monthTarget) * 100)}%`})
                                 </p>
@@ -792,7 +795,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                 )}
                 {monthlyTarget > 0 && (
                   <span className="flex items-center gap-1 text-[9px] text-muted-foreground">
-                    <span className="w-4 border-t border-dashed border-amber-500/80 shrink-0" />Doel
+                    <span className="w-4 border-t border-dashed border-warning/80 shrink-0" />Doel
                   </span>
                 )}
               </div>
@@ -839,7 +842,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                         <span className="flex items-center gap-1.5 font-mono font-medium shrink-0 ml-2">
                           {pct}%
                           {ppDelta !== null && ppDelta !== 0 && (
-                            <span className={`text-[10px] font-normal ${ppDelta > 0 ? "text-green-600" : "text-red-500"}`}>
+                            <span className={`text-[10px] font-normal ${ppDelta > 0 ? "text-success" : "text-destructive"}`}>
                               {ppDelta > 0 ? `+${ppDelta}` : ppDelta}pp
                             </span>
                           )}
@@ -923,14 +926,14 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                     <span className="flex items-center gap-1.5 truncate">
                       <span
                         className={`font-bold w-4 text-center ${
-                          i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-orange-600" : "text-muted-foreground"
+                          i === 0 ? "text-warning" : i === 1 ? "text-muted-foreground" : i === 2 ? "text-muted-foreground" : "text-muted-foreground"
                         }`}
                       >
                         {i + 1}
                       </span>
                       <span className="truncate">{c.name}</span>
                       {isNew && (
-                        <Badge className="text-[9px] h-4 px-1 bg-green-500/10 text-green-700 border border-green-500/30 font-medium ml-0.5 shrink-0">
+                        <Badge className="text-[9px] h-4 px-1 bg-success/10 text-success border border-success/30 font-medium ml-0.5 shrink-0">
                           Nieuw
                         </Badge>
                       )}
@@ -953,11 +956,11 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                     <>
                       <div className="flex justify-between text-[11px]">
                         <span className="text-muted-foreground">Top klant</span>
-                        <span className={`font-medium ${top1Pct >= 40 ? "text-amber-500" : ""}`}>{top1Pct}%</span>
+                        <span className={`font-medium ${top1Pct >= 40 ? "text-warning" : ""}`}>{top1Pct}%</span>
                       </div>
                       <div className="flex justify-between text-[11px]">
                         <span className="text-muted-foreground">Top 3 concentratie</span>
-                        <span className={`font-medium ${top3Pct >= 65 ? "text-red-500" : top3Pct >= 50 ? "text-amber-500" : ""}`}>
+                        <span className={`font-medium ${top3Pct >= 65 ? "text-destructive" : top3Pct >= 50 ? "text-warning" : ""}`}>
                           {top3Pct}%
                         </span>
                       </div>
@@ -984,16 +987,16 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
               const lost = [...prev].filter((n) => !current.has(n)).length;
               return (
                 <div className="grid grid-cols-3 gap-1.5">
-                  <div className="bg-green-500/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold text-green-600">{newC}</div>
+                  <div className="bg-success/10 rounded-lg p-2 text-center">
+                    <div className="text-base font-bold text-success">{newC}</div>
                     <div className="text-[10px] text-muted-foreground">Nieuw</div>
                   </div>
                   <div className="bg-muted/30 rounded-lg p-2 text-center">
                     <div className="text-base font-bold">{returning}</div>
                     <div className="text-[10px] text-muted-foreground">Terugkerend</div>
                   </div>
-                  <div className="bg-red-500/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold text-red-500">{lost}</div>
+                  <div className="bg-destructive/10 rounded-lg p-2 text-center">
+                    <div className="text-base font-bold text-destructive">{lost}</div>
                     <div className="text-[10px] text-muted-foreground">Verloren</div>
                   </div>
                 </div>
@@ -1019,22 +1022,22 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
 
   return (
     <Card>
-      <CardHeader className="pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <CardHeader className={inHeader ? "pb-0 pt-0" : "pb-4"}>
+        <ReportSlot name="period">
+          <p className={inHeader ? undefined : "text-sm text-muted-foreground"}>
+            {ytdMode
+              ? `1 jan t/m ${todayDay} ${todayMonthLabel} ${selectedYear} · vergelijking: dezelfde periode in ${prevYear}`
+              : `Heel ${selectedYear} · vergelijking: heel ${prevYear}`}
+          </p>
+        </ReportSlot>
+        <div className={cnReport("flex flex-col sm:flex-row sm:items-center justify-between gap-3", inHeader && "hidden")}>
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-primary" />
-              Jaarrapport
-            </CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              {ytdMode
-                ? `1 jan – ${todayDay} ${todayMonthLabel} ${selectedYear} (YTD) t.o.v. ${prevYear}`
-                : `Volledig jaar ${selectedYear} — vergelijking t.o.v. ${prevYear}`}
-            </p>
+            <CardTitle className="text-lg">Jaarrapport</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ReportSlot name="controls">
             <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-[110px] h-9 text-sm">
+              <SelectTrigger className="w-[110px] h-9 text-sm" aria-label="Jaar">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1055,13 +1058,13 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                     className="gap-1.5"
                   >
                     <CalendarIcon className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">YTD</span>
+                    <span>T/m vandaag</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs max-w-[200px]">
                   {ytdMode
-                    ? `YTD actief: vergelijkt t/m ${todayDay} ${todayMonthLabel} in beide jaren`
-                    : "Klik om YTD in te schakelen: vergelijkt dezelfde periode in beide jaren"}
+                    ? `Actief: vergelijkt t/m ${todayDay} ${todayMonthLabel} in beide jaren`
+                    : "Vergelijkt dezelfde periode in beide jaren"}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -1080,7 +1083,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs max-w-[220px]">
                   {cumulativeMode
-                    ? "Cumulatief actief: maandoverzicht toont oplopende YTD totalen"
+                    ? "Cumulatief actief: maandoverzicht toont oplopende totalen vanaf januari"
                     : "Klik voor cumulatieve weergave in het maandoverzicht"}
                 </TooltipContent>
               </Tooltip>
@@ -1094,6 +1097,8 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
               <Settings2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Secties</span>
             </Button>
+            </ReportSlot>
+            <ReportSlot name="actions">
             <Button
               variant="outline"
               size="sm"
@@ -1114,6 +1119,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
               <FileText className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">PDF</span>
             </Button>
+            </ReportSlot>
           </div>
         </div>
 
@@ -1149,10 +1155,10 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
         {emmenData && tilburgData && totalData ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="min-w-0 md:pr-4">
-              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-blue-500" targets={targets} cumulativeMode={cumulativeMode} />
+              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-report-emmen" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
             <div className="min-w-0 md:border-l md:px-4">
-              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sky-400" targets={targets} cumulativeMode={cumulativeMode} />
+              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-report-tilburg" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
             <div className="min-w-0 md:border-l md:pl-4">
               <LocationColumn data={totalData} prevData={prevTotalData} color="text-primary" targets={targets} cumulativeMode={cumulativeMode} />
@@ -1177,12 +1183,12 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
             <p className="text-sm text-muted-foreground mb-3">Lineaire schatting op kalenderdagen; geen rekening met seizoen, werkdagen of toekomstige orders. Geen gerealiseerd jaartotaal.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <div className="text-[11px] text-blue-500 font-medium mb-0.5">SOL Emmen</div>
+                <div className="text-[11px] text-report-emmen font-medium mb-0.5">SOL Emmen</div>
                 <div className="text-xl font-bold">~{formatNumber(forecast.emmen, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">cilinders</div>
               </div>
               <div>
-                <div className="text-[11px] text-sky-400 font-medium mb-0.5">SOL Tilburg</div>
+                <div className="text-[11px] text-report-tilburg font-medium mb-0.5">SOL Tilburg</div>
                 <div className="text-xl font-bold">~{formatNumber(forecast.tilburg, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">cilinders</div>
               </div>
@@ -1228,7 +1234,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
             {editingTargets ? (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs text-blue-500">SOL Emmen doelstelling</Label>
+                  <Label className="text-xs text-report-emmen">SOL Emmen doelstelling</Label>
                   <input
                     type="number"
                     value={targetInputs.emmen}
@@ -1238,7 +1244,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-sky-400">SOL Tilburg doelstelling</Label>
+                  <Label className="text-xs text-report-tilburg">SOL Tilburg doelstelling</Label>
                   <input
                     type="number"
                     value={targetInputs.tilburg}
@@ -1255,8 +1261,8 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
             ) : (
               <div className="space-y-3">
                 {[
-                  { label: "SOL Emmen", colorBar: "bg-blue-500", colorText: "text-blue-500", current: emmenData?.totalCylinders ?? 0, target: targets.emmen },
-                  { label: "SOL Tilburg", colorBar: "bg-sky-400", colorText: "text-sky-400", current: tilburgData?.totalCylinders ?? 0, target: targets.tilburg },
+                  { label: "SOL Emmen", colorBar: "bg-report-emmen", colorText: "text-report-emmen", current: emmenData?.totalCylinders ?? 0, target: targets.emmen },
+                  { label: "SOL Tilburg", colorBar: "bg-report-tilburg", colorText: "text-report-tilburg", current: tilburgData?.totalCylinders ?? 0, target: targets.tilburg },
                   { label: "Totaal", colorBar: "bg-primary", colorText: "text-primary", current: totalData?.totalCylinders ?? 0, target: targets.emmen + targets.tilburg },
                 ]
                   .filter((r) => r.target > 0)
@@ -1312,8 +1318,8 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                           {point.year}
                         </div>
                         <div className="flex-1 flex items-center h-5 rounded overflow-hidden bg-muted/30">
-                          <div className="h-full bg-blue-500/60" style={{ width: `${emmenW}%` }} />
-                          <div className="h-full bg-sky-400/60" style={{ width: `${tilburgW}%` }} />
+                          <div className="h-full bg-report-emmen/60" style={{ width: `${emmenW}%` }} />
+                          <div className="h-full bg-report-tilburg/60" style={{ width: `${tilburgW}%` }} />
                         </div>
                         <div className="w-20 font-mono font-medium text-right shrink-0">
                           {formatNumber(point.total, 0)}
@@ -1323,7 +1329,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                         </div>
                         <div className="w-12 shrink-0 text-right">
                           {trend !== null && (
-                            <span className={trend > 0 ? "text-green-600" : trend < 0 ? "text-red-500" : "text-muted-foreground"}>
+                            <span className={trend > 0 ? "text-success" : trend < 0 ? "text-destructive" : "text-muted-foreground"}>
                               {trend > 0 ? `+${trend}` : trend}%
                             </span>
                           )}
@@ -1334,10 +1340,10 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                 })()}
                 <div className="flex gap-5 pt-3 border-t mt-1">
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="w-3 h-3 rounded-sm bg-blue-500/60 shrink-0" />SOL Emmen
+                    <span className="w-3 h-3 rounded-sm bg-report-emmen/60 shrink-0" />SOL Emmen
                   </span>
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="w-3 h-3 rounded-sm bg-sky-400/60 shrink-0" />SOL Tilburg
+                    <span className="w-3 h-3 rounded-sm bg-report-tilburg/60 shrink-0" />SOL Tilburg
                   </span>
                 </div>
               </div>

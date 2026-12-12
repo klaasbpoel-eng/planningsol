@@ -439,7 +439,7 @@ export function ProductionPlanning({
       </div>
 
       {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
-      {showKPIDashboard && (
+      {showKPIDashboard && activeTab !== "rapportage" && (
         <KPIDashboard
           location={selectedLocation}
           refreshKey={refreshKey}
@@ -670,6 +670,7 @@ export function ProductionPlanning({
             <TabsContent value="rapportage" className="mt-6">
               <Suspense fallback={<ReportLoadingFallback />}>
                 <ProductionReports
+                  showKpis={showKPIDashboard}
                   refreshKey={refreshKey}
                   onDataChanged={handleDataChanged}
                   location={selectedLocation}

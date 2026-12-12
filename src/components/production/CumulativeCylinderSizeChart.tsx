@@ -341,7 +341,7 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
 
   if (loading) {
     return (
-      <Card className="glass-card">
+      <Card className="">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </CardContent>
@@ -350,16 +350,15 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
   }
 
   return (
-    <Card className="glass-card border-purple-500/20">
+    <Card className=" border-primary/20">
       <CardHeader>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Ruler className="h-5 w-5 text-purple-500" />
               <LineChartIcon className="h-4 w-4" />
               Cilinders per grootte — jaarvergelijking
               {hideDigital && hasDigitalTypes && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal">
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
                   Alleen fysiek
                 </Badge>
               )}
@@ -448,7 +447,7 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
                     <TooltipTrigger asChild>
                       <Badge
                         variant={isSelected ? "default" : "outline"}
-                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 hover:shadow-md active:scale-95 ${shouldAnimate
+                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 active:scale-95 ${shouldAnimate
                             ? "animate-[pulse_0.3s_ease-in-out_2] scale-110"
                             : ""
                           }`}
@@ -461,9 +460,9 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
                       >
                         {isTopFive && (
                           <Trophy
-                            className={`h-3 w-3 ${topRank === 0 ? "text-yellow-400" :
-                                topRank === 1 ? "text-gray-300" :
-                                  topRank === 2 ? "text-amber-600" :
+                            className={`h-3 w-3 ${topRank === 0 ? "text-warning" :
+                                topRank === 1 ? "text-muted-foreground" :
+                                  topRank === 2 ? "text-warning" :
                                     isSelected ? "text-white/70" : "opacity-50"
                               }`}
                           />
@@ -528,9 +527,9 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
                     <div>{formatNumber(item.total2, 0)} ({selectedYear2})</div>
                   </div>
                   <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${item.percentChange > 0
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      ? 'bg-success/10 text-success'
                       : item.percentChange < 0
-                        ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                        ? 'bg-destructive/10 text-destructive'
                         : 'bg-muted text-muted-foreground'
                     }`}>
                     {item.percentChange > 0 ? (

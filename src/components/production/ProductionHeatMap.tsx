@@ -161,7 +161,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
 
   if (loading) {
     return (
-      <Card className="glass-card">
+      <Card className="">
         <CardHeader>
           <div className="h-6 w-48 bg-muted rounded animate-pulse" />
         </CardHeader>
@@ -179,15 +179,14 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
   if (loadError) return <div role="alert" className="border border-destructive/40 rounded-lg p-4 text-sm text-destructive">De rapportgegevens konden niet volledig worden geladen. Wijzig de periode om opnieuw te laden; ontbrekende gegevens zijn niet nul.</div>;
 
   return (
-    <Card className="glass-card">
+    <Card className="">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-primary" />
               Productiekalender
               {hideDigital && hasDigitalTypes && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal">
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
                   Alleen fysiek
                 </Badge>
               )}
@@ -338,11 +337,11 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
                       {data ? (
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <Cylinder className="h-3 w-3 text-orange-500" />
+                            <Cylinder className="h-3 w-3 text-primary" />
                             <span>{formatNumber(data.cylinders, 0)} cilinders</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Snowflake className="h-3 w-3 text-cyan-500" />
+                            <Snowflake className="h-3 w-3 text-dryice" />
                             <span>{formatNumber(data.dryIce, 0)} kg droogijs</span>
                           </div>
                         </div>

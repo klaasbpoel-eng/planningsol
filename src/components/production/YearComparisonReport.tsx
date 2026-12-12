@@ -1,6 +1,9 @@
+import { REPORT_COLORS } from "@/lib/reportPresentation";
+import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { reportChange } from "@/lib/reportPresentation";
 import { calculatePercentageChange, mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
-import { normalizeDatum } from "@/lib/utils";
+import { cn, normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -122,6 +125,14 @@ interface MonthlyCustomerCylinderData {
   total_cylinders: number;
 }
 
+const COMPARISON_SECTIONS = [
+  { value: "totaal", label: "Totaal" },
+  { value: "product", label: "Per product" },
+  { value: "maand", label: "Per maand" },
+  { value: "klant", label: "Per klant" },
+] as const;
+type ComparisonSection = (typeof COMPARISON_SECTIONS)[number]["value"];
+
 export const YearComparisonReport = React.memo(function YearComparisonReport({ location = "all", hideDigital: externalHideDigital, onHideDigitalChange, hideExternal: externalHideExternal, onHideExternalChange, periodYear, periodYtd }: YearComparisonReportProps) {
   const showDryIce = location !== "sol_tilburg";
   const [loading, setLoading] = useState(true);
@@ -152,6 +163,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   const [selectedCylinderSizes, setSelectedCylinderSizes] = useState<string[]>([]);
   const [cylinderSizeComparison, setCylinderSizeComparison] = useState<CylinderSizeComparison[]>([]);
   const hideDigital = externalHideDigital ?? false;
+  const inHeader = useInsideReportHeader();
+  const [section, setSection] = useState<ComparisonSection>("totaal");
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const hideExternal = externalHideExternal ?? false;
   const setHideExternal = (val: boolean) => onHideExternalChange?.(val);
@@ -914,14 +927,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   };
 
   const getTrendIcon = (changePercent: number) => {
-    if (changePercent > 5) return <TrendingUp className="h-4 w-4 text-green-500" />;
-    if (changePercent < -5) return <TrendingDown className="h-4 w-4 text-red-500" />;
+    if (changePercent > 5) return <TrendingUp className="h-4 w-4 text-success" />;
+    if (changePercent < -5) return <TrendingDown className="h-4 w-4 text-destructive" />;
     return <Minus className="h-4 w-4 text-muted-foreground" />;
   };
 
   const getChangeColor = (changePercent: number) => {
-    if (changePercent > 5) return "text-green-500";
-    if (changePercent < -5) return "text-red-500";
+    if (changePercent > 5) return "text-success";
+    if (changePercent < -5) return "text-destructive";
     return "text-muted-foreground";
   };
 
@@ -938,27 +951,24 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   return (
     <div className="space-y-6">
       {/* Year Selector */}
-      <Card className="glass-card">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" />
-            Jaarvergelijking
-          </CardTitle>
-          <CardDescription>
-            Vergelijk productiedata per maand met het voorgaande jaar
-            {ytdMode && (
-              <span className="ml-1 text-primary font-medium">
-                — YTD: 1 jan t/m {new Date().toLocaleString("nl-NL", { day: "numeric", month: "long" })} voor beide jaren
-              </span>
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-4">
+      <ReportSlot name="period">
+        <p className={inHeader ? undefined : "text-sm text-muted-foreground"}>
+          {selectedYear} t.o.v. {selectedYear - 1}
+          {ytdMode ? ` · 1 jan t/m ${new Date().toLocaleString("nl-NL", { day: "numeric", month: "long" })} in beide jaren` : " · hele jaren"}
+        </p>
+      </ReportSlot>
+      <Card>
+        {!inHeader && (
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">Jaarvergelijking</CardTitle>
+          </CardHeader>
+        )}
+        <CardContent className={cn("space-y-4", inHeader && "pt-4")}>
+          <div className={cn("flex flex-wrap items-center gap-4", inHeader && "hidden")}>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Vergelijk jaar:</span>
+              <ReportSlot name="controls">
               <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                <SelectTrigger className="w-32">
+                <SelectTrigger className="w-32 h-9" aria-label="Jaar">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -969,24 +979,38 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   ))}
                 </SelectContent>
               </Select>
-              <span className="text-sm text-muted-foreground">
-                vs {selectedYear - 1}
-              </span>
               <Button
                 variant={ytdMode ? "default" : "outline"}
                 size="sm"
-                className="h-8 gap-1.5 text-xs"
+                className="h-9"
                 onClick={() => setYtdMode(!ytdMode)}
-                title={ytdMode ? `YTD actief: jan – ${new Date().toLocaleString("nl-NL", { month: "short" })} voor beide jaren` : "Klik om YTD in te schakelen (vergelijk dezelfde periode)"}
               >
-                <Calendar className="h-3.5 w-3.5" />
-                YTD
+                T/m vandaag
               </Button>
-              {ytdMode && (
-                <span className="text-xs text-muted-foreground">
-                  jan – {new Date().toLocaleString("nl-NL", { month: "short" })}
-                </span>
-              )}
+              </ReportSlot>
+              <ReportSlot name="actions">
+                <ReportExcelButton
+                  filename={`jaarvergelijking-${selectedYear}${ytdMode ? "-tm-vandaag" : ""}.xlsx`}
+                  getData={() => ({
+                    title: `Jaarvergelijking ${selectedYear} t.o.v. ${selectedYear - 1}`,
+                    subtitle: `Cilinders per maand | ${ytdMode ? "1 jan t/m vandaag in beide jaren" : "hele jaren"}`,
+                    columns: [
+                      { header: "Maand", key: "maand", width: 14 },
+                      { header: String(selectedYear), key: "huidig", width: 12 },
+                      { header: String(selectedYear - 1), key: "vorig", width: 12 },
+                      { header: "Verschil", key: "verschil", width: 12 },
+                      { header: "Verschil (%)", key: "procent", width: 14 },
+                    ],
+                    rows: filteredCylinderDataByCustomer.map((row) => ({
+                      maand: row.monthName,
+                      huidig: row.currentYear,
+                      vorig: row.previousYear,
+                      verschil: row.currentYear - row.previousYear,
+                      procent: excelChange(row.currentYear, row.previousYear),
+                    })),
+                  })}
+                />
+              </ReportSlot>
             </div>
           </div>
 
@@ -1047,65 +1071,57 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             )}
           </div>
 
-          {/* Digital filter */}
-          {(hasDigitalTypes || hasExternalTypes) && (
-            <div className="flex items-center gap-2">
-              {hasDigitalTypes && (
-                <Button
-                  variant={hideDigital ? "default" : "outline"}
-                  size="sm"
-                  className="h-8 text-xs gap-1"
-                  onClick={() => setHideDigital(!hideDigital)}
-                >
-                  <Sparkles className="h-3 w-3" />
-                  {hideDigital ? "Toon digitaal" : "Verberg digitaal"}
-                </Button>
-              )}
-              {hasExternalTypes && (
-                <Button
-                  variant={hideExternal ? "default" : "outline"}
-                  size="sm"
-                  className="h-8 text-xs gap-1"
-                  onClick={() => setHideExternal(!hideExternal)}
-                >
-                  {hideExternal ? "Toon extern" : "Verberg extern"}
-                </Button>
-              )}
-            </div>
-          )}
         </CardContent>
       </Card>
 
-      {/* Digital vs Physical Summary */}
+      <div role="tablist" aria-label="Onderdeel van de jaarvergelijking" className="flex gap-1 overflow-x-auto border-b">
+        {COMPARISON_SECTIONS.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            aria-selected={section === item.value}
+            onClick={() => setSection(item.value)}
+            className={cn(
+              "shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+              section === item.value ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {section === "totaal" && (<>
+      {/* Digital t.o.v. Physical Summary */}
       {hasDigitalTypes && digitalPhysicalSplit.total > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Card className="shadow-sm border-orange-500/20">
+          <Card className="shadow-sm border-primary/20">
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cylinder className="h-4 w-4 text-orange-500" />
+                  <Cylinder className="h-4 w-4 text-primary" />
                   <div>
                     <p className="text-sm text-muted-foreground">Fysieke cilinders ({selectedYear})</p>
                     <p className="text-xl font-bold">{formatNumber(digitalPhysicalSplit.physical, 0)}</p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-orange-500/10 text-orange-600 border-orange-500/20">
+                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
                   {digitalPhysicalSplit.physicalPercent}%
                 </Badge>
               </div>
             </CardContent>
           </Card>
-          <Card className="shadow-sm border-sky-400/20">
+          <Card className="shadow-sm border-border">
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-sky-500" />
+                  <Sparkles className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-sm text-muted-foreground">Digitale cilinders ({selectedYear})</p>
                     <p className="text-xl font-bold">{formatNumber(digitalPhysicalSplit.digital, 0)}</p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-sky-400/10 text-sky-500 border-sky-400/20">
+                <Badge variant="secondary" className="bg-muted text-muted-foreground border-border">
                   {digitalPhysicalSplit.digitalPercent}%
                 </Badge>
               </div>
@@ -1114,17 +1130,16 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">YTD vergelijkt beide jaren t/m dezelfde kalenderdag als vandaag; de lopende maand is nog onvolledig. Een verandering van meer dan 10% is een volumesignaal, geen statistische significantie. Klant-, gas- en grootteanalyses hebben hun eigen selectie.</p>
+      <p className="text-sm text-muted-foreground">‘T/m vandaag’ vergelijkt beide jaren t/m dezelfde kalenderdag als vandaag; de lopende maand is nog onvolledig. Een verandering van meer dan 10% is een volumesignaal, geen statistische significantie. Klant-, gas- en grootteanalyses hebben hun eigen selectie.</p>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Cylinder Totals */}
-        <Card className="glass-card border-orange-500/20">
+        <Card className="border-primary/20">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
-              Cilinders {ytdMode ? "YTD Totaal" : "Jaartotaal"}
+              Cilinders {ytdMode ? "totaal t/m vandaag" : "jaartotaal"}
               {hideDigital && hasDigitalTypes && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal">
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
                   Alleen fysiek
                 </Badge>
               )}
@@ -1168,11 +1183,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </Card>
 
         {showDryIce && (
-          <Card className="glass-card border-cyan-500/20">
+          <Card className="border-dryice/20">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">
-                <Snowflake className="h-5 w-5 text-cyan-500" />
-                Droogijs {ytdMode ? "YTD Totaal" : "Jaartotaal"} (kg)
+                Droogijs {ytdMode ? "totaal t/m vandaag" : "jaartotaal"} (kg)
                 {selectedCustomers.length > 0 && (
                   <Badge variant="secondary" className="ml-2">
                     {selectedCustomers.length} klant(en) gefilterd
@@ -1215,15 +1229,18 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         {showDryIce && <CumulativeYearChart type="dryIce" location={location} />}
       </div>
 
+      </>)}
+      {section === "product" && (<>
       {/* Cumulative Gas Type Chart */}
       <CumulativeGasTypeChart location={location ?? "all"} hideDigital={hideDigital} hideExternal={hideExternal} />
 
+      </>)}
+      {section === "totaal" && (<>
       {/* Growth Highlights Summary */}
-      <Card className="glass-card">
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
-            <Award className="h-5 w-5 text-yellow-500" />
-            Groei Highlights
+            Grootste stijgers en dalers
             {(selectedGasTypes.length > 0 || selectedCustomers.length > 0) && (
               <Badge variant="secondary" className="ml-2">
                 Gefilterd
@@ -1239,7 +1256,6 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             {/* Cylinder Highlights */}
             <div className="space-y-4">
               <h4 className="font-medium flex items-center gap-2">
-                <Cylinder className="h-4 w-4 text-orange-500" />
                 Cilinders
                 {selectedGasTypes.length > 0 && (
                   <span className="text-xs text-muted-foreground">({selectedGasTypes.length} gastype(s))</span>
@@ -1254,19 +1270,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                 return (
                   <div className="grid grid-cols-2 gap-3">
                     {/* Best Month */}
-                    <div className={`p-3 rounded-lg ${bestIsNegative ? "bg-yellow-500/10 border border-yellow-500/20" : "bg-green-500/10 border border-green-500/20"}`}>
-                      <div className={`flex items-center gap-1.5 mb-1 ${bestIsNegative ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"}`}>
+                    <div className={`p-3 rounded-lg ${bestIsNegative ? "bg-warning/10 border border-warning/20" : "bg-success/10 border border-success/20"}`}>
+                      <div className={`flex items-center gap-1.5 mb-1 ${bestIsNegative ? "text-warning" : "text-success"}`}>
                         <TrendingUp className="h-4 w-4" />
                         <span className="text-xs font-medium">{bestIsNegative ? "Kleinste daling" : "Beste maand"}</span>
                       </div>
                       {highlights.best ? (
                         <>
                           <p className="text-lg font-bold">{highlights.best.monthName}</p>
-                          <p className={`text-sm ${bestIsNegative ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"}`}>
+                          <p className={`text-sm ${bestIsNegative ? "text-warning" : "text-success"}`}>
                             {reportChange(highlights.best.currentYear, highlights.best.previousYear)}
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            {formatNumber(highlights.best.currentYear, 0)} vs {formatNumber(highlights.best.previousYear, 0)}
+                            {formatNumber(highlights.best.currentYear, 0)} t.o.v. {formatNumber(highlights.best.previousYear, 0)}
                           </p>
                         </>
                       ) : (
@@ -1274,19 +1290,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                       )}
                     </div>
                     {/* Worst Month */}
-                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                      <div className="flex items-center gap-1.5 text-red-600 dark:text-red-400 mb-1">
+                    <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                      <div className="flex items-center gap-1.5 text-destructive mb-1">
                         <TrendingDown className="h-4 w-4" />
-                        <span className="text-xs font-medium">Grootste daling</span>
+                        <span className="text-xs font-medium">Zwakste maand</span>
                       </div>
                       {highlights.worst ? (
                         <>
                           <p className="text-lg font-bold">{highlights.worst.monthName}</p>
-                          <p className="text-sm text-red-600 dark:text-red-400">
+                          <p className="text-sm text-destructive">
                             {reportChange(highlights.worst.currentYear, highlights.worst.previousYear)}
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            {formatNumber(highlights.worst.currentYear, 0)} vs {formatNumber(highlights.worst.previousYear, 0)}
+                            {formatNumber(highlights.worst.currentYear, 0)} t.o.v. {formatNumber(highlights.worst.previousYear, 0)}
                           </p>
                         </>
                       ) : (
@@ -1302,7 +1318,6 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             {showDryIce && (
               <div className="space-y-4">
                 <h4 className="font-medium flex items-center gap-2">
-                  <Snowflake className="h-4 w-4 text-cyan-500" />
                   Droogijs
                 </h4>
                 {(() => {
@@ -1311,19 +1326,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   return (
                     <div className="grid grid-cols-2 gap-3">
                       {/* Best Month */}
-                      <div className={`p-3 rounded-lg ${bestIsNegative ? "bg-yellow-500/10 border border-yellow-500/20" : "bg-green-500/10 border border-green-500/20"}`}>
-                        <div className={`flex items-center gap-1.5 mb-1 ${bestIsNegative ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"}`}>
+                      <div className={`p-3 rounded-lg ${bestIsNegative ? "bg-warning/10 border border-warning/20" : "bg-success/10 border border-success/20"}`}>
+                        <div className={`flex items-center gap-1.5 mb-1 ${bestIsNegative ? "text-warning" : "text-success"}`}>
                           <TrendingUp className="h-4 w-4" />
                           <span className="text-xs font-medium">{bestIsNegative ? "Kleinste daling" : "Beste maand"}</span>
                         </div>
                         {highlights.best ? (
                           <>
                             <p className="text-lg font-bold">{highlights.best.monthName}</p>
-                            <p className={`text-sm ${bestIsNegative ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"}`}>
+                            <p className={`text-sm ${bestIsNegative ? "text-warning" : "text-success"}`}>
                               {reportChange(highlights.best.currentYear, highlights.best.previousYear)}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {formatNumber(highlights.best.currentYear, 0)} kg vs {formatNumber(highlights.best.previousYear, 0)} kg
+                              {formatNumber(highlights.best.currentYear, 0)} kg t.o.v. {formatNumber(highlights.best.previousYear, 0)} kg
                             </p>
                           </>
                         ) : (
@@ -1331,19 +1346,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                         )}
                       </div>
                       {/* Worst Month */}
-                      <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                        <div className="flex items-center gap-1.5 text-red-600 dark:text-red-400 mb-1">
+                      <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                        <div className="flex items-center gap-1.5 text-destructive mb-1">
                           <TrendingDown className="h-4 w-4" />
-                          <span className="text-xs font-medium">Grootste daling</span>
+                          <span className="text-xs font-medium">Zwakste maand</span>
                         </div>
                         {highlights.worst ? (
                           <>
                             <p className="text-lg font-bold">{highlights.worst.monthName}</p>
-                            <p className="text-sm text-red-600 dark:text-red-400">
+                            <p className="text-sm text-destructive">
                               {reportChange(highlights.worst.currentYear, highlights.worst.previousYear)}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {formatNumber(highlights.worst.currentYear, 0)} kg vs {formatNumber(highlights.worst.previousYear, 0)} kg
+                              {formatNumber(highlights.worst.currentYear, 0)} kg t.o.v. {formatNumber(highlights.worst.previousYear, 0)} kg
                             </p>
                           </>
                         ) : (
@@ -1359,12 +1374,13 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </CardContent>
       </Card>
 
+      </>)}
+      {section === "product" && (<>
       {/* Gas Type Year Comparison */}
       {gasTypeComparison.length > 0 && (
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
               Cilinders per gastype
               {selectedGasTypes.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
@@ -1373,7 +1389,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               )}
             </CardTitle>
             <CardDescription>
-              Jaarvergelijking {selectedYear} vs {selectedYear - 1} per gastype
+              Jaarvergelijking {selectedYear} t.o.v. {selectedYear - 1} per gastype
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1431,7 +1447,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                         <Legend
                           formatter={(value) => value === "currentYear" ? selectedYear.toString() : (selectedYear - 1).toString()}
                         />
-                        <Bar dataKey="previousYear" name="previousYear" fill="#94a3b8" radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="previousYear" name="previousYear" fill={REPORT_COLORS.previous} radius={[0, 4, 4, 0]} />
                         <Bar dataKey="currentYear" name="currentYear" radius={[0, 4, 4, 0]}>
                           {filteredGasTypeComparison.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.gas_type_color} />
@@ -1450,7 +1466,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                       {filteredGasTypeComparison.map((gasType) => (
                         <div
                           key={gasType.gas_type_id}
-                          className={`flex items-center justify-between p-3 rounded-lg border bg-card/50 ${gasType.changePercent <= -30 ? "border-red-500/40 bg-red-500/5" : ""}`}
+                          className={`flex items-center justify-between p-3 rounded-lg border bg-card/50 ${gasType.changePercent <= -30 ? "border-destructive/40 bg-destructive/5" : ""}`}
                         >
                           <div className="flex items-center gap-3">
                             <div
@@ -1459,7 +1475,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                             />
                             <span className="font-medium">{gasType.gas_type_name}</span>
                             {digitalGasTypeIds.has(gasType.gas_type_id) && (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10">ⓓ</Badge>
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-border text-muted-foreground bg-muted">ⓓ</Badge>
                             )}
                             {gasType.changePercent <= -30 && (
                               <Badge variant="destructive" className="text-[9px] px-1.5 py-0 gap-0.5">
@@ -1471,7 +1487,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                           <div className="flex items-center gap-3 text-sm">
                             {gasType.rankDelta !== undefined && gasType.rankDelta !== 0 && (
                               <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${gasType.rankDelta > 0 ? "text-green-600 bg-green-500/10" : "text-red-500 bg-red-500/10"}`}
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${gasType.rankDelta > 0 ? "text-success bg-success/10" : "text-destructive bg-destructive/10"}`}
                                 title={`Rang: ${gasType.rankDelta > 0 ? `+${gasType.rankDelta} plekken gestegen` : `${gasType.rankDelta} plekken gedaald`} t.o.v. ${selectedYear - 1}`}
                               >
                                 {gasType.rankDelta > 0 ? `↑${gasType.rankDelta}` : `↓${Math.abs(gasType.rankDelta)}`}
@@ -1480,7 +1496,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                             <div className="text-right">
                               <div className="font-medium">{formatNumber(gasType.currentYear, 0)}</div>
                               <div className="text-xs text-muted-foreground">
-                                vs {formatNumber(gasType.previousYear, 0)}
+                                t.o.v. {formatNumber(gasType.previousYear, 0)}
                               </div>
                             </div>
                             <div className="flex items-center gap-1 min-w-[80px] justify-end">
@@ -1506,10 +1522,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Cylinder Size Year Comparison */}
       {cylinderSizeComparison.length > 0 && (
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Ruler className="h-5 w-5 text-blue-500" />
               Cilinders per cilindergrootte
               {selectedCylinderSizes.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
@@ -1518,7 +1533,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               )}
             </CardTitle>
             <CardDescription>
-              Jaarvergelijking {selectedYear} vs {selectedYear - 1} per cilindergrootte
+              Jaarvergelijking {selectedYear} t.o.v. {selectedYear - 1} per cilindergrootte
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1567,8 +1582,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                         <Legend
                           formatter={(value) => value === "currentYear" ? selectedYear.toString() : (selectedYear - 1).toString()}
                         />
-                        <Bar dataKey="previousYear" name="previousYear" fill="#94a3b8" radius={[0, 4, 4, 0]} />
-                        <Bar dataKey="currentYear" name="currentYear" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="previousYear" name="previousYear" fill={REPORT_COLORS.previous} radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="currentYear" name="currentYear" fill={REPORT_COLORS.current} radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1585,14 +1600,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                           className="flex items-center justify-between p-3 rounded-lg border bg-card/50"
                         >
                           <div className="flex items-center gap-3">
-                            <Ruler className="h-4 w-4 text-blue-500" />
+                            <Ruler className="h-4 w-4 text-primary" />
                             <span className="font-medium">{size.cylinder_size}</span>
                           </div>
                           <div className="flex items-center gap-4 text-sm">
                             <div className="text-right">
                               <div className="font-medium">{formatNumber(size.currentYear, 0)}</div>
                               <div className="text-xs text-muted-foreground">
-                                vs {formatNumber(size.previousYear, 0)}
+                                t.o.v. {formatNumber(size.previousYear, 0)}
                               </div>
                             </div>
                             <div className="flex items-center gap-1 min-w-[80px] justify-end">
@@ -1618,10 +1633,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Combined Year Comparison per Gas Type */}
       {gasTypeComparison.length > 0 && (
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
               Gecombineerde jaarvergelijking per gastype
               {selectedGasTypes.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
@@ -1630,7 +1644,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               )}
             </CardTitle>
             <CardDescription>
-              Beide jaren naast elkaar per gastype — {selectedYear} vs {selectedYear - 1}
+              Beide jaren naast elkaar per gastype — {selectedYear} t.o.v. {selectedYear - 1}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1695,7 +1709,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                       <Bar
                         dataKey="previousYear"
                         name="previousYear"
-                        fill="#94a3b8"
+                        fill={REPORT_COLORS.previous}
                         radius={[4, 4, 0, 0]}
                       />
                       <Bar
@@ -1715,17 +1729,17 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                     {displayGasTypes.map((gasType) => (
                       <div
                         key={gasType.gas_type_id}
-                        className={`p-3 rounded-lg border bg-card/50 text-center relative ${gasType.changePercent <= -30 ? "border-red-500/40 bg-red-500/5" : ""}`}
+                        className={`p-3 rounded-lg border bg-card/50 text-center relative ${gasType.changePercent <= -30 ? "border-destructive/40 bg-destructive/5" : ""}`}
                       >
                         {gasType.rankDelta !== undefined && gasType.rankDelta !== 0 && (
                           <span
-                            className={`absolute top-1.5 right-1.5 text-[9px] font-bold px-1 py-0.5 rounded leading-none ${gasType.rankDelta > 0 ? "text-green-600 bg-green-500/15" : "text-red-500 bg-red-500/15"}`}
+                            className={`absolute top-1.5 right-1.5 text-[9px] font-bold px-1 py-0.5 rounded leading-none ${gasType.rankDelta > 0 ? "text-success bg-success/15" : "text-destructive bg-destructive/15"}`}
                           >
                             {gasType.rankDelta > 0 ? `↑${gasType.rankDelta}` : `↓${Math.abs(gasType.rankDelta)}`}
                           </span>
                         )}
                         {gasType.changePercent <= -30 && (
-                          <span className="absolute top-1.5 left-1.5 text-[9px] text-red-500" title="Groot verlies (>30%)">
+                          <span className="absolute top-1.5 left-1.5 text-[9px] text-destructive" title="Groot verlies (>30%)">
                             <AlertTriangle className="h-3 w-3" />
                           </span>
                         )}
@@ -1741,7 +1755,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                           </span>
                         </div>
                         <div className="text-[10px] text-muted-foreground mt-1">
-                          {formatNumber(gasType.currentYear, 0)} vs {formatNumber(gasType.previousYear, 0)}
+                          {formatNumber(gasType.currentYear, 0)} t.o.v. {formatNumber(gasType.previousYear, 0)}
                         </div>
                       </div>
                     ))}
@@ -1755,10 +1769,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Monthly Gas Type Breakdown */}
       {gasTypeComparison.length > 0 && (
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
               Maandoverzicht per gastype
               {selectedGasTypes.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
@@ -1767,7 +1780,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               )}
             </CardTitle>
             <CardDescription>
-              Cilinders per maand uitgesplitst per gastype — {selectedYear} vs {selectedYear - 1}
+              Cilinders per maand uitgesplitst per gastype — {selectedYear} t.o.v. {selectedYear - 1}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1876,13 +1889,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </Card>
       )}
 
+      </>)}
+      {section === "maand" && (<>
       {/* Monthly Comparison Charts */}
       <div className="grid grid-cols-1 gap-6">
         {/* Cylinder Monthly Comparison */}
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Cylinder className="h-5 w-5 text-orange-500" />
               Cilinders per maand
               {selectedGasTypes.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
@@ -1891,7 +1905,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               )}
             </CardTitle>
             <CardDescription>
-              Vergelijking {selectedYear} vs {selectedYear - 1}
+              Vergelijking {selectedYear} t.o.v. {selectedYear - 1}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1917,8 +1931,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                 <Legend
                   formatter={(value) => value === "currentYear" ? selectedYear.toString() : (selectedYear - 1).toString()}
                 />
-                <Bar dataKey="previousYear" name="previousYear" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="currentYear" name="currentYear" fill="#f97316" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="previousYear" name="previousYear" fill={REPORT_COLORS.previous} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="currentYear" name="currentYear" fill={REPORT_COLORS.current} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -1926,14 +1940,13 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
         {/* Dry Ice Monthly Comparison */}
         {showDryIce && (
-          <Card className="glass-card">
+          <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
-                <Snowflake className="h-5 w-5 text-cyan-500" />
                 Droogijs per maand (kg)
               </CardTitle>
               <CardDescription>
-                Vergelijking {selectedYear} vs {selectedYear - 1}
+                Vergelijking {selectedYear} t.o.v. {selectedYear - 1}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1955,8 +1968,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   <Legend
                     formatter={(value) => value === "currentYear" ? selectedYear.toString() : (selectedYear - 1).toString()}
                   />
-                  <Bar dataKey="previousYear" name="previousYear" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="currentYear" name="currentYear" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="previousYear" name="previousYear" fill={REPORT_COLORS.previous} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="currentYear" name="currentYear" fill={REPORT_COLORS.dryIce} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
@@ -1965,10 +1978,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       </div>
 
       {/* Growth Trend Area Chart */}
-      <Card className="glass-card">
+      <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" />
             Groeipercentage per maand
             {(selectedGasTypes.length > 0 || selectedCustomers.length > 0) && (
               <Badge variant="secondary" className="ml-2">
@@ -1997,12 +2009,12 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             >
               <defs>
                 <linearGradient id="colorCylinders" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                  <stop offset="5%" stopColor={REPORT_COLORS.current} stopOpacity={0.3} />
+                  <stop offset="95%" stopColor={REPORT_COLORS.current} stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="colorDryIce" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                  <stop offset="5%" stopColor={REPORT_COLORS.dryIce} stopOpacity={0.3} />
+                  <stop offset="95%" stopColor={REPORT_COLORS.dryIce} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -2016,10 +2028,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
               {avgGrowth !== null && (
                 <ReferenceLine
                   y={avgGrowth}
-                  stroke="#f97316"
+                  stroke={REPORT_COLORS.current}
                   strokeDasharray="5 3"
                   strokeOpacity={0.6}
-                  label={{ value: `Gem: ${avgGrowth >= 0 ? "+" : ""}${avgGrowth}%`, fill: "#f97316", fontSize: 10, position: "insideTopRight" }}
+                  label={{ value: `Gem: ${avgGrowth >= 0 ? "+" : ""}${avgGrowth}%`, fill: REPORT_COLORS.current, fontSize: 10, position: "insideTopRight" }}
                 />
               )}
               <Tooltip
@@ -2042,7 +2054,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                 type="monotone"
                 dataKey="cylinders"
                 name="Cilinders"
-                stroke="#f97316"
+                stroke={REPORT_COLORS.current}
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#colorCylinders)"
@@ -2052,7 +2064,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   type="monotone"
                   dataKey="dryIce"
                   name="Droogijs"
-                  stroke="#06b6d4"
+                  stroke={REPORT_COLORS.dryIce}
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#colorDryIce)"
@@ -2067,10 +2079,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Growth Line Chart Detail */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="glass-card border-orange-500/20">
+        <Card className="border-primary/20">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <Cylinder className="h-4 w-4 text-orange-500" />
               Cilinders groeitrend
               {selectedGasTypes.length > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5">
@@ -2085,7 +2096,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="monthName" className="text-xs" tick={{ fontSize: 10 }} />
                 <YAxis className="text-xs" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} />
-                <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="3 3" />
+                <ReferenceLine y={0} stroke={REPORT_COLORS.previous} strokeDasharray="3 3" />
                 <Tooltip
                   contentStyle={{
                     borderRadius: "10px",
@@ -2101,9 +2112,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   type="monotone"
                   dataKey="changePercent"
                   name="Groei %"
-                  stroke="#f97316"
+                  stroke={REPORT_COLORS.current}
                   strokeWidth={2}
-                  dot={{ fill: "#f97316", r: 4 }}
+                  dot={{ fill: REPORT_COLORS.current, r: 4 }}
                   activeDot={{ r: 6 }}
                 />
               </LineChart>
@@ -2112,10 +2123,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </Card>
 
         {showDryIce && (
-          <Card className="glass-card border-cyan-500/20">
+          <Card className="border-dryice/20">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
-                <Snowflake className="h-4 w-4 text-cyan-500" />
                 Droogijs groeitrend
               </CardTitle>
             </CardHeader>
@@ -2125,7 +2135,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                   <XAxis dataKey="monthName" className="text-xs" tick={{ fontSize: 10 }} />
                   <YAxis className="text-xs" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} />
-                  <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="3 3" />
+                  <ReferenceLine y={0} stroke={REPORT_COLORS.previous} strokeDasharray="3 3" />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: 'hsl(var(--background))',
@@ -2137,9 +2147,9 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                     type="monotone"
                     dataKey="changePercent"
                     name="Groei %"
-                    stroke="#06b6d4"
+                    stroke={REPORT_COLORS.dryIce}
                     strokeWidth={2}
-                    dot={{ fill: "#06b6d4", r: 4 }}
+                    dot={{ fill: REPORT_COLORS.dryIce, r: 4 }}
                     activeDot={{ r: 6 }}
                   />
                 </LineChart>
@@ -2150,7 +2160,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       </div>
 
       {/* Monthly Details Table */}
-      <Card className="glass-card">
+      <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -2211,8 +2221,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                       key={cylinder.month}
                       className={`border-b hover:bg-muted/50 transition-colors ${rowHighlight
                         ? cylinderSignificant && cylinder.changePercent > 10 || (showDryIce && dryIceSignificant && (dryIce?.changePercent || 0) > 10)
-                          ? "bg-green-500/10"
-                          : "bg-red-500/10"
+                          ? "bg-success/10"
+                          : "bg-destructive/10"
                         : i % 2 === 1 ? "bg-muted/20" : ""
                         }`}
                     >
@@ -2272,18 +2282,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </CardContent>
       </Card>
 
+      </>)}
+      {section === "klant" && (<>
       {/* Customer Comparison */}
       {customerComparison.length > 0 && (
-        <Card className="glass-card">
+        <Card>
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Users className="h-5 w-5 text-purple-500" />
                   Vergelijking per klant
                 </CardTitle>
                 <CardDescription>
-                  Productietotalen per klant — {selectedYear} vs {selectedYear - 1}
+                  Productietotalen per klant — {selectedYear} t.o.v. {selectedYear - 1}
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2">
@@ -2373,14 +2384,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                       />
                       {customerSortBy !== "dryIce" && (
                         <>
-                          <Bar dataKey="previousCylinders" name="previousCylinders" fill="#94a3b8" radius={[0, 4, 4, 0]} />
-                          <Bar dataKey="currentCylinders" name="currentCylinders" fill="#f97316" radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="previousCylinders" name="previousCylinders" fill={REPORT_COLORS.previous} radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="currentCylinders" name="currentCylinders" fill={REPORT_COLORS.current} radius={[0, 4, 4, 0]} />
                         </>
                       )}
                       {customerSortBy !== "cylinders" && showDryIce && (
                         <>
-                          <Bar dataKey="previousDryIce" name="previousDryIce" fill="#64748b" radius={[0, 4, 4, 0]} />
-                          <Bar dataKey="currentDryIce" name="currentDryIce" fill="#06b6d4" radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="previousDryIce" name="previousDryIce" fill={REPORT_COLORS.previous} radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="currentDryIce" name="currentDryIce" fill={REPORT_COLORS.dryIce} radius={[0, 4, 4, 0]} />
                         </>
                       )}
                     </BarChart>
@@ -2472,6 +2483,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
           </CardContent>
         </Card>
       )}
+      </>)}
     </div>
   );
 });

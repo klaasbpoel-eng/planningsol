@@ -10,3 +10,4 @@
 - Store order-picking status in a separate `PlanningRamsesPicks` table (one row per picked PlanningRamses line), because PlanningRamses is imported from Ramses and must stay untouched.
 - Mark the region a print button prints with the `print-area` class; the global print CSS hides everything else on the page.
 - Keep report interpretation helpers in reportPresentation and scope readability CSS to production-reports; distinguish imported production lines from orders and label independent report periods so unrelated pages and data sources remain unchanged.
+- Give every report in the Rapportage tab its title, period controls, period text and export buttons through the shared `ReportHeader` slots (`ReportSlot`), keep the report list in `REPORT_TABS` (reportPresentation) and chart colours in `REPORT_COLORS`/`--report-*` tokens, so all reports share one header, URL (`rapport` query) and colour meaning.

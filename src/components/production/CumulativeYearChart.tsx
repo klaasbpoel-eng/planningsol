@@ -267,7 +267,7 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
 
   if (error) {
     return (
-      <Card className="glass-card">
+      <Card className="">
         <CardContent className="flex items-center justify-center py-12 text-destructive">
           {error}
         </CardContent>
@@ -276,26 +276,26 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
   }
 
   const icon = type === "cylinders"
-    ? <Cylinder className="h-5 w-5 text-orange-500" />
-    : <Snowflake className="h-5 w-5 text-cyan-500" />;
+    ? <Cylinder className="h-5 w-5 text-primary" />
+    : <Snowflake className="h-5 w-5 text-dryice" />;
 
   const title = type === "cylinders"
     ? "Cilindervullingen per jaar cumulatief"
     : "Droogijs per jaar cumulatief (kg)";
 
   const borderColor = type === "cylinders"
-    ? "border-orange-500/20"
-    : "border-cyan-500/20";
+    ? "border-primary/20"
+    : "border-dryice/20";
 
   return (
-    <Card className={`glass-card ${borderColor}`}>
+    <Card className={` ${borderColor}`}>
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
           {icon}
           <LineChartIcon className="h-4 w-4" />
           {title}
           {hideDigital && type === "cylinders" && hasDigitalTypes && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal">
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
               Alleen fysiek
             </Badge>
           )}
@@ -349,7 +349,7 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
                     <TooltipTrigger asChild>
                       <Badge
                         variant={isSelected ? "default" : "outline"}
-                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 hover:shadow-md active:scale-95 ${shouldAnimate
+                        className={`cursor-pointer transition-all duration-200 flex items-center gap-1 hover:scale-105 active:scale-95 ${shouldAnimate
                           ? "animate-[pulse_0.3s_ease-in-out_2] scale-110"
                           : ""
                           }`}
@@ -362,9 +362,9 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
                       >
                         {isTopFive && (
                           <Trophy
-                            className={`h-3 w-3 ${topRank === 0 ? "text-yellow-400" :
-                              topRank === 1 ? "text-gray-300" :
-                                topRank === 2 ? "text-amber-600" :
+                            className={`h-3 w-3 ${topRank === 0 ? "text-warning" :
+                              topRank === 1 ? "text-muted-foreground" :
+                                topRank === 2 ? "text-warning" :
                                   isSelected ? "text-white/70" : "opacity-50"
                               }`}
                           />

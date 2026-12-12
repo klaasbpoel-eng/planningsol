@@ -193,9 +193,9 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
   const getTierIcon = (tier: string) => {
     switch (tier) {
-      case "gold": return <Trophy className="h-4 w-4 text-yellow-500" />;
-      case "silver": return <Medal className="h-4 w-4 text-slate-400" />;
-      case "bronze": return <Award className="h-4 w-4 text-amber-600" />;
+      case "gold": return <Trophy className="h-4 w-4 text-warning" />;
+      case "silver": return <Medal className="h-4 w-4 text-muted-foreground" />;
+      case "bronze": return <Award className="h-4 w-4 text-warning" />;
       default: return null;
     }
   };
@@ -204,24 +204,15 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
     switch (tier) {
       case "gold":
         return (
-          <Badge className="bg-gradient-to-r from-yellow-400 to-yellow-600 text-white border-0">
-            <Trophy className="h-3 w-3 mr-1" />
-            Gold
-          </Badge>
+          <Badge variant="secondary">Goud</Badge>
         );
       case "silver":
         return (
-          <Badge className="bg-gradient-to-r from-slate-300 to-slate-500 text-white border-0">
-            <Medal className="h-3 w-3 mr-1" />
-            Silver
-          </Badge>
+          <Badge variant="secondary">Zilver</Badge>
         );
       case "bronze":
         return (
-          <Badge className="bg-gradient-to-r from-amber-500 to-amber-700 text-white border-0">
-            <Award className="h-3 w-3 mr-1" />
-            Bronze
-          </Badge>
+          <Badge variant="secondary">Brons</Badge>
         );
       default:
         return null;
@@ -259,7 +250,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
   if (loading) {
     return (
-      <Card className="glass-card">
+      <Card>
         <CardHeader>
           <div className="h-6 w-48 bg-muted rounded animate-pulse" />
         </CardHeader>
@@ -278,19 +269,18 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-      <Card className="glass-card overflow-hidden">
+      <Card className="overflow-hidden">
         <CollapsibleTrigger asChild>
           <CardHeader className="pb-3 cursor-pointer hover:bg-muted/30 transition-colors">
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
                   Klant Segmentatie
                   <Badge variant="outline" className="ml-2 text-xs">
                     {customers.length} klanten
                   </Badge>
                   {hideDigital && hasDigitalTypes && (
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal">
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
                       Alleen fysiek
                     </Badge>
                   )}
@@ -316,10 +306,10 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
               {/* Trend Segment Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                 {([
-                  { key: "growing" as const, label: "Groeiend", icon: <TrendingUp className="h-4 w-4 text-success" />, cardClass: "bg-gradient-to-br from-success/10 to-success/5 border border-success/20", textClass: "text-success", barClass: "bg-success" },
-                  { key: "stable" as const, label: "Stabiel", icon: <Minus className="h-4 w-4 text-muted-foreground" />, cardClass: "bg-gradient-to-br from-muted/40 to-muted/10 border border-border", textClass: "text-foreground", barClass: "bg-muted-foreground/60" },
-                  { key: "declining" as const, label: "Dalend", icon: <TrendingDown className="h-4 w-4 text-destructive" />, cardClass: "bg-gradient-to-br from-destructive/10 to-destructive/5 border border-destructive/20", textClass: "text-destructive", barClass: "bg-destructive" },
-                  { key: "new" as const, label: "Nieuw", icon: <Sparkles className="h-4 w-4 text-primary" />, cardClass: "bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20", textClass: "text-primary", barClass: "bg-primary" },
+                  { key: "growing" as const, label: "Groeiend", icon: <TrendingUp className="h-4 w-4 text-success" />, cardClass: " border border-success/20", textClass: "text-success", barClass: "bg-success" },
+                  { key: "stable" as const, label: "Stabiel", icon: <Minus className="h-4 w-4 text-muted-foreground" />, cardClass: " border border-border", textClass: "text-foreground", barClass: "bg-muted-foreground/60" },
+                  { key: "declining" as const, label: "Dalend", icon: <TrendingDown className="h-4 w-4 text-destructive" />, cardClass: " border border-destructive/20", textClass: "text-destructive", barClass: "bg-destructive" },
+                  { key: "new" as const, label: "Nieuw", icon: <Sparkles className="h-4 w-4 text-primary" />, cardClass: " border border-primary/20", textClass: "text-primary", barClass: "bg-primary" },
                 ]).map((seg) => {
                   const count = trendStats[seg.key];
                   const pct = customers.length > 0 ? Math.round((count / customers.length) * 100) : 0;
@@ -351,9 +341,9 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                 {/* Tier Distribution with proportion bars */}
                 {([
-                  { key: "gold" as const, label: "Gold", icon: <Trophy className="h-4 w-4 text-yellow-500" />, cardClass: "bg-gradient-to-br from-yellow-500/10 to-yellow-500/5 border border-yellow-500/20", textClass: "text-yellow-500", barClass: "bg-yellow-500" },
-                  { key: "silver" as const, label: "Silver", icon: <Medal className="h-4 w-4 text-slate-400" />, cardClass: "bg-gradient-to-br from-slate-400/10 to-slate-400/5 border border-slate-400/20", textClass: "text-slate-400", barClass: "bg-slate-400" },
-                  { key: "bronze" as const, label: "Bronze", icon: <Award className="h-4 w-4 text-amber-600" />, cardClass: "bg-gradient-to-br from-amber-600/10 to-amber-600/5 border border-amber-600/20", textClass: "text-amber-600", barClass: "bg-amber-600" },
+                  { key: "gold" as const, label: "Goud", icon: <Trophy className="h-4 w-4 text-warning" />, cardClass: " border border-warning/20", textClass: "text-warning", barClass: "bg-warning" },
+                  { key: "silver" as const, label: "Zilver", icon: <Medal className="h-4 w-4 text-muted-foreground" />, cardClass: " border border-border", textClass: "text-muted-foreground", barClass: "bg-muted" },
+                  { key: "bronze" as const, label: "Brons", icon: <Award className="h-4 w-4 text-warning" />, cardClass: " border border-warning/20", textClass: "text-warning", barClass: "bg-warning" },
                 ]).map((tier) => {
                   const count = tierStats[tier.key];
                   const pct = customers.length > 0 ? Math.round((count / customers.length) * 100) : 0;
@@ -378,8 +368,8 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                 <div className={cn(
                   "p-3 rounded-lg border",
                   trendStats.declining > 0
-                    ? "bg-gradient-to-br from-destructive/10 to-destructive/5 border-destructive/20"
-                    : "bg-gradient-to-br from-success/10 to-success/5 border-success/20"
+                    ? " border-destructive/20"
+                    : " border-success/20"
                 )}>
                   <div className="flex items-center gap-2 mb-1">
                     {trendStats.declining > 0 ? (
@@ -405,9 +395,9 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
               {/* Churn Risk Alert */}
               {churnCount > 0 && (
-                <div className="mb-4 p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                <div className="mb-4 p-2.5 rounded-lg border border-warning/30 bg-warning/10 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
+                  <p className="text-xs text-warning">
                     <span className="font-semibold">{churnCount} klant{churnCount !== 1 ? "en" : ""}</span> met churn risico — langer inactief dan verwacht o.b.v. orderfrequentie
                   </p>
                 </div>
@@ -452,7 +442,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                                     {getTrendLabel(customer.trend)}
                                   </Badge>
                                   {customer.churnRisk && (
-                                    <Badge variant="outline" className="text-xs h-5 gap-1 border-amber-500/50 text-amber-500 bg-amber-500/10">
+                                    <Badge variant="outline" className="text-xs h-5 gap-1 border-warning/50 text-warning bg-warning/10">
                                       <AlertTriangle className="h-3 w-3" />
                                       Churn risico
                                     </Badge>

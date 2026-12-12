@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import { analyzeAnomalies } from "@/hooks/useAnomalyDetection";
 import { AnomalyAlertBadge, AnomalyAlertsPanel } from "./AnomalyAlertBadge";
+import { ReportKpiTile } from "./ReportHeader";
 import { buildDigitalProductNames } from "@/lib/gasTypeUtils";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 
@@ -51,6 +52,10 @@ interface KPIDashboardProps {
   onHideExternalChange?: (value: boolean) => void;
   onNavigateToReports?: () => void;
   defaultOpen?: boolean;
+  /** Compacte rij kerncijfers binnen een rapport, zonder eigen kaart of inklapknop. */
+  embedded?: boolean;
+  /** Tegels van het rapport zelf die vóór de tegels van dit onderdeel in dezelfde rij komen. */
+  leadingTiles?: React.ReactNode;
 }
 
 interface ProductieRow {
@@ -162,6 +167,8 @@ export function KPIDashboard({
   hideDigital = false,
   onNavigateToReports,
   defaultOpen = true,
+  embedded = false,
+  leadingTiles,
 }: KPIDashboardProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [currentStats, setCurrentStats] = useState<ProductieStats | null>(null);
@@ -391,6 +398,53 @@ export function KPIDashboard({
   const activeAnomalies = anomalies.filter((a) => a.result.isAnomaly);
   const volumeAnomaly = anomalies.find((a) => a.label === "Cilinders deze week")?.result;
 
+  if (embedded) {
+    const tone = (value: number | null) => (value === null || !isMeaningful(value) ? "neutral" : value > 0 ? "up" : "down");
+    const tempoTone = !paceProgress ? "neutral" : paceProgress.pct >= 100 ? "up" : paceProgress.pct < 90 ? "down" : "neutral";
+    return (
+      <div className="space-y-3">
+        <div className={cn("grid grid-cols-2 gap-3", leadingTiles ? "md:grid-cols-3 xl:grid-cols-5" : "md:grid-cols-3")}>
+          {leadingTiles}
+          {loading ? (
+            [1, 2, 3].map((i) => <div key={i} className="h-24 rounded-md border bg-muted/40" />)
+          ) : (
+            <>
+              <ReportKpiTile
+                label="Gemiddeld per werkdag"
+                value={formatNumber(avgPerWorkday.current, 0)}
+                change={workdayTrend === null ? "Geen basis" : formatTrend(workdayTrend)}
+                changeTone={tone(workdayTrend)}
+                note={`cilinders · zelfde periode vorig jaar ${formatNumber(avgPerWorkday.previous, 0)}`}
+              />
+              <ReportKpiTile
+                label="Klanten"
+                value={formatNumber(currentStats?.unique_customers || 0, 0)}
+                note={`gem. ${formatNumber(avgPerRecord, 0)} cilinders per productieregel${!isCustomPeriod && newCustomersYtd > 0 ? ` · ${newCustomersYtd} nieuw dit jaar` : ""}`}
+              />
+              <ReportKpiTile
+                label="Tempo t.o.v. vorig jaar"
+                value={paceProgress ? `${paceProgress.pct}%` : "—"}
+                changeTone={tempoTone}
+                change={paceProgress ? (paceProgress.pct >= 100 ? "Voor" : paceProgress.pct >= 90 ? "Op koers" : "Achter") : undefined}
+                note={paceProgress
+                  ? `${formatNumber(currentStats?.total_cylinders || 0, 0)} t.o.v. ${formatNumber(paceProgress.pacePrev, 0)} op dezelfde dag vorig jaar`
+                  : "Alleen bij een periode vanaf 1 januari t/m vandaag"}
+              />
+            </>
+          )}
+        </div>
+        {!loading && activeAnomalies.length > 0 && (
+          <details className="rounded-md border border-warning/40 bg-warning/5 px-4 py-2 text-sm">
+            <summary className="cursor-pointer font-medium">
+              {activeAnomalies.length} {activeAnomalies.length === 1 ? "afwijking" : "afwijkingen"} in de weekproductie — details bekijken
+            </summary>
+            <AnomalyAlertsPanel anomalies={anomalies} className="mt-3" />
+          </details>
+        )}
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <Card className="glass-card animate-pulse">
@@ -446,7 +500,7 @@ export function KPIDashboard({
                     </span>
                     {paceProgress && (
                       <span>
-                        Pace: <strong className={paceProgress.pct >= 90 ? "text-primary" : "text-[#F26B43]"}>{paceProgress.pct}%</strong>
+                        Tempo: <strong className={paceProgress.pct >= 90 ? "text-primary" : "text-[#F26B43]"}>{paceProgress.pct}%</strong>
                       </span>
                     )}
                   </div>
@@ -584,7 +638,7 @@ export function KPIDashboard({
                         )} />
                       </span>
                       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Pace vs vorig jaar
+                        Tempo t.o.v. vorig jaar
                       </span>
                     </div>
                   </div>
@@ -621,7 +675,7 @@ export function KPIDashboard({
                     <>
                       <div className="text-3xl font-extrabold font-display text-muted-foreground">—</div>
                       <p className="text-xs text-muted-foreground mt-2">
-                        Kies een YTD-periode voor pace-vergelijking
+                        Kies een YTD-periode voor tempovergelijking
                       </p>
                     </>
                   )}

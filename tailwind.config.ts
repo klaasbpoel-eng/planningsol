@@ -61,6 +61,12 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        report: {
+          current: "hsl(var(--report-current))",
+          previous: "hsl(var(--report-previous))",
+          emmen: "hsl(var(--report-emmen))",
+          tilburg: "hsl(var(--report-tilburg))",
+        },
         dryice: {
           DEFAULT: "hsl(var(--dryice))",
           foreground: "hsl(var(--dryice-foreground))",

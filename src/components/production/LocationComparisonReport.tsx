@@ -1,9 +1,11 @@
+import { REPORT_COLORS } from "@/lib/reportPresentation";
+import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Building2, TrendingUp, TrendingDown, Minus, Cylinder, Sparkles, Calendar, RefreshCw, Download } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatNumber, normalizeDatum } from "@/lib/utils";
+import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getGasColor } from "@/constants/gasColors";
@@ -71,6 +73,7 @@ interface LocationComparisonReportProps {
 
 export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false, periodYear, periodYtd }: LocationComparisonReportProps) {
   const hideDigital = externalHideDigital ?? false;
+  const inHeader = useInsideReportHeader();
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -430,20 +433,19 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
   return (
     <div ref={reportRef} className="space-y-6 bg-background p-1">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <ReportSlot name="period">
+        <p className={inHeader ? undefined : "text-sm text-muted-foreground"}>
+          SOL Emmen naast SOL Tilburg · {periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())}{showComparison ? ` · vergelijking: ${selectedYear - 1}` : ""}
+        </p>
+      </ReportSlot>
+      <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-4", inHeader && "hidden")}>
         <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-primary" />
-            Locatievergelijking
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Vergelijk cilindervullingen tussen SOL Emmen en SOL Tilburg
-          </p>
+          <h3 className="text-lg font-semibold">Locaties</h3>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm text-muted-foreground">Jaar:</span>
+          <ReportSlot name="controls">
           <Select value={String(selectedYear)} onValueChange={(v) => setSelectedYear(Number(v))}>
-            <SelectTrigger className="w-[100px] h-8">
+            <SelectTrigger className="w-[100px] h-8" aria-label="Jaar">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -458,8 +460,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
             className="h-8 text-xs gap-1"
             onClick={() => setYtdMode(!ytdMode)}
           >
-            <Calendar className="h-3 w-3" />
-            YTD
+            T/m vandaag
           </Button>
           <Button
             variant={showComparison ? "default" : "outline"}
@@ -467,8 +468,10 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
             className="h-8 text-xs gap-1"
             onClick={() => setShowComparison(!showComparison)}
           >
-            vs {selectedYear - 1}
+            Vergelijk met {selectedYear - 1}
           </Button>
+          </ReportSlot>
+          <ReportSlot name="actions">
           <Button
             variant="outline"
             size="sm"
@@ -480,26 +483,33 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
             {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             {exporting ? "Bezig..." : "PDF"}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={fetchData}
+          <ReportExcelButton
             disabled={loading}
-            title="Data herladen"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          </Button>
-          {hasDigitalTypes && (
-            <Button
-              variant={hideDigital ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs gap-1"
-              onClick={() => setHideDigital(!hideDigital)}
-            >
-              ⓓ {hideDigital ? "Toon digitaal" : "Verberg digitaal"}
-            </Button>
-          )}
+            filename={`locaties-${selectedYear}${ytdMode ? "-tm-vandaag" : ""}.xlsx`}
+            getData={() => ({
+              title: "Locaties: SOL Emmen en SOL Tilburg",
+              subtitle: `${periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())}${showComparison ? ` | vergelijking: ${selectedYear - 1}` : ""}`,
+              columns: [
+                { header: "Maand", key: "maand", width: 14 },
+                { header: `Emmen ${selectedYear}`, key: "emmen", width: 14 },
+                { header: `Tilburg ${selectedYear}`, key: "tilburg", width: 14 },
+                { header: `Totaal ${selectedYear}`, key: "totaal", width: 14 },
+                ...(showComparison ? [
+                  { header: `Emmen ${selectedYear - 1}`, key: "emmenVorig", width: 14 },
+                  { header: `Tilburg ${selectedYear - 1}`, key: "tilburgVorig", width: 14 },
+                ] : []),
+              ],
+              rows: comparisonChartData.map((row) => ({
+                maand: row.monthName,
+                emmen: row.emmen,
+                tilburg: row.tilburg,
+                totaal: row.emmen + row.tilburg,
+                emmenVorig: row.emmen_prev,
+                tilburgVorig: row.tilburg_prev,
+              })),
+            })}
+          />
+          </ReportSlot>
         </div>
       </div>
 
@@ -516,7 +526,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
           && emmenDelta !== null && tilburgDelta !== null
           && Math.abs(emmenDelta - tilburgDelta) < 0.05; // <0.05pp = effectively equal
         const shareTie = grandTotal > 0 && emmenPercent === tilburgPercent;
-        const TieBadge = ({ label = "Gelijk spel" }: { label?: string }) => (
+        const TieBadge = ({ label = "Gelijk" }: { label?: string }) => (
           <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
             <Minus className="h-2.5 w-2.5" /> {label}
           </span>
@@ -526,7 +536,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
           if (trendTie) return <TieBadge label="Gelijke trend" />;
           const pos = delta >= 0;
           return (
-            <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${pos ? "text-emerald-600" : "text-red-500"}`}>
+            <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${pos ? "text-success" : "text-destructive"}`}>
               {pos ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
               {pos ? "+" : ""}{delta.toFixed(1)}%
             </span>
@@ -534,9 +544,9 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         };
         return (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className={`shadow-sm border-orange-500/30 ${leader === "emmen" ? "ring-2 ring-orange-500/40" : ""} relative overflow-hidden`}>
+            <Card className={`shadow-sm border-report-emmen/30 ${leader === "emmen" ? "ring-2 ring-report-emmen/40" : ""} relative overflow-hidden`}>
               {leader === "emmen" ? (
-                <div className="absolute top-2 right-2 text-[9px] font-bold uppercase tracking-wide text-orange-500 bg-orange-500/10 px-1.5 py-0.5 rounded flex items-center gap-1">
+                <div className="absolute top-2 right-2 text-[9px] font-bold uppercase tracking-wide text-report-emmen bg-report-emmen/10 px-1.5 py-0.5 rounded flex items-center gap-1">
                   <TrendingUp className="h-2.5 w-2.5" /> Hoogste volume
                 </div>
               ) : leader === "tie" && filteredEmmenTotal > 0 ? (
@@ -546,17 +556,17 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
               ) : null}
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-orange-500/10 shrink-0">
-                    <Building2 className="h-5 w-5 text-orange-500" />
+                  <div className="p-2.5 rounded-xl bg-report-emmen/10 shrink-0">
+                    <Building2 className="h-5 w-5 text-report-emmen" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">SOL Emmen{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">SOL Emmen{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-border text-muted-foreground bg-muted font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
                     <p className="text-3xl font-bold leading-tight">{formatNumber(filteredEmmenTotal, 0)}</p>
                     {showComparison && prevEmmenTotal > 0 && (
                       <p className="text-xs text-muted-foreground mt-0.5">{selectedYear - 1}: {formatNumber(prevEmmenTotal, 0)} <DeltaBadge delta={emmenDelta} /></p>
                     )}
                   </div>
-                  <Badge variant="secondary" className="bg-orange-500/10 text-orange-600 border-orange-500/20 shrink-0">
+                  <Badge variant="secondary" className="bg-report-emmen/10 text-report-emmen border-report-emmen/20 shrink-0">
                     {emmenPercent}%
                   </Badge>
                 </div>
@@ -566,9 +576,9 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
               </CardContent>
             </Card>
 
-            <Card className={`shadow-sm border-blue-500/30 ${leader === "tilburg" ? "ring-2 ring-blue-500/40" : ""} relative overflow-hidden`}>
+            <Card className={`shadow-sm border-report-tilburg/30 ${leader === "tilburg" ? "ring-2 ring-report-tilburg/40" : ""} relative overflow-hidden`}>
               {leader === "tilburg" ? (
-                <div className="absolute top-2 right-2 text-[9px] font-bold uppercase tracking-wide text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded flex items-center gap-1">
+                <div className="absolute top-2 right-2 text-[9px] font-bold uppercase tracking-wide text-report-tilburg bg-report-tilburg/10 px-1.5 py-0.5 rounded flex items-center gap-1">
                   <TrendingUp className="h-2.5 w-2.5" /> Hoogste volume
                 </div>
               ) : leader === "tie" && filteredTilburgTotal > 0 ? (
@@ -578,17 +588,17 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
               ) : null}
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-blue-500/10 shrink-0">
-                    <Building2 className="h-5 w-5 text-blue-500" />
+                  <div className="p-2.5 rounded-xl bg-report-tilburg/10 shrink-0">
+                    <Building2 className="h-5 w-5 text-report-tilburg" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">SOL Tilburg{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">SOL Tilburg{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-border text-muted-foreground bg-muted font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
                     <p className="text-3xl font-bold leading-tight">{formatNumber(filteredTilburgTotal, 0)}</p>
                     {showComparison && prevTilburgTotal > 0 && (
                       <p className="text-xs text-muted-foreground mt-0.5">{selectedYear - 1}: {formatNumber(prevTilburgTotal, 0)} <DeltaBadge delta={tilburgDelta} /></p>
                     )}
                   </div>
-                  <Badge variant="secondary" className="bg-blue-500/10 text-blue-600 border-blue-500/20 shrink-0">
+                  <Badge variant="secondary" className="bg-report-tilburg/10 text-report-tilburg border-report-tilburg/20 shrink-0">
                     {tilburgPercent}%
                   </Badge>
                 </div>
@@ -605,7 +615,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                     <Cylinder className="h-5 w-5 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">Totaal{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wide font-medium">Totaal{hideDigital && hasDigitalTypes && (<span className="inline-flex items-center text-[9px] px-1 py-0 rounded border border-border text-muted-foreground bg-muted font-normal leading-tight normal-case tracking-normal">Alleen fysiek</span>)}</p>
                     <p className="text-3xl font-bold leading-tight">{formatNumber(grandTotal, 0)}</p>
                     {showComparison && prevGrandTotal > 0 && (
                       <p className="text-xs text-muted-foreground mt-0.5">{selectedYear - 1}: {formatNumber(prevGrandTotal, 0)} <DeltaBadge delta={totalDelta} /></p>
@@ -614,12 +624,12 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                 </div>
                 {/* Proportion bar */}
                 <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden flex">
-                  <div className="h-full bg-orange-500 transition-all duration-500" style={{ width: `${emmenPercent}%` }} />
-                  <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${tilburgPercent}%` }} />
+                  <div className="h-full bg-report-emmen transition-all duration-500" style={{ width: `${emmenPercent}%` }} />
+                  <div className="h-full bg-report-tilburg transition-all duration-500" style={{ width: `${tilburgPercent}%` }} />
                 </div>
                 <div className="flex justify-between mt-1.5 text-[10px] text-muted-foreground">
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" />Emmen {emmenPercent}%</span>
-                  <span className="flex items-center gap-1">Tilburg {tilburgPercent}%<span className="w-2 h-2 rounded-full bg-blue-500" /></span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-report-emmen" />Emmen {emmenPercent}%</span>
+                  <span className="flex items-center gap-1">Tilburg {tilburgPercent}%<span className="w-2 h-2 rounded-full bg-report-tilburg" /></span>
                 </div>
                 {shareTie && (
                   <div className="mt-2 flex justify-center"><TieBadge label="Gelijk verdeeld" /></div>
@@ -631,36 +641,36 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       })()}
 
       <p className="text-sm text-muted-foreground">Locatie-aandeel gaat over geregistreerde aantallen, niet capaciteit, omzet of efficiëntie. Beide locaties kunnen een ander productassortiment hebben.</p>
-      {/* Digital vs Physical Summary */}
+      {/* Digital t.o.v. Physical Summary */}
       {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Card className="shadow-sm border-orange-500/20">
+          <Card className="shadow-sm border-report-emmen/20">
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cylinder className="h-4 w-4 text-orange-500" />
+                  <Cylinder className="h-4 w-4 text-report-emmen" />
                   <div>
                     <p className="text-sm text-muted-foreground">Fysieke cilinders</p>
                     <p className="text-xl font-bold">{formatNumber(digitalPhysicalSplit.physical, 0)}</p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-orange-500/10 text-orange-600 border-orange-500/20">
+                <Badge variant="secondary" className="bg-report-emmen/10 text-report-emmen border-report-emmen/20">
                   {digitalPhysicalSplit.physicalPercent}%
                 </Badge>
               </div>
             </CardContent>
           </Card>
-          <Card className="shadow-sm border-sky-400/20">
+          <Card className="shadow-sm border-border">
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-sky-500" />
+                  <Sparkles className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-sm text-muted-foreground">Digitale cilinders</p>
                     <p className="text-xl font-bold">{formatNumber(digitalPhysicalSplit.digital, 0)}</p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="bg-sky-400/10 text-sky-500 border-sky-400/20">
+                <Badge variant="secondary" className="bg-muted text-muted-foreground border-border">
                   {digitalPhysicalSplit.digitalPercent}%
                 </Badge>
               </div>
@@ -674,14 +684,14 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-medium">Cilinders per maand</CardTitle>
           <CardDescription>
-            {ytdMode ? `YTD t/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1]} ${selectedYear}` : `Maandelijkse vergelijking ${selectedYear}`}
+            {ytdMode ? `T/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1]} ${selectedYear}` : `Maandelijkse vergelijking ${selectedYear}`}
             {showComparison && ` — vergeleken met ${selectedYear - 1}`}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={350}>
             <BarChart data={comparisonChartData} margin={{ left: 10, right: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
               <XAxis dataKey="monthName" className="text-xs" tickLine={false} axisLine={false} />
               <YAxis className="text-xs" tickFormatter={(v) => formatNumber(v, 0)} tickLine={false} axisLine={false} />
               <Tooltip
@@ -709,10 +719,10 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                   `Tilburg ${selectedYear - 1}`
                 }
               />
-              <Bar dataKey="emmen" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={showComparison ? 12 : 20} />
-              <Bar dataKey="tilburg" fill="#38bdf8" radius={[4, 4, 0, 0]} barSize={showComparison ? 12 : 20} />
-              {showComparison && <Bar dataKey="emmen_prev" fill="#93c5fd" radius={[4, 4, 0, 0]} barSize={12} />}
-              {showComparison && <Bar dataKey="tilburg_prev" fill="#7dd3fc" radius={[4, 4, 0, 0]} barSize={12} />}
+              <Bar dataKey="emmen" fill={REPORT_COLORS.emmen} radius={[4, 4, 0, 0]} barSize={showComparison ? 12 : 20} />
+              <Bar dataKey="tilburg" fill={REPORT_COLORS.tilburg} radius={[4, 4, 0, 0]} barSize={showComparison ? 12 : 20} />
+              {showComparison && <Bar dataKey="emmen_prev" fill={REPORT_COLORS.emmen} fillOpacity={0.4} radius={[4, 4, 0, 0]} barSize={12} />}
+              {showComparison && <Bar dataKey="tilburg_prev" fill={REPORT_COLORS.tilburg} fillOpacity={0.4} radius={[4, 4, 0, 0]} barSize={12} />}
             </BarChart>
           </ResponsiveContainer>
 
@@ -732,7 +742,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                 {/* Current year rows */}
                 <tr className={showComparison ? "" : "border-b"}>
                   <td className="py-2 pr-4 font-medium flex items-center gap-1.5">
-                    <div className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+                    <div className="h-2.5 w-2.5 rounded-full bg-report-tilburg" />
                     Emmen {selectedYear}
                   </td>
                   {displayMonthlyData.map(m => (
@@ -743,7 +753,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                 {showComparison && (
                   <tr className="border-b">
                     <td className="py-1.5 pr-4 text-muted-foreground flex items-center gap-1.5">
-                      <div className="h-2.5 w-2.5 rounded-full bg-blue-200" />
+                      <div className="h-2.5 w-2.5 rounded-full bg-report-tilburg" />
                       Emmen {selectedYear - 1}
                     </td>
                     {displayMonthlyData.map((m, idx) => {
@@ -753,7 +763,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                         <td key={m.month} className="text-right py-1.5 px-1 tabular-nums text-muted-foreground">
                           {formatNumber(prev, 0)}
                           {delta !== null && (
-                            <span className={`ml-1 text-[9px] ${delta >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                            <span className={`ml-1 text-[9px] ${delta >= 0 ? "text-success" : "text-destructive"}`}>
                               {delta >= 0 ? "+" : ""}{delta.toFixed(0)}%
                             </span>
                           )}
@@ -765,7 +775,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                 )}
                 <tr className={showComparison ? "" : "border-b"}>
                   <td className="py-2 pr-4 font-medium flex items-center gap-1.5">
-                    <div className="h-2.5 w-2.5 rounded-full bg-sky-400" />
+                    <div className="h-2.5 w-2.5 rounded-full bg-muted" />
                     Tilburg {selectedYear}
                   </td>
                   {displayMonthlyData.map(m => (
@@ -776,7 +786,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                 {showComparison && (
                   <tr className="border-b">
                     <td className="py-1.5 pr-4 text-muted-foreground flex items-center gap-1.5">
-                      <div className="h-2.5 w-2.5 rounded-full bg-sky-200" />
+                      <div className="h-2.5 w-2.5 rounded-full bg-muted" />
                       Tilburg {selectedYear - 1}
                     </td>
                     {displayMonthlyData.map((m, idx) => {
@@ -786,7 +796,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                         <td key={m.month} className="text-right py-1.5 px-1 tabular-nums text-muted-foreground">
                           {formatNumber(prev, 0)}
                           {delta !== null && (
-                            <span className={`ml-1 text-[9px] ${delta >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                            <span className={`ml-1 text-[9px] ${delta >= 0 ? "text-success" : "text-destructive"}`}>
                               {delta >= 0 ? "+" : ""}{delta.toFixed(0)}%
                             </span>
                           )}
@@ -826,14 +836,14 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-medium">Cumulatief verloop</CardTitle>
           <CardDescription>
-            {ytdMode ? `YTD t/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1]} ${selectedYear}` : `Lopend totaal cilinders per locatie — ${selectedYear}`}
+            {ytdMode ? `T/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1]} ${selectedYear}` : `Lopend totaal cilinders per locatie — ${selectedYear}`}
             {showComparison && ` — vergeleken met ${selectedYear - 1}`}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={350}>
             <LineChart data={cumulativeData} margin={{ left: 10, right: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
               <XAxis dataKey="monthName" className="text-xs" tickLine={false} axisLine={false} />
               <YAxis className="text-xs" tickFormatter={(v) => formatNumber(v, 0)} tickLine={false} axisLine={false} />
               <Tooltip
@@ -865,12 +875,12 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                   `Totaal ${selectedYear - 1}`
                 }
               />
-              <Line type="monotone" dataKey="cumEmmen" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3.5 }} activeDot={{ r: 5 }} />
-              <Line type="monotone" dataKey="cumTilburg" stroke="#38bdf8" strokeWidth={2.5} dot={{ r: 3.5 }} activeDot={{ r: 5 }} />
-              <Line type="monotone" dataKey="cumTotal" stroke="#1e293b" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} activeDot={{ r: 5 }} />
-              {showComparison && <Line type="monotone" dataKey="cumEmmenPrev" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2.5 }} activeDot={{ r: 4 }} />}
-              {showComparison && <Line type="monotone" dataKey="cumTilburgPrev" stroke="#7dd3fc" strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2.5 }} activeDot={{ r: 4 }} />}
-              {showComparison && <Line type="monotone" dataKey="cumTotalPrev" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2 }} activeDot={{ r: 4 }} />}
+              <Line type="monotone" dataKey="cumEmmen" stroke={REPORT_COLORS.emmen} strokeWidth={2.5} dot={{ r: 3.5 }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="cumTilburg" stroke={REPORT_COLORS.tilburg} strokeWidth={2.5} dot={{ r: 3.5 }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="cumTotal" stroke="hsl(var(--foreground))" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} activeDot={{ r: 5 }} />
+              {showComparison && <Line type="monotone" dataKey="cumEmmenPrev" stroke={REPORT_COLORS.emmen} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2.5 }} activeDot={{ r: 4 }} />}
+              {showComparison && <Line type="monotone" dataKey="cumTilburgPrev" stroke={REPORT_COLORS.tilburg} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2.5 }} activeDot={{ r: 4 }} />}
+              {showComparison && <Line type="monotone" dataKey="cumTotalPrev" stroke={REPORT_COLORS.previous} strokeWidth={1.5} strokeDasharray="4 3" dot={{ r: 2 }} activeDot={{ r: 4 }} />}
             </LineChart>
           </ResponsiveContainer>
         </CardContent>
@@ -881,7 +891,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-medium">Gastypeverdeling per locatie</CardTitle>
           <CardDescription>
-            Cilinders per gastype — Emmen vs Tilburg ({periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())})
+            Cilinders per gastype — Emmen en Tilburg ({periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())})
             {showComparison && (ytdMode
               ? ` — vergeleken met dezelfde periode in ${selectedYear - 1} (t/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1].toLowerCase()} ${selectedYear - 1})`
               : ` — vergeleken met ${selectedYear - 1}`)}
@@ -892,7 +902,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
             <>
               <ResponsiveContainer width="100%" height={Math.max(300, filteredGasTypeData.length * (showComparison ? 50 : 36))}>
                 <BarChart data={filteredGasTypeData} layout="vertical" margin={{ left: 10, right: showComparison ? 155 : 70 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" className="text-xs" tickFormatter={(v) => formatNumber(v, 0)} tickLine={false} axisLine={false} />
                   <YAxis
                     dataKey="gas_type_name"
@@ -933,8 +943,8 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                       `Tilburg ${yearWithYtdSuffix(selectedYear - 1, ytdMode)}`
                     }
                   />
-                  <Bar dataKey="emmen" fill="#3b82f6" radius={[0, 2, 2, 0]} barSize={showComparison ? 9 : 14} stackId="cur" />
-                  <Bar dataKey="tilburg" fill="#38bdf8" radius={[0, 4, 4, 0]} barSize={showComparison ? 9 : 14} stackId="cur">
+                  <Bar dataKey="emmen" fill={REPORT_COLORS.emmen} radius={[0, 2, 2, 0]} barSize={showComparison ? 9 : 14} stackId="cur" />
+                  <Bar dataKey="tilburg" fill={REPORT_COLORS.tilburg} radius={[0, 4, 4, 0]} barSize={showComparison ? 9 : 14} stackId="cur">
                     <LabelList
                       dataKey="total"
                       position="right"
@@ -956,9 +966,9 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                       } : undefined}
                     />
                   </Bar>
-                  {showComparison && <Bar dataKey="emmen_prev" fill="#93c5fd" radius={[0, 2, 2, 0]} barSize={9} stackId="prev" />}
+                  {showComparison && <Bar dataKey="emmen_prev" fill={REPORT_COLORS.emmen} fillOpacity={0.4} radius={[0, 2, 2, 0]} barSize={9} stackId="prev" />}
                   {showComparison && (
-                    <Bar dataKey="tilburg_prev" fill="#bae6fd" radius={[0, 4, 4, 0]} barSize={9} stackId="prev">
+                    <Bar dataKey="tilburg_prev" fill={REPORT_COLORS.tilburg} fillOpacity={0.4} radius={[0, 4, 4, 0]} barSize={9} stackId="prev">
                       <LabelList
                         dataKey="total_prev"
                         position="right"
@@ -1000,13 +1010,13 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                             <div className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: gt.gas_type_color }} />
                             {gt.gas_type_name}
                             {gt.is_digital && (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10">ⓓ</Badge>
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-border text-muted-foreground bg-muted">ⓓ</Badge>
                             )}
                           </td>
                           <td className="text-right py-2 px-3 tabular-nums">
                             <div>{formatNumber(gt.emmen, 0)}</div>
                             {showComparison && (
-                              <div className={`text-[10px] ${deltaEmmen === null ? "text-muted-foreground" : deltaEmmen >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                              <div className={`text-[10px] ${deltaEmmen === null ? "text-muted-foreground" : deltaEmmen >= 0 ? "text-success" : "text-destructive"}`}>
                                 {deltaEmmen === null ? "—" : `${deltaEmmen >= 0 ? "+" : ""}${deltaEmmen.toFixed(0)}%`}
                               </div>
                             )}
@@ -1014,7 +1024,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                           <td className="text-right py-2 px-3 tabular-nums">
                             <div>{formatNumber(gt.tilburg, 0)}</div>
                             {showComparison && (
-                              <div className={`text-[10px] ${deltaTilburg === null ? "text-muted-foreground" : deltaTilburg >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                              <div className={`text-[10px] ${deltaTilburg === null ? "text-muted-foreground" : deltaTilburg >= 0 ? "text-success" : "text-destructive"}`}>
                                 {deltaTilburg === null ? "—" : `${deltaTilburg >= 0 ? "+" : ""}${deltaTilburg.toFixed(0)}%`}
                               </div>
                             )}
@@ -1026,7 +1036,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                           {showComparison && (
                             <td className="text-right py-2 pl-3 tabular-nums">
                               {delta !== null ? (
-                                <span className={`font-medium ${delta >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                                <span className={`font-medium ${delta >= 0 ? "text-success" : "text-destructive"}`}>
                                   {delta >= 0 ? "+" : ""}{delta.toFixed(0)}%
                                 </span>
                               ) : "—"}
@@ -1039,8 +1049,8 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                             <td className="text-right py-2 pl-3">
                               <div className="flex items-center justify-end gap-1">
                                 <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden flex">
-                                  <div className="h-full bg-blue-500" style={{ width: `${pctEmmen}%` }} />
-                                  <div className="h-full bg-sky-400" style={{ width: `${100 - pctEmmen}%` }} />
+                                  <div className="h-full bg-report-tilburg" style={{ width: `${pctEmmen}%` }} />
+                                  <div className="h-full bg-muted" style={{ width: `${100 - pctEmmen}%` }} />
                                 </div>
                               </div>
                             </td>
@@ -1066,7 +1076,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                           <td className="text-right py-2 px-3 tabular-nums">
                             <div>{formatNumber(totalEmmen, 0)}</div>
                             {showComparison && (
-                              <div className={`text-[10px] font-medium ${totalDeltaEmmen === null ? "text-muted-foreground" : totalDeltaEmmen >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                              <div className={`text-[10px] font-medium ${totalDeltaEmmen === null ? "text-muted-foreground" : totalDeltaEmmen >= 0 ? "text-success" : "text-destructive"}`}>
                                 {totalDeltaEmmen === null ? "—" : `${totalDeltaEmmen >= 0 ? "+" : ""}${totalDeltaEmmen.toFixed(0)}%`}
                               </div>
                             )}
@@ -1074,7 +1084,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                           <td className="text-right py-2 px-3 tabular-nums">
                             <div>{formatNumber(totalTilburg, 0)}</div>
                             {showComparison && (
-                              <div className={`text-[10px] font-medium ${totalDeltaTilburg === null ? "text-muted-foreground" : totalDeltaTilburg >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                              <div className={`text-[10px] font-medium ${totalDeltaTilburg === null ? "text-muted-foreground" : totalDeltaTilburg >= 0 ? "text-success" : "text-destructive"}`}>
                                 {totalDeltaTilburg === null ? "—" : `${totalDeltaTilburg >= 0 ? "+" : ""}${totalDeltaTilburg.toFixed(0)}%`}
                               </div>
                             )}
@@ -1088,7 +1098,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                           {showComparison && (
                             <td className="text-right py-2 pl-3 tabular-nums">
                               {totalDelta !== null ? (
-                                <span className={`font-medium ${totalDelta >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                                <span className={`font-medium ${totalDelta >= 0 ? "text-success" : "text-destructive"}`}>
                                   {totalDelta >= 0 ? "+" : ""}{totalDelta.toFixed(0)}%
                                 </span>
                               ) : "—"}

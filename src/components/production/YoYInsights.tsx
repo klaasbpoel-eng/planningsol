@@ -1,3 +1,5 @@
+import { ReportExcelButton, ReportSlot } from "./ReportHeader";
+import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -394,21 +396,20 @@ export function YoYInsights({
 
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-      <Card className="glass-card overflow-hidden">
+      <Card className="overflow-hidden">
         <CollapsibleTrigger asChild>
           <CardHeader className="pb-3 cursor-pointer hover:bg-muted/30 transition-colors">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle className="text-lg flex items-center gap-2 flex-wrap">
-                  <ArrowUpDown className="h-5 w-5 text-primary" />
-                  Jaar-op-jaar analyse
+                  Ontwikkeling t.o.v. vorig jaar
                   <Badge variant="outline" className="text-xs">
-                    {periodLabel} vs {prevPeriodLabel}
+                    {periodLabel} t.o.v. {prevPeriodLabel}
                   </Badge>
                   {hideDigital && hasDigitalTypes && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 border-sky-400/40 text-sky-500 bg-sky-400/10 font-normal"
+                      className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal"
                     >
                       Alleen fysiek
                     </Badge>
@@ -424,7 +425,7 @@ export function YoYInsights({
                     <p className="text-lg font-bold">
                       {formatNumber(totals.c, 0)}{" "}
                       <span className="text-xs text-muted-foreground font-normal">
-                        vs {formatNumber(totals.p, 0)}
+                        t.o.v. {formatNumber(totals.p, 0)}
                       </span>
                     </p>
                     <Badge
@@ -457,6 +458,29 @@ export function YoYInsights({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="pt-0 space-y-4">
+            <ReportSlot name="actions">
+              <ReportExcelButton
+                filename={`klanten-ontwikkeling-${tab}.xlsx`}
+                getData={() => ({
+                  title: tab === "klanten" ? "Ontwikkeling per klant" : tab === "gas" ? "Ontwikkeling per gastype" : "Ontwikkeling per cilinderinhoud",
+                  subtitle: `${periodLabel} t.o.v. ${prevPeriodLabel}`,
+                  columns: [
+                    { header: tab === "klanten" ? "Klant" : tab === "gas" ? "Gastype" : "Inhoud", key: "naam", width: 32 },
+                    { header: "Huidige periode", key: "huidig", width: 16 },
+                    { header: "Vergelijkingsperiode", key: "vorig", width: 20 },
+                    { header: "Verschil", key: "verschil", width: 12 },
+                    { header: "Verschil (%)", key: "procent", width: 14 },
+                  ],
+                  rows: deltas.map((row) => ({
+                    naam: row.label,
+                    huidig: row.current,
+                    vorig: row.previous,
+                    verschil: row.delta,
+                    procent: excelChange(row.current, row.previous),
+                  })),
+                })}
+              />
+            </ReportSlot>
             <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
               <div className="flex flex-wrap items-center gap-3 justify-between">
                 <TabsList className="bg-muted">
@@ -498,7 +522,7 @@ export function YoYInsights({
                   )}
                   <div className="flex rounded-md border bg-muted/30 text-xs">
                     {([
-                      { k: "ytd" as const, label: "YTD", disabled: false },
+                      { k: "ytd" as const, label: "T/m vandaag", disabled: false },
                       { k: "full" as const, label: "Heel jaar", disabled: false },
                       { k: "selection" as const, label: "Selectie", disabled: !dateRange },
                     ]).map((opt, i, arr) => (

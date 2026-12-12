@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Rapportage zakelijker (plan 12 dec 2026): één rapportkop per rapport, kerncijfers één keer, nieuw menu met zeven rapporten en rapport in het webadres.
+- [x] Rapportage: Jaarvergelijking in vier secties, vlakke huisstijl met vaste grafiekkleuren, Nederlandse termen, Excel en Afdrukken op elk rapport, telefoonweergave.
+- [ ] Rapportage: nieuwe indeling met echte gegevens bekijken (alleen met testgegevens gecontroleerd; inloggen op de externe accountomgeving lukt niet).
+
 - [x] Orderpicken: pickstatus betrouwbaar bewaren en terugladen per chauffeur; opslaan, terugdraaien en fouten testen (11 gerichte tests slagen).
 - [ ] Orderpicken: opgeslagen status met echte gegevens controleren; het beschikbare testaccount wordt door de externe accountomgeving naar Inloggen teruggestuurd.
 
