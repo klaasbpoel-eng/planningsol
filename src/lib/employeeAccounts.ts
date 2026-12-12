@@ -41,6 +41,12 @@ export interface NewAccountInput {
   email: string;
   password: string;
   role: AppRole;
+  /** Optional custom role ID (stored in app_settings custom_role_assignments). */
+  customRoleId?: string | null;
+  /** Optional production location assignment for operators/supervisors. */
+  productionLocation?: "sol_emmen" | "sol_tilburg" | null;
+  department?: string | null;
+  jobTitle?: string | null;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -34,7 +34,7 @@ import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
+import { exportToExcel } from "@/lib/export-utils";
 
 interface MonthlyReportProps {
   hideDigital?: boolean;
@@ -480,12 +480,36 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     finally { setExporting(false); }
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
+    if (!emmenData || !tilburgData || !totalData) {
+      toast.error("Nog geen data beschikbaar voor export");
+      return;
+    }
     setExporting(true);
     try {
-      exportToPDF(exportData, `maandrapport-${selectedMonth}.pdf`);
+      const { generateMonthlyReportPDF } = await import("@/lib/pdf/productionReportPdf");
+      await generateMonthlyReportPDF({
+        selectedMonth,
+        trendMode,
+        fromDate,
+        toDate,
+        prevFromDate,
+        prevToDate,
+        toggles,
+        emmen: emmenData,
+        tilburg: tilburgData,
+        total: totalData,
+        prevEmmen: prevEmmenData,
+        prevTilburg: prevTilburgData,
+        prevTotal: prevTotalData,
+        hideDigital,
+        hideExternal,
+      });
       toast.success("PDF rapport gedownload");
-    } catch { toast.error("Fout bij exporteren"); }
+    } catch (e) {
+      console.error("PDF export failed", e);
+      toast.error("Fout bij exporteren");
+    }
     finally { setExporting(false); }
   };
 

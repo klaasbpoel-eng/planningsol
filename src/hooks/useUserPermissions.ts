@@ -191,22 +191,41 @@ export function useUserPermissions(userId: string | undefined) {
 
     const fetchRoleAndLocation = async () => {
       try {
-        // Fetch role, profile location, and custom role config IN PARALLEL instead of sequentially
-        const [roleRes, profileRes, config] = await Promise.all([
-          supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-          supabase.from("profiles").select("production_location").eq("user_id", userId).maybeSingle(),
-          loadCustomRoleConfig(),
-        ]);
+        let lastErr: unknown = null;
+        let roleData: { role?: string } | null = null;
+        let profileData: { production_location?: ProductionLocation } | null = null;
+        let config = { roles: [] as CustomRole[], assignments: {} as Record<string, string> };
 
-        if (roleRes.error) throw roleRes.error;
-        if (profileRes.error) throw profileRes.error;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const [roleRes, profileRes, loadedConfig] = await Promise.all([
+              supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
+              supabase.from("profiles").select("production_location").eq("user_id", userId).maybeSingle(),
+              loadCustomRoleConfig(),
+            ]);
+            if (roleRes.error) throw roleRes.error;
+            if (profileRes.error) throw profileRes.error;
+            roleData = roleRes.data;
+            profileData = profileRes.data;
+            config = loadedConfig;
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 2) {
+              await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            }
+          }
+        }
+
+        if (lastErr) throw lastErr;
         if (cancelled) return;
 
-        const userRole = (roleRes.data?.role as AppRole) || "user";
+        const userRole = (roleData?.role as AppRole) || "user";
         const ownRole = resolveCustomRole(userId, userRole, config.roles, config.assignments);
         const effPerms = effectivePermissions(ROLE_PERMISSIONS[userRole], ownRole);
         const prodLoc: ProductionLocation =
-          userRole === "admin" ? null : (profileRes.data?.production_location || null);
+          userRole === "admin" ? null : (profileData?.production_location || null);
 
         setRole(userRole);
         setCustomRole(ownRole);

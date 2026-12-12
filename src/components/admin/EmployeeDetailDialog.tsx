@@ -9,7 +9,11 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   CalendarIcon,
+  Check,
+  Copy,
+  KeyRound,
   Loader2,
+  RefreshCw,
   User,
   Briefcase,
   Phone,
@@ -18,6 +22,11 @@ import {
   UserPlus,
   Factory,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import type { AppRole } from "@/hooks/useUserPermissions";
+import { STANDARD_ROLES, STANDARD_ROLE_LABELS } from "@/lib/customRoles";
+import { generateStartPassword } from "@/lib/employeeAccounts";
+import { createAccountForEmployee } from "@/lib/employeeAccountClient";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -76,12 +85,26 @@ export function EmployeeDetailDialog({
 }: EmployeeDetailDialogProps) {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState(initialFormData);
+  const [withAccount, setWithAccount] = useState(false);
+  const [accountRole, setAccountRole] = useState<AppRole>("user");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    roleLabel: string;
+  } | null>(null);
 
   const isCreateMode = mode === "create";
+  const canCreateAccountHere = isCreateMode || !employee?.user_id;
   const canEditEmail = isCreateMode || !employee?.user_id;
 
   useEffect(() => {
     if (open) {
+      setWithAccount(false);
+      setAccountRole("user");
+      setAccountPassword(generateStartPassword());
+      setCreatedCredentials(null);
       if (isCreateMode) {
         setFormData(initialFormData);
       } else if (employee) {
@@ -133,25 +156,52 @@ export function EmployeeDetailDialog({
           return;
         }
 
-        const productionLoc = formData.production_location as "sol_emmen" | "sol_tilburg" | null;
-        const { error } = await supabase.from("profiles").insert({
-          full_name: formData.full_name.trim(),
-          email: normalizedEmail,
-          department: formData.department || null,
-          job_title: formData.job_title || null,
-          phone: formData.phone || null,
-          hire_date: formData.hire_date ? format(formData.hire_date, "yyyy-MM-dd") : null,
-          manager_id: formData.manager_id || null,
-          location: formData.location || null,
-          employment_type: formData.employment_type || "full-time",
-          date_of_birth: formData.date_of_birth ? format(formData.date_of_birth, "yyyy-MM-dd") : null,
-          address: formData.address || null,
-          emergency_contact_name: formData.emergency_contact_name || null,
-          emergency_contact_phone: formData.emergency_contact_phone || null,
-          production_location: productionLoc || null,
-        });
+        const productionLoc = (formData.production_location || null) as "sol_emmen" | "sol_tilburg" | null;
+        const { data: insertedProfile, error } = await supabase
+          .from("profiles")
+          .insert({
+            full_name: formData.full_name.trim(),
+            email: normalizedEmail,
+            department: formData.department || null,
+            job_title: formData.job_title || null,
+            phone: formData.phone || null,
+            hire_date: formData.hire_date ? format(formData.hire_date, "yyyy-MM-dd") : null,
+            manager_id: formData.manager_id || null,
+            location: formData.location || null,
+            employment_type: formData.employment_type || "full-time",
+            date_of_birth: formData.date_of_birth ? format(formData.date_of_birth, "yyyy-MM-dd") : null,
+            address: formData.address || null,
+            emergency_contact_name: formData.emergency_contact_name || null,
+            emergency_contact_phone: formData.emergency_contact_phone || null,
+            production_location: productionLoc || null,
+          })
+          .select("id")
+          .single();
 
         if (error) throw error;
+
+        if (withAccount) {
+          await createAccountForEmployee({
+            profileId: insertedProfile?.id ?? null,
+            fullName: formData.full_name.trim(),
+            email: normalizedEmail,
+            password: accountPassword,
+            role: accountRole,
+            productionLocation: productionLoc,
+            department: formData.department || null,
+            jobTitle: formData.job_title || null,
+          });
+          onUpdate();
+          setCreatedCredentials({
+            name: formData.full_name.trim(),
+            email: normalizedEmail,
+            password: accountPassword,
+            roleLabel: STANDARD_ROLE_LABELS[accountRole],
+          });
+          toast.success("Medewerker én inlogaccount aangemaakt");
+          return;
+        }
+
         toast.success("Medewerker succesvol toegevoegd");
       } else {
         if (!employee) return;
@@ -183,6 +233,33 @@ export function EmployeeDetailDialog({
           .eq("id", employee.id);
 
         if (error) throw error;
+
+        if (withAccount && !employee.user_id) {
+          const emailForAccount = (formData.email.trim() || employee.email || "").toLowerCase();
+          if (!emailForAccount) {
+            throw new Error("Vul een geldig e-mailadres in om een inlogaccount aan te maken.");
+          }
+          await createAccountForEmployee({
+            profileId: employee.id,
+            fullName: formData.full_name.trim() || employee.full_name || emailForAccount,
+            email: emailForAccount,
+            password: accountPassword,
+            role: accountRole,
+            productionLocation: updateProductionLoc || null,
+            department: formData.department || null,
+            jobTitle: formData.job_title || null,
+          });
+          onUpdate();
+          setCreatedCredentials({
+            name: formData.full_name.trim() || employee.full_name || emailForAccount,
+            email: emailForAccount,
+            password: accountPassword,
+            roleLabel: STANDARD_ROLE_LABELS[accountRole],
+          });
+          toast.success("Gegevens bijgewerkt en inlogaccount geactiveerd");
+          return;
+        }
+
         toast.success("Medewerkergegevens bijgewerkt");
       }
 
@@ -300,6 +377,69 @@ export function EmployeeDetailDialog({
                 </div>
               </div>
             </div>
+
+            {canCreateAccountHere && (
+              <div className="rounded-lg border border-primary/20 bg-primary/[0.03] p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="toggle-with-account" className="flex items-center gap-2 font-semibold cursor-pointer">
+                      <KeyRound className="h-4 w-4 text-primary" />
+                      Direct gebruikersaccount (inlogaccount) aanmaken
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Activeer direct een inlogaccount met rol en wachtwoord zodat deze gebruiker meteen kan inloggen.
+                    </p>
+                  </div>
+                  <Switch
+                    id="toggle-with-account"
+                    checked={withAccount}
+                    onCheckedChange={setWithAccount}
+                  />
+                </div>
+
+                {withAccount && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-primary/10">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="emp-account-role">Gebruikersrol</Label>
+                      <Select value={accountRole} onValueChange={(v) => setAccountRole(v as AppRole)}>
+                        <SelectTrigger id="emp-account-role" className="bg-background">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-popover z-50">
+                          {STANDARD_ROLES.map((r) => (
+                            <SelectItem key={r} value={r}>
+                              {STANDARD_ROLE_LABELS[r]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="emp-account-pw">Startwachtwoord</Label>
+                      <div className="flex gap-1.5">
+                        <Input
+                          id="emp-account-pw"
+                          value={accountPassword}
+                          onChange={(e) => setAccountPassword(e.target.value)}
+                          className="font-mono bg-background"
+                          autoComplete="new-password"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Nieuw wachtwoord genereren"
+                          onClick={() => setAccountPassword(generateStartPassword())}
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="work" className="space-y-4 mt-4">
@@ -507,15 +647,56 @@ export function EmployeeDetailDialog({
           </TabsContent>
         </Tabs>
 
-        <div className="flex justify-end gap-3 pt-4 border-t">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Annuleren
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {isCreateMode ? "Medewerker toevoegen" : "Wijzigingen opslaan"}
-          </Button>
-        </div>
+        {createdCredentials ? (
+          <div className="mt-4 space-y-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
+            <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+              <Check className="h-5 w-5" />
+              Gebruikersaccount direct geactiveerd voor {createdCredentials.name}
+            </div>
+            <div className="rounded-md border bg-background p-3 font-mono text-sm space-y-1 select-text">
+              <div>E-mail: {createdCredentials.email}</div>
+              <div>Wachtwoord: {createdCredentials.password}</div>
+              <div className="text-xs font-sans text-muted-foreground pt-1">
+                Rol: <strong className="text-foreground">{createdCredentials.roleLabel}</strong>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      `SOL Planner inloggegevens\nE-mail: ${createdCredentials.email}\nWachtwoord: ${createdCredentials.password}\nRol: ${createdCredentials.roleLabel}`
+                    );
+                    toast.success("Inloggegevens gekopieerd");
+                  } catch {
+                    toast.error("Kopiëren mislukt");
+                  }
+                }}
+              >
+                <Copy className="h-4 w-4 mr-2" />
+                Inloggegevens kopiëren
+              </Button>
+              <Button onClick={() => onOpenChange(false)}>Sluiten</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Annuleren
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isCreateMode
+                ? withAccount
+                  ? "Gebruiker & account aanmaken"
+                  : "Medewerker toevoegen"
+                : withAccount
+                  ? "Opslaan & account aanmaken"
+                  : "Wijzigingen opslaan"}
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

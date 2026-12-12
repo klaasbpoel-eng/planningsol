@@ -41,7 +41,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { EmployeeDetailDialog } from "./EmployeeDetailDialog";
 import { EmployeeLeaveBalances } from "./EmployeeLeaveBalances";
-import { CreateAccountDialog, type AccountTarget } from "./CreateAccountDialog";
+import { CreateAccountDialog, ResetPasswordDialog, type AccountTarget } from "./CreateAccountDialog";
+import { STANDARD_ROLE_LABELS } from "@/lib/customRoles";
+import type { AppRole } from "@/hooks/useUserPermissions";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { toast } from "sonner";
@@ -82,11 +84,20 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   const [deleting, setDeleting] = useState(false);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
+  const [resetTarget, setResetTarget] = useState<{ userId: string; name: string; email: string } | null>(null);
+  const [rolesByUserId, setRolesByUserId] = useState<Record<string, AppRole>>({});
 
   const openAccountDialog = (employee: Profile | null) => {
     setAccountTarget(
       employee
-        ? { id: employee.id, full_name: employee.full_name, email: employee.email }
+        ? {
+            id: employee.id,
+            full_name: employee.full_name,
+            email: employee.email,
+            production_location: employee.production_location ?? null,
+            department: employee.department ?? null,
+            job_title: employee.job_title ?? null,
+          }
         : null
     );
     setAccountDialogOpen(true);
@@ -94,13 +105,21 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
 
   const fetchEmployees = async () => {
     try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .order("full_name", { ascending: true });
+      const [profilesRes, rolesRes] = await Promise.all([
+        supabase.from("profiles").select("*").order("full_name", { ascending: true }),
+        supabase.from("user_roles").select("user_id, role"),
+      ]);
 
-      if (error) throw error;
-      setEmployees(data || []);
+      if (profilesRes.error) throw profilesRes.error;
+      setEmployees(profilesRes.data || []);
+
+      if (!rolesRes.error && rolesRes.data) {
+        const map: Record<string, AppRole> = {};
+        for (const r of rolesRes.data as { user_id: string; role: AppRole }[]) {
+          if (r.user_id) map[r.user_id] = r.role;
+        }
+        setRolesByUserId(map);
+      }
     } catch (error) {
       console.error("Error fetching employees:", error);
     } finally {
@@ -133,6 +152,21 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
       );
     });
   }, [employees, searchTerm, accountFilter, siteFilter]);
+
+  const unlinkedEmployees = useMemo<AccountTarget[]>(
+    () =>
+      employees
+        .filter((e) => !e.user_id)
+        .map((e) => ({
+          id: e.id,
+          full_name: e.full_name,
+          email: e.email,
+          production_location: e.production_location ?? null,
+          department: e.department ?? null,
+          job_title: e.job_title ?? null,
+        })),
+    [employees]
+  );
 
   const stats = useMemo(() => {
     return {
@@ -315,11 +349,11 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
               Medewerkersoverzicht ({filteredEmployees.length})
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => openAccountDialog(null)} className="gap-2">
+              <Button onClick={() => openAccountDialog(null)} className="gap-2">
                 <KeyRound className="h-4 w-4" />
-                Medewerker met account
+                Gebruiker met account
               </Button>
-              <Button onClick={handleAddEmployee} className="gap-2">
+              <Button variant="outline" onClick={handleAddEmployee} className="gap-2">
                 <UserPlus className="h-4 w-4" />
                 Profiel toevoegen
               </Button>
@@ -397,12 +431,22 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                               <Mail className="h-3 w-3 shrink-0" />
                               <span className="truncate">{employee.email || "Geen e-mail"}</span>
                             </div>
-                            <Badge
-                              variant={employee.user_id ? "secondary" : "outline"}
-                              className="mt-1 text-[10px] font-medium px-1.5 py-0"
-                            >
-                              {employee.user_id ? "Kan inloggen" : "Geen account"}
-                            </Badge>
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              <Badge
+                                variant={employee.user_id ? "secondary" : "outline"}
+                                className="text-[10px] font-medium px-1.5 py-0"
+                              >
+                                {employee.user_id ? "Kan inloggen" : "Geen account"}
+                              </Badge>
+                              {employee.user_id && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] font-medium px-1.5 py-0 border-primary/25 text-primary"
+                                >
+                                  {STANDARD_ROLE_LABELS[rolesByUserId[employee.user_id] ?? "user"] ?? "Gebruiker"}
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </TableCell>
@@ -453,6 +497,17 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
 
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
+                          {!employee.user_id && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="h-8 text-xs gap-1"
+                              onClick={() => openAccountDialog(employee)}
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                              Account maken
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -472,10 +527,23 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                                 <Edit className="h-4 w-4 mr-2" />
                                 Gegevens bewerken
                               </DropdownMenuItem>
-                              {!employee.user_id && (
+                              {!employee.user_id ? (
                                 <DropdownMenuItem onClick={() => openAccountDialog(employee)}>
                                   <KeyRound className="h-4 w-4 mr-2" />
                                   Inlogaccount aanmaken
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    setResetTarget({
+                                      userId: employee.user_id!,
+                                      name: employee.full_name || employee.email || "Gebruiker",
+                                      email: employee.email || "",
+                                    })
+                                  }
+                                >
+                                  <KeyRound className="h-4 w-4 mr-2" />
+                                  Wachtwoord opnieuw instellen
                                 </DropdownMenuItem>
                               )}
                               <DropdownMenuSeparator />
@@ -512,7 +580,14 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         open={accountDialogOpen}
         onOpenChange={setAccountDialogOpen}
         employee={accountTarget}
+        unlinkedEmployees={unlinkedEmployees}
         onCreated={handleChanged}
+      />
+
+      <ResetPasswordDialog
+        open={Boolean(resetTarget)}
+        onOpenChange={(open) => !open && setResetTarget(null)}
+        target={resetTarget}
       />
 
       <EmployeeLeaveBalances

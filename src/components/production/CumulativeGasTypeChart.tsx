@@ -11,7 +11,7 @@ import { Loader2, Cylinder, LineChart as LineChartIcon, TrendingUp, TrendingDown
 import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
 import { api } from "@/lib/api";
 import {
   LineChart,
@@ -56,14 +56,16 @@ interface CumulativeGasTypeChartProps {
   hasDigitalTypes?: boolean;
   hideExternal?: boolean;
   hasExternalTypes?: boolean;
+  periodYear?: number;
+  periodYtd?: boolean;
 }
 
-export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false }: CumulativeGasTypeChartProps) {
+export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, periodYear, periodYtd }: CumulativeGasTypeChartProps) {
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
   const [selectedGasTypes, setSelectedGasTypes] = useState<string[]>([]);
-  const [selectedYear1, setSelectedYear1] = useState<number>(new Date().getFullYear());
-  const [selectedYear2, setSelectedYear2] = useState<number>(new Date().getFullYear() - 1);
+  const [selectedYear1, setSelectedYear1] = useState<number>(periodYear ?? new Date().getFullYear());
+  const [selectedYear2, setSelectedYear2] = useState<number>((periodYear ?? new Date().getFullYear()) - 1);
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [allGasTypes, setAllGasTypes] = useState<{ id: string; name: string; color: string }[]>([]);
   const [animatingTopFive, setAnimatingTopFive] = useState(false);
@@ -71,7 +73,16 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
   const [animatingClear, setAnimatingClear] = useState(false);
   // YTD-modus: vergelijk alleen de maanden t/m de huidige maand voor beide jaren
   const currentMonth = new Date().getMonth(); // 0-indexed, bijv. 2 = maart
-  const [ytdMode, setYtdMode] = useState(true);
+  const [ytdMode, setYtdMode] = useState(periodYtd ?? true);
+
+  // Volg de periodekeuze bovenaan Rapportage
+  useEffect(() => {
+    if (periodYear != null) {
+      setSelectedYear1(periodYear);
+      setSelectedYear2(periodYear - 1);
+    }
+    if (periodYtd != null) setYtdMode(periodYtd);
+  }, [periodYear, periodYtd]);
 
 
   useEffect(() => {
@@ -85,7 +96,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
 
   useEffect(() => {
     fetchBothYearsData();
-  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal]);
+  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, ytdMode]);
 
   const fetchBothYearsData = async () => {
     setLoading(true);
@@ -93,10 +104,11 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
     const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal);
     const locationParam = location !== "all" ? location : null;
 
+    // YTD: beide jaren t/m dezelfde kalenderdag als vandaag (niet t/m einde van de maand)
     const fetchAllRowsForYear = async (year: number): Promise<any[]> => {
       const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
         p_from: `${year}-01-01`,
-        p_to: `${year}-12-31`,
+        p_to: ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
       });
       if (error) throw error;
       return ((data as any[]) || []).filter((row: any) => {
@@ -351,11 +363,11 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
               Cilinders per gastype — jaarvergelijking
             </CardTitle>
             <CardDescription>
-              Cumulatief = som vanaf januari. YTD omvat maanden t/m de huidige maand; deze maand kan nog onvolledig zijn. Grafiek en tabel gebruiken dezelfde afkapmaand.
+              Cumulatief = som vanaf januari. YTD vergelijkt beide jaren t/m dezelfde kalenderdag ({new Date().getDate()} {MONTH_NAMES[currentMonth].toLowerCase()}); de lopende maand is daardoor in beide jaren even lang.
             </CardDescription>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant={ytdMode ? "default" : "outline"} size="sm" aria-pressed={ytdMode} onClick={() => setYtdMode(v => !v)}>{ytdMode ? `YTD t/m ${MONTH_NAMES[currentMonth]}` : "Volledige jaren"}</Button>
+            <Button variant={ytdMode ? "default" : "outline"} size="sm" aria-pressed={ytdMode} onClick={() => setYtdMode(v => !v)}>{ytdMode ? `YTD t/m ${new Date().getDate()} ${MONTH_NAMES[currentMonth].toLowerCase()}` : "Volledige jaren"}</Button>
             <div className="flex items-center gap-2">
               <Label className="text-sm text-muted-foreground">Jaar 1:</Label>
               <Select value={selectedYear1.toString()} onValueChange={(v) => setSelectedYear1(parseInt(v))}>

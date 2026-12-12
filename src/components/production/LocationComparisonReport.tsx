@@ -53,15 +53,23 @@ interface GasTypeLocationData {
   tilburg_months?: number[];
   emmen_months_prev?: number[];
   tilburg_months_prev?: number[];
+  /** Volledig voorgaand kalenderjaar (los van YTD), ter referentie. */
+  emmen_prev_full?: number;
+  tilburg_prev_full?: number;
+  total_prev_full?: number;
 }
 
 interface LocationComparisonReportProps {
   hideDigital?: boolean;
   hideExternal?: boolean;
   onHideDigitalChange?: (value: boolean) => void;
+  /** Jaar uit de periodekeuze bovenaan Rapportage (stuurt de jaarselectie). */
+  periodYear?: number;
+  /** YTD (true) of heel kalenderjaar (false), volgend uit de periodekeuze. */
+  periodYtd?: boolean;
 }
 
-export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false }: LocationComparisonReportProps) {
+export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false, periodYear, periodYtd }: LocationComparisonReportProps) {
   const hideDigital = externalHideDigital ?? false;
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const [loading, setLoading] = useState(true);
@@ -70,44 +78,21 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
   const reportRef = useRef<HTMLDivElement>(null);
 
   const exportPDF = async () => {
-    if (!reportRef.current) return;
     setExporting(true);
     try {
-      const [html2canvas, { default: jsPDF }] = await Promise.all([
-        import("html2canvas").then(m => m.default),
-        import("jspdf"),
-      ]);
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        logging: false,
-        useCORS: true,
+      const { generateLocationComparisonPDF } = await import("@/utils/generateLocationComparisonPDF");
+      await generateLocationComparisonPDF({
+        year: selectedYear,
+        ytdMode,
+        showComparison,
+        hideDigital,
+        hideExternal,
+        months: displayMonthlyData,
+        prevMonths: prevDisplayData,
+        gasTypes: filteredGasTypeData,
+        emmenTotal: filteredEmmenTotal,
+        tilburgTotal: filteredTilburgTotal,
       });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 10;
-      const usableW = pageW - margin * 2;
-      const imgH = (canvas.height / canvas.width) * usableW;
-      let y = margin;
-      let remaining = imgH;
-      let srcY = 0;
-      while (remaining > 0) {
-        const sliceH = Math.min(remaining, pageH - margin * 2);
-        const sliceCanvas = document.createElement("canvas");
-        sliceCanvas.width = canvas.width;
-        sliceCanvas.height = (sliceH / usableW) * canvas.width;
-        const ctx = sliceCanvas.getContext("2d")!;
-        ctx.drawImage(canvas, 0, srcY, canvas.width, sliceCanvas.height, 0, 0, canvas.width, sliceCanvas.height);
-        pdf.addImage(sliceCanvas.toDataURL("image/png"), "PNG", margin, y, usableW, sliceH);
-        remaining -= sliceH;
-        srcY += sliceCanvas.height;
-        if (remaining > 0) { pdf.addPage(); y = margin; }
-      }
-      const yr = selectedYear;
-      const prev = showComparison ? `_vs${yr - 1}` : "";
-      pdf.save(`locatievergelijking_${yr}${prev}.pdf`);
     } catch (e) {
       console.error("PDF export failed", e);
     } finally {
@@ -116,8 +101,8 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
   };
   const currentYear = new Date().getFullYear();
   const todayMonth = new Date().getMonth() + 1;
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [ytdMode, setYtdMode] = useState<boolean>(true);
+  const [selectedYear, setSelectedYear] = useState<number>(periodYear ?? currentYear);
+  const [ytdMode, setYtdMode] = useState<boolean>((periodYear ?? currentYear) === currentYear && (periodYtd ?? true));
   const [showComparison, setShowComparison] = useState<boolean>(true);
   const [monthlyData, setMonthlyData] = useState<MonthlyLocationData[]>([]);
   const [prevMonthlyData, setPrevMonthlyData] = useState<MonthlyLocationData[]>([]);
@@ -132,10 +117,16 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
     return years;
   }, []);
 
-  // Auto-enable YTD when switching to current year
+  // Auto-enable YTD when switching to current year (tenzij de periodekeuze 'heel jaar' is)
   useEffect(() => {
-    setYtdMode(selectedYear === currentYear);
+    setYtdMode(selectedYear === currentYear && (periodYtd ?? true));
   }, [selectedYear]);
+
+  // Volg de periodekeuze bovenaan Rapportage (bijv. 'Dit jaar' vs 'Heel jaar')
+  useEffect(() => {
+    if (periodYear != null) setSelectedYear(periodYear);
+    if (periodYtd != null) setYtdMode((periodYear ?? currentYear) === currentYear && periodYtd);
+  }, [periodYear, periodYtd]);
 
   useEffect(() => {
     fetchData();
@@ -189,6 +180,20 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const emmenRowsPrev = throughYtdDay(emmenRowsPrevRaw, prevYear);
       const tilburgRowsPrev = throughYtdDay(tilburgRowsPrevRaw, prevYear);
       const digitalNames = new Set<string>((gasTypes || []).filter((type: any) => type.is_digital).map((type: any) => String(type.name)));
+
+      // Volledig voorgaand jaar per product (niet afgekapt op de YTD-dag), ter referentie
+      const prevFullMap = new Map<string, { emmen: number; tilburg: number }>();
+      const addPrevFull = (rows: any[], loc: "emmen" | "tilburg") => {
+        for (const row of rows) {
+          if (excludedNames.has(row.Product)) continue;
+          const name = row.Product || "Onbekend";
+          const ex = prevFullMap.get(name) || { emmen: 0, tilburg: 0 };
+          ex[loc] += Number(row.Aantal) || 0;
+          prevFullMap.set(name, ex);
+        }
+      };
+      addPrevFull(emmenRowsPrevRaw, "emmen");
+      addPrevFull(tilburgRowsPrevRaw, "tilburg");
 
       // Aggregate monthly totals per location
       const buildMonthlyMap = (rows: any[]): Map<number, number> => {
@@ -288,8 +293,12 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const gasData: GasTypeLocationData[] = Array.from(combinedGasMap.entries())
         .map(([name, vals]) => {
           const prev = combinedGasMapPrev.get(name) || emptyCombined();
+          const prevFull = prevFullMap.get(name) || { emmen: 0, tilburg: 0 };
           return {
             gas_type_name: name,
+            emmen_prev_full: prevFull.emmen,
+            tilburg_prev_full: prevFull.tilburg,
+            total_prev_full: prevFull.emmen + prevFull.tilburg,
             gas_type_color: getGasColor(name, "#3b82f6"),
             is_digital: digitalNames.has(name),
             emmen: vals.emmen,
@@ -872,8 +881,10 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-medium">Gastypeverdeling per locatie</CardTitle>
           <CardDescription>
-            Cilinders per gastype — Emmen vs Tilburg ({periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES)})
-            {showComparison && ` — vergeleken met ${selectedYear - 1}`}
+            Cilinders per gastype — Emmen vs Tilburg ({periodLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())})
+            {showComparison && (ytdMode
+              ? ` — vergeleken met dezelfde periode in ${selectedYear - 1} (t/m ${new Date().getDate()} ${MONTH_NAMES[todayMonth - 1].toLowerCase()} ${selectedYear - 1})`
+              : ` — vergeleken met ${selectedYear - 1}`)}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -903,11 +914,16 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                     }}
                     formatter={(value: number, name: string) => [
                       formatNumber(value, 0),
-                      name === "emmen" ? `Emmen ${selectedYear}` :
-                      name === "tilburg" ? `Tilburg ${selectedYear}` :
-                      name === "emmen_prev" ? `Emmen ${selectedYear - 1}` :
-                      `Tilburg ${selectedYear - 1}`
+                      name === "emmen" ? `Emmen ${yearWithYtdSuffix(selectedYear, ytdMode)}` :
+                      name === "tilburg" ? `Tilburg ${yearWithYtdSuffix(selectedYear, ytdMode)}` :
+                      name === "emmen_prev" ? `Emmen ${yearWithYtdSuffix(selectedYear - 1, ytdMode)}` :
+                      `Tilburg ${yearWithYtdSuffix(selectedYear - 1, ytdMode)}`
                     ]}
+                    labelFormatter={(label: string, payload: any[]) => {
+                      const item = payload?.[0]?.payload as GasTypeLocationData | undefined;
+                      if (!item || !ytdMode || !showComparison || !item.total_prev_full) return label;
+                      return `${label} — ${selectedYear - 1} heel jaar: ${formatNumber(item.total_prev_full, 0)}`;
+                    }}
                   />
                   <Legend
                     formatter={(value: string) =>
@@ -965,6 +981,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                       <th className="text-right py-2 px-3 font-semibold">{yearWithYtdSuffix(selectedYear, ytdMode)}</th>
                       {showComparison && <th className="text-right py-2 px-3 font-medium text-muted-foreground">{yearWithYtdSuffix(selectedYear - 1, ytdMode)}</th>}
                       {showComparison && <th className="text-right py-2 pl-3 font-medium text-muted-foreground">Δ</th>}
+                      {showComparison && ytdMode && <th className="text-right py-2 pl-3 font-medium text-muted-foreground" title={`Volledig kalenderjaar ${selectedYear - 1}, ter referentie`}>{selectedYear - 1} heel jaar</th>}
                       {!showComparison && <th className="text-right py-2 pl-3 font-medium text-muted-foreground">Verdeling</th>}
                     </tr>
                   </thead>
@@ -1015,6 +1032,9 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                               ) : "—"}
                             </td>
                           )}
+                          {showComparison && ytdMode && (
+                            <td className="text-right py-2 pl-3 tabular-nums text-muted-foreground">{gt.total_prev_full ? formatNumber(gt.total_prev_full, 0) : "—"}</td>
+                          )}
                           {!showComparison && (
                             <td className="text-right py-2 pl-3">
                               <div className="flex items-center justify-end gap-1">
@@ -1042,7 +1062,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                     return (
                       <tfoot>
                         <tr className="border-t-2 font-semibold bg-muted/20">
-                          <td className="py-2 pr-4">{totalsRowLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES)}</td>
+                          <td className="py-2 pr-4">{totalsRowLabel(selectedYear, ytdMode, todayMonth, MONTH_NAMES, new Date().getDate())}</td>
                           <td className="text-right py-2 px-3 tabular-nums">
                             <div>{formatNumber(totalEmmen, 0)}</div>
                             {showComparison && (
@@ -1072,6 +1092,11 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
                                   {totalDelta >= 0 ? "+" : ""}{totalDelta.toFixed(0)}%
                                 </span>
                               ) : "—"}
+                            </td>
+                          )}
+                          {showComparison && ytdMode && (
+                            <td className="text-right py-2 pl-3 tabular-nums text-muted-foreground">
+                              {formatNumber(filteredGasTypeData.reduce((s, gt) => s + (gt.total_prev_full || 0), 0), 0)}
                             </td>
                           )}
                           {!showComparison && <td className="py-2 pl-3" />}

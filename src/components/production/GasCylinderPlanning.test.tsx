@@ -5,6 +5,7 @@ import {
   buildVulwachtrijExportPayload,
   filterAndSortFillings,
   GasCylinderPlanning,
+  normalizePackageCylinderCount,
   type CylinderFilling,
 } from "./GasCylinderPlanning";
 
@@ -192,6 +193,21 @@ describe("Vulwachtrij filter- en Excel-exportlogica", () => {
       Cilinders: 290,
       "Totaal Volume (L)": 14500,
     });
+  });
+
+  it("rekent pakketaantallen (zoals 4 of 7 pakketten van 600L = 12x50L, of 800L = 16x50L) om naar losse cilinders zonder cryogene tanks aan te passen", () => {
+    expect(normalizePackageCylinderCount("Weldmix 98C2", 600, 4)).toBe(48);
+    expect(normalizePackageCylinderCount("Weldmix 15", 600, 4)).toBe(48);
+    expect(normalizePackageCylinderCount("Weldmix 18", 600, 7)).toBe(84);
+    expect(normalizePackageCylinderCount("Kooldioxide Industrieel", 600, 12)).toBe(12);
+    expect(normalizePackageCylinderCount("Kooldioxide Koeltechnisch", 480, 2)).toBe(24);
+    expect(normalizePackageCylinderCount("4% Etheen in N2", 800, 1)).toBe(16);
+    expect(normalizePackageCylinderCount("Weldmix 18", 800, 2)).toBe(32);
+    expect(normalizePackageCylinderCount("Kooldioxide Koeltechnisch", 800, 12)).toBe(12);
+    expect(normalizePackageCylinderCount("Stikstof 5.0", 800, 16)).toBe(16);
+    // Cryogene 600 L tanks en droogijs blijven ongewijzigd
+    expect(normalizePackageCylinderCount("Zuurstof Medicinaal Vloeib. SOL", 600, 2)).toBe(2);
+    expect(normalizePackageCylinderCount("Droogijs pellets voeding", 360, 2)).toBe(2);
   });
 
   beforeEach(() => {

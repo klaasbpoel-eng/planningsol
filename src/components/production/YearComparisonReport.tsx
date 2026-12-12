@@ -1,5 +1,5 @@
 import { reportChange } from "@/lib/reportPresentation";
-import { calculatePercentageChange, mapProductionLocation } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
 import { normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,6 +111,8 @@ interface YearComparisonReportProps {
   onHideDigitalChange?: (value: boolean) => void;
   hideExternal?: boolean;
   onHideExternalChange?: (value: boolean) => void;
+  periodYear?: number;
+  periodYtd?: boolean;
 }
 
 interface MonthlyCustomerCylinderData {
@@ -120,12 +122,12 @@ interface MonthlyCustomerCylinderData {
   total_cylinders: number;
 }
 
-export const YearComparisonReport = React.memo(function YearComparisonReport({ location = "all", hideDigital: externalHideDigital, onHideDigitalChange, hideExternal: externalHideExternal, onHideExternalChange }: YearComparisonReportProps) {
+export const YearComparisonReport = React.memo(function YearComparisonReport({ location = "all", hideDigital: externalHideDigital, onHideDigitalChange, hideExternal: externalHideExternal, onHideExternalChange, periodYear, periodYtd }: YearComparisonReportProps) {
   const showDryIce = location !== "sol_tilburg";
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [ytdMode, setYtdMode] = useState<boolean>(true);
+  const [selectedYear, setSelectedYear] = useState<number>(periodYear ?? new Date().getFullYear());
+  const [ytdMode, setYtdMode] = useState<boolean>((periodYear ?? new Date().getFullYear()) === new Date().getFullYear() && (periodYtd ?? true));
   const [cylinderData, setCylinderData] = useState<MonthlyData[]>([]);
   const [dryIceData, setDryIceData] = useState<MonthlyData[]>([]);
   const [cylinderTotals, setCylinderTotals] = useState<YearlyTotals | null>(null);
@@ -347,8 +349,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   }, [cylinderSizeComparison, selectedCylinderSizes]);
 
   useEffect(() => {
-    setYtdMode(selectedYear === new Date().getFullYear());
+    setYtdMode(selectedYear === new Date().getFullYear() && (periodYtd ?? true));
   }, [selectedYear]);
+
+  // Volg de periodekeuze bovenaan Rapportage
+  useEffect(() => {
+    if (periodYear != null) setSelectedYear(periodYear);
+    if (periodYtd != null) setYtdMode((periodYear ?? new Date().getFullYear()) === new Date().getFullYear() && periodYtd);
+  }, [periodYear, periodYtd]);
 
   useEffect(() => {
     // Generate years from 2024 to current year + 1
@@ -395,9 +403,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     const locationFilter = location === "all" ? null : location;
 
     const fetchAllRowsForYear = async (year: number, locationParam: string | null): Promise<any[]> => {
+      // YTD: t/m dezelfde kalenderdag als vandaag (niet t/m einde van de huidige maand)
       const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
         p_from: `${year}-01-01`,
-        p_to: `${year}-12-31`,
+        p_to: ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
       });
       if (error) throw error;
       const rows = (data as any[]) || [];
@@ -512,7 +521,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         fetchAllRowsForYear(previousYear, locationFilter),
       ]);
 
-      // Apply YTD filter: only include months up to today's month for fair comparison
+      // YTD-filter: rijen zijn al t/m dezelfde kalenderdag opgehaald; maandfilter als extra zekerheid
       const todayMonth = new Date().getMonth() + 1;
       const currentRows = ytdMode
         ? allCurrentRows.filter(row => { const m = getRowMonth(row); return m !== null && m <= todayMonth; })
@@ -939,7 +948,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             Vergelijk productiedata per maand met het voorgaande jaar
             {ytdMode && (
               <span className="ml-1 text-primary font-medium">
-                — YTD: jan t/m {new Date().toLocaleString("nl-NL", { month: "long" })} voor beide jaren
+                — YTD: 1 jan t/m {new Date().toLocaleString("nl-NL", { day: "numeric", month: "long" })} voor beide jaren
               </span>
             )}
           </CardDescription>
@@ -1105,7 +1114,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">YTD vergelijkt maanden t/m de huidige maand; de lopende maand is nog onvolledig. Een verandering van meer dan 10% is een volumesignaal, geen statistische significantie. Klant-, gas- en grootteanalyses hebben hun eigen selectie.</p>
+      <p className="text-sm text-muted-foreground">YTD vergelijkt beide jaren t/m dezelfde kalenderdag als vandaag; de lopende maand is nog onvolledig. Een verandering van meer dan 10% is een volumesignaal, geen statistische significantie. Klant-, gas- en grootteanalyses hebben hun eigen selectie.</p>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Cylinder Totals */}

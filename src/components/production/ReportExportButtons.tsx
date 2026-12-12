@@ -58,7 +58,7 @@ export function ReportExportButtons({
     }
   };
 
-  const handlePDFTableExport = () => {
+  const handlePDFTableExport = async () => {
     if (!tableData) {
       toast.error("Geen data beschikbaar voor export");
       return;
@@ -66,7 +66,7 @@ export function ReportExportButtons({
 
     try {
       setIsExporting(true);
-      exportToPDF(tableData);
+      await exportToPDF(tableData);
       toast.success("PDF bestand gedownload");
     } catch (error) {
       console.error("PDF export error:", error);

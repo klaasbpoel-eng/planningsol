@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { LogOut, User, Menu, Search, ChevronDown, Maximize2, Minimize2 } from "lucide-react";
+import { LogOut, User, Users, KeyRound, Menu, Search, ChevronDown, Maximize2, Minimize2 } from "lucide-react";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -288,6 +288,23 @@ export function Header({
                       </Badge>
                     </div>
                   </DropdownMenuLabel>
+                  {adminAccess && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild className="cursor-pointer">
+                        <Link to="/admin?tab=employees">
+                          <Users className="h-4 w-4 mr-2" />
+                          Gebruikers &amp; Accounts
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="cursor-pointer">
+                        <Link to="/rollen?tab=toewijzen">
+                          <KeyRound className="h-4 w-4 mr-2" />
+                          Rollen &amp; Rechten
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={handleLogout}

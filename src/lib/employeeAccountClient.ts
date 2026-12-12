@@ -2,11 +2,21 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/external-supabase/client";
 import type { AppRole } from "@/hooks/useUserPermissions";
-import { createEmployeeAccount, type AccountDb, type NewAccountInput, type SignUpResult } from "./employeeAccounts";
+import { loadCustomRoleConfig, saveRoleAssignments } from "./customRoleStore";
+import { planAssignment } from "./customRoles";
+import {
+  accountErrorMessage,
+  createEmployeeAccount,
+  validateNewAccount,
+  type AccountDb,
+  type CreatedAccount,
+  type NewAccountInput,
+  type SignUpResult,
+} from "./employeeAccounts";
 
 let signUpClient: SupabaseClient | null = null;
 
-/** A separate login client that keeps nothing, so the admin stays signed in as themselves. */
+/** A separate login client that keeps nothing, so the admin stays signed in as themselves (fallback only). */
 function getSignUpClient() {
   signUpClient ??= createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "sol-account-aanmaken" },
@@ -93,7 +103,74 @@ async function currentProfileId() {
   return profile?.id ?? null;
 }
 
-export async function createAccountForEmployee(input: NewAccountInput) {
+async function applyCustomRoleIfNeeded(userId: string, customRoleId?: string | null) {
+  if (!customRoleId) return;
+  const config = await loadCustomRoleConfig(true);
+  const plan = planAssignment(`custom:${customRoleId}`, userId, config.roles, config.assignments);
+  if (plan) {
+    await saveRoleAssignments(plan.assignments);
+  }
+}
+
+/**
+ * Creates a pre-confirmed, immediately active user account via the SECURITY DEFINER RPC `admin_create_user_account`
+ * (falling back to client-side `signUp` only if the RPC is unavailable).
+ */
+export async function createAccountForEmployee(input: NewAccountInput): Promise<CreatedAccount> {
+  const problem = validateNewAccount(input);
+  if (problem) throw new Error(problem);
+
+  const rpcFn = (supabase as any).rpc;
+  if (typeof rpcFn === "function") {
+    const { data, error } = await (supabase as any).rpc("admin_create_user_account", {
+      p_email: input.email.trim().toLowerCase(),
+      p_password: input.password,
+      p_full_name: input.fullName.trim(),
+      p_role: input.role,
+      p_profile_id: input.profileId ?? null,
+      p_production_location: input.productionLocation ?? null,
+      p_department: input.department?.trim() || null,
+      p_job_title: input.jobTitle?.trim() || null,
+    });
+
+    if (!error && data?.user_id) {
+      await applyCustomRoleIfNeeded(data.user_id, input.customRoleId);
+      return {
+        userId: String(data.user_id),
+        needsConfirmation: Boolean(data.needs_confirmation),
+      };
+    }
+
+    if (error) {
+      const code = String(error.code || "");
+      const msg = String(error.message || "");
+      const isMissingRpc =
+        code === "PGRST202" ||
+        code === "42883" ||
+        msg.toLowerCase().includes("could not find the function");
+      if (!isMissingRpc) {
+        throw new Error(accountErrorMessage(msg));
+      }
+    }
+  }
+
   const approvedBy = await currentProfileId();
-  return createEmployeeAccount(input, { signUp, db, approvedBy });
+  const created = await createEmployeeAccount(input, { signUp, db, approvedBy });
+  await applyCustomRoleIfNeeded(created.userId, input.customRoleId);
+  return created;
+}
+
+/** Allows an administrator to directly set a new password for an existing user account. */
+export async function resetUserPasswordAsAdmin(userId: string, newPassword: string): Promise<void> {
+  if (!userId) throw new Error("Gebruikers-ID ontbreekt.");
+  if (newPassword.length < 8) {
+    throw new Error("Het nieuwe wachtwoord moet minstens 8 tekens hebben.");
+  }
+  const { error } = await (supabase as any).rpc("admin_reset_user_password", {
+    p_user_id: userId,
+    p_new_password: newPassword,
+  });
+  if (error) {
+    throw new Error(accountErrorMessage(error.message || "Wachtwoord kon niet opnieuw worden ingesteld."));
+  }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Copy, Database, Download, KeyRound, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { Copy, Database, Download, KeyRound, Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/customRoles";
 import { loadCustomRoleConfig, saveCustomRoles, saveRoleAssignments } from "@/lib/customRoleStore";
 import { buildOwnRoleRulesRemovalSql, buildOwnRoleRulesSql, describePermissionRule } from "@/lib/ownRoleDatabaseRules";
+import { CreateAccountDialog, type AccountTarget } from "@/components/admin/CreateAccountDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -92,6 +93,8 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
   const [deleting, setDeleting] = useState<CustomRole | null>(null);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [personSearch, setPersonSearch] = useState("");
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [unlinkedProfiles, setUnlinkedProfiles] = useState<AccountTarget[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,7 +102,7 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
     try {
       const [config, profiles, roleRows] = await Promise.all([
         loadCustomRoleConfig(true),
-        supabase.from("profiles").select("user_id, full_name, email").not("user_id", "is", null).order("full_name", { ascending: true }),
+        supabase.from("profiles").select("id, user_id, full_name, email").order("full_name", { ascending: true }),
         supabase.from("user_roles").select("user_id, role"),
       ]);
       if (profiles.error) throw profiles.error;
@@ -107,20 +110,32 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
       const roleByUser = new Map<string, string>((roleRows.data ?? []).map((r: any) => [r.user_id, r.role]));
       setRoles(config.roles);
       setAssignments(config.assignments);
+      const allProfiles = profiles.data ?? [];
+      setUnlinkedProfiles(
+        allProfiles
+          .filter((p: any) => !p.user_id && p.id)
+          .map((p: any) => ({
+            id: String(p.id),
+            full_name: p.full_name ?? null,
+            email: p.email ?? null,
+          }))
+      );
       setPeople(
-        (profiles.data ?? []).flatMap((p: any) => {
-          const r = roleByUser.get(p.user_id) ?? "user";
-          // Customers use the ordering portal and are managed elsewhere.
-          if (r === "customer") return [];
-          return [
-            {
-              userId: p.user_id as string,
-              name: p.full_name || p.email || "Onbekend",
-              email: p.email ?? "",
-              role: (STANDARD_ROLES.includes(r as AppRole) ? r : "user") as AppRole,
-            },
-          ];
-        }),
+        allProfiles
+          .filter((p: any) => Boolean(p.user_id))
+          .flatMap((p: any) => {
+            const r = roleByUser.get(p.user_id) ?? "user";
+            // Customers use the ordering portal and are managed elsewhere.
+            if (r === "customer") return [];
+            return [
+              {
+                userId: p.user_id as string,
+                name: p.full_name || p.email || "Onbekend",
+                email: p.email ?? "",
+                role: (STANDARD_ROLES.includes(r as AppRole) ? r : "user") as AppRole,
+              },
+            ];
+          }),
       );
     } catch (e: any) {
       setLoadError(e.message ?? "Onbekende fout");
@@ -325,15 +340,21 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
                 </CardTitle>
                 <CardDescription>Kies een standaardrol of een eigen rol. De wijziging geldt direct.</CardDescription>
               </div>
-              <div className="relative sm:w-64">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={personSearch}
-                  onChange={(e) => setPersonSearch(e.target.value)}
-                  placeholder="Zoek een persoon…"
-                  className="pl-9"
-                  aria-label="Zoek een persoon"
-                />
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="relative sm:w-64">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={personSearch}
+                    onChange={(e) => setPersonSearch(e.target.value)}
+                    placeholder="Zoek een persoon…"
+                    className="pl-9"
+                    aria-label="Zoek een persoon"
+                  />
+                </div>
+                <Button onClick={() => setCreateUserOpen(true)} className="gap-2 shrink-0">
+                  <UserPlus className="h-4 w-4" />
+                  Gebruiker toevoegen
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -415,6 +436,14 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
           <DatabaseRulesCard />
         </TabsContent>
       </Tabs>
+
+      <CreateAccountDialog
+        open={createUserOpen}
+        onOpenChange={setCreateUserOpen}
+        employee={null}
+        unlinkedEmployees={unlinkedProfiles}
+        onCreated={load}
+      />
 
       <Dialog open={!!draft} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">

@@ -32,7 +32,7 @@ import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
+import { exportToExcel } from "@/lib/export-utils";
 
 interface GasTypeItem {
   name: string;
@@ -575,12 +575,38 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
     finally { setExporting(false); }
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
+    if (!emmenData || !tilburgData || !totalData) {
+      toast.error("Nog geen data beschikbaar voor export");
+      return;
+    }
     setExporting(true);
     try {
-      exportToPDF(exportData, `jaarrapport-${selectedYear}.pdf`);
+      const { generateYearlyReportPDF } = await import("@/lib/pdf/productionReportPdf");
+      await generateYearlyReportPDF({
+        year: parseInt(selectedYear),
+        ytdMode,
+        fromDate,
+        toDate,
+        prevFromDate,
+        prevToDate,
+        toggles,
+        targets,
+        multiYear: multiYearData,
+        emmen: emmenData,
+        tilburg: tilburgData,
+        total: totalData,
+        prevEmmen: prevEmmenData,
+        prevTilburg: prevTilburgData,
+        prevTotal: prevTotalData,
+        hideDigital,
+        hideExternal,
+      });
       toast.success("PDF rapport gedownload");
-    } catch { toast.error("Fout bij exporteren"); }
+    } catch (e) {
+      console.error("PDF export failed", e);
+      toast.error("Fout bij exporteren");
+    }
     finally { setExporting(false); }
   };
 

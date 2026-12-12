@@ -9,6 +9,18 @@ export function mapProductionLocation(value: unknown): ProductionLocationKey {
   return "unknown";
 }
 
+/**
+ * Einddatum (yyyy-MM-dd) voor een YTD-vergelijking: zelfde kalenderdag als vandaag,
+ * maar in het opgegeven jaar. 29 februari wordt 28 februari in een niet-schrikkeljaar.
+ */
+export function ytdCutoffIso(year: number, today = new Date()): string {
+  const mm = today.getMonth() + 1;
+  let dd = today.getDate();
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  if (mm === 2 && dd === 29 && !isLeap) dd = 28;
+  return `${year}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+}
+
 export function isYearToDateRange(from: Date, to: Date, today = new Date()): boolean {
   const normalizedToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const normalizedTo = new Date(to.getFullYear(), to.getMonth(), to.getDate());

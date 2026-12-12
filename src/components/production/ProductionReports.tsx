@@ -561,6 +561,11 @@ export function ProductionReports({
   // Detect YTD mode: period starts on Jan 1 of current year and ends today or earlier
   const isYtdMode = useMemo(() => isYearToDateRange(dateRange.from, dateRange.to), [dateRange]);
 
+  // Periode voor de jaar-gebaseerde overzichten (Locaties, Vergelijking, Cilinderanalyse):
+  // jaar = jaar van de begindatum; 'heel jaar' wanneer de periode 1 jan t/m 31 dec beslaat.
+  const reportPeriodYear = dateRange.from.getFullYear();
+  const reportPeriodYtd = !(isSameDay(dateRange.from, startOfYear(dateRange.from)) && isSameDay(dateRange.to, endOfYear(dateRange.from)));
+
   // Prepare chart data from RPC response
   const ordersPerDay = useMemo(() => {
     return dailyProduction.map((item) => {
@@ -1320,6 +1325,8 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              periodYear={reportPeriodYear}
+              periodYtd={reportPeriodYtd}
             />
             <CumulativeCylinderSizeChart
               location={location === "all" ? undefined : location}
@@ -1341,13 +1348,13 @@ export function ProductionReports({
 
         <TabsContent value="locations" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <LocationComparisonReport hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} />
+            <LocationComparisonReport hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 
         <TabsContent value="comparison" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <YearComparisonReport location={location} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} />
+            <YearComparisonReport location={location} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -199,6 +199,60 @@ export function filterAndSortFillings(
     }
     return criteria.sortDirection === "asc" ? comparison : -comparison;
   });
+}
+
+/**
+ * Normalizes cylinder bundle entries where the number of bundles (instead of individual cylinders)
+ * was recorded in Ramses, while leaving cryogenic liquid tanks and dry-ice containers untouched.
+ */
+export function normalizePackageCylinderCount(
+  product: string,
+  capacity: number,
+  count: number
+): number {
+  if (!Number.isFinite(capacity) || !Number.isFinite(count) || count <= 0) {
+    return count;
+  }
+  const lower = (product || "").toLowerCase();
+  if (
+    lower.includes("vloeib") ||
+    lower.includes("liquid") ||
+    lower.includes("droogijs")
+  ) {
+    return count;
+  }
+  if ((capacity === 480 || capacity === 600 || capacity === 960) && count < 12) {
+    return count * 12;
+  }
+  if ((capacity === 640 || capacity === 800) && count < 16 && count !== 12) {
+    return count * 16;
+  }
+  if (capacity === 300 && count < 6) {
+    return count * 6;
+  }
+  if (capacity === 720 && count < 9) {
+    return count * 9;
+  }
+  return count;
+}
+
+function isTransientFetchError(err: unknown): boolean {
+  const msg = (
+    err instanceof Error
+      ? err.message
+      : typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message?: unknown }).message)
+        : String(err)
+  ).toLowerCase();
+  return (
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror") ||
+    msg.includes("load failed") ||
+    msg.includes("fetch failed") ||
+    msg.includes("502") ||
+    msg.includes("503") ||
+    msg.includes("504")
+  );
 }
 
 /** Builds the worksheet rows and descriptive filename for the active filtered & sorted selection */
@@ -418,12 +472,14 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
     }
   };
 
+  const fetchSeqRef = useRef(0);
+
   const fetchOrders = async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const PAGE = 1000;
       const BATCH = 10;
-      const allData: ProductieRow[] = [];
 
       // Build indexed date window when a specific month is selected
       const monthStartIso =
@@ -450,53 +506,91 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
         return q;
       };
 
-      const { count, error: countError } = await buildBaseQuery(true);
-      if (countError) {
-        toast.error(`Fout bij ophalen productiedata: ${countError.message}`);
-        setOrders([]);
-        setLoading(false);
-        return;
-      }
+      const runWithRetry = async <T,>(fn: () => Promise<T>): Promise<T> => {
+        let lastError: unknown;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            return await fn();
+          } catch (err) {
+            lastError = err;
+            if (!isTransientFetchError(err) || attempt === 2) {
+              throw err;
+            }
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+          }
+        }
+        throw lastError;
+      };
 
-      const total = count || 0;
+      const total = await runWithRetry(async () => {
+        const { count, error: countError } = await buildBaseQuery(true);
+        if (countError) throw countError;
+        return count || 0;
+      });
+
+      if (seq !== fetchSeqRef.current) return;
+
+      const allData: ProductieRow[] = [];
       const totalPages = Math.ceil(total / PAGE);
 
       for (let startPage = 0; startPage < totalPages; startPage += BATCH) {
         const endPage = Math.min(startPage + BATCH, totalPages);
-        const batch = [];
-        for (let p = startPage; p < endPage; p++) {
-          batch.push(
-            buildBaseQuery(false)
-              .order("Datum", { ascending: false })
-              .order("id", { ascending: true })
-              .range(p * PAGE, (p + 1) * PAGE - 1)
-          );
-        }
-        const results = await Promise.all(batch);
+        const results = await runWithRetry(async () => {
+          const batch = [];
+          for (let p = startPage; p < endPage; p++) {
+            batch.push(
+              buildBaseQuery(false)
+                .order("Datum", { ascending: false })
+                .order("id", { ascending: true })
+                .range(p * PAGE, (p + 1) * PAGE - 1)
+            );
+          }
+          const batchRes = await Promise.all(batch);
+          for (const res of batchRes) {
+            if (res.error) throw res.error;
+          }
+          return batchRes;
+        });
+
+        if (seq !== fetchSeqRef.current) return;
         for (const res of results) {
-          if (res.error) throw res.error;
           if (res.data) allData.push(...res.data);
         }
       }
 
+      if (seq !== fetchSeqRef.current) return;
+
       setOrders(
-        allData.map((row) => ({
-          id: row.id,
-          customer_name: row.Klant || "",
-          gas_type: row.Product || "",
-          cylinder_count: Number(row.Aantal) || 0,
-          cylinder_size: Number(row.Capaciteit) || 0,
-          scheduled_date: mapDatum(row.Datum),
-          location: mapProductionLocation(row.Locatie),
-        }))
+        allData.map((row) => {
+          const product = (row.Product || "").trim();
+          const cap = Number(row.Capaciteit) || 0;
+          const rawCount = Number(row.Aantal) || 0;
+          return {
+            id: row.id,
+            customer_name: (row.Klant || "").trim(),
+            gas_type: product,
+            cylinder_count: normalizePackageCylinderCount(product, cap, rawCount),
+            cylinder_size: cap,
+            scheduled_date: mapDatum(row.Datum),
+            location: mapProductionLocation(row.Locatie),
+          };
+        })
       );
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       console.error("Fetch error:", err);
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+            ? String((err as { message?: unknown }).message)
+            : String(err);
       toast.error(`Fout bij ophalen productiedata: ${msg}`, { duration: 10000 });
-      setOrders([]);
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-    setLoading(false);
   };
 
   // Available years: 2020 to current year
