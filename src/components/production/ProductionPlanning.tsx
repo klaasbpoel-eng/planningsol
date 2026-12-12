@@ -311,7 +311,7 @@ export function ProductionPlanning({
   return (
     <div className="space-y-6">
       {/* Toolbar: locatie + periode — sticky, hoger in de visuele hiërarchie */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg bg-muted/30 border border-border/50">
+      {activeTab !== "vulplanning" && <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg bg-muted/30 border border-border/50">
         <div className="flex items-center gap-2 flex-wrap">
           <MapPin className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mr-1">
@@ -436,10 +436,10 @@ export function ProductionPlanning({
           <span className="font-medium">{getDateRangeLabel(dateRange)}</span>
           {showAdvancedTabs && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
         </button>
-      </div>
+      </div>}
 
       {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
-      {showKPIDashboard && activeTab !== "rapportage" && (
+      {showKPIDashboard && activeTab !== "rapportage" && activeTab !== "vulplanning" && (
         <KPIDashboard
           location={selectedLocation}
           refreshKey={refreshKey}
@@ -454,7 +454,7 @@ export function ProductionPlanning({
       )}
 
       {/* Quick stats - Only show for planning tabs, hide for reporting to give more space */}
-      {activeTab !== 'rapportage' && (
+      {activeTab !== 'rapportage' && activeTab !== 'vulplanning' && (
         <div className="space-y-2">
           {/* Collapse toggle (period now lives in the toolbar above) */}
           <div className="flex items-center justify-end">

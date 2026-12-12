@@ -787,6 +787,23 @@ All colors MUST be HSL.
 /* Vulplanning leesbaarheid */
 .fill-planning table td, .fill-planning table th { font-variant-numeric: tabular-nums; }
 .fill-planning table tbody tr:nth-child(even) { background-color: hsl(var(--muted) / 0.25); }
+.fill-planning table th { font-size: 0.8125rem; line-height: 1.4; white-space: normal; }
+.fill-planning table td { font-size: 0.875rem; vertical-align: top; }
+.fill-planning summary { overflow-wrap: anywhere; }
+@media print {
+  .fill-print { padding: 8mm; font-size: 10px; }
+  .fill-print * { color: #1a1a1a !important; background: transparent !important; box-shadow: none !important; }
+  .fill-print h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .fill-print h2 { font-size: 14px; font-weight: 600; margin: 16px 0 4px; text-transform: capitalize; }
+  .fill-print table { width: 100%; table-layout: fixed; }
+  .fill-print table th, .fill-print table td { font-size: 9px; padding: 5px; min-width: 0; overflow-wrap: anywhere; }
+  .fill-print table th:first-child { width: 28%; }
+  .fill-print table tr { break-inside: avoid; }
+  .fill-print table thead { display: table-header-group; position: static; backdrop-filter: none; }
+  .fill-print table th { white-space: normal; text-transform: none; letter-spacing: normal; line-height: 1.25; height: auto; }
+  .fill-print .text-sm { font-size: 9px; }
+  .fill-print .text-xs { font-size: 8px; }
+}
 
 /* SOL Group Toolbox Huisstijl (#004B86 | #62B5E5 | #F26B43) */
 .sol-toolbox-prose {

@@ -36,3 +36,9 @@
 - [x] Ramses-correcties: rustige kleurcontrasten voor regels, tijdgroepen en actieve sortering.
 - [x] Orderpicken: standaard uitsluitend orders voor uitlevering morgen tonen, zonder terugval naar vandaag; datumregel testen.
 - [x] Rapportage: Excel-knop bij elk rapport met cijfers én grafieken.
+
+- [x] Vulplanning: compacte plannerkop, eigen filters en instellingen, dag- en productweergave met vergelijkbare voorraad/vraag/vuladvies.
+- [x] Vulplanning: gesplitste eenheden, mobiele kaarten, dagkeuze voor 5/10/15 werkdagen, URL-selectie en herstelacties.
+- [x] Vulplanning: Excel en afdrukken voor dag/periode met dezelfde cijfers, gerichte tests en browsercontrole.
+
+- [ ] Vulplanning: vernieuwde schermen met echte gegevens controleren (browsercontrole gebruikt representatieve testgegevens; externe accountsessie niet beschikbaar).

@@ -1,0 +1,76 @@
+import { describe, it, expect } from "vitest";
+import * as XLSX from "xlsx";
+import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
+import { buildFillWorkbook } from "./fillPlanExport";
+import { exportDays } from "./fillPlanViewState";
+const input = (isBundle: boolean): FillPlanProductInput => ({
+  key: String(isBundle),
+  product: isBundle ? "Stikstof bundel" : "Argon",
+  packageType: isBundle ? "Bundels" : "Cilinders",
+  location: "Emmen",
+  capacityPerUnit: 50,
+  displayCapacityLiters: isBundle ? 600 : 50,
+  isBundle,
+  packSize: isBundle ? 12 : 1,
+  startStock: 0,
+  weekdayTotals12w: [120, 120, 120, 120, 120],
+  customerSchedules: [],
+});
+const result = computeFillPlan([input(false), input(true)], {
+  today: new Date("2026-12-14T12:00:00"),
+  horizonDays: 5,
+  method: "weekday_avg",
+  safetyBuffer: 0,
+  safetyBufferMode: "units",
+});
+describe("vulplanning Excel", () => {
+  it("houdt cilinders en bundels apart en bewaart rekenbare getallen", () => {
+    const workbook = buildFillWorkbook(result.fillPlanByDay, result.fillPlan, {
+      Locatie: "Emmen",
+    });
+    const grid = XLSX.utils.sheet_to_json<string[]>(
+      workbook.Sheets.Samenvatting,
+      { header: 1 },
+    );
+    const header = grid.findIndex((row) => row.includes("Te vullen cilinders"));
+    const summary = XLSX.utils.sheet_to_json<any>(
+      workbook.Sheets.Samenvatting,
+      { range: header },
+    );
+    expect(summary[0]["Te vullen cilinders"]).toBe(10);
+    expect(summary[0]["Te vullen bundels"]).toBe(1);
+    const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets.Dagplanning);
+    expect(rows.find((r) => r.Product === "Argon")["Te vullen"]).toBe(10);
+    expect(rows.find((r) => r.Product === "Stikstof bundel").Eenheid).toBe(
+      "bundels",
+    );
+    expect(rows.find((r) => r.Product === "Argon")["Capaciteit (L)"]).toBe(50);
+  });
+  it("beperkt beide cijferbladen tot de geselecteerde dag", () => {
+    const selected = result.fillPlanByDay[1].date;
+    const workbook = buildFillWorkbook(
+      exportDays(result.fillPlanByDay, selected, "day"),
+      result.fillPlan,
+      {},
+    );
+    const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets.Dagplanning);
+    expect(rows.every((r) => r.Datum === selected)).toBe(true);
+    const matrix = XLSX.utils.sheet_to_json<any>(
+      workbook.Sheets["Per product"],
+    );
+    expect(matrix[0]["Totaal vullen"]).toBe(10);
+    expect(matrix[0][`${selected} vullen`]).toBe(10);
+    expect(matrix[0][`${result.fillPlanByDay[0].date} vullen`]).toBeUndefined();
+  });
+  it("geeft voor de volledige periode de som van alle dagen", () => {
+    const workbook = buildFillWorkbook(
+      result.fillPlanByDay,
+      result.fillPlan,
+      {},
+    );
+    const matrix = XLSX.utils.sheet_to_json<any>(
+      workbook.Sheets["Per product"],
+    );
+    expect(matrix.find((r) => r.Product === "Argon")["Totaal vullen"]).toBe(50);
+  });
+});

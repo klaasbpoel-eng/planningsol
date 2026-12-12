@@ -1,37 +1,35 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  Calendar,
-  CheckCircle2,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  ChevronLeft,
+  ChevronRight,
   Download,
-  Factory,
-  Layers,
-  MapPin,
   Printer,
+  RefreshCw,
   Search,
-  Shield,
-  SlidersHorizontal,
-  TrendingDown,
 } from "lucide-react";
 import { useGasFlowPredictor } from "@/hooks/useGasFlowPredictor";
 import {
   computeFillPlan,
   filterFillPlan,
   type FillPlanDay,
+  type FillPlanDayProductItem,
   type FillPlanItem,
   type FillPlanMethod,
-  type LocFilter,
-  type PackageFilter,
-  type SafetyBufferMode,
 } from "@/lib/fillPlanning";
 import { cn } from "@/lib/utils";
 import {
@@ -43,680 +41,1159 @@ import {
   unitWord,
   type UnitTotals,
 } from "@/lib/fillPlanPresentation";
+import {
+  exportDays,
+  fillProductSelection,
+  readFillView,
+  sortFillItems,
+  validFillDay,
+  type ExportScope,
+} from "@/lib/fillPlanViewState";
+import { buildFillWorkbook } from "@/lib/fillPlanExport";
 
 const nl = (n: number) => n.toLocaleString("nl-NL");
+const fullDay = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("nl-NL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+const METHODS: Record<FillPlanMethod, { label: string; description: string }> =
+  {
+    ewma_seasonal: {
+      label: "Gewogen met seizoensfactor (aanbevolen)",
+      description:
+        "Recente weken wegen zwaarder; eenmalige uitschieters worden gedempt. De seizoensfactor van vorig jaar wordt meegenomen.",
+    },
+    hybrid: {
+      label: "Gecombineerd: klant en weekdag",
+      description:
+        "Combineert het gebruikelijke bestelinterval van klanten met de gemiddelde afname per weekdag.",
+    },
+    customer_interval: {
+      label: "Klantpatronen",
+      description:
+        "Voorspelt herbestellingen op basis van het gebruikelijke bestelinterval en recente afname per klant.",
+    },
+    weekday_avg: {
+      label: "Weekdaggemiddelde",
+      description:
+        "Gebruikt de gemiddelde afname per werkdag over de afgelopen twaalf weken.",
+    },
+  };
+const selectClass =
+  "h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function UnitSplit({ t }: { t: UnitTotals }) {
+function UnitText({
+  totals,
+  compact = false,
+}: {
+  totals: UnitTotals;
+  compact?: boolean;
+}) {
   return (
-    <div className="space-y-1">
-      <div className="text-2xl font-bold tabular-nums">
-        {nl(t.cylinders)} <span className="text-sm font-normal text-muted-foreground">{unitWord(false, t.cylinders)}</span>
-      </div>
-      {t.bundles > 0 && (
-        <div className="text-sm tabular-nums">
-          + {nl(t.bundles)} {unitWord(true, t.bundles)}{" "}
-          <span className="text-xs text-muted-foreground">(= {nl(t.bundleCylinders)} cilinders)</span>
-        </div>
+    <span className="tabular-nums">
+      {nl(totals.cylinders)}{" "}
+      {compact ? "cil." : unitWord(false, totals.cylinders)}
+      {totals.bundles > 0 && (
+        <span>
+          {" "}
+          · {nl(totals.bundles)} {unitWord(true, totals.bundles)}
+        </span>
+      )}
+    </span>
+  );
+}
+function EmptyList({ text, onClear }: { text: string; onClear?: () => void }) {
+  return (
+    <div className="rounded-md border border-dashed py-10 px-4 text-center">
+      <p className="text-muted-foreground">{text}</p>
+      {onClear && (
+        <Button variant="outline" className="mt-3" onClick={onClear}>
+          Filters wissen
+        </Button>
       )}
     </div>
   );
 }
 
-const METHOD_LABELS: Record<FillPlanMethod, { label: string; description: string }> = {
-  ewma_seasonal: {
-    label: "Gewogen + Seizoensfactor (aanbevolen)",
-    description:
-      "Recente weken wegen zwaarder (EWMA), eenmalige uitschieters worden gedempt en gecorrigeerd met de seizoensfactor van vorig jaar",
-  },
-  hybrid: {
-    label: "Gecombineerd (klant + weekdag)",
-    description: "Mix van mediaan klantinterval + 12-weken weekdaggemiddelde (vangt ook losse afnames op)",
-  },
-  customer_interval: {
-    label: "Klantpatronen (mediaan interval)",
-    description: "Voorspelt herbestellingen per klant met mediaan interval en recente afname",
-  },
-  weekday_avg: {
-    label: "Weekdaggemiddelde (12 wkn)",
-    description: "Gemiddelde historische afname per weekdag (ma–vr) over de afgelopen 12 weken",
-  },
-};
-
 export function FillPlanning() {
-  const { data, isLoading, error } = useGasFlowPredictor();
-
-  // View & filters
-  const [view, setView] = useState<"perDag" | "perProduct">("perDag");
-  const [loc, setLoc] = useState<LocFilter>("Alle");
-  const [packageFilter, setPackageFilter] = useState<PackageFilter>("Alle");
-  const [q, setQ] = useState("");
-
-  // Configurable planning parameters
-  const [horizonDays, setHorizonDays] = useState<5 | 10 | 15>(5);
-  const [safetyBuffer, setSafetyBuffer] = useState<number>(0);
-  const [safetyBufferMode, setSafetyBufferMode] = useState<SafetyBufferMode>("units");
-  const [method, setMethod] = useState<FillPlanMethod>("ewma_seasonal");
-  const [selectedDay, setSelectedDay] = useState<string>("");
-
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } =
+    useGasFlowPredictor();
+  const [params, setParams] = useSearchParams();
+  const state = readFillView(params);
+  const {
+    view,
+    loc,
+    packageFilter,
+    q,
+    horizonDays,
+    safetyBuffer,
+    safetyBufferMode,
+    method,
+    sort,
+    onlyFill,
+    details,
+  } = state;
+  const [scope, setScope] = useState<ExportScope>("day");
+  const update = (
+    values: Record<string, string | number | null>,
+    replace = false,
+  ) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        Object.entries(values).forEach(([key, value]) =>
+          value === null || value === ""
+            ? next.delete(`vul_${key}`)
+            : next.set(`vul_${key}`, String(value)),
+        );
+        return next;
+      },
+      { replace },
+    );
+  const clearFilters = () =>
+    update({ locatie: null, type: null, zoek: null, acties: null });
+  const resetSettings = () =>
+    update({ buffer: null, buffermodus: null, methode: null });
   const computed = useMemo(() => {
     const inputs = data?.fillPlanInputs ?? [];
-    if (inputs.length === 0) {
-      return {
-        fillPlan: data?.fillPlan ?? [],
-        fillPlanByDay: data?.fillPlanByDay ?? [],
-      };
-    }
-    return computeFillPlan(inputs, {
-      horizonDays,
-      safetyBuffer,
-      safetyBufferMode,
-      method,
-    });
-  }, [data?.fillPlanInputs, data?.fillPlan, data?.fillPlanByDay, horizonDays, safetyBuffer, safetyBufferMode, method]);
-
-  const { fillPlan: filteredFillPlan, fillPlanByDay: filteredByDay } = useMemo(
+    return inputs.length
+      ? computeFillPlan(inputs, {
+          horizonDays,
+          safetyBuffer,
+          safetyBufferMode,
+          method,
+        })
+      : {
+          fillPlan: data?.fillPlan ?? [],
+          fillPlanByDay: data?.fillPlanByDay ?? [],
+        };
+  }, [data, horizonDays, safetyBuffer, safetyBufferMode, method]);
+  const filtered = useMemo(
     () =>
       filterFillPlan(computed.fillPlan, computed.fillPlanByDay, {
         location: loc,
         search: q,
         packageFilter,
       }),
-    [computed.fillPlan, computed.fillPlanByDay, loc, q, packageFilter]
+    [computed, loc, q, packageFilter],
   );
-
-  // Keep selectedDay valid when horizon changes
+  const days = filtered.fillPlanByDay;
+  const selectedDay = validFillDay(days, state.selectedDay);
   useEffect(() => {
-    if (filteredByDay.length > 0 && !filteredByDay.some((d) => d.date === selectedDay)) {
-      setSelectedDay(filteredByDay[0].date);
+    if (selectedDay && selectedDay !== params.get("vul_dag")) {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.set("vul_dag", selectedDay);
+          return next;
+        },
+        { replace: true },
+      );
     }
-  }, [filteredByDay, selectedDay]);
-
-  const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-
-    // Sheet 1: Dagplanning
-    const dayRows = filteredByDay.flatMap((d) =>
-      d.items.map((it) => ({
-        Datum: d.date,
-        Dag: d.dayLabel,
-        Product: it.product,
-        Verpakking: it.packageType || (it.isBundle ? "Bundel" : "Cilinder"),
-        Locatie: it.location,
-        Type: it.isBundle ? "Bundel" : "Cilinder",
-        "Capaciteit (L)": it.displayCapacityLiters,
-        "Voorraad begin dag": it.projectedStockBefore,
-        "Verwachte vraag": it.expectedDemand,
-        "Bufferdoel": it.safetyTarget,
-        Tekort: shortageAfterDemand(it),
-        "Bijvullen": it.suggestedFill,
-        Eenheid: it.isBundle ? "bundels" : "cilinders",
-        Opmerking: "Voorspelling, geen bevestigde orders",
-      }))
-    );
-
-    const wsDays = XLSX.utils.json_to_sheet(
-      dayRows.length > 0
-        ? dayRows
-        : [{ Melding: `Geen vulacties nodig in de komende ${horizonDays} werkdagen.` }]
-    );
-    XLSX.utils.book_append_sheet(wb, wsDays, "Dagplanning");
-
-    // Sheet 2: Per product matrix
-    const productRows = filteredFillPlan.map((fp) => {
-      const row: Record<string, string | number> = {
-        Product: fp.product,
-        Verpakking: fp.packageType || (fp.isBundle ? "Bundel" : "Cilinder"),
-        Locatie: fp.location,
-        Type: fp.isBundle ? "Bundel" : "Cilinder",
-        "Capaciteit (L)": fp.displayCapacityLiters,
-        Startvoorraad: fp.startStock,
-      };
-      fp.perDay.forEach((d, idx) => {
-        const lbl = filteredByDay[idx]?.dayLabel ?? d.date;
-        row[`${lbl} (vullen)`] = d.suggestedFill;
-        row[`${lbl} (vraag)`] = d.expectedDemand;
-      });
-      row["Totaal vullen"] = fp.totalSuggestedFill;
-      row["Totaal vraag"] = fp.totalExpectedDemand;
-      return row;
-    });
-
-    const wsProd = XLSX.utils.json_to_sheet(
-      productRows.length > 0 ? productRows : [{ Melding: "Geen producten in selectie." }]
-    );
-    XLSX.utils.book_append_sheet(wb, wsProd, "Per product");
-
-    const dateStr = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `Vulplanning_${loc}_${horizonDays}d_${dateStr}.xlsx`);
+  }, [selectedDay, params, setParams]);
+  const products = fillProductSelection(filtered.fillPlan, onlyFill);
+  const activeDay = days.find((d) => d.date === selectedDay);
+  const fillTotals = summarizeByUnit(
+    filtered.fillPlan,
+    (i) => i.totalSuggestedFill,
+  );
+  const demandTotals = summarizeByUnit(
+    filtered.fillPlan,
+    (i) => i.totalExpectedDemand,
+  );
+  const period = dayRangeLabel(days);
+  const productsToFill = filtered.fillPlan.filter(
+    (i) => i.totalSuggestedFill > 0,
+  ).length;
+  const hasFilters =
+    loc !== "Alle" || packageFilter !== "Alle" || q !== "" || onlyFill;
+  const bufferLabel =
+    safetyBufferMode === "service_level"
+      ? `Servicegraad ${safetyBuffer}%`
+      : safetyBuffer > 0
+        ? `Buffer ${safetyBuffer}${safetyBufferMode === "percent" ? "%" : " per product"}`
+        : "Geen buffer";
+  const scopeDays = exportDays(days, selectedDay, scope);
+  const metadata = {
+    Locatie: loc,
+    Type: packageFilter,
+    Zoekfilter: q || "Geen",
+    Productselectie: onlyFill ? "Alleen met vuladvies" : "Alle producten",
+    Berekening: METHODS[method].label,
+    Buffer: bufferLabel,
+    Bereik: scope === "day" ? "Geselecteerde dag" : "Volledige periode",
+    "Gegevens opgehaald": dataUpdatedAt
+      ? new Date(dataUpdatedAt).toLocaleString("nl-NL")
+      : "Onbekend",
   };
-
-  const handlePrint = () => {
-    window.print();
+  const doExport = () => {
+    const workbook = buildFillWorkbook(scopeDays, products, metadata);
+    XLSX.writeFile(
+      workbook,
+      `Vulplanning_${loc}_${scope === "day" ? selectedDay : `${days[0]?.date}_${horizonDays}werkdagen`}.xlsx`,
+    );
   };
-
-  if (isLoading) {
+  if (isLoading)
     return (
       <Card>
-        <CardHeader>
-          <Skeleton className="h-6 w-1/3 mb-2" />
-          <Skeleton className="h-4 w-1/2" />
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
+        <CardContent className="p-5 space-y-4">
+          <Skeleton className="h-8 w-60" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-80 w-full" />
         </CardContent>
       </Card>
     );
-  }
-
-  if (error) {
+  if (error && !data)
     return (
-      <Card className="border-destructive/50 bg-destructive/5">
-        <CardHeader>
-          <CardTitle className="text-destructive">Fout bij laden vulplanning</CardTitle>
-          <CardDescription>{(error as Error).message}</CardDescription>
-        </CardHeader>
+      <Card>
+        <CardContent className="p-6">
+          <h2 className="text-lg font-semibold">
+            Vulplanning kan niet worden geladen
+          </h2>
+          <p className="mt-2 text-muted-foreground">
+            De gegevens konden niet worden opgehaald. Probeer het opnieuw.
+          </p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            disabled={isFetching}
+            onClick={() => refetch()}
+          >
+            Opnieuw proberen
+          </Button>
+        </CardContent>
       </Card>
     );
-  }
-
-  const grandTotalFill = filteredByDay.reduce((s, d) => s + d.totalSuggestedFill, 0);
-  const grandTotalDemand = filteredByDay.reduce((s, d) => s + d.totalExpectedDemand, 0);
-  const fillTotals = summarizeByUnit(filteredFillPlan, (f) => f.totalSuggestedFill);
-  const demandTotals = summarizeByUnit(filteredFillPlan, (f) => f.totalExpectedDemand);
-  const coveredTotals: UnitTotals = {
-    cylinders: coveredByStock(demandTotals.cylinders, fillTotals.cylinders),
-    bundles: coveredByStock(demandTotals.bundles, fillTotals.bundles),
-    bundleCylinders: coveredByStock(demandTotals.bundleCylinders, fillTotals.bundleCylinders),
-  };
-  const periodLabel = dayRangeLabel(filteredByDay);
-  const bufferLabel =
-    safetyBuffer <= 0
-      ? "geen buffer"
-      : safetyBufferMode === "percent"
-        ? `buffer ${safetyBuffer}%`
-        : safetyBufferMode === "service_level"
-          ? `servicegraad ${safetyBuffer}%`
-          : `buffer ${safetyBuffer} per product`;
-  const productsToFill = filteredFillPlan.filter((fp) => fp.totalSuggestedFill > 0).length;
-  const activeDay = filteredByDay.find((d) => d.date === selectedDay) ?? filteredByDay[0];
 
   return (
-    <div className="space-y-4 print-area fill-planning">
-      {/* Print-only header */}
-      <div className="hidden print:block mb-4 border-b pb-3">
-        <h1 className="text-xl font-bold">
-          Vulplanning — {loc} ({horizonDays} werkdagen)
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          Afgedrukt op {new Date().toLocaleString("nl-NL")} · Methode: {METHOD_LABELS[method].label} · Buffer:{" "}
-          {safetyBuffer} {safetyBufferMode === "percent" ? "%" : "stuks"} · Type: {packageFilter}
-        </p>
-      </div>
-
-      {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="py-4 pb-1">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <Factory className="w-4 h-4 text-primary" /> Te vullen ({horizonDays} werkdagen)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <UnitSplit t={fillTotals} />
-            <p className="text-xs text-muted-foreground mt-1">Advies om voorraad op peil te houden</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="py-4 pb-1">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <TrendingDown className="w-4 h-4 text-primary" /> Verwachte vraag
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <UnitSplit t={demandTotals} />
-            <p className="text-xs text-muted-foreground mt-1">Voorspelde afname, geen bevestigde orders</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="py-4 pb-1">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <CheckCircle2 className="w-4 h-4 text-primary" /> Gedekt door huidige voorraad
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <UnitSplit t={coveredTotals} />
-            <p className="text-xs text-muted-foreground mt-1">
-              Vraag min te vullen · {nl(productsToFill)} {productsToFill === 1 ? "product" : "producten"} met vulactie
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="space-y-4">
-          <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+    <div className="fill-planning min-w-0 space-y-4">
+      <Card className="print:hidden">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col xl:flex-row xl:justify-between gap-4">
             <div>
-              <CardTitle>
-                Vulplanning komende {horizonDays === 5 ? "werkweek" : `${horizonDays} werkdagen`}
-              </CardTitle>
-              <CardDescription>
-                {METHOD_LABELS[method].description}. Dit is een voorspelling; bijvullen wordt geadviseerd zodra de
-                verwachte voorraad onder het bufferdoel zakt.
-              </CardDescription>
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {periodLabel && <Badge variant="secondary" className="font-normal">{periodLabel}</Badge>}
-                <Badge variant="outline" className="font-normal">Locatie: {loc}</Badge>
-                <Badge variant="outline" className="font-normal">Type: {packageFilter}</Badge>
-                <Badge variant="outline" className="font-normal">{bufferLabel}</Badge>
-                <Badge variant="outline" className="font-normal">{METHOD_LABELS[method].label.replace(" (aanbevolen)", "")}</Badge>
-              </div>
-              <details className="mt-3 text-xs text-muted-foreground print:hidden">
-                <summary className="cursor-pointer font-medium text-foreground">Hoe lees ik deze cijfers?</summary>
-                <ul className="mt-2 space-y-1 list-disc pl-4">
-                  <li><b>Voorraad begin dag</b>: verwachte volle voorraad aan het begin van die dag. Op de eerste dag is dat de actuele voorraad.</li>
-                  <li><b>Verwachte vraag</b>: voorspelde afname op die dag op basis van het verleden, geen bevestigde orders.</li>
-                  <li><b>Tekort</b>: hoeveel er na de vraag onder het bufferdoel zou komen; dit verklaart het advies.</li>
-                  <li><b>Bijvullen</b>: aantal te vullen op die dag. Bundels tellen apart; één bundel bevat meerdere cilinders.</li>
-                  <li><b>Capaciteit</b>: waterinhoud per cilinder, of per bundel bij bundels.</li>
-                </ul>
-              </details>
+              <h2 className="text-xl font-semibold">Vulplanning</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Vuladvies op basis van historische afname — geen bevestigde
+                orders.
+              </p>
+              <p className="mt-1 text-sm font-medium">
+                {period || `${horizonDays} werkdagen`}
+              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
-              <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5">
-                <Download className="w-4 h-4" /> Excel
-              </Button>
-              <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-                <Printer className="w-4 h-4" /> Printen
-              </Button>
-            </div>
-          </div>
-
-          {/* Primary filters row */}
-          <div className="flex flex-col lg:flex-row flex-wrap gap-2 items-stretch lg:items-center justify-between pt-1 print:hidden">
-            <div className="flex flex-col sm:flex-row flex-wrap gap-2 items-stretch sm:items-center">
-              <div className="relative w-full sm:w-60">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Zoek product of verpakking..."
-                  className="pl-8"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                />
-              </div>
-
-              <Tabs value={loc} onValueChange={(v) => setLoc(v as LocFilter)} className="w-full sm:w-auto">
-                <TabsList className="w-full">
-                  <TabsTrigger value="Alle" className="flex-1">Alle</TabsTrigger>
-                  <TabsTrigger value="Emmen" className="flex-1">Emmen</TabsTrigger>
-                  <TabsTrigger value="Tilburg" className="flex-1">Tilburg</TabsTrigger>
-                </TabsList>
-              </Tabs>
-
-              <Tabs
-                value={packageFilter}
-                onValueChange={(v) => setPackageFilter(v as PackageFilter)}
-                className="w-full sm:w-auto"
-              >
-                <TabsList className="w-full">
-                  <TabsTrigger value="Alle" className="flex-1">Alle types</TabsTrigger>
-                  <TabsTrigger value="Cilinders" className="flex-1">Cilinders</TabsTrigger>
-                  <TabsTrigger value="Bundels" className="flex-1">Bundels</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
-            <Tabs
-              value={view}
-              onValueChange={(v) => setView(v as "perDag" | "perProduct")}
-              className="w-full sm:w-auto"
-            >
-              <TabsList className="w-full">
-                <TabsTrigger value="perDag" className="flex-1">Per dag</TabsTrigger>
-                <TabsTrigger value="perProduct" className="flex-1">Per product</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {/* Planning parameters row: Horizon, Safety Buffer, Method */}
-          <div className="flex flex-col md:flex-row flex-wrap items-stretch md:items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50 print:hidden">
-            {/* Horizon */}
-            <div className="flex items-center gap-2">
-              <Label className="text-xs text-muted-foreground whitespace-nowrap flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" /> Horizon:
-              </Label>
-              <Tabs
-                value={String(horizonDays)}
-                onValueChange={(v) => setHorizonDays(Number(v) as 5 | 10 | 15)}
-              >
-                <TabsList className="h-8">
-                  <TabsTrigger value="5" className="text-xs px-2.5 h-6">5 wkdgn</TabsTrigger>
-                  <TabsTrigger value="10" className="text-xs px-2.5 h-6">10 wkdgn</TabsTrigger>
-                  <TabsTrigger value="15" className="text-xs px-2.5 h-6">15 wkdgn</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
-            {/* Safety Buffer */}
-            <div className="flex items-center gap-2">
-              <Label htmlFor="safety-buffer" className="text-xs text-muted-foreground whitespace-nowrap flex items-center gap-1">
-                <Shield className="w-3.5 h-3.5" /> Buffer:
-              </Label>
-              {safetyBufferMode === "service_level" ? (
-                <Select
-                  value={String(safetyBuffer >= 90 ? safetyBuffer : 95)}
-                  onValueChange={(v) => setSafetyBuffer(Number(v))}
+            <div className="flex flex-wrap items-start gap-2">
+              <div className="flex flex-col gap-1">
+                <Label
+                  htmlFor="fill-export-scope"
+                  className="text-xs text-muted-foreground"
                 >
-                  <SelectTrigger className="h-8 w-24 text-xs font-mono">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="90">90% (z=1,28)</SelectItem>
-                    <SelectItem value="95">95% (z=1,65)</SelectItem>
-                    <SelectItem value="99">99% (z=2,33)</SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  id="safety-buffer"
-                  type="number"
-                  min={0}
-                  max={500}
-                  value={safetyBuffer}
-                  onChange={(e) => setSafetyBuffer(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-20 h-8 text-xs font-mono"
-                />
-              )}
-              <Tabs
-                value={safetyBufferMode}
-                onValueChange={(v) => {
-                  const next = v as SafetyBufferMode;
-                  setSafetyBufferMode(next);
-                  if (next === "service_level") {
-                    setSafetyBuffer(95);
-                  } else if (safetyBufferMode === "service_level") {
-                    setSafetyBuffer(0);
-                  }
-                }}
+                  Exportbereik
+                </Label>
+                <select
+                  id="fill-export-scope"
+                  className={selectClass}
+                  value={scope}
+                  onChange={(e) => setScope(e.target.value as ExportScope)}
+                >
+                  <option value="day">Geselecteerde dag</option>
+                  <option value="period">Volledige periode</option>
+                </select>
+              </div>
+              <Button
+                variant="outline"
+                className="mt-5 gap-2"
+                disabled={!scopeDays.length}
+                onClick={doExport}
               >
-                <TabsList className="h-8">
-                  <TabsTrigger value="units" className="text-xs px-2 h-6">stuks</TabsTrigger>
-                  <TabsTrigger value="percent" className="text-xs px-2 h-6">%</TabsTrigger>
-                  <TabsTrigger value="service_level" className="text-xs px-2 h-6">Service</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
-            {/* Calculation Method */}
-            <div className="flex items-center gap-2 md:ml-auto">
-              <Label className="text-xs text-muted-foreground whitespace-nowrap flex items-center gap-1">
-                <SlidersHorizontal className="w-3.5 h-3.5" /> Berekening:
-              </Label>
-              <Select value={method} onValueChange={(v) => setMethod(v as FillPlanMethod)}>
-                <SelectTrigger className="h-8 w-full sm:w-72 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ewma_seasonal">{METHOD_LABELS.ewma_seasonal.label}</SelectItem>
-                  <SelectItem value="hybrid">{METHOD_LABELS.hybrid.label}</SelectItem>
-                  <SelectItem value="customer_interval">{METHOD_LABELS.customer_interval.label}</SelectItem>
-                  <SelectItem value="weekday_avg">{METHOD_LABELS.weekday_avg.label}</SelectItem>
-                </SelectContent>
-              </Select>
+                <Download className="h-4 w-4" />
+                Excel
+              </Button>
+              <Button
+                variant="outline"
+                className="mt-5 gap-2"
+                disabled={!scopeDays.length}
+                onClick={() => window.print()}
+              >
+                <Printer className="h-4 w-4" />
+                Afdrukken
+              </Button>
             </div>
           </div>
-        </CardHeader>
-
-        <CardContent>
-          {view === "perDag" ? (
-            <PerDayView
-              days={filteredByDay}
-              selectedDay={activeDay?.date ?? ""}
-              onSelectDay={setSelectedDay}
-              showBufferColumn={safetyBuffer > 0}
-              horizonDays={horizonDays}
-            />
-          ) : (
-            <PerProductView
-              items={filteredFillPlan}
-              dayLabels={filteredByDay.map((d) => d.dayLabel)}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-xs text-muted-foreground">
+            <span>
+              {dataUpdatedAt
+                ? `Gegevens opgehaald om ${new Date(dataUpdatedAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}`
+                : "Ophaaltijd niet beschikbaar"}
+              {isFetching ? " · Bezig met vernieuwen…" : ""}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isFetching}
+              onClick={() => refetch()}
+              className="gap-2"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", isFetching && "animate-spin")}
+              />
+              Vernieuwen
+            </Button>
+          </div>
+          {error && (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+            >
+              Vernieuwen is niet gelukt. Je ziet nog de eerder opgehaalde
+              gegevens.{" "}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isFetching}
+                onClick={() => refetch()}
+              >
+                Opnieuw proberen
+              </Button>
+            </div>
           )}
+          <div className="grid grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] gap-3 items-end">
+            <div className="col-span-2 xl:col-span-1">
+              <Label htmlFor="fill-search">Product of verpakking</Label>
+              <div className="relative mt-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="fill-search"
+                  placeholder="Zoek product of verpakking…"
+                  className="pl-9"
+                  value={q}
+                  onChange={(e) => update({ zoek: e.target.value }, true)}
+                />
+              </div>
+            </div>
+            <Choice
+              label="Locatie"
+              value={loc}
+              options={["Alle", "Emmen", "Tilburg"]}
+              onChange={(v) => update({ locatie: v })}
+            />
+            <Choice
+              label="Type"
+              value={packageFilter}
+              options={["Alle", "Cilinders", "Bundels"]}
+              onChange={(v) => update({ type: v })}
+            />
+            <div className="col-span-2 xl:col-span-1">
+              <Label htmlFor="fill-horizon">Periode</Label>
+              <select
+                id="fill-horizon"
+                className={`${selectClass} mt-1 w-full`}
+                value={horizonDays}
+                onChange={(e) => update({ periode: e.target.value })}
+              >
+                {[5, 10, 15].map((n) => (
+                  <option key={n} value={n}>
+                    {n} werkdagen
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Choice
+              label="Weergave"
+              value={view}
+              options={["perDag", "perProduct"]}
+              labels={["Per dag", "Per product"]}
+              onChange={(v) => update({ weergave: v })}
+            />
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                Filters wissen
+              </Button>
+            )}
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2 border-t pt-3">
+            <details className="min-w-0">
+              <summary className="cursor-pointer text-sm font-medium py-2">
+                Planningsinstellingen{" "}
+                <span className="font-normal text-muted-foreground">
+                  · {bufferLabel}
+                  {method !== "ewma_seasonal"
+                    ? ` · ${METHODS[method].label}`
+                    : ""}
+                </span>
+              </summary>
+              <div className="space-y-3 rounded-md border bg-muted/20 p-3 mt-2">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="fill-buffer-mode">Veiligheidsbuffer</Label>
+                    <select
+                      id="fill-buffer-mode"
+                      className={`${selectClass} mt-1 w-full`}
+                      value={safetyBufferMode}
+                      onChange={(e) =>
+                        update({
+                          buffermodus: e.target.value,
+                          buffer:
+                            e.target.value === "service_level"
+                              ? 95
+                              : safetyBufferMode === "service_level"
+                                ? 0
+                                : safetyBuffer,
+                        })
+                      }
+                    >
+                      <option value="units">Aantal per product</option>
+                      <option value="percent">
+                        Percentage van de dagvraag
+                      </option>
+                      <option value="service_level">Servicegraad</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="safety-buffer">
+                      {safetyBufferMode === "service_level"
+                        ? "Servicegraad"
+                        : safetyBufferMode === "percent"
+                          ? "Buffer (%)"
+                          : "Buffer per product"}
+                    </Label>
+                    {safetyBufferMode === "service_level" ? (
+                      <select
+                        id="safety-buffer"
+                        className={`${selectClass} mt-1 w-full`}
+                        value={safetyBuffer}
+                        onChange={(e) => update({ buffer: e.target.value })}
+                      >
+                        {[90, 95, 99].map((n) => (
+                          <option key={n} value={n}>
+                            {n}%
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Input
+                        id="safety-buffer"
+                        className="mt-1"
+                        type="number"
+                        min={0}
+                        max={500}
+                        value={safetyBuffer}
+                        onChange={(e) =>
+                          update(
+                            {
+                              buffer: Math.max(
+                                0,
+                                Math.min(500, Number(e.target.value) || 0),
+                              ),
+                            },
+                            true,
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="fill-method">Voorspelmethode</Label>
+                  <select
+                    id="fill-method"
+                    className={`${selectClass} mt-1 w-full`}
+                    value={method}
+                    onChange={(e) => update({ methode: e.target.value })}
+                  >
+                    {Object.entries(METHODS).map(([key, m]) => (
+                      <option key={key} value={key}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    {METHODS[method].description}
+                  </p>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  De buffer houdt extra voorraad achter de hand. Cilinders en
+                  bundels gebruiken hun eigen eenheid. Servicegraad is een
+                  statistisch doel, geen gegarandeerde levering.
+                </p>
+                <Button variant="outline" size="sm" onClick={resetSettings}>
+                  Standaardinstellingen herstellen
+                </Button>
+              </div>
+            </details>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium py-2">
+                Toelichting: hoe lees ik deze cijfers?
+              </summary>
+              <div className="rounded-md border p-3 mt-2 space-y-2 text-sm text-muted-foreground">
+                <p>
+                  <b className="text-foreground">Verwachte beginvoorraad:</b> de
+                  volle voorraad vóór de afname van die dag. Op de eerste dag is
+                  dit de actuele voorraad; latere dagen zijn berekend, inclusief
+                  eerder geadviseerde vullingen.
+                </p>
+                <p>
+                  <b className="text-foreground">Verwachte vraag:</b> voorspelde
+                  afname, geen bevestigde orders.
+                </p>
+                <p>
+                  <b className="text-foreground">Te vullen:</b> advies om de
+                  verwachte voorraad na de vraag tot het bufferdoel aan te
+                  vullen.
+                </p>
+                <p>
+                  <b className="text-foreground">Capaciteit:</b> waterinhoud in
+                  liters per cilinder of per bundel.
+                </p>
+                <p>
+                  <b className="text-foreground">Afgeleid uit voorraad:</b>{" "}
+                  verwachte vraag minus vuladvies, minimaal nul. Dit is geen
+                  gemeten voorraadprestatie en vuladvies kan ook bufferopbouw
+                  bevatten.
+                </p>
+                <p>
+                  <UnitText
+                    totals={{
+                      cylinders: coveredByStock(
+                        demandTotals.cylinders,
+                        fillTotals.cylinders,
+                      ),
+                      bundles: coveredByStock(
+                        demandTotals.bundles,
+                        fillTotals.bundles,
+                      ),
+                      bundleCylinders: 0,
+                    }}
+                  />{" "}
+                  (afgeleide maat over de volledige periode).
+                </p>
+                <p>
+                  Bundels tellen apart. De te vullen bundels in deze periode
+                  bevatten samen {nl(fillTotals.bundleCylinders)} cilinders.
+                </p>
+                <p>{METHODS[method].description}</p>
+              </div>
+            </details>
+          </div>
+          <div className="rounded-md bg-muted/30 border p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">
+              Volledige periode · {period}
+            </p>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+              <div>
+                Te vullen{" "}
+                <strong className="block mt-1">
+                  <UnitText totals={fillTotals} />
+                </strong>
+              </div>
+              <div>
+                Verwachte vraag{" "}
+                <strong className="block mt-1">
+                  <UnitText totals={demandTotals} />
+                </strong>
+              </div>
+              <div>
+                Producten met vuladvies{" "}
+                <strong className="block mt-1 tabular-nums">
+                  {nl(productsToFill)}
+                </strong>
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
+      <div className="print:hidden space-y-4">
+        {view === "perDag" ? (
+          <>
+            <DayNavigation
+              days={days}
+              selected={selectedDay}
+              onSelect={(date) => update({ dag: date })}
+            />
+            <Card>
+              <CardContent className="p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold capitalize">
+                      {activeDay ? fullDay(activeDay.date) : "Dagplanning"}
+                    </h3>
+                    {activeDay && (
+                      <p className="mt-1 font-semibold text-primary">
+                        Te vullen:{" "}
+                        <UnitText
+                          totals={summarizeByUnit(
+                            activeDay.items,
+                            (i) => i.suggestedFill,
+                          )}
+                        />
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={details}
+                        onChange={(e) =>
+                          update({ details: e.target.checked ? "1" : null })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      Toon onderbouwing
+                    </label>
+                    <Label className="sr-only" htmlFor="fill-sort">
+                      Sortering
+                    </Label>
+                    <select
+                      id="fill-sort"
+                      className={selectClass}
+                      value={sort}
+                      onChange={(e) => update({ sortering: e.target.value })}
+                    >
+                      <option value="fill">Meeste te vullen eerst</option>
+                      <option value="product">Productnaam</option>
+                      <option value="package">Verpakking</option>
+                    </select>
+                  </div>
+                </div>
+                {!filtered.fillPlan.length ? (
+                  <EmptyList
+                    text={
+                      hasFilters
+                        ? "Geen producten gevonden voor deze filters."
+                        : "Geen vulplanning beschikbaar voor deze periode."
+                    }
+                    onClear={hasFilters ? clearFilters : undefined}
+                  />
+                ) : !activeDay?.items.length ? (
+                  <EmptyList
+                    text={`Geen vuladvies nodig op ${activeDay?.dayLabel ?? "deze dag"}.`}
+                  />
+                ) : (
+                  <DayList
+                    items={sortFillItems(activeDay.items, sort)}
+                    details={details}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </>
+        ) : (
+          <Card>
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <h3 className="text-lg font-semibold">
+                  Per product · {horizonDays} werkdagen
+                </h3>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={onlyFill}
+                    onChange={(e) =>
+                      update({ acties: e.target.checked ? "1" : null })
+                    }
+                  />
+                  Alleen producten met vuladvies
+                </label>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Gesorteerd op eerste vuldag. Open ‘Dagverdeling’ voor voorraad
+                en vraag per dag.
+              </p>
+              {products.length ? (
+                <ProductList items={products} days={days} />
+              ) : (
+                <EmptyList
+                  text="Geen producten gevonden voor deze selectie."
+                  onClear={hasFilters ? clearFilters : undefined}
+                />
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+      <div className="hidden print:block print-area fill-print">
+        <h1>
+          Vulplanning —{" "}
+          {scope === "day" ? "geselecteerde dag" : "volledige periode"}
+        </h1>
+        <p>
+          {dayRangeLabel(scopeDays)} · Locatie: {loc} · Type: {packageFilter}
+        </p>
+        <p>
+          Vuladvies op basis van historische afname — geen bevestigde orders.
+        </p>
+        <p>
+          {METHODS[method].label} · {bufferLabel}
+          {q ? ` · Zoekfilter: ${q}` : ""}
+        </p>
+        <p>
+          Afgedrukt op {new Date().toLocaleString("nl-NL")} ·{" "}
+          {metadata["Gegevens opgehaald"]} gegevens opgehaald
+        </p>
+        {scopeDays.map((day) => (
+          <section key={day.date}>
+            <h2>{fullDay(day.date)}</h2>
+            <p>
+              Te vullen:{" "}
+              <UnitText
+                totals={summarizeByUnit(day.items, (i) => i.suggestedFill)}
+              />
+            </p>
+            {day.items.length ? (
+              <DayTable
+                items={sortFillItems(day.items, sort)}
+                details={true}
+                print
+              />
+            ) : (
+              <p>Geen vuladvies nodig op deze dag.</p>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
 
-function PerDayView({
-  days,
-  selectedDay,
-  onSelectDay,
-  showBufferColumn,
-  horizonDays,
+function Choice({
+  label,
+  value,
+  options,
+  labels,
+  onChange,
 }: {
-  days: FillPlanDay[];
-  selectedDay: string;
-  onSelectDay: (date: string) => void;
-  showBufferColumn: boolean;
-  horizonDays: number;
+  label: string;
+  value: string;
+  options: string[];
+  labels?: string[];
+  onChange: (value: string) => void;
 }) {
-  const hasAny = days.some((d) => d.items.length > 0);
-  if (!hasAny) {
-    return (
-      <div className="text-center py-10 text-muted-foreground flex flex-col items-center">
-        <CheckCircle2 className="w-12 h-12 mb-2 text-emerald-500/60" />
-        <p>Geen vulacties nodig in de komende {horizonDays} werkdagen voor deze selectie.</p>
-      </div>
-    );
-  }
-
   return (
-    <Tabs value={selectedDay} onValueChange={onSelectDay} className="w-full">
-      <TabsList className="w-full grid grid-cols-5 h-auto gap-1 print:hidden">
-        {days.map((d) => (
-          <TabsTrigger key={d.date} value={d.date} className="flex flex-col py-2 gap-0.5">
-            <span className="text-xs capitalize">{d.dayLabel}</span>
-            <span
-              className={cn(
-                "text-[11px] tabular-nums",
-                d.totalSuggestedFill > 0 ? "text-primary font-semibold" : "text-muted-foreground"
-              )}
-            >
-              {d.totalSuggestedFill > 0 ? `+${nl(d.totalSuggestedFill)} te vullen` : "niets te vullen"}
-            </span>
-          </TabsTrigger>
+    <div className="min-w-0">
+      <span className="text-sm font-medium">{label}</span>
+      <div
+        role="group"
+        aria-label={label}
+        className="flex mt-1 rounded-md border p-1 bg-muted/30 gap-1"
+      >
+        {options.map((option, i) => (
+          <Button
+            key={option}
+            variant={value === option ? "secondary" : "ghost"}
+            aria-pressed={value === option}
+            size="sm"
+            className={cn(
+              "flex-1 min-h-9",
+              value === option && "bg-background shadow-sm ring-1 ring-border",
+            )}
+            onClick={() => onChange(option)}
+          >
+            {labels?.[i] ??
+              (label === "Type" && option === "Alle" ? "Alle types" : option)}
+          </Button>
         ))}
-      </TabsList>
-      {days.map((d) => (
-        <TabsContent key={d.date} value={d.date} className="mt-4">
-          <div className="hidden print:block font-semibold text-sm mb-2 capitalize">
-            Dagplanning: {d.dayLabel} ({d.date}) — Totaal bijvullen: +{nl(d.totalSuggestedFill)} (cilinders en bundels samen)
-          </div>
-          {d.items.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground flex flex-col items-center">
-              <CheckCircle2 className="w-10 h-10 mb-2 text-emerald-500/60" />
-              <p className="text-sm">Geen vulacties op {d.dayLabel}.</p>
-            </div>
-          ) : (
-            <div className="rounded-md border border-border/50 overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-muted/50 whitespace-nowrap">
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Verpakking</TableHead>
-                    <TableHead>Locatie</TableHead>
-                    <TableHead className="text-right">Capaciteit</TableHead>
-                    <TableHead className="text-right">Voorraad begin dag</TableHead>
-                    <TableHead className="text-right">Verwachte vraag</TableHead>
-                    {showBufferColumn && <TableHead className="text-right">Bufferdoel</TableHead>}
-                    <TableHead className="text-right">Tekort</TableHead>
-                    <TableHead className="text-right">Bijvullen</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {[...d.items].sort((x, y) => y.suggestedFill - x.suggestedFill).map((it) => (
-                    <TableRow key={`${it.product}_${it.packageType}_${it.location}_${it.capacityPerUnit}_${it.isBundle}`}>
-                      <TableCell className="font-medium text-primary">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span>{it.product}</span>
-                          {it.isBundle && (
-                            <Badge variant="secondary" className="text-[10px] font-normal gap-1 px-1.5 py-0">
-                              <Layers className="w-2.5 h-2.5" />
-                              Bundel{it.packSize > 1 ? ` (${it.packSize}×)` : ""}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {it.packageType || "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-normal text-muted-foreground bg-background">
-                          <MapPin className="w-3 h-3 mr-1" /> {it.location}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                        {formatLiters(it.displayCapacityLiters)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums text-sm">
-                        {nl(it.projectedStockBefore)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums text-sm">
-                        {it.expectedDemand.toLocaleString("nl-NL")}
-                      </TableCell>
-                      {showBufferColumn && (
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                          {it.safetyTarget.toLocaleString("nl-NL")}
-                        </TableCell>
-                      )}
-                      <TableCell className="text-right tabular-nums text-sm text-muted-foreground">
-                        {shortageAfterDemand(it) > 0 ? nl(shortageAfterDemand(it)) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-bold tabular-nums">
-                        <div>
-                          +{nl(it.suggestedFill)}
-                          <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                            {unitWord(it.isBundle, it.suggestedFill)}
-                          </span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex justify-end gap-4 px-4 py-2 text-sm border-t bg-muted/30 tabular-nums">
-                <span className="text-muted-foreground">Totaal {d.dayLabel}:</span>
-                {(() => {
-                  const t = summarizeByUnit(d.items, (i) => i.suggestedFill);
-                  return (
-                    <span className="font-semibold">
-                      +{nl(t.cylinders)} {unitWord(false, t.cylinders)}
-                      {t.bundles > 0 && ` · +${nl(t.bundles)} ${unitWord(true, t.bundles)}`}
-                    </span>
-                  );
-                })()}
-              </div>
-            </div>
-          )}
-        </TabsContent>
-      ))}
-    </Tabs>
+      </div>
+    </div>
   );
 }
-
-function PerProductView({ items, dayLabels }: { items: FillPlanItem[]; dayLabels: string[] }) {
-  if (items.length === 0) {
-    return (
-      <div className="text-center py-10 text-muted-foreground flex flex-col items-center">
-        <CheckCircle2 className="w-12 h-12 mb-2 text-emerald-500/60" />
-        <p>Geen vulplanning beschikbaar voor deze selectie.</p>
-      </div>
-    );
-  }
+function DayNavigation({
+  days,
+  selected,
+  onSelect,
+}: {
+  days: FillPlanDay[];
+  selected: string;
+  onSelect: (date: string) => void;
+}) {
+  const index = days.findIndex((d) => d.date === selected);
+  const dayButton = (day: FillPlanDay) => (
+    <button
+      type="button"
+      key={day.date}
+      aria-pressed={day.date === selected}
+      onClick={() => onSelect(day.date)}
+      className={cn(
+        "min-w-36 md:min-w-0 shrink-0 rounded-md border px-3 py-3 text-left focus-visible:ring-2 focus-visible:ring-ring",
+        day.date === selected
+          ? "bg-primary/10 border-primary text-foreground ring-1 ring-primary"
+          : "bg-card border-border hover:bg-muted/40",
+      )}
+    >
+      <span className="block capitalize font-medium text-sm">
+        {day.dayLabel}
+      </span>
+      <span
+        className={cn(
+          "block mt-1 text-sm",
+          day.items.length ? "text-primary" : "text-muted-foreground",
+        )}
+      >
+        {day.items.length ? (
+          <UnitText
+            totals={summarizeByUnit(day.items, (i) => i.suggestedFill)}
+            compact
+          />
+        ) : (
+          "Niets te vullen"
+        )}
+      </span>
+    </button>
+  );
   return (
-    <div className="rounded-md border border-border/50 overflow-x-auto">
+    <div className="space-y-2">
+      <div className="md:hidden flex justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={index <= 0}
+          onClick={() => onSelect(days[index - 1].date)}
+        >
+          <ChevronLeft className="h-4 w-4 mr-1" />
+          Vorige dag
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={index < 0 || index >= days.length - 1}
+          onClick={() => onSelect(days[index + 1].date)}
+        >
+          Volgende dag
+          <ChevronRight className="h-4 w-4 ml-1" />
+        </Button>
+      </div>
+      <div
+        className="md:hidden flex gap-2 overflow-x-auto pb-2"
+        role="group"
+        aria-label="Kies planningsdag"
+      >
+        {days.map(dayButton)}
+      </div>
+      <div
+        className="hidden md:block space-y-2"
+        role="group"
+        aria-label="Kies planningsdag"
+      >
+        {Array.from({ length: Math.ceil(days.length / 5) }, (_, i) => (
+          <div key={i}>
+            {days.length > 5 && (
+              <p className="text-xs text-muted-foreground mb-1">
+                {dayRangeLabel(days.slice(i * 5, i * 5 + 5))}
+              </p>
+            )}
+            <div className="grid grid-cols-5 gap-2">
+              {days.slice(i * 5, i * 5 + 5).map(dayButton)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+const keyFor = (item: {
+  product: string;
+  packageType: string;
+  location: string;
+  capacityPerUnit: number;
+  isBundle: boolean;
+}) =>
+  `${item.product}_${item.packageType}_${item.location}_${item.capacityPerUnit}_${item.isBundle}`;
+function ProductName({
+  item,
+}: {
+  item: {
+    product: string;
+    packageType: string;
+    isBundle: boolean;
+    packSize: number;
+  };
+}) {
+  return (
+    <div className="min-w-0">
+      <span className="font-medium break-words">{item.product}</span>
+      <span className="block text-sm text-muted-foreground mt-1 break-words">
+        {item.packageType || (item.isBundle ? "Bundel" : "Cilinder")}
+        {item.isBundle && item.packSize > 1
+          ? ` · ${item.packSize} cilinders per bundel`
+          : ""}
+      </span>
+    </div>
+  );
+}
+function DayTable({
+  items,
+  details,
+  print = false,
+}: {
+  items: FillPlanDayProductItem[];
+  details: boolean;
+  print?: boolean;
+}) {
+  const showLocation = print || new Set(items.map((i) => i.location)).size > 1;
+  return (
+    <div className={cn("rounded-md border", !print && "overflow-x-auto")}>
       <Table>
-        <TableHeader className="bg-muted/50 whitespace-nowrap">
+        <TableHeader className="bg-muted/50">
           <TableRow>
-            <TableHead className="sticky left-0 bg-muted/50 z-10">Product</TableHead>
-            <TableHead>Verpakking</TableHead>
-            <TableHead>Locatie</TableHead>
-            <TableHead className="text-right">Cap.</TableHead>
-            <TableHead className="text-right">Start</TableHead>
-            {dayLabels.map((lbl, i) => (
-              <TableHead key={i} className="text-right capitalize">
-                {lbl}
-              </TableHead>
-            ))}
-            <TableHead className="text-right">Totaal vullen</TableHead>
+            <TableHead>Product en verpakking</TableHead>
+            {showLocation && <TableHead>Locatie</TableHead>}
+            <TableHead className="text-right">Capaciteit</TableHead>
+            <TableHead className="text-right">
+              Verwachte beginvoorraad
+            </TableHead>
+            <TableHead className="text-right">Verwachte vraag</TableHead>
+            {details && (
+              <>
+                <TableHead className="text-right">Bufferdoel</TableHead>
+                <TableHead className="text-right">Tekort</TableHead>
+              </>
+            )}
+            <TableHead className="text-right">Te vullen</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((fp) => (
-            <TableRow
-              key={`${fp.product}_${fp.packageType}_${fp.location}_${fp.capacityPerUnit}_${fp.isBundle}`}
-              className={fp.totalSuggestedFill > 0 ? "" : "opacity-60"}
-            >
-              <TableCell className="font-medium text-primary sticky left-0 bg-background z-10">
-                <div className="flex items-center gap-1.5">
-                  <span>{fp.product}</span>
-                  {fp.isBundle && (
-                    <Badge variant="secondary" className="text-[10px] font-normal px-1.5 py-0">
-                      Bundel
-                    </Badge>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                {fp.packageType || "—"}
-              </TableCell>
-              <TableCell>
-                <Badge variant="outline" className="font-normal text-muted-foreground bg-background">
-                  <MapPin className="w-3 h-3 mr-1" /> {fp.location}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                {formatLiters(fp.displayCapacityLiters)}
-              </TableCell>
-              <TableCell className="text-right font-mono text-sm">
-                {fp.startStock.toLocaleString("nl-NL")}
-              </TableCell>
-              {fp.perDay.map((d, i) => (
-                <TableCell key={i} className="text-right font-mono text-xs">
-                  <div className="flex flex-col items-end leading-tight">
-                    {d.suggestedFill > 0 ? (
-                      <span className="font-bold">+{nl(d.suggestedFill)}</span>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                    <span
-                      className={cn(
-                        "text-[10px]",
-                        d.expectedDemand > 0 ? "text-muted-foreground" : "text-muted-foreground/60"
-                      )}
-                    >
-                      {d.expectedDemand > 0 ? `vraag ${nl(d.expectedDemand)}` : ""}
-                    </span>
-                  </div>
-                </TableCell>
-              ))}
-              <TableCell className="text-right font-bold">
-                {fp.totalSuggestedFill > 0 ? (
-                  <span>+{nl(fp.totalSuggestedFill)} <span className="text-[10px] font-normal text-muted-foreground">{unitWord(fp.isBundle, fp.totalSuggestedFill)}</span></span>
-                ) : (
-                  <span className="text-emerald-600 inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> OK
+          {items.map((item) => (
+            <TableRow key={keyFor(item)}>
+              <TableCell className="min-w-56">
+                <ProductName item={item} />
+                {!showLocation && (
+                  <span className="text-xs text-muted-foreground">
+                    {item.location}
                   </span>
                 )}
+              </TableCell>
+              {showLocation && <TableCell>{item.location}</TableCell>}
+              <TableCell className="text-right whitespace-nowrap">
+                {formatLiters(item.displayCapacityLiters)}
+              </TableCell>
+              <TableCell className="text-right">
+                {nl(item.projectedStockBefore)}
+              </TableCell>
+              <TableCell className="text-right">
+                {nl(item.expectedDemand)}
+              </TableCell>
+              {details && (
+                <>
+                  <TableCell className="text-right">
+                    {nl(item.safetyTarget)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {nl(shortageAfterDemand(item))}
+                  </TableCell>
+                </>
+              )}
+              <TableCell className="text-right whitespace-nowrap font-semibold text-primary">
+                {nl(item.suggestedFill)}
+                <span className="block font-normal text-xs text-muted-foreground">
+                  {unitWord(item.isBundle, item.suggestedFill)}
+                </span>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </div>
+  );
+}
+function DayList({
+  items,
+  details,
+}: {
+  items: FillPlanDayProductItem[];
+  details: boolean;
+}) {
+  return (
+    <>
+      <div className="hidden lg:block">
+        <DayTable items={items} details={details} />
+      </div>
+      <div className="lg:hidden space-y-3">
+        {items.map((item) => (
+          <div key={keyFor(item)} className="rounded-md border p-4 space-y-3">
+            <ProductName item={item} />
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">
+                {item.location} · {formatLiters(item.displayCapacityLiters)}
+              </span>
+              <span className="font-semibold text-primary text-right">
+                {nl(item.suggestedFill)}{" "}
+                {unitWord(item.isBundle, item.suggestedFill)} te vullen
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 bg-muted/30 rounded p-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Beginvoorraad</span>
+                <strong className="block">
+                  {nl(item.projectedStockBefore)}
+                </strong>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Verwachte vraag</span>
+                <strong className="block">{nl(item.expectedDemand)}</strong>
+              </div>
+            </div>
+            <details open={details || undefined}>
+              <summary className="cursor-pointer text-sm font-medium py-1">
+                Onderbouwing
+              </summary>
+              <div className="text-sm mt-2 text-muted-foreground">
+                Bufferdoel: {nl(item.safetyTarget)} · Tekort:{" "}
+                {nl(shortageAfterDemand(item))}{" "}
+                {unitWord(item.isBundle, shortageAfterDemand(item))}
+              </div>
+            </details>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+function ProductDetails({
+  item,
+  days,
+}: {
+  item: FillPlanItem;
+  days: FillPlanDay[];
+}) {
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm font-medium py-2">
+        Dagverdeling
+      </summary>
+      <div className="space-y-2 mt-1">
+        {item.perDay.map((day) => (
+          <div key={day.date} className="border-t pt-2 text-sm">
+            <p className="font-medium capitalize">
+              {days.find((d) => d.date === day.date)?.dayLabel ?? day.date} ·{" "}
+              {nl(day.suggestedFill)}{" "}
+              {unitWord(item.isBundle, day.suggestedFill)} te vullen
+            </p>
+            <p className="text-muted-foreground">
+              Beginvoorraad {nl(day.projectedStockBefore)} · Vraag{" "}
+              {nl(day.expectedDemand)} · Buffer {nl(day.safetyTarget)} ·
+              Eindvoorraad {nl(day.endStock)}
+            </p>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+function ProductList({
+  items,
+  days,
+}: {
+  items: FillPlanItem[];
+  days: FillPlanDay[];
+}) {
+  const showLocation = new Set(items.map((i) => i.location)).size > 1;
+  return (
+    <>
+      <div className="hidden lg:block rounded-md border overflow-x-auto">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="sticky left-0 bg-muted z-10">
+                Product en verpakking
+              </TableHead>
+              {showLocation && <TableHead>Locatie</TableHead>}
+              <TableHead className="text-right">Capaciteit</TableHead>
+              <TableHead className="text-right">Startvoorraad</TableHead>
+              {days.map((day) => (
+                <TableHead
+                  key={day.date}
+                  className="text-right min-w-24 capitalize"
+                >
+                  {day.dayLabel}
+                </TableHead>
+              ))}
+              <TableHead className="text-right min-w-28">
+                Totaal te vullen
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={keyFor(item)}>
+                <TableCell className="sticky left-0 bg-card z-10 min-w-64 max-w-80">
+                  <ProductName item={item} />
+                  {!showLocation && (
+                    <span className="text-xs text-muted-foreground">
+                      {item.location}
+                    </span>
+                  )}
+                  <ProductDetails item={item} days={days} />
+                </TableCell>
+                {showLocation && <TableCell>{item.location}</TableCell>}
+                <TableCell className="text-right whitespace-nowrap">
+                  {formatLiters(item.displayCapacityLiters)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {nl(item.startStock)}
+                </TableCell>
+                {item.perDay.map((day) => (
+                  <TableCell
+                    key={day.date}
+                    className="text-right whitespace-nowrap"
+                  >
+                    <span
+                      className={
+                        day.suggestedFill
+                          ? "font-semibold text-primary"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {day.suggestedFill ? nl(day.suggestedFill) : "—"}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      vraag {nl(day.expectedDemand)}
+                    </span>
+                  </TableCell>
+                ))}
+                <TableCell className="text-right font-semibold">
+                  {item.totalSuggestedFill ? (
+                    <>
+                      {nl(item.totalSuggestedFill)}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {unitWord(item.isBundle, item.totalSuggestedFill)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm font-normal text-muted-foreground">
+                      Geen vuladvies
+                    </span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="lg:hidden space-y-3">
+        {items.map((item) => (
+          <div key={keyFor(item)} className="rounded-md border p-4 space-y-2">
+            <ProductName item={item} />
+            <p className="text-sm text-muted-foreground">
+              {item.location} · {formatLiters(item.displayCapacityLiters)} ·
+              Startvoorraad {nl(item.startStock)}
+            </p>
+            <p className="font-semibold text-primary">
+              {nl(item.totalSuggestedFill)}{" "}
+              {unitWord(item.isBundle, item.totalSuggestedFill)} te vullen in de
+              periode
+            </p>
+            <p className="text-sm">
+              Verwachte vraag: {nl(item.totalExpectedDemand)}{" "}
+              {unitWord(item.isBundle, item.totalExpectedDemand)}
+            </p>
+            <ProductDetails item={item} days={days} />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
