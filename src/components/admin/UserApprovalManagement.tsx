@@ -181,29 +181,19 @@ export function UserApprovalManagement({ onChanged }: UserApprovalManagementProp
     return null;
   }
 
-  if (!pendingUsers || pendingUsers.length === 0) {
-    return (
-      <div className="rounded-xl border border-border/70 bg-card px-4 py-3 flex items-center gap-3 text-sm">
-        <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
-          <UserCheck className="h-4 w-4" />
-        </div>
-        <span className="text-muted-foreground">
-          Geen wachtende zelf-registraties — alle nieuwe aanmeldingen zijn verwerkt.
-        </span>
-      </div>
-    );
-  }
+  // Nothing waiting: no extra block above the employee list.
+  if (!pendingUsers || pendingUsers.length === 0) return null;
 
   return (
     <div className="space-y-4">
-      <Card className="border border-[#F26B43]/35 border-t-[3px] border-t-[#F26B43]">
+      <Card className="border-warning/50 bg-warning/5">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-5 w-5 text-[#F26B43]" />
-            Wachtende zelf-registraties ({pendingUsers.length})
+            <Clock className="h-5 w-5 text-warning" />
+            Nieuwe aanmeldingen ({pendingUsers.length})
           </CardTitle>
           <CardDescription>
-            Nieuwe accountaanvragen die wachten op beoordeling en roltoewijzing door een beheerder
+            Deze mensen hebben zich aangemeld en kunnen pas inloggen nadat je ze goedkeurt en een rol geeft.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -231,8 +221,7 @@ export function UserApprovalManagement({ onChanged }: UserApprovalManagementProp
                       <div className="flex items-center justify-end gap-2">
                         <Button
                           size="sm"
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                          onClick={() => {
+                                                    onClick={() => {
                             setSelectedProfile(user);
                             setActionType("approve");
                             setSelectedRole("user");

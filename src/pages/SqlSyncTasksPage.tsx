@@ -56,15 +56,15 @@ export default function SqlSyncTasksPage() {
 const STRATEGY_BADGE: Record<SyncStrategyType, { label: string; className: string }> = {
   upsert: {
     label: "Upsert",
-    className: "bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] border-[#004B86]/20",
+    className: "bg-primary/10 text-primary border-primary/20",
   },
   hardSync: {
     label: "Hard Sync",
-    className: "bg-[#F26B43]/12 text-[#d9532b] dark:text-[#F26B43] border-[#F26B43]/30",
+    className: "bg-destructive/10 text-destructive border-destructive/30",
   },
   incremental: {
     label: "Incrementeel",
-    className: "bg-[#62B5E5]/20 text-[#004B86] dark:text-[#62B5E5] border-[#62B5E5]/40",
+    className: "bg-primary/10 text-primary border-primary/30",
   },
   append: {
     label: "Toevoegen",
@@ -160,8 +160,8 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
       if (error) throw error;
 
       toast({
-        title: "Pipeline verwijderd",
-        description: `Synchronisatiepipeline "${taskToDelete.name}" is verwijderd.`,
+        title: "Taak verwijderd",
+        description: `Synchronisatietaak "${taskToDelete.name}" is verwijderd.`,
       });
       void fetchTasks();
     } catch (error: any) {
@@ -202,7 +202,7 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
 
       toast({
         title: "Status bijgewerkt",
-        description: `Pipeline "${task.name}" is nu ${nextActive ? "actief" : "gepauzeerd"}.`,
+        description: `Taak "${task.name}" is nu ${nextActive ? "actief" : "gepauzeerd"}.`,
       });
       void fetchTasks();
     } catch (error: any) {
@@ -223,27 +223,27 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
       role={role}
       isAdmin
       title="Synchronisatie"
-      description="Beheer de synchronisatiepipelines tussen de interne MS SQL Server en Supabase (gekoppeld aan de SOL SQL Sync desktop-app)."
+      description="Synchronisatietaken tussen de interne SQL Server en de database van de app (uitgevoerd door de SOL SQL Sync desktop-app)."
       titleIcon={<Database className="h-6 w-6 text-primary" />}
     >
       <div className="space-y-6">
         {/* KPI Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+          <Card className="">
             <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Totaal Pipelines
+                  Taken totaal
                 </p>
                 <p className="text-2xl font-bold tabular-nums mt-1">{tasks.length}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
-                <Layers className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+              <div className="p-2.5 rounded-lg bg-primary/10">
+                <Layers className="h-5 w-5 text-primary" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-[#62B5E5]">
+          <Card className="">
             <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -251,13 +251,13 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                 </p>
                 <p className="text-2xl font-bold tabular-nums mt-1">{scheduledActiveCount}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-[#62B5E5]/15">
-                <Clock className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+              <div className="p-2.5 rounded-lg bg-primary/10">
+                <Clock className="h-5 w-5 text-primary" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-[#F26B43]">
+          <Card className="">
             <CardContent className="pt-5 pb-4 px-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -265,18 +265,18 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                 </p>
                 <p className="text-2xl font-bold tabular-nums mt-1">{pausedCount}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-[#F26B43]/12">
-                <PauseCircle className="h-5 w-5 text-[#F26B43]" />
+              <div className="p-2.5 rounded-lg bg-warning/10">
+                <PauseCircle className="h-5 w-5 text-warning" />
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Configured Pipelines Table */}
-        <Card className="glass-card">
+        {/* Configured tasks table */}
+        <Card className="">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <CardTitle>Geconfigureerde Sync Pipelines ({tasks.length})</CardTitle>
+              <CardTitle>Synchronisatietaken ({tasks.length})</CardTitle>
               <CardDescription>
                 Wijzigingen hier worden opgeslagen in <code>sql_sync_saved_queries</code> en overgenomen door de SQL Sync desktop-app.
               </CardDescription>
@@ -288,7 +288,7 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
               </Button>
               <Button onClick={() => handleOpenForm()}>
                 <PlusCircle className="mr-2 h-4 w-4" />
-                Nieuwe Pipeline
+                Nieuwe taak
               </Button>
             </div>
           </CardHeader>
@@ -297,7 +297,7 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Pipeline</TableHead>
+                    <TableHead>Taak</TableHead>
                     <TableHead>Bestemming</TableHead>
                     <TableHead>Strategie &amp; Sleutel</TableHead>
                     <TableHead>Planning</TableHead>
@@ -310,13 +310,13 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                   {isLoading ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center h-24 text-muted-foreground">
-                        Pipelines laden...
+                        Synchronisatietaken laden…
                       </TableCell>
                     </TableRow>
                   ) : tasks.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center h-28 text-muted-foreground">
-                        Nog geen synchronisatiepipelines gevonden. Klik op &ldquo;Nieuwe Pipeline&rdquo; om te starten.
+                        Nog geen synchronisatietaken gevonden. Klik op &ldquo;Nieuwe taak&rdquo; om te starten.
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -348,7 +348,7 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
                                 {strategyInfo.label}
                               </Badge>
                               {task.primary_key_column && (
-                                <Badge variant="outline" className="font-mono text-[11px] gap-1">
+                                <Badge variant="outline" className="font-mono text-xs gap-1">
                                   <KeyRound className="h-2.5 w-2.5" />
                                   {task.primary_key_column}
                                 </Badge>
@@ -427,9 +427,9 @@ function SqlSyncTasksContent({ userEmail, role }: { userEmail?: string; role: Ap
       <AlertDialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Synchronisatiepipeline verwijderen?</AlertDialogTitle>
+            <AlertDialogTitle>Synchronisatietaak verwijderen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Weet je zeker dat je de pipeline <strong>&ldquo;{taskToDelete?.name}&rdquo;</strong> wilt
+              Weet je zeker dat je de taak <strong>&ldquo;{taskToDelete?.name}&rdquo;</strong> wilt
               verwijderen? De bestaande tabel in Supabase blijft behouden, maar de achtergrondtaak
               wordt verwijderd.
             </AlertDialogDescription>

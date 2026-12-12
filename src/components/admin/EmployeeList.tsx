@@ -19,7 +19,12 @@ import {
   KeyRound,
   Factory,
   Loader2,
+  Download,
+  ChevronDown,
 } from "lucide-react";
+import { EmployeeDossier, type DossierTab } from "./EmployeeDossier";
+import { AdminLoadState } from "@/components/admin/layout/AdminLoadState";
+import { downloadExcel } from "@/lib/admin/exportExcel";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -75,6 +80,9 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   const [searchTerm, setSearchTerm] = useState("");
   const [accountFilter, setAccountFilter] = useState<string>("all");
   const [siteFilter, setSiteFilter] = useState<string>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [loadError, setLoadError] = useState(false);
+  const [dossier, setDossier] = useState<{ id: string; tab: DossierTab } | null>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<Profile | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [balanceDialogOpen, setBalanceDialogOpen] = useState(false);
@@ -104,6 +112,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   };
 
   const fetchEmployees = async () => {
+    setLoadError(false);
     try {
       const [profilesRes, rolesRes] = await Promise.all([
         supabase.from("profiles").select("*").order("full_name", { ascending: true }),
@@ -121,7 +130,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         setRolesByUserId(map);
       }
     } catch (error) {
-      console.error("Error fetching employees:", error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -142,6 +151,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
       if (accountFilter === "with_account" && !emp.user_id) return false;
       if (accountFilter === "without_account" && emp.user_id) return false;
       if (siteFilter !== "all" && emp.production_location !== siteFilter) return false;
+      if (roleFilter !== "all" && (!emp.user_id || (rolesByUserId[emp.user_id] ?? "user") !== roleFilter)) return false;
       if (!search) return true;
       return (
         emp.full_name?.toLowerCase().includes(search) ||
@@ -151,7 +161,28 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         emp.location?.toLowerCase().includes(search)
       );
     });
-  }, [employees, searchTerm, accountFilter, siteFilter]);
+  }, [employees, searchTerm, accountFilter, siteFilter, roleFilter, rolesByUserId]);
+
+  const dossierEmployee = dossier ? employees.find((e) => e.id === dossier.id) ?? null : null;
+  const roleLabel = (emp: Profile) => (emp.user_id ? STANDARD_ROLE_LABELS[rolesByUserId[emp.user_id] ?? "user"] ?? "Gebruiker" : "");
+
+  const exportExcel = async () => {
+    await downloadExcel(
+      `medewerkers-${format(new Date(), "yyyy-MM-dd")}`,
+      "Medewerkers",
+      filteredEmployees.map((emp) => ({
+        Naam: emp.full_name ?? "",
+        "E-mail": emp.email ?? "",
+        Rol: roleLabel(emp),
+        Inlogaccount: emp.user_id ? "Ja" : "Nee",
+        Vestiging: emp.production_location === "sol_emmen" ? "SOL Emmen" : emp.production_location === "sol_tilburg" ? "SOL Tilburg" : "",
+        Standplaats: emp.location ?? "",
+        Afdeling: emp.department ?? "",
+        Functie: emp.job_title ?? "",
+        "In dienst sinds": emp.hire_date ?? "",
+      }))
+    );
+  };
 
   const unlinkedEmployees = useMemo<AccountTarget[]>(
     () =>
@@ -193,7 +224,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         return (
           <Badge
             variant="outline"
-            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+            className=""
           >
             Voltijd
           </Badge>
@@ -216,7 +247,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   const getProductionSiteBadge = (loc: string | null | undefined) => {
     if (loc === "sol_emmen") {
       return (
-        <Badge variant="outline" className="text-xs gap-1 border-[#004B86]/25 text-[#004B86] dark:text-[#62B5E5]">
+        <Badge variant="outline" className="text-xs gap-1 ">
           <Factory className="h-3 w-3" />
           SOL Emmen
         </Badge>
@@ -224,7 +255,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
     }
     if (loc === "sol_tilburg") {
       return (
-        <Badge variant="outline" className="text-xs gap-1 border-[#62B5E5]/40 text-[#004B86] dark:text-[#62B5E5]">
+        <Badge variant="outline" className="text-xs gap-1 ">
           <Factory className="h-3 w-3" />
           SOL Tilburg
         </Badge>
@@ -276,87 +307,50 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
     }
   };
 
-  if (loading) {
+  if (loading || loadError) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-12 gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          Medewerkers laden...
-        </CardContent>
-      </Card>
+      <AdminLoadState loading={loading} error={loadError} onRetry={() => { setLoading(true); void fetchEmployees(); }} what="de medewerkers">
+        {null}
+      </AdminLoadState>
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Medewerkers
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.total}</p>
-            </div>
-            <Users className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
-          </CardContent>
-        </Card>
-
-        <Card className="border-t-[3px] border-t-emerald-500">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Met inlogaccount
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.withAccount}</p>
-            </div>
-            <KeyRound className="h-5 w-5 text-emerald-600" />
-          </CardContent>
-        </Card>
-
-        <Card className="border-t-[3px] border-t-[#62B5E5]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                SOL Emmen
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.emmen}</p>
-            </div>
-            <Factory className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
-          </CardContent>
-        </Card>
-
-        <Card className="border-t-[3px] border-t-[#F26B43]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                SOL Tilburg
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.tilburg}</p>
-            </div>
-            <Factory className="h-5 w-5 text-[#F26B43]" />
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Main Directory Card */}
-      <Card className="border border-border/80">
+      <Card>
         <CardHeader className="pb-4 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Users className="h-5 w-5 text-primary" />
-              Medewerkersoverzicht ({filteredEmployees.length})
-            </CardTitle>
+            <div>
+              <CardTitle className="text-lg">Medewerkers ({filteredEmployees.length})</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {stats.total} in totaal · {stats.withAccount} met inlogaccount · Emmen {stats.emmen} · Tilburg {stats.tilburg}
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => openAccountDialog(null)} className="gap-2">
-                <KeyRound className="h-4 w-4" />
-                Gebruiker met account
+              <Button variant="outline" onClick={() => void exportExcel()} disabled={filteredEmployees.length === 0} className="gap-2">
+                <Download className="h-4 w-4" />
+                Excel
               </Button>
-              <Button variant="outline" onClick={handleAddEmployee} className="gap-2">
-                <UserPlus className="h-4 w-4" />
-                Profiel toevoegen
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button className="gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    Medewerker toevoegen
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuItem onClick={() => openAccountDialog(null)} className="flex-col items-start gap-0.5">
+                    <span className="font-medium">Met inlogaccount</span>
+                    <span className="text-xs text-muted-foreground">Kan inloggen, verlof aanvragen en toolboxen volgen</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleAddEmployee} className="flex-col items-start gap-0.5">
+                    <span className="font-medium">Zonder inlogaccount</span>
+                    <span className="text-xs text-muted-foreground">Alleen in de planning; een account kan later</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
@@ -372,7 +366,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
             </div>
 
             <Select value={accountFilter} onValueChange={setAccountFilter}>
-              <SelectTrigger className="w-full sm:w-[175px]">
+              <SelectTrigger className="w-full sm:w-[175px]" aria-label="Accountstatus">
                 <SelectValue placeholder="Accountstatus" />
               </SelectTrigger>
               <SelectContent>
@@ -383,13 +377,25 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
             </Select>
 
             <Select value={siteFilter} onValueChange={setSiteFilter}>
-              <SelectTrigger className="w-full sm:w-[170px]">
+              <SelectTrigger className="w-full sm:w-[170px]" aria-label="Vestiging">
                 <SelectValue placeholder="Vestiging" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Alle vestigingen</SelectItem>
                 <SelectItem value="sol_emmen">SOL Emmen</SelectItem>
                 <SelectItem value="sol_tilburg">SOL Tilburg</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="w-full sm:w-[160px]" aria-label="Rol">
+                <SelectValue placeholder="Rol" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Alle rollen</SelectItem>
+                {(["user", "operator", "supervisor", "admin"] as AppRole[]).map((r) => (
+                  <SelectItem key={r} value={r}>{STANDARD_ROLE_LABELS[r]}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -406,8 +412,9 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                 <TableHeader>
                   <TableRow>
                     <TableHead>Medewerker</TableHead>
-                    <TableHead>Afdeling &amp; Functie</TableHead>
-                    <TableHead>Locatie / Vestiging</TableHead>
+                    <TableHead>Rol</TableHead>
+                    <TableHead>Afdeling en functie</TableHead>
+                    <TableHead>Vestiging</TableHead>
                     <TableHead>Dienstverband</TableHead>
                     <TableHead>In dienst</TableHead>
                     <TableHead className="text-right">Acties</TableHead>
@@ -415,11 +422,11 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                 </TableHeader>
                 <TableBody>
                   {filteredEmployees.map((employee) => (
-                    <TableRow key={employee.id}>
+                    <TableRow key={employee.id} className="cursor-pointer" onClick={() => setDossier({ id: employee.id, tab: "gegevens" })}>
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9 shrink-0">
-                            <AvatarFallback className="bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] text-xs font-semibold">
+                            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                               {getInitials(employee.full_name)}
                             </AvatarFallback>
                           </Avatar>
@@ -431,24 +438,16 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                               <Mail className="h-3 w-3 shrink-0" />
                               <span className="truncate">{employee.email || "Geen e-mail"}</span>
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                              <Badge
-                                variant={employee.user_id ? "secondary" : "outline"}
-                                className="text-[10px] font-medium px-1.5 py-0"
-                              >
-                                {employee.user_id ? "Kan inloggen" : "Geen account"}
-                              </Badge>
-                              {employee.user_id && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[10px] font-medium px-1.5 py-0 border-primary/25 text-primary"
-                                >
-                                  {STANDARD_ROLE_LABELS[rolesByUserId[employee.user_id] ?? "user"] ?? "Gebruiker"}
-                                </Badge>
-                              )}
-                            </div>
                           </div>
                         </div>
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap text-sm">
+                        {employee.user_id ? (
+                          roleLabel(employee)
+                        ) : (
+                          <span className="text-muted-foreground">Geen account</span>
+                        )}
                       </TableCell>
 
                       <TableCell>
@@ -495,7 +494,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                         )}
                       </TableCell>
 
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           {!employee.user_id && (
                             <Button
@@ -512,13 +511,13 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                             variant="outline"
                             size="sm"
                             className="h-8 text-xs"
-                            onClick={() => handleManageLeaveBalances(employee)}
+                            onClick={() => setDossier({ id: employee.id, tab: "gegevens" })}
                           >
-                            Verlofsaldi
+                            Dossier
                           </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Meer acties voor ${employee.full_name || employee.email || "medewerker"}`}>
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -527,6 +526,8 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                                 <Edit className="h-4 w-4 mr-2" />
                                 Gegevens bewerken
                               </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setDossier({ id: employee.id, tab: "saldo" })}>Verlofsaldo</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setDossier({ id: employee.id, tab: "toolboxen" })}>Toolboxen</DropdownMenuItem>
                               {!employee.user_id ? (
                                 <DropdownMenuItem onClick={() => openAccountDialog(employee)}>
                                   <KeyRound className="h-4 w-4 mr-2" />
@@ -590,11 +591,27 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         target={resetTarget}
       />
 
-      <EmployeeLeaveBalances
-        employee={selectedEmployee}
-        open={balanceDialogOpen}
-        onOpenChange={setBalanceDialogOpen}
-        onRequestCreateAccount={(emp) => openAccountDialog(emp)}
+      <EmployeeDossier
+        employee={dossierEmployee}
+        role={dossierEmployee?.user_id ? rolesByUserId[dossierEmployee.user_id] ?? "user" : "user"}
+        tab={dossier?.tab ?? "gegevens"}
+        onTabChange={(tab) => setDossier((current) => (current ? { ...current, tab } : current))}
+        onClose={() => setDossier(null)}
+        onEdit={() => {
+          if (!dossierEmployee) return;
+          setDossier(null);
+          handleEditEmployee(dossierEmployee);
+        }}
+        onCreateAccount={() => {
+          if (!dossierEmployee) return;
+          setDossier(null);
+          openAccountDialog(dossierEmployee);
+        }}
+        onResetPassword={() => {
+          if (!dossierEmployee?.user_id) return;
+          setResetTarget({ userId: dossierEmployee.user_id, name: dossierEmployee.full_name || dossierEmployee.email || "Gebruiker", email: dossierEmployee.email || "" });
+        }}
+        onRoleChanged={handleChanged}
       />
 
       {/* Delete Confirmation Dialog */}

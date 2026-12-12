@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Loader2, Rocket, ExternalLink, Database } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { ConfirmAction } from "./ConfirmAction";
 
 export function DeploymentControl() {
     const [isLoading, setIsLoading] = useState(false);
@@ -32,10 +33,9 @@ export function DeploymentControl() {
                 throw new Error(errorMessage);
             }
 
-            toast.success("Deployment gestart! Check GitHub Actions voor de voortgang.");
+            toast.success("Publiceren gestart. Volg de voortgang op GitHub.");
         } catch (error: any) {
-            console.error('Deployment error:', error);
-            toast.error(error.message || "Er is een fout opgetreden bij het starten van de deployment.");
+                        toast.error(error.message || "Publiceren kon niet worden gestart. Probeer het opnieuw.");
         } finally {
             setIsLoading(false);
         }
@@ -46,21 +46,20 @@ export function DeploymentControl() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                     <Rocket className="h-5 w-5" />
-                    Automatische Deployment
+                    Publiceren
                 </CardTitle>
                 <CardDescription>
-                    Start hier handmatig een nieuwe build en deploy naar de productieomgeving.
-                    Dit proces duurt meestal 2-3 minuten.
+                    Bouw de app opnieuw en zet hem online. Dit duurt meestal 2 tot 3 minuten.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 rounded-md text-sm">
+                <div className="border border-warning/40 bg-warning/10 text-foreground p-4 rounded-md text-sm">
                     <strong>Belangrijk:</strong> Dit triggert een nieuwe build van de <em>huidige code in GitHub</em>.
                     Zorg ervoor dat je alle lokale wijzigingen eerst hebt gesynchroniseerd ("Sync to GitHub").
                 </div>
 
                 <div className="space-y-2">
-                    <Label>Kies doel-database configuratie</Label>
+                    <Label>Database voor de nieuwe versie</Label>
                     <Select value={selectedSource} onValueChange={setSelectedSource}>
                         <SelectTrigger className="w-full md:w-[300px]">
                             <SelectValue placeholder="Kies database..." />
@@ -74,13 +73,13 @@ export function DeploymentControl() {
                             </SelectItem>
                             <SelectItem value="external_supabase">
                                 <span className="flex items-center gap-2">
-                                    <Database className="h-4 w-4 text-blue-500" />
-                                    Externe Supabase
+                                    <Database className="h-4 w-4" />
+                                    Externe database
                                 </span>
                             </SelectItem>
                             <SelectItem value="mysql">
                                 <span className="flex items-center gap-2">
-                                    <Database className="h-4 w-4 text-orange-500" />
+                                    <Database className="h-4 w-4" />
                                     MySQL
                                 </span>
                             </SelectItem>
@@ -92,22 +91,29 @@ export function DeploymentControl() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4 pt-2">
-                    <Button onClick={handleDeploy} disabled={isLoading}>
+                    <ConfirmAction
+                        title="Nieuwe versie publiceren?"
+                        description="De app wordt opnieuw gebouwd en online gezet met de gekozen database. Dit duurt 2 tot 3 minuten; gebruikers kunnen kort een oude versie zien."
+                        confirmLabel="Publiceren"
+                        onConfirm={() => void handleDeploy()}
+                    >
+                    <Button disabled={isLoading}>
                         {isLoading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 Bezig met starten...
                             </>
                         ) : (
-                            "Start Deployment"
+                            "Publiceren starten"
                         )}
                     </Button>
+                    </ConfirmAction>
 
                     <a
                         href="https://github.com/klaasbpoel-eng/planningsol/actions"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+                        className="text-sm text-primary hover:underline flex items-center gap-1"
                     >
                         Bekijk voortgang op GitHub <ExternalLink className="h-3 w-3" />
                     </a>

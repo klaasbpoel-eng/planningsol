@@ -40,7 +40,13 @@ import {
   Filter,
   Search,
   User,
+  Download,
+  UserPlus,
 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { AdminLoadState } from "@/components/admin/layout/AdminLoadState";
+import { TASK_VIEWS, matchesTaskView, taskViewCounts, type TaskView } from "@/lib/admin/tasks";
+import { downloadExcel } from "@/lib/admin/exportExcel";
 import { format, parseISO, isPast, isToday } from "date-fns";
 import { nl } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -63,6 +69,24 @@ export function TaskList() {
   const [employees, setEmployees] = useState<Profile[]>([]);
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = (TASK_VIEWS.find((v) => v.value === params.get("weergave"))?.value ?? "alle") as TaskView;
+  const today = format(new Date(), "yyyy-MM-dd");
+  const setView = (next: TaskView) => {
+    setSelected(new Set());
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === "alle") updated.delete("weergave");
+        else updated.set("weergave", next);
+        return updated;
+      },
+      { replace: true }
+    );
+  };
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [formMode, setFormMode] = useState<"create" | "edit">("create");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -78,13 +102,14 @@ export function TaskList() {
   const [employeeFilter, setEmployeeFilter] = useState<string>("all");
   const [taskTypeFilter, setTaskTypeFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
-  const [showFilters, setShowFilters] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     void fetchData();
   }, []);
 
   const fetchData = async () => {
+    setLoadError(false);
     try {
       const [tasksRes, employeesRes, typesRes] = await Promise.all([
         supabase.from("tasks").select("*").order("due_date", { ascending: true }),
@@ -116,8 +141,7 @@ export function TaskList() {
       setEmployees(employeesData);
       setTaskTypes(typesData);
     } catch (error) {
-      console.error("Error fetching tasks:", error);
-      toast.error("Fout bij het laden van taken");
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -160,7 +184,6 @@ export function TaskList() {
       }
       void fetchData();
     } catch (error) {
-      console.error("Error deleting task:", error);
       toast.error("Fout bij verwijderen van taak");
     } finally {
       setDeleting(false);
@@ -172,19 +195,50 @@ export function TaskList() {
   const handleDeleteAllConfirm = async () => {
     setDeletingAll(true);
     try {
-      const idsToDelete = filteredTasks.map((t) => t.id);
+      const idsToDelete = [...selected];
       const { error } = await supabase.from("tasks").delete().in("id", idsToDelete);
       if (error) throw error;
 
-      toast.success(`${idsToDelete.length} taken verwijderd`);
+      toast.success(idsToDelete.length === 1 ? "1 taak verwijderd" : `${idsToDelete.length} taken verwijderd`);
+      setSelected(new Set());
       void fetchData();
     } catch (error) {
-      console.error("Error deleting all tasks:", error);
       toast.error("Fout bij verwijderen van taken");
     } finally {
       setDeletingAll(false);
       setDeleteAllDialogOpen(false);
     }
+  };
+
+  /** One update per task, the same write as changing a single task. */
+  const bulkUpdate = async (changes: { status?: string; assigned_to?: string | null }, doneText: (n: number) => string) => {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    const results = await Promise.all(ids.map((id) => supabase.from("tasks").update(changes).eq("id", id)));
+    const failed = results.filter((r) => r.error).length;
+    if (ids.length - failed > 0) toast.success(doneText(ids.length - failed));
+    if (failed > 0) toast.error(`${failed} ${failed === 1 ? "taak kon" : "taken konden"} niet worden bijgewerkt. Probeer het opnieuw.`);
+    setSelected(new Set());
+    setBulkBusy(false);
+    void fetchData();
+  };
+
+  const exportExcel = async () => {
+    await downloadExcel(
+      `taken-${today}`,
+      "Taken",
+      filteredTasks.map((t) => ({
+        Taak: t.title?.trim() || t.task_types?.name || "Taak",
+        Categorie: t.task_types?.name ?? "",
+        Medewerker: getEmployeeName(t),
+        Datum: t.due_date.slice(0, 10),
+        Van: t.start_time?.slice(0, 5) ?? "",
+        Tot: t.end_time?.slice(0, 5) ?? "",
+        Status: getStatusLabel(t.status),
+        Prioriteit: getPriorityLabel(t.priority),
+      }))
+    );
   };
 
   const handleStatusChange = async (task: Task, newStatus: string) => {
@@ -199,7 +253,6 @@ export function TaskList() {
       toast.success("Status bijgewerkt");
       void fetchData();
     } catch (error) {
-      console.error("Error updating status:", error);
       toast.error("Fout bij bijwerken van status");
     }
   };
@@ -207,9 +260,9 @@ export function TaskList() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "completed":
-        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />;
+        return <CheckCircle2 className="h-3.5 w-3.5 text-success" />;
       case "in_progress":
-        return <Clock className="h-3.5 w-3.5 text-amber-600" />;
+        return <Clock className="h-3.5 w-3.5 text-warning" />;
       default:
         return <ListTodo className="h-3.5 w-3.5 text-muted-foreground" />;
     }
@@ -229,9 +282,9 @@ export function TaskList() {
   const getStatusStyle = (status: string) => {
     switch (status) {
       case "completed":
-        return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20";
+        return "bg-success/10 text-foreground border-success/40";
       case "in_progress":
-        return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20";
+        return "bg-warning/10 text-foreground border-warning/40";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -242,7 +295,7 @@ export function TaskList() {
       case "high":
         return "bg-destructive/10 text-destructive border-destructive/20";
       case "medium":
-        return "bg-[#62B5E5]/15 text-[#004B86] dark:text-[#62B5E5] border-[#62B5E5]/30";
+        return "bg-primary/10 text-primary border-primary/30";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -268,13 +321,14 @@ export function TaskList() {
     if (status === "completed") return "text-muted-foreground";
     const date = parseISO(dueDate);
     if (isPast(date) && !isToday(date)) return "text-destructive font-semibold";
-    if (isToday(date)) return "text-[#F26B43] font-semibold";
+    if (isToday(date)) return "text-foreground font-semibold";
     return "text-muted-foreground";
   };
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return tasks.filter((t) => {
+      if (!matchesTaskView(t, view, today)) return false;
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
       if (employeeFilter !== "all") {
         if (employeeFilter === "__everyone__") {
@@ -291,7 +345,7 @@ export function TaskList() {
       }
       return true;
     });
-  }, [tasks, statusFilter, employeeFilter, taskTypeFilter, priorityFilter, searchQuery]);
+  }, [tasks, statusFilter, employeeFilter, taskTypeFilter, priorityFilter, searchQuery, view, today]);
 
   const activeFilterCount =
     [statusFilter, employeeFilter, taskTypeFilter, priorityFilter].filter((f) => f !== "all").length +
@@ -305,123 +359,61 @@ export function TaskList() {
     setPriorityFilter("all");
   };
 
-  const stats = useMemo(() => {
-    const overdue = tasks.filter(
-      (t) => t.status !== "completed" && isPast(parseISO(t.due_date)) && !isToday(parseISO(t.due_date))
-    ).length;
-    return {
-      total: tasks.length,
-      pending: tasks.filter((t) => t.status === "pending").length,
-      inProgress: tasks.filter((t) => t.status === "in_progress").length,
-      overdue,
-    };
-  }, [tasks]);
+  const viewCounts = useMemo(() => taskViewCounts(tasks, today), [tasks, today]);
+  const allSelected = filteredTasks.length > 0 && filteredTasks.every((t) => selected.has(t.id));
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+  if (loading || loadError) {
+    return <AdminLoadState loading={loading} error={loadError} onRetry={() => { setLoading(true); void fetchData(); }} what="de taken">{null}</AdminLoadState>;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-primary/15 relative">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Takenbeheer</h2>
-          <p className="text-sm text-muted-foreground">
-            Beheer eenmalige en herhalende taken voor medewerkers en afdelingen.
-          </p>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div role="tablist" aria-label="Weergave" className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1">
+          {TASK_VIEWS.map((item) => (
+            <button
+              key={item.value}
+              role="tab"
+              type="button"
+              aria-selected={view === item.value}
+              onClick={() => setView(item.value)}
+              className={cn(
+                "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                view === item.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {item.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-xs tabular-nums",
+                  item.value === "te-laat" && viewCounts["te-laat"] > 0 ? "bg-destructive text-destructive-foreground" : "bg-muted text-muted-foreground"
+                )}
+              >
+                {viewCounts[item.value]}
+              </span>
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant={showFilters ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setShowFilters(!showFilters)}
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant={showFilters ? "secondary" : "outline"} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
             <Filter className="h-4 w-4 mr-1.5" />
             Filters
-            {activeFilterCount > 0 && (
-              <Badge className="ml-1.5 h-5 min-w-5 px-1 flex items-center justify-center text-[10px]">
-                {activeFilterCount}
-              </Badge>
-            )}
+            {activeFilterCount > 0 && <Badge className="ml-1.5 h-5 min-w-5 px-1 flex items-center justify-center text-xs">{activeFilterCount}</Badge>}
           </Button>
-          {filteredTasks.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive border-destructive/30 hover:bg-destructive/10"
-              onClick={() => setDeleteAllDialogOpen(true)}
-            >
-              <Trash2 className="h-4 w-4 mr-1.5" />
-              Selectie verwijderen ({filteredTasks.length})
-            </Button>
-          )}
-          <Button onClick={handleCreateTask} size="sm">
+          <Button variant="outline" onClick={() => void exportExcel()} disabled={filteredTasks.length === 0}>
+            <Download className="h-4 w-4 mr-1.5" />
+            Excel
+          </Button>
+          <Button onClick={handleCreateTask}>
             <Plus className="h-4 w-4 mr-1.5" />
-            Nieuwe Taak
+            Nieuwe taak
           </Button>
         </div>
-        <div
-          className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]"
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Totaal
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.total}</p>
-            </div>
-            <ListTodo className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
-          </CardContent>
-        </Card>
-        <Card className="border-t-[3px] border-t-[#62B5E5]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                In afwachting
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.pending}</p>
-            </div>
-            <Clock className="h-5 w-5 text-[#62B5E5]" />
-          </CardContent>
-        </Card>
-        <Card className="border-t-[3px] border-t-amber-500">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                In uitvoering
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.inProgress}</p>
-            </div>
-            <Clock className="h-5 w-5 text-amber-500" />
-          </CardContent>
-        </Card>
-        <Card className="border-t-[3px] border-t-[#F26B43]">
-          <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Verlopen deadline
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.overdue}</p>
-            </div>
-            <AlertCircle className="h-5 w-5 text-[#F26B43]" />
-          </CardContent>
-        </Card>
       </div>
 
       {/* Filter Bar */}
       {showFilters && (
-        <div className="flex flex-wrap items-center gap-3 p-4 bg-card rounded-xl border border-border/80">
+        <div className="flex flex-wrap items-center gap-3 p-3 bg-card rounded-lg border border-border">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
@@ -503,6 +495,50 @@ export function TaskList() {
         </div>
       )}
 
+      {filteredTasks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
+          <Checkbox
+            id="taken-alles"
+            checked={allSelected}
+            onCheckedChange={(on) => setSelected(on ? new Set(filteredTasks.map((t) => t.id)) : new Set())}
+          />
+          <label htmlFor="taken-alles" className="cursor-pointer text-sm">
+            {selected.size > 0 ? `${selected.size} geselecteerd` : `Alles selecteren (${filteredTasks.length})`}
+          </label>
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Button size="sm" disabled={bulkBusy} onClick={() => void bulkUpdate({ status: "completed" }, (n) => (n === 1 ? "1 taak afgerond" : `${n} taken afgerond`))}>
+                <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                Afronden
+              </Button>
+              <Select
+                value=""
+                onValueChange={(value) =>
+                  void bulkUpdate({ assigned_to: value === "__everyone__" ? null : value }, (n) => (n === 1 ? "1 taak toegewezen" : `${n} taken toegewezen`))
+                }
+              >
+                <SelectTrigger className="h-9 w-48" aria-label="Toewijzen aan" disabled={bulkBusy}>
+                  <span className="flex items-center gap-1.5 text-sm"><UserPlus className="h-4 w-4" /> Toewijzen aan…</span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__everyone__">Algemeen (iedereen)</SelectItem>
+                  {employees
+                    .filter((e) => e.full_name || e.email)
+                    .sort((a, b) => (a.full_name || a.email || "").localeCompare(b.full_name || b.email || ""))
+                    .map((e) => (
+                      <SelectItem key={e.id} value={e.id}>{e.full_name || e.email}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" className="text-destructive" disabled={bulkBusy} onClick={() => setDeleteAllDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 mr-1.5" />
+                Verwijderen
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Tasks Grid */}
       {filteredTasks.length === 0 ? (
         <Card className="border-dashed">
@@ -510,13 +546,13 @@ export function TaskList() {
             <ListTodo className="h-12 w-12 text-muted-foreground/40 mb-3" />
             <h3 className="font-semibold text-base mb-1">Geen taken gevonden</h3>
             <p className="text-muted-foreground text-sm mb-4">
-              {activeFilterCount > 0
-                ? "Pas de ingestelde filters aan om andere taken te tonen."
+              {activeFilterCount > 0 || view !== "alle"
+                ? "Geen taken in deze weergave. Kies een andere weergave of pas de filters aan."
                 : "Maak een nieuwe taak aan om werkzaamheden in te plannen."}
             </p>
-            {activeFilterCount > 0 ? (
-              <Button onClick={clearFilters} variant="outline" size="sm">
-                Filters wissen
+            {activeFilterCount > 0 || view !== "alle" ? (
+              <Button onClick={() => { clearFilters(); setView("alle"); }} variant="outline" size="sm">
+                Alle taken tonen
               </Button>
             ) : (
               <Button onClick={handleCreateTask} size="sm">
@@ -537,12 +573,26 @@ export function TaskList() {
               <Card
                 key={task.id}
                 className={cn(
-                  "transition-all hover:shadow-md flex flex-col justify-between border-border/80",
-                  task.status === "completed" && "opacity-75 bg-muted/20"
+                  "flex flex-col justify-between",
+                  selected.has(task.id) && "border-primary",
+                  task.status === "completed" && "bg-muted/40"
                 )}
               >
                 <CardHeader className="pb-2.5">
                   <div className="flex items-start justify-between gap-2">
+                    <Checkbox
+                      className="mt-1"
+                      checked={selected.has(task.id)}
+                      onCheckedChange={(on) =>
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (on) next.add(task.id);
+                          else next.delete(task.id);
+                          return next;
+                        })
+                      }
+                      aria-label={`Selecteer ${displayTitle}`}
+                    />
                     <div className="flex-1 min-w-0 space-y-1">
                       <CardTitle className="text-base font-semibold line-clamp-2 leading-snug">
                         {displayTitle}
@@ -694,8 +744,7 @@ export function TaskList() {
           <AlertDialogHeader>
             <AlertDialogTitle>Geselecteerde taken verwijderen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Weet je zeker dat je {filteredTasks.length}{" "}
-              {activeFilterCount > 0 ? "gefilterde " : ""}taken permanent wilt verwijderen?
+              {selected.size === 1 ? "1 geselecteerde taak wordt" : `${selected.size} geselecteerde taken worden`} definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -706,7 +755,7 @@ export function TaskList() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deletingAll && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Alles verwijderen
+              Verwijderen
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

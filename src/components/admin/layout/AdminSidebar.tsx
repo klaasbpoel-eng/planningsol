@@ -1,197 +1,134 @@
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Shield, Menu } from "lucide-react";
-import { Link } from "react-router-dom";
-import { ADMIN_SECTIONS } from "@/config/navigation";
-import { useState, useEffect, useCallback } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { ADMIN_SECTIONS, groupBySection, isNavigationItemActive } from "@/config/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 
-interface AdminSidebarProps {
-  activeTab: string;
-  onTabChange: (tab: string) => void;
-  refreshKey?: number;
+/** Shared query key: invalidate it after approving a request or a sign-up so the counters follow. */
+export const ADMIN_BADGES_KEY = ["admin-badges"] as const;
+
+const COLLAPSE_KEY = "beheer-zijmenu-ingeklapt";
+
+async function fetchBadges() {
+  const [requests, profiles] = await Promise.all([
+    supabase.from("time_off_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("is_approved", false).not("user_id", "is", null),
+  ]);
+  return { "admin-requests": requests.count ?? 0, "admin-employees": profiles.count ?? 0 } as Record<string, number>;
 }
 
-interface BadgeCounts {
-  requests: number;
-  employees: number;
+function readCollapsed() {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
-const SECTION_GROUPS: { title: string; ids: string[] }[] = [
-  {
-    title: "Planning & Verlof",
-    ids: ["admin-requests", "admin-tasks", "admin-calendar"],
-  },
-  {
-    title: "Personeel & Toegang",
-    ids: ["admin-employees", "admin-roles"],
-  },
-  {
-    title: "Veiligheid & Data",
-    ids: ["admin-logbook", "admin-sync", "admin-ramses"],
-  },
-  {
-    title: "Systeem",
-    ids: ["admin-settings"],
-  },
-];
-
-export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSidebarProps) {
+/** Side menu shared by every Beheer page; groups and labels come from the shared navigation config. */
+export function AdminSidebar() {
   const isMobile = useIsMobile();
-  const [isOpen, setIsOpen] = useState(false);
-  const [badges, setBadges] = useState<BadgeCounts>({ requests: 0, employees: 0 });
+  const location = useLocation();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const { data: badges = {} } = useQuery({ queryKey: ADMIN_BADGES_KEY, queryFn: fetchBadges, staleTime: 30_000 });
 
-  const fetchBadgeCounts = useCallback(async () => {
-    try {
-      const [requestsRes, profilesRes] = await Promise.all([
-        supabase
-          .from("time_off_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending"),
-        supabase
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("is_approved", false)
-          .not("user_id", "is", null),
-      ]);
-      setBadges({
-        requests: requestsRes.count || 0,
-        employees: profilesRes.count || 0,
-      });
-    } catch (e) {
-      console.error("Badge count fetch error:", e);
-    }
-  }, []);
+  const groups = groupBySection(ADMIN_SECTIONS);
+  const active = ADMIN_SECTIONS.find((item) => isNavigationItemActive(item, location.pathname, location.search));
+  const totalBadges = Object.values(badges).reduce((sum, n) => sum + n, 0);
 
-  useEffect(() => {
-    void fetchBadgeCounts();
-  }, [fetchBadgeCounts, refreshKey]);
-
-  const badgeKeys: Record<string, keyof BadgeCounts> = {
-    requests: "requests",
-    employees: "employees",
-  };
-  const navItemsById = new Map(ADMIN_SECTIONS.map((item) => [item.id, item]));
-  const activeSection = ADMIN_SECTIONS.find((item) => item.tab === activeTab);
-  const totalNotifications = badges.requests + badges.employees;
-
-  const handleTabChange = (tabId: string) => {
-    onTabChange(tabId);
-    if (isMobile) setIsOpen(false);
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, prev ? "0" : "1");
+      } catch {
+        /* ignore */
+      }
+      return !prev;
+    });
   };
 
-  const renderItem = (item: (typeof ADMIN_SECTIONS)[number]) => {
+  const renderItem = (item: (typeof ADMIN_SECTIONS)[number], compact: boolean) => {
     const Icon = item.icon;
-    const isActive = item.tab !== null && activeTab === item.tab;
-    const badgeKey = item.tab ? badgeKeys[item.tab] : undefined;
-    const badgeCount = badgeKey ? badges[badgeKey] : 0;
-    const itemClass = cn(
-      "w-full justify-start gap-2.5 h-9 px-3 text-sm relative transition-all duration-150",
-      isActive
-        ? "bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] hover:bg-[#004B86]/15 font-semibold"
-        : "text-muted-foreground hover:text-foreground hover:bg-muted/60 font-normal"
-    );
-
-    if (!item.tab) {
-      return (
-        <Button key={item.id} variant="ghost" className={itemClass} asChild>
-          <Link to={item.path} onClick={() => isMobile && setIsOpen(false)}>
-            <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </Link>
-        </Button>
-      );
-    }
-
-    return (
-      <Button
+    const isActive = item === active;
+    const count = badges[item.id] ?? 0;
+    const name = item.shortLabel ?? item.label;
+    const link = (
+      <Link
         key={item.id}
-        variant="ghost"
-        className={itemClass}
+        to={item.path}
+        onClick={() => setSheetOpen(false)}
         aria-current={isActive ? "page" : undefined}
-        onClick={() => handleTabChange(item.tab!)}
-      >
-        {isActive && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#004B86] dark:bg-[#62B5E5] rounded-r-full" />
+        aria-label={compact ? name : undefined}
+        className={cn(
+          "relative flex items-center gap-2.5 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          compact ? "h-10 w-10 justify-center" : "h-10 md:h-9 px-3",
+          isActive ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:bg-muted hover:text-foreground"
         )}
-        <Icon
-          className={cn(
-            "h-4 w-4 shrink-0",
-            isActive ? "text-[#004B86] dark:text-[#62B5E5]" : "text-muted-foreground"
-          )}
-        />
-        <span className="truncate">{item.label}</span>
-        {badgeCount > 0 && (
-          <span className="ml-auto inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-full bg-[#F26B43] text-white text-[10px] font-bold tabular-nums">
-            {badgeCount}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {!compact && <span className="truncate">{name}</span>}
+        {count > 0 && (
+          <span
+            className={cn(
+              "inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-semibold tabular-nums",
+              compact ? "absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1" : "ml-auto h-5 min-w-5 px-1.5"
+            )}
+            aria-label={`${count} openstaand`}
+          >
+            {count}
           </span>
         )}
-      </Button>
+      </Link>
+    );
+    if (!compact) return link;
+    return (
+      <Tooltip key={item.id}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{name}</TooltipContent>
+      </Tooltip>
     );
   };
 
-  const navContent = (
-    <div className="flex flex-col h-full bg-card/70 backdrop-blur-sm border-r border-border/70">
-      <div className="px-5 pt-5 pb-3.5 border-b border-border/60">
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
-            <Shield className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold tracking-tight text-foreground leading-none">
-              Beheerpaneel
-            </h2>
-            <p className="text-[11px] text-muted-foreground mt-1">SOL Nederland</p>
-          </div>
+  const renderNav = (compact: boolean) => (
+    <nav aria-label="Beheer" className={cn("flex-1 overflow-y-auto py-3 space-y-4", compact ? "px-2" : "px-3")}>
+      {groups.map((group, index) => (
+        <div key={group.title ?? index} className="space-y-0.5">
+          {group.title && !compact && (
+            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.title}</p>
+          )}
+          {group.title && compact && <div className="mx-2 mb-2 border-t border-border" aria-hidden="true" />}
+          {group.items.map((item) => renderItem(item, compact))}
         </div>
-      </div>
-
-      <div className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
-        {SECTION_GROUPS.map((group) => {
-          const groupItems = group.ids
-            .map((id) => navItemsById.get(id))
-            .filter(Boolean) as typeof ADMIN_SECTIONS;
-          if (groupItems.length === 0) return null;
-
-          return (
-            <div key={group.title} className="space-y-0.5">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                {group.title}
-              </div>
-              {groupItems.map(renderItem)}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      ))}
+    </nav>
   );
 
   if (isMobile) {
     return (
-      <div className="md:hidden w-full border-b border-border/70 bg-card/80 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Shield className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5] shrink-0" />
-          <span className="text-sm font-semibold truncate">
-            Beheer · {activeSection?.label || "Overzicht"}
-          </span>
-        </div>
-
-        <Sheet open={isOpen} onOpenChange={setIsOpen}>
+      <div className="md:hidden w-full border-b border-border bg-card px-4 py-2.5 flex items-center justify-between gap-3 print:hidden">
+        <span className="text-sm font-semibold truncate">Beheer · {active ? active.shortLabel ?? active.label : "Overzicht"}</span>
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5">
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 shrink-0">
               <Menu className="h-4 w-4" />
               Onderdelen
-              {totalNotifications > 0 && (
-                <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-[#F26B43] text-white text-[10px] font-bold">
-                  {totalNotifications}
+              {totalBadges > 0 && (
+                <span className="inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-full bg-destructive text-destructive-foreground text-xs font-semibold">
+                  {totalBadges}
                 </span>
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-72">
-            {navContent}
+          <SheetContent side="left" className="p-0 w-72 flex flex-col">
+            <p className="px-6 pt-5 pb-2 text-sm font-bold">Beheer</p>
+            {renderNav(false)}
           </SheetContent>
         </Sheet>
       </div>
@@ -199,8 +136,26 @@ export function AdminSidebar({ activeTab, onTabChange, refreshKey = 0 }: AdminSi
   }
 
   return (
-    <div className="hidden md:block w-64 shrink-0 h-[calc(100vh-4rem)] sticky top-16">
-      {navContent}
-    </div>
+    <aside
+      className={cn(
+        "hidden md:flex flex-col shrink-0 sticky top-16 h-[calc(100vh-4rem)] border-r border-border bg-card print:hidden",
+        collapsed ? "w-14" : "w-60"
+      )}
+    >
+      <div className={cn("flex items-center border-b border-border h-12", collapsed ? "justify-center" : "justify-between pl-6 pr-2")}>
+        {!collapsed && <p className="text-sm font-bold tracking-tight">Beheer</p>}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Zijmenu uitklappen" : "Zijmenu inklappen"}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </Button>
+      </div>
+      {renderNav(collapsed)}
+    </aside>
   );
 }

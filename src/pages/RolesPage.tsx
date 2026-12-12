@@ -20,6 +20,7 @@ import {
   type RoleAssignments,
 } from "@/lib/customRoles";
 import { loadCustomRoleConfig, saveCustomRoles, saveRoleAssignments } from "@/lib/customRoleStore";
+import { applyRoleChoice } from "@/lib/roleAssignment";
 import { buildOwnRoleRulesRemovalSql, buildOwnRoleRulesSql, describePermissionRule } from "@/lib/ownRoleDatabaseRules";
 import { CreateAccountDialog, type AccountTarget } from "@/components/admin/CreateAccountDialog";
 import { Button } from "@/components/ui/button";
@@ -212,28 +213,11 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
   };
 
   const assign = async (person: Person, choice: string) => {
-    const plan = planAssignment(choice, person.userId, roles, assignments);
-    if (!plan) return;
+    if (!planAssignment(choice, person.userId, roles, assignments)) return;
     setBusyUser(person.userId);
     try {
-      if (plan.baseRole !== person.role) {
-        // The standard role decides database access, so it is stored where the database checks it.
-        const { data: existing, error: readError } = await supabase.from("user_roles").select("id").eq("user_id", person.userId).maybeSingle();
-        if (readError) throw readError;
-        if (plan.baseRole === "user") {
-          if (existing) {
-            const { error } = await supabase.from("user_roles").delete().eq("user_id", person.userId);
-            if (error) throw error;
-          }
-        } else if (existing) {
-          const { error } = await supabase.from("user_roles").update({ role: plan.baseRole as any }).eq("user_id", person.userId);
-          if (error) throw error;
-        } else {
-          const { error } = await supabase.from("user_roles").insert({ user_id: person.userId, role: plan.baseRole as any });
-          if (error) throw error;
-        }
-      }
-      await saveRoleAssignments(plan.assignments);
+      const plan = await applyRoleChoice({ userId: person.userId, currentRole: person.role, choice, roles, assignments });
+      if (!plan) return;
       setAssignments(plan.assignments);
       setPeople((current) => current.map((p) => (p.userId === person.userId ? { ...p, role: plan.baseRole } : p)));
       const chosen = choice.startsWith("custom:") ? roles.find((r) => `custom:${r.id}` === choice)?.name : STANDARD_ROLE_LABELS[plan.baseRole];
@@ -277,7 +261,7 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
         )}
 
         <TabsContent value="rollen" className="mt-4 space-y-4">
-          <Card className="glass-card">
+          <Card className="">
             <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
               <div>
                 <CardTitle>Eigen rollen</CardTitle>
@@ -331,7 +315,7 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
         </TabsContent>
 
         <TabsContent value="toewijzen" className="mt-4">
-          <Card className="glass-card">
+          <Card className="">
             <CardHeader className="gap-3 sm:flex-row sm:items-end sm:justify-between sm:space-y-0">
               <div>
                 <CardTitle className="flex items-center gap-2">
@@ -619,7 +603,7 @@ function DatabaseRulesCard() {
   };
 
   return (
-    <Card className="glass-card">
+    <Card className="">
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2">

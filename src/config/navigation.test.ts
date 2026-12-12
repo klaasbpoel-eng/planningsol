@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADMIN_PATHS,
   ADMIN_SECTIONS,
+  groupBySection,
   MOVED_PRODUCTION_TABS,
   NAVIGATION_ITEMS,
   getNavigationGroups,
@@ -44,18 +46,35 @@ describe("gedeelde navigatie", () => {
     const requests = { path: "/admin?tab=requests" };
     expect(isNavigationItemActive(settings, "/admin", "?tab=settings")).toBe(true);
     expect(isNavigationItemActive(requests, "/admin", "?tab=settings")).toBe(false);
-    expect(isNavigationItemActive(requests, "/admin", "")).toBe(true);
+    expect(isNavigationItemActive(requests, "/admin", "")).toBe(false);
+    expect(isNavigationItemActive({ path: "/admin?tab=overzicht" }, "/admin", "")).toBe(true);
     expect(isNavigationItemActive({ path: "/productie" }, "/productie", "?tab=droogijs")).toBe(true);
   });
 
   it("koppelt elk beheertabblad aan het beheerpaneel", () => {
     expect(ADMIN_SECTIONS.filter(section => section.tab).map(section => section.tab)).toEqual([
-      "requests", "tasks", "calendar", "employees", "logbook", "settings",
+      "overzicht", "requests", "calendar", "employees", "tasks", "logbook", "settings",
     ]);
   });
 
   it("stuurt oude productietabbladen door naar Veiligheid", () => {
     expect(MOVED_PRODUCTION_TABS["pgs-register"]).toBe("/pgs-register?tab=register");
     expect(MOVED_PRODUCTION_TABS.plattegrond).toBe("/pgs-register?tab=plattegrond");
+  });
+
+  it("deelt Beheer overal in dezelfde groepen in: Personeel, Werk, Gegevens en Systeem", () => {
+    const groups = groupBySection(ADMIN_SECTIONS);
+    expect(groups.map((group) => group.title)).toEqual([null, "Personeel", "Werk", "Gegevens", "Systeem"]);
+    expect(groups.map((group) => group.items.map((item) => item.label))).toEqual([
+      ["Beheeroverzicht"],
+      ["Verlofaanvragen", "Teamkalender", "Medewerkers", "Rollen"],
+      ["Taken", "Toolbox-logboek"],
+      ["Ramses-correcties", "Synchronisatie"],
+      ["Instellingen", "Technisch beheer"],
+    ]);
+  });
+
+  it("geeft elke beheerpagina hetzelfde zijmenu, ook Rollen, Synchronisatie, Ramses-correcties en Technisch beheer", () => {
+    expect(ADMIN_PATHS).toEqual(["/admin", "/rollen", "/ramses-correcties", "/sync-instellingen", "/technisch-beheer"]);
   });
 });

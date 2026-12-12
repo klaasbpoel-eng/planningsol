@@ -410,7 +410,7 @@ export function CreateAccountDialog({
                   <RefreshCw className="h-4 w-4" />
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Minimaal 8 tekens. Je kunt het gegenereerde wachtwoord gebruiken of zelf een wachtwoord invullen.
               </p>
             </div>

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import {
   useAllToolboxCompletions,
+  useToolboxes,
   useToolboxSessions,
   useToolboxSessionParticipants,
 } from "@/hooks/useToolbox";
@@ -59,9 +60,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { GAP_LABEL, completionState, toolboxGaps } from "@/lib/admin/toolbox";
+import { downloadExcel } from "@/lib/admin/exportExcel";
 
 export function ToolboxLogbook() {
-  const [activeTab, setActiveTab] = useState("individual");
+  const [activeTab, setActiveTab] = useState("todo");
 
   const { completions, loading: loadingCompletions } = useAllToolboxCompletions();
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,14 +86,64 @@ export function ToolboxLogbook() {
   const { participants: sessionParticipants, loading: loadingParticipants } =
     useToolboxSessionParticipants(selectedSessionId);
 
-  const classifyCompletion = (completedAt: string, validityMonths: number) => {
-    const completedDate = new Date(completedAt);
-    const expirationDate = addMonths(completedDate, validityMonths);
-    const warningDate = subMonths(expirationDate, 1);
-    const now = new Date();
-    if (isBefore(expirationDate, now)) return "expired" as const;
-    if (isBefore(warningDate, now)) return "warning" as const;
-    return "valid" as const;
+  const classifyCompletion = (completedAt: string, validityMonths: number) => completionState(completedAt, validityMonths, new Date());
+
+  // Who still has to do what: mandatory toolboxes that are missing, expired or expiring, per employee with an account.
+  const { toolboxes } = useToolboxes(true);
+  const { data: staff = [] } = useQuery({
+    queryKey: ["admin-toolbox-staff"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("id, user_id, full_name, email, is_approved").not("user_id", "is", null).order("full_name");
+      if (error) throw error;
+      return (data ?? []).filter((p) => p.is_approved !== false);
+    },
+  });
+  const [gapSearch, setGapSearch] = useState("");
+  const gapsByPerson = useMemo(() => {
+    const gaps = toolboxGaps(staff.map((p) => p.user_id as string), toolboxes as any[], completions as any[], new Date());
+    const q = gapSearch.trim().toLowerCase();
+    return staff
+      .map((person) => ({ person, gaps: gaps.filter((g) => g.userId === person.user_id) }))
+      .filter((row) => row.gaps.length > 0)
+      .filter((row) => !q || `${row.person.full_name ?? ""} ${row.person.email ?? ""} ${row.gaps.map((g) => g.toolboxTitle).join(" ")}`.toLowerCase().includes(q))
+      .sort((a, b) => b.gaps.length - a.gaps.length);
+  }, [staff, toolboxes, completions, gapSearch]);
+  const gapCount = gapsByPerson.reduce((sum, row) => sum + row.gaps.length, 0);
+
+  const exportExcel = async () => {
+    if (activeTab === "todo") {
+      await downloadExcel(
+        `toolbox-nog-te-doen-${format(new Date(), "yyyy-MM-dd")}`,
+        "Nog te doen",
+        gapsByPerson.flatMap((row) =>
+          row.gaps.map((gap) => ({
+            Medewerker: row.person.full_name || "Onbekend",
+            "E-mail": row.person.email ?? "",
+            Toolbox: gap.toolboxTitle,
+            Status: GAP_LABEL[gap.state],
+            "Geldig tot": gap.validUntil ?? "",
+          }))
+        )
+      );
+      return;
+    }
+    await downloadExcel(
+      `toolbox-logboek-${format(new Date(), "yyyy-MM-dd")}`,
+      "Toolbox-logboek",
+      filteredCompletions.map((c) => {
+        const months = c.toolbox.validity_months || 12;
+        const state = classifyCompletion(c.completed_at, months);
+        return {
+          Medewerker: c.user_profile?.full_name || "Onbekend",
+          "E-mail": c.user_profile?.email || "",
+          Toolbox: c.toolbox.title,
+          "Voltooid op": format(new Date(c.completed_at), "yyyy-MM-dd"),
+          "Geldig tot": format(addMonths(new Date(c.completed_at), months), "yyyy-MM-dd"),
+          Score: c.score ?? null,
+          Status: state === "valid" ? "Geldig" : state === "warning" ? "Verloopt bijna" : "Verlopen",
+        };
+      })
+    );
   };
 
   const stats = useMemo(() => {
@@ -153,7 +207,7 @@ export function ToolboxLogbook() {
       return (
         <Badge
           variant="outline"
-          className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 gap-1"
+          className="border-warning/40 bg-warning/10 text-foreground gap-1"
         >
           <AlertTriangle className="h-3 w-3" /> Verloopt bijna
         </Badge>
@@ -162,7 +216,7 @@ export function ToolboxLogbook() {
     return (
       <Badge
         variant="outline"
-        className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 gap-1"
+        className="border-success/40 bg-success/10 text-foreground gap-1"
       >
         <CheckCircle2 className="h-3 w-3" /> Geldig
       </Badge>
@@ -222,33 +276,20 @@ export function ToolboxLogbook() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-primary/15 relative">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Toolbox-logboek &amp; Compliance</h2>
-          <p className="text-sm text-muted-foreground">
-            Overzicht van voltooide veiligheidsinstructies, geldigheidstermijnen en klassikale sessies.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={exportCsv}
-          disabled={filteredCompletions.length === 0}
-          className="gap-2 shrink-0"
-        >
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => void exportExcel()} disabled={activeTab === "todo" ? gapCount === 0 : filteredCompletions.length === 0} className="gap-2">
           <Download className="h-4 w-4" />
-          Exporteer CSV
+          Excel
         </Button>
-        <div
-          className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]"
-          aria-hidden="true"
-        />
+        <Button variant="outline" onClick={exportCsv} disabled={filteredCompletions.length === 0} className="gap-2">
+          <Download className="h-4 w-4" />
+          CSV
+        </Button>
       </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-t-[3px] border-t-emerald-500">
+        <Card className="">
           <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -256,11 +297,11 @@ export function ToolboxLogbook() {
               </p>
               <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.valid}</p>
             </div>
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+            <CheckCircle2 className="h-5 w-5 text-success" />
           </CardContent>
         </Card>
 
-        <Card className="border-t-[3px] border-t-amber-500">
+        <Card className="">
           <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -268,11 +309,11 @@ export function ToolboxLogbook() {
               </p>
               <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.warning}</p>
             </div>
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <AlertTriangle className="h-5 w-5 text-warning" />
           </CardContent>
         </Card>
 
-        <Card className="border-t-[3px] border-t-[#F26B43]">
+        <Card className="">
           <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -280,11 +321,11 @@ export function ToolboxLogbook() {
               </p>
               <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.expired}</p>
             </div>
-            <XCircle className="h-5 w-5 text-[#F26B43]" />
+            <XCircle className="h-5 w-5 text-destructive" />
           </CardContent>
         </Card>
 
-        <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+        <Card className="">
           <CardContent className="pt-4 pb-3.5 px-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -292,7 +333,7 @@ export function ToolboxLogbook() {
               </p>
               <p className="text-2xl font-bold tabular-nums mt-0.5">{stats.sessions}</p>
             </div>
-            <Users className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+            <Users className="h-5 w-5 text-primary" />
           </CardContent>
         </Card>
       </div>
@@ -307,14 +348,54 @@ export function ToolboxLogbook() {
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-5">
+            <TabsList className="mb-5 h-auto flex-wrap justify-start">
+              <TabsTrigger value="todo" className="gap-2">
+                <AlertTriangle className="h-4 w-4" /> Nog te doen ({gapCount})
+              </TabsTrigger>
               <TabsTrigger value="individual" className="gap-2">
                 <User className="h-4 w-4" /> Individueel ({completions.length})
               </TabsTrigger>
               <TabsTrigger value="sessions" className="gap-2">
-                <Users className="h-4 w-4" /> Klassikale Sessies ({sessions.length})
+                <Users className="h-4 w-4" /> Klassikale sessies ({sessions.length})
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="todo" className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Per medewerker met een inlogaccount: verplichte toolboxen die nog niet gevolgd, verlopen of binnen een maand verlopen zijn.
+              </p>
+              <div className="relative max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input value={gapSearch} onChange={(e) => setGapSearch(e.target.value)} placeholder="Zoek op medewerker of toolbox" aria-label="Zoeken in nog te doen" className="pl-9" />
+              </div>
+              {gapsByPerson.length === 0 ? (
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  {gapSearch ? "Niets gevonden met deze zoekterm." : "Iedereen is bij: er ontbreken of verlopen geen verplichte toolboxen."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {gapsByPerson.map(({ person, gaps }) => (
+                    <li key={person.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
+                      <div className="sm:w-56 sm:shrink-0">
+                        <p className="font-medium text-foreground">{person.full_name || person.email || "Onbekend"}</p>
+                        <p className="text-sm text-muted-foreground">{gaps.length} {gaps.length === 1 ? "toolbox" : "toolboxen"}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {gaps.map((gap) => (
+                          <Badge
+                            key={gap.toolboxId}
+                            variant="outline"
+                            className={gap.state === "warning" ? "border-warning/40 bg-warning/10 font-normal text-foreground" : "border-destructive/40 bg-destructive/10 font-normal text-foreground"}
+                          >
+                            {gap.toolboxTitle} · {GAP_LABEL[gap.state].toLowerCase()}
+                          </Badge>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </TabsContent>
 
             <TabsContent value="individual" className="space-y-4">
               <div className="flex flex-col md:flex-row gap-3">
@@ -588,7 +669,7 @@ export function ToolboxLogbook() {
                         </span>
                       </div>
                       {p.profile?.department && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {p.profile.department}
                         </Badge>
                       )}

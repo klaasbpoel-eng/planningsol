@@ -41,6 +41,8 @@ interface EmployeeLeaveBalancesProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRequestCreateAccount?: (employee: Profile) => void;
+  /** Render the content directly (inside the employee dossier) instead of in its own window. */
+  inline?: boolean;
 }
 
 export function EmployeeLeaveBalances({
@@ -48,6 +50,7 @@ export function EmployeeLeaveBalances({
   open,
   onOpenChange,
   onRequestCreateAccount,
+  inline = false,
 }: EmployeeLeaveBalancesProps) {
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
   const [timeOffTypes, setTimeOffTypes] = useState<TimeOffType[]>([]);
@@ -210,19 +213,8 @@ export function EmployeeLeaveBalances({
     (type) => !balances.some((b) => b.type_id === type.id)
   );
 
-  return (
+  const body = (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-primary" />
-              Verlofsaldi — {employee?.full_name || employee?.email || "Medewerker"}
-            </DialogTitle>
-            <DialogDescription>
-              Beheer het jaarlijkse verlofbudget, meegenomen dagen en opbouw per maand.
-            </DialogDescription>
-          </DialogHeader>
 
           {!hasLoginAccount ? (
             <div className="rounded-xl border border-dashed p-6 text-center space-y-3 bg-muted/20">
@@ -543,8 +535,29 @@ export function EmployeeLeaveBalances({
               )}
             </div>
           )}
+    </>
+  );
+
+  return (
+    <>
+      {inline ? (
+        body
+      ) : (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
+              Verlofsaldi — {employee?.full_name || employee?.email || "Medewerker"}
+            </DialogTitle>
+            <DialogDescription>
+              Beheer het jaarlijkse verlofbudget, meegenomen dagen en opbouw per maand.
+            </DialogDescription>
+          </DialogHeader>
+          {body}
         </DialogContent>
       </Dialog>
+      )}
 
       <AlertDialog
         open={!!balanceToDelete}

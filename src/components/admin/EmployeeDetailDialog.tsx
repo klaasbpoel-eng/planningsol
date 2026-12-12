@@ -342,7 +342,7 @@ export function EmployeeDetailDialog({
                   placeholder="jan.jansen@solgroup.com"
                 />
                 {!canEditEmail && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Gekoppeld aan een actief inlogaccount.
                   </p>
                 )}

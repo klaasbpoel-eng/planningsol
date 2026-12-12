@@ -6,7 +6,8 @@ import { useLocation, Link } from "react-router-dom";
 import type { AppRole } from "@/hooks/useUserPermissions";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { WifiOff, Wifi } from "lucide-react";
-import { NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
+import { ADMIN_PATHS, NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
+import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
 
 // Breadcrumb labels come from the shared menu so names match everywhere.
@@ -27,6 +28,8 @@ interface PageLayoutProps {
   breadcrumbs?: { label: string; href?: string }[];
   /** Always use the full screen width (wide tables). */
   fullWidth?: boolean;
+  /** Main action(s) of the page, shown right of the title. */
+  actions?: React.ReactNode;
 }
 
 export function PageLayout({
@@ -41,10 +44,13 @@ export function PageLayout({
   className = "",
   breadcrumbs,
   fullWidth = false,
+  actions,
 }: PageLayoutProps) {
   const { width } = useLayoutWidth();
   const wide = fullWidth || width === "full";
   const location = useLocation();
+  // Every Beheer page shares the same side menu and a flat, businesslike page header.
+  const adminArea = Boolean(isAdmin) && ADMIN_PATHS.includes(location.pathname);
   const { isOnline, wasOffline } = useOnlineStatus();
 
   useEffect(() => {
@@ -78,7 +84,7 @@ export function PageLayout({
 
   return (
     <PageTransition>
-      <div className="min-h-screen flex flex-col gradient-mesh overflow-x-clip">
+      <div className={`min-h-screen flex flex-col overflow-x-clip ${adminArea ? "bg-background" : "gradient-mesh"}`}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md"
@@ -101,7 +107,16 @@ export function PageLayout({
           </div>
         )}
 
-        <main id="main-content" className={`flex-1 w-full container py-4 sm:py-6 lg:py-8 ${wide ? "max-w-none" : ""} ${className}`}>
+        <div className={adminArea ? "flex-1 flex flex-col md:flex-row w-full min-w-0" : "contents"}>
+        {adminArea && <AdminSidebar />}
+        <main
+          id="main-content"
+          className={
+            adminArea
+              ? `flex-1 min-w-0 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 ${wide ? "" : "max-w-[1500px] mx-auto"} ${className}`
+              : `flex-1 w-full container py-4 sm:py-6 lg:py-8 ${wide ? "max-w-none" : ""} ${className}`
+          }
+        >
           {autoBreadcrumbs.length >= 2 && (
             <Breadcrumb className="mb-3 print:hidden">
               <BreadcrumbList className="text-xs">
@@ -122,47 +137,35 @@ export function PageLayout({
               </BreadcrumbList>
             </Breadcrumb>
           )}
-          {isAdmin &&
-            ["/rollen", "/sync-instellingen", "/ramses-correcties"].includes(location.pathname) && (
-              <nav
-                aria-label="Beheernavigatie"
-                className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-1.5 border-b border-border/60 print:hidden"
-              >
-                {(NAVIGATION_GROUPS.find((g) => g.id === "beheer")?.items ?? []).map((item) => {
-                  const Icon = item.icon;
-                  const active = isNavigationItemActive(item, location.pathname, location.search);
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.path}
-                      aria-current={active ? "page" : undefined}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                        active
-                          ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </nav>
-            )}
-          {title && (
+          {title && adminArea && (
+            <div className="mb-5 sm:mb-6 pb-4 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground leading-tight">{title}</h1>
+                {description && <p className="text-muted-foreground mt-1 text-sm max-w-3xl leading-relaxed">{description}</p>}
+              </div>
+              {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
+            </div>
+          )}
+          {title && !adminArea && (
             <div className="mb-6 sm:mb-8 pb-3.5 sm:pb-4 border-b border-primary/15 relative">
-              <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3 leading-tight">
-                {titleIcon}
-                {title}
-              </h1>
-              {description && (
-                <p className="text-muted-foreground mt-1.5 text-[0.9375rem] max-w-3xl leading-relaxed">{description}</p>
-              )}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3 leading-tight">
+                    {titleIcon}
+                    {title}
+                  </h1>
+                  {description && (
+                    <p className="text-muted-foreground mt-1.5 text-[0.9375rem] max-w-3xl leading-relaxed">{description}</p>
+                  )}
+                </div>
+                {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
+              </div>
               <div className="absolute bottom-0 left-0 h-0.5 w-24 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]" aria-hidden="true" />
             </div>
           )}
           {children}
         </main>
+        </div>
       </div>
     </PageTransition>
   );

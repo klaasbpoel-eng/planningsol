@@ -25,6 +25,7 @@ const SqlSyncTasksPage = lazy(() => import("./pages/SqlSyncTasksPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const RamsesCorrectionsPage = lazy(() => import("./pages/RamsesCorrectionsPage"));
 const RolesPage = lazy(() => import("./pages/RolesPage"));
+const TechnicalAdminPage = lazy(() => import("./pages/TechnicalAdminPage"));
 const OrderPickingPage = lazy(() => import("./pages/OrderPickingPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -64,6 +65,7 @@ const App = () => (
                 <Route path="/ramses-correcties" element={<RamsesCorrectionsPage />} />
                 <Route path="/orderpicken" element={<OrderPickingPage />} />
                 <Route path="/rollen" element={<RolesPage />} />
+                <Route path="/technisch-beheer" element={<TechnicalAdminPage />} />
                 <Route path="/admin" element={<AdminPage />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />

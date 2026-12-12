@@ -213,49 +213,61 @@ describe("Beheer bugfixes", () => {
   });
 
   it("koppelt taken op profile.id en toont de taakomschrijving en tijdsduur", async () => {
-    render(<TaskList />);
+    render(
+      <MemoryRouter>
+        <TaskList />
+      </MemoryRouter>
+    );
 
     expect(await screen.findByText("Cilinders keuren hal B")).toBeInTheDocument();
     expect(screen.getByText("Jan de Vries")).toBeInTheDocument();
     expect(screen.getByText(/08:30/)).toBeInTheDocument();
   });
 
-  it("opent AdminDashboard zonder oneindige setSearchParams-lus en wisselt soepel tussen tabbladen", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
+  const renderDashboard = (path: string) =>
     render(
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <TooltipProvider>
-          <MemoryRouter initialEntries={["/admin"]}>
+          <MemoryRouter initialEntries={[path]}>
             <Routes>
-              <Route
-                path="/admin"
-                element={
-                  <AdminDashboard
-                    userEmail="admin@sol.nl"
-                    role="admin"
-                    onSwitchView={() => {}}
-                  />
-                }
-              />
+              <Route path="/admin" element={<AdminDashboard userEmail="admin@sol.nl" role="admin" onSwitchView={() => {}} />} />
             </Routes>
           </MemoryRouter>
         </TooltipProvider>
       </QueryClientProvider>
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "Verlofaanvragen" })
-    ).toBeInTheDocument();
+  it("opent Beheer op het overzicht met wat aandacht vraagt en een link naar het juiste onderdeel", async () => {
+    renderDashboard("/admin");
+    expect(await screen.findByRole("heading", { name: "Beheeroverzicht" })).toBeInTheDocument();
+    // De taak van 10 december is nog open en dus te laat.
+    const late = await screen.findByRole("link", { name: /Taken te laat/ });
+    expect(late).toHaveAttribute("href", "/admin?tab=tasks&weergave=te-laat");
+    await waitFor(() => expect(late).toHaveTextContent("1"));
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /^Taken$/i }));
+  it("toont elk beheeronderdeel op zijn eigen adres met eigen gegevens", async () => {
+    const tasks = renderDashboard("/admin?tab=tasks");
+    expect(await screen.findByRole("heading", { name: "Taken" })).toBeInTheDocument();
     expect(await screen.findByText("Cilinders keuren hal B")).toBeInTheDocument();
+    tasks.unmount();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Medewerkers$/i }));
-    expect(
-      await screen.findByRole("heading", { name: /Medewerkers & Toegang/i })
-    ).toBeInTheDocument();
+    renderDashboard("/admin?tab=employees");
+    expect(await screen.findByRole("heading", { name: "Medewerkers" })).toBeInTheDocument();
+    expect(await screen.findByText("Jan de Vries")).toBeInTheDocument();
+  });
+
+  it("stuurt de oude geavanceerde instellingen door naar Technisch beheer", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/admin?tab=settings&subtab=deployment"]}>
+          <Routes>
+            <Route path="/admin" element={<AdminDashboard userEmail="admin@sol.nl" role="admin" onSwitchView={() => {}} />} />
+            <Route path="/technisch-beheer" element={<p>Technisch beheer geopend</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText("Technisch beheer geopend")).toBeInTheDocument();
   });
 });

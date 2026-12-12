@@ -13,7 +13,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { HOME_ITEM, getNavigationGroups, isNavigationItemActive, type NavigationItem } from "@/config/navigation";
+import { HOME_ITEM, getNavigationGroups, groupBySection, isNavigationItemActive, type NavigationItem } from "@/config/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -106,7 +106,11 @@ export function Header({
         {navigationGroups.map((group) => (
           <div key={group.id}>
             <p className="text-xs font-medium text-muted-foreground px-3 py-2 uppercase tracking-wider">{group.label}</p>
-            {group.items.map((item) => (
+            {groupBySection(group.items).flatMap((section) => [
+              section.title ? (
+                <p key={`sectie-${section.title}`} className="px-4 pt-2 pb-1 text-xs text-muted-foreground">{section.title}</p>
+              ) : null,
+              ...section.items.map((item) => (
               <Link key={item.path} to={item.path} onClick={closeMobileMenu} aria-current={isActive(item) ? "page" : undefined}>
                 <Button
                   variant="ghost"
@@ -122,7 +126,8 @@ export function Header({
                   {item.label}
                 </Button>
               </Link>
-            ))}
+              )),
+            ])}
           </div>
         ))}
       </nav>
@@ -206,7 +211,13 @@ export function Header({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-60">
                     <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">{group.label}</DropdownMenuLabel>
-                    {group.items.map((item) => (
+                    {groupBySection(group.items).flatMap((section) => [
+                      section.title ? (
+                        <DropdownMenuLabel key={`sectie-${section.title}`} className="pt-2 pb-0.5 text-xs font-normal text-muted-foreground">
+                          {section.title}
+                        </DropdownMenuLabel>
+                      ) : null,
+                      ...section.items.map((item) => (
                       <DropdownMenuItem key={item.path} asChild>
                         <Link
                           to={item.path}
@@ -217,7 +228,8 @@ export function Header({
                           {item.label}
                         </Link>
                       </DropdownMenuItem>
-                    ))}
+                      )),
+                    ])}
                   </DropdownMenuContent>
                 </DropdownMenu>
               );

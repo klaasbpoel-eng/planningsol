@@ -11,6 +11,8 @@ import {
   Home,
   Inbox,
   KeyRound,
+  LayoutDashboard,
+  ServerCog,
   ListChecks,
   Scale,
   ScanBarcode,
@@ -34,6 +36,8 @@ export interface NavigationItem {
   keywords: string[];
   /** Shown only to roles with canViewPGSRegister (admin & supervisor). */
   requiresPGSRegister?: boolean;
+  /** Sub-heading inside a group (used by Beheer), identical in every menu. */
+  section?: string;
 }
 
 export interface NavigationGroup {
@@ -92,15 +96,17 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     icon: Shield,
     adminOnly: true,
     items: [
-      { id: "admin-requests", path: "/admin?tab=requests", label: "Verlofaanvragen", icon: ListChecks, keywords: ["goedkeuren", "verlof", "aanvragen", "beheer"] },
-      { id: "admin-tasks", path: "/admin?tab=tasks", label: "Taken", icon: ClipboardList, keywords: ["taken", "todo", "beheer"] },
-      { id: "admin-calendar", path: "/admin?tab=calendar", label: "Teamkalender", icon: CalendarDays, keywords: ["team", "aanwezigheid", "kalender"] },
-      { id: "admin-employees", path: "/admin?tab=employees", label: "Medewerkers", icon: Users, keywords: ["personeel", "gebruikers", "aanmeldingen", "toegang"] },
-      { id: "admin-roles", path: "/rollen", label: "Rollen", icon: KeyRound, keywords: ["rol", "rollen", "rechten", "toegang", "toewijzen"] },
-      { id: "admin-logbook", path: "/admin?tab=logbook", label: "Toolbox-logboek", icon: ClipboardCheck, keywords: ["toolbox", "logboek", "voltooid"] },
-      { id: "admin-settings", path: "/admin?tab=settings", label: "Instellingen", icon: Settings, keywords: ["settings", "configuratie", "beheer"] },
-      { id: "admin-sync", path: "/sync-instellingen", label: "Synchronisatie", icon: Database, keywords: ["sync", "sql", "koppeling", "import"] },
-      { id: "admin-ramses", path: "/ramses-correcties", label: "Ramses-correcties", icon: FileSpreadsheet, keywords: ["ramses", "correcties", "correctie", "voorraad"] },
+      { id: "admin-overview", path: "/admin?tab=overzicht", label: "Beheeroverzicht", shortLabel: "Overzicht", icon: LayoutDashboard, keywords: ["beheer", "overzicht", "openstaand", "actie", "start"] },
+      { id: "admin-requests", path: "/admin?tab=requests", label: "Verlofaanvragen", icon: ListChecks, section: "Personeel", keywords: ["goedkeuren", "verlof", "aanvragen", "beheer"] },
+      { id: "admin-calendar", path: "/admin?tab=calendar", label: "Teamkalender", icon: CalendarDays, section: "Personeel", keywords: ["team", "aanwezigheid", "kalender", "bezetting"] },
+      { id: "admin-employees", path: "/admin?tab=employees", label: "Medewerkers", icon: Users, section: "Personeel", keywords: ["personeel", "gebruikers", "aanmeldingen", "toegang", "account"] },
+      { id: "admin-roles", path: "/rollen", label: "Rollen", icon: KeyRound, section: "Personeel", keywords: ["rol", "rollen", "rechten", "toegang", "toewijzen"] },
+      { id: "admin-tasks", path: "/admin?tab=tasks", label: "Taken", icon: ClipboardList, section: "Werk", keywords: ["taken", "todo", "beheer"] },
+      { id: "admin-logbook", path: "/admin?tab=logbook", label: "Toolbox-logboek", icon: ClipboardCheck, section: "Werk", keywords: ["toolbox", "logboek", "voltooid"] },
+      { id: "admin-ramses", path: "/ramses-correcties", label: "Ramses-correcties", icon: FileSpreadsheet, section: "Gegevens", keywords: ["ramses", "correcties", "correctie", "voorraad"] },
+      { id: "admin-sync", path: "/sync-instellingen", label: "Synchronisatie", icon: Database, section: "Gegevens", keywords: ["sync", "sql", "koppeling", "import"] },
+      { id: "admin-settings", path: "/admin?tab=settings", label: "Instellingen", icon: Settings, section: "Systeem", keywords: ["settings", "configuratie", "beheer", "verloftypes", "cilinders", "droogijs", "klanten"] },
+      { id: "admin-technical", path: "/technisch-beheer", label: "Technisch beheer", icon: ServerCog, section: "Systeem", keywords: ["server", "herstel", "back-up", "backup", "database", "export", "directadmin", "publiceren"] },
     ],
   },
 ];
@@ -117,7 +123,7 @@ export function getNavigationGroups(isAdmin: boolean, canViewPGSRegister = isAdm
     }));
 }
 
-const ADMIN_DEFAULT_TAB = "requests";
+export const ADMIN_DEFAULT_TAB = "overzicht";
 
 /** Whether a menu item matches the current location, including `?tab=` destinations. */
 export function isNavigationItemActive(item: Pick<NavigationItem, "path">, pathname: string, search = ""): boolean {
@@ -145,3 +151,18 @@ export const MOVED_PRODUCTION_TABS: Record<string, string> = {
   "pgs-register": "/pgs-register?tab=register",
   plattegrond: "/pgs-register?tab=plattegrond",
 };
+
+/** Paths (without query) that belong to Beheer and share the admin sidebar. */
+export const ADMIN_PATHS = [...new Set(ADMIN_SECTIONS.map((item) => item.path.split("?")[0]))];
+
+/** Group consecutive menu items by their section heading; items without a section come first, unlabelled. */
+export function groupBySection<T extends Pick<NavigationItem, "section">>(items: T[]): { title: string | null; items: T[] }[] {
+  const groups: { title: string | null; items: T[] }[] = [];
+  for (const item of items) {
+    const title = item.section ?? null;
+    const last = groups[groups.length - 1];
+    if (last && last.title === title) last.items.push(item);
+    else groups.push({ title, items: [item] });
+  }
+  return groups;
+}

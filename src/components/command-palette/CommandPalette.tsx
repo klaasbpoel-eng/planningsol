@@ -195,7 +195,7 @@ export function CommandPalette() {
                 key={item.id}
                 onSelect={() => runCommand(() => navigate(item.path), { id: item.id, label: item.label })}
                 className="gap-2"
-                keywords={[...item.keywords, group.label.toLowerCase()]}
+                keywords={[...item.keywords, group.label.toLowerCase(), ...(item.section ? [item.section.toLowerCase()] : [])]}
               >
                 <item.icon className="h-4 w-4" />
                 <span>{item.label}</span>

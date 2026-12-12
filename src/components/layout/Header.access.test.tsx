@@ -36,15 +36,17 @@ describe("Hoofdmenu met een beheerdersaccount", () => {
   it("toont de groep Beheer met alle beheeronderdelen en hun adressen", () => {
     renderHeader({ role: "admin", isAdmin: true });
     expect(menuLinks(openGroup("Beheer"))).toEqual([
+      ["Beheeroverzicht", "/admin?tab=overzicht"],
       ["Verlofaanvragen", "/admin?tab=requests"],
-      ["Taken", "/admin?tab=tasks"],
       ["Teamkalender", "/admin?tab=calendar"],
       ["Medewerkers", "/admin?tab=employees"],
       ["Rollen", "/rollen"],
+      ["Taken", "/admin?tab=tasks"],
       ["Toolbox-logboek", "/admin?tab=logbook"],
-      ["Instellingen", "/admin?tab=settings"],
-      ["Synchronisatie", "/sync-instellingen"],
       ["Ramses-correcties", "/ramses-correcties"],
+      ["Synchronisatie", "/sync-instellingen"],
+      ["Instellingen", "/admin?tab=settings"],
+      ["Technisch beheer", "/technisch-beheer"],
     ]);
   });
 

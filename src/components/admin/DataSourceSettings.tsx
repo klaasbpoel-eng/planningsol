@@ -10,6 +10,7 @@ import { Database, Save, Activity, Cloud, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createClient } from "@supabase/supabase-js";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ConfirmAction } from "./ConfirmAction";
 
 export const STORAGE_KEY_DATA_SOURCE = "antigravity_data_source_config";
 
@@ -121,7 +122,7 @@ export function DataSourceSettings() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                     <Database className="h-5 w-5 text-primary" />
-                    Databron Instellingen
+                    Databron
                 </CardTitle>
                 <CardDescription>
                     Kies uw primaire databron en configureer optionele synchronisatie.
@@ -130,7 +131,7 @@ export function DataSourceSettings() {
             <CardContent className="space-y-6">
                 {/* Primary Source Selection */}
                 <div className="space-y-3 border p-4 rounded-lg">
-                    <Label className="text-base font-semibold">Primaire Databron</Label>
+                    <Label className="text-base font-semibold">Primaire databron</Label>
                     <p className="text-xs text-muted-foreground">
                         Bepaalt welke database wordt gebruikt voor alle lees-, schrijf- en verwijderoperaties.
                     </p>
@@ -301,10 +302,17 @@ export function DataSourceSettings() {
                 )}
 
                 <div className="flex justify-end pt-4 border-t">
-                    <Button onClick={handleSave}>
+                    <ConfirmAction
+                        title="Databron wijzigen?"
+                        description="Alles in de app leest en schrijft daarna in de gekozen databron. Een verkeerde keuze laat schermen leeg of schrijft gegevens op de verkeerde plek. De pagina wordt opnieuw geladen."
+                        confirmLabel="Opslaan en herladen"
+                        onConfirm={handleSave}
+                    >
+                    <Button>
                         <Save className="mr-2 h-4 w-4" />
-                        Opslaan & Herladen
+                        Opslaan en herladen
                     </Button>
+                    </ConfirmAction>
                 </div>
             </CardContent>
         </Card>
