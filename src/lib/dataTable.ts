@@ -40,9 +40,9 @@ function detectList(values: unknown[]): "array" | "text" | undefined {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-/** Technical columns that are never shown: the database key and the moment a row was loaded.
+/** Technical columns that are never shown: the database key, the sync key and the moment a row was loaded.
  * Matched on the normalized key, so `created_at`, `createdAt` and `Created at` all count. */
-const HIDDEN_COLUMNS = new Set(["id", "createdat"]);
+const HIDDEN_COLUMNS = new Set(["id", "createdat", "syncid"]);
 
 /** Keys (lowercase, letters and digits only) that stay text even when every value is a number,
  * because they are codes or identifiers, not quantities (RamsesCorrecties uses `Nr dn num`

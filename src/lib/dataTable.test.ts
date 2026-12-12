@@ -230,6 +230,22 @@ describe("findTimestampColumn", () => {
   it("geeft null zonder datumkolom", () => {
     expect(findTimestampColumn(deriveColumns([{ Code: "A1" }]))).toBeNull();
   });
+  it("RamsesCorrecties: groepeert op Datum en verbergt de technische SyncID", () => {
+    const cols = deriveColumns([
+      {
+        id: "u1",
+        SyncID: "2026-12-09|101078|Cylinders Alu|2|514228",
+        Datum: "2026-12-09T00:00:00+00:00",
+        "Type cilinder": "Cylinders Alu",
+        Capaciteit: 2,
+        NR_DN_NUM: 101078,
+        Klant: "IJsselheem Hazelaar",
+        created_at: "2026-12-10T11:06:50.96769+00:00",
+      },
+    ]);
+    expect(cols.map((c) => c.key)).not.toContain("SyncID");
+    expect(findTimestampColumn(cols)).toBe("Datum");
+  });
 });
 
 describe("timestampGroupParity", () => {
