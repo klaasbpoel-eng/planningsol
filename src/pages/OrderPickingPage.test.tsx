@@ -62,7 +62,7 @@ describe("opgeslagen orders per chauffeur", () => {
 
     const second = openPage();
     expect(await screen.findByRole("button", { name: "1× Zuurstof (gepickt)" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Chauffeur B", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Chauffeur B$/ }));
     expect(await screen.findByRole("button", { name: "2× Argon" })).toHaveAttribute("aria-pressed", "false");
     second.unmount(); second.client.clear();
   });
