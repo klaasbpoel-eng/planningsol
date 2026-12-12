@@ -23,6 +23,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { EmployeeDossier, type DossierTab } from "./EmployeeDossier";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { AdminLoadState } from "@/components/admin/layout/AdminLoadState";
 import { downloadExcel } from "@/lib/admin/exportExcel";
 import {
@@ -82,6 +83,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   const [siteFilter, setSiteFilter] = useState<string>("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [loadError, setLoadError] = useState(false);
+  const isMobile = useIsMobile();
   const [dossier, setDossier] = useState<{ id: string; tab: DossierTab } | null>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<Profile | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
@@ -179,6 +181,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
         Standplaats: emp.location ?? "",
         Afdeling: emp.department ?? "",
         Functie: emp.job_title ?? "",
+        Dienstverband: emp.employment_type === "full-time" ? "Voltijd" : emp.employment_type === "part-time" ? "Deeltijd" : emp.employment_type === "contract" ? "Contract" : emp.employment_type === "intern" ? "Stagiair" : "",
         "In dienst sinds": emp.hire_date ?? "",
       }))
     );
@@ -216,32 +219,6 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
       .join("")
       .toUpperCase()
       .slice(0, 2);
-  };
-
-  const getEmploymentTypeBadge = (type: string | null | undefined) => {
-    switch (type) {
-      case "full-time":
-        return (
-          <Badge
-            variant="outline"
-            className=""
-          >
-            Voltijd
-          </Badge>
-        );
-      case "part-time":
-        return <Badge variant="secondary">Deeltijd</Badge>;
-      case "contract":
-        return <Badge variant="outline">Contract</Badge>;
-      case "intern":
-        return (
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-            Stagiair
-          </Badge>
-        );
-      default:
-        return <span className="text-muted-foreground text-xs">—</span>;
-    }
   };
 
   const getProductionSiteBadge = (loc: string | null | undefined) => {
@@ -406,6 +383,35 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
             <div className="text-center py-12 text-muted-foreground">
               Geen medewerkers gevonden voor de geselecteerde zoekcriteria.
             </div>
+          ) : isMobile ? (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {filteredEmployees.map((employee) => (
+                <li key={employee.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left focus-visible:bg-muted focus-visible:outline-none"
+                    onClick={() => setDossier({ id: employee.id, tab: "gegevens" })}
+                  >
+                    <Avatar className="h-10 w-10 shrink-0">
+                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{getInitials(employee.full_name)}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{employee.full_name || "Onbekend"}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {[
+                          employee.user_id ? roleLabel(employee) : "Geen account",
+                          employee.production_location === "sol_emmen" ? "Emmen" : employee.production_location === "sol_tilburg" ? "Tilburg" : null,
+                          employee.job_title,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           ) : (
             <div className="rounded-lg border overflow-x-auto">
               <Table>
@@ -415,8 +421,6 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                     <TableHead>Rol</TableHead>
                     <TableHead>Afdeling en functie</TableHead>
                     <TableHead>Vestiging</TableHead>
-                    <TableHead>Dienstverband</TableHead>
-                    <TableHead>In dienst</TableHead>
                     <TableHead className="text-right">Acties</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -482,16 +486,6 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </div>
-                      </TableCell>
-
-                      <TableCell>{getEmploymentTypeBadge(employee.employment_type)}</TableCell>
-
-                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                        {employee.hire_date ? (
-                          format(new Date(employee.hire_date), "d MMM yyyy", { locale: nl })
-                        ) : (
-                          <span>—</span>
-                        )}
                       </TableCell>
 
                       <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -612,6 +606,11 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
           setResetTarget({ userId: dossierEmployee.user_id, name: dossierEmployee.full_name || dossierEmployee.email || "Gebruiker", email: dossierEmployee.email || "" });
         }}
         onRoleChanged={handleChanged}
+        onDelete={() => {
+          if (!dossierEmployee) return;
+          setDossier(null);
+          handleDeleteClick(dossierEmployee);
+        }}
       />
 
       {/* Delete Confirmation Dialog */}

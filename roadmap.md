@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Beheer (plan 12 dec 2026) fase 1–2: één zijmenu voor alle beheerpagina's, indeling Personeel/Werk/Gegevens/Systeem, startpagina Beheeroverzicht.
+- [x] Beheer fase 3–4: verlofaanvragen met tabbladen, saldo/overlap, meerdere tegelijk beoordelen en Excel; medewerkerdossier, één toevoegknop, rolkolom en Excel.
+- [x] Beheer fase 5–7: Instellingen opgeschoond + Technisch beheer, teamkalender met week/filters/bezetting, taakweergaven en bulkacties, toolbox "Nog te doen", vlakke stijl, foutmeldingen, telefoonweergave.
+- [ ] Beheer: nieuwe schermen met echte gegevens bekijken en Excel-downloads openen (alleen met testgegevens gecontroleerd; inloggen op de externe accountomgeving lukt niet).
+- [ ] Beheer optioneel (wacht op keuze gebruiker): wijzigingslogboek "wie wijzigde wat" (vraagt SQL in de externe database), e-mailmelding bij aanmelding/aanvraag, medewerkers importeren uit Excel, vervanger voor goedkeuren.
+
 - [x] Rapportage zakelijker (plan 12 dec 2026): één rapportkop per rapport, kerncijfers één keer, nieuw menu met zeven rapporten en rapport in het webadres.
 - [x] Rapportage: Jaarvergelijking in vier secties, vlakke huisstijl met vaste grafiekkleuren, Nederlandse termen, Excel en Afdrukken op elk rapport, telefoonweergave.
 - [ ] Rapportage: nieuwe indeling met echte gegevens bekijken (alleen met testgegevens gecontroleerd; inloggen op de externe accountomgeving lukt niet).

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
-import { Edit, KeyRound, Loader2 } from "lucide-react";
+import { Edit, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,10 +36,11 @@ interface EmployeeDossierProps {
   onCreateAccount: () => void;
   onResetPassword: () => void;
   onRoleChanged: () => void;
+  onDelete: () => void;
 }
 
 /** Everything about one employee in one window: details, account and role, leave balance and toolboxes. */
-export function EmployeeDossier({ employee, role, tab, onTabChange, onClose, onEdit, onCreateAccount, onResetPassword, onRoleChanged }: EmployeeDossierProps) {
+export function EmployeeDossier({ employee, role, tab, onTabChange, onClose, onEdit, onCreateAccount, onResetPassword, onRoleChanged, onDelete }: EmployeeDossierProps) {
   const [roles, setRoles] = useState<CustomRole[]>([]);
   const [assignments, setAssignments] = useState<RoleAssignments>({});
   const [currentRole, setCurrentRole] = useState<AppRole>(role);
@@ -136,10 +137,16 @@ export function EmployeeDossier({ employee, role, tab, onTabChange, onClose, onE
                 </div>
               ))}
             </dl>
-            <Button variant="outline" onClick={onEdit} className="gap-2">
-              <Edit className="h-4 w-4" />
-              Gegevens bewerken
-            </Button>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button variant="outline" onClick={onEdit} className="gap-2">
+                <Edit className="h-4 w-4" />
+                Gegevens bewerken
+              </Button>
+              <Button variant="ghost" onClick={onDelete} className="gap-2 text-destructive hover:text-destructive">
+                <Trash2 className="h-4 w-4" />
+                Medewerker verwijderen
+              </Button>
+            </div>
           </TabsContent>
 
           <TabsContent value="account" className="space-y-4 pt-2">

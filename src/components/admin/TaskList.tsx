@@ -517,8 +517,8 @@ export function TaskList() {
                   void bulkUpdate({ assigned_to: value === "__everyone__" ? null : value }, (n) => (n === 1 ? "1 taak toegewezen" : `${n} taken toegewezen`))
                 }
               >
-                <SelectTrigger className="h-9 w-48" aria-label="Toewijzen aan" disabled={bulkBusy}>
-                  <span className="flex items-center gap-1.5 text-sm"><UserPlus className="h-4 w-4" /> Toewijzen aan…</span>
+                <SelectTrigger className="h-9 w-52" aria-label="Toewijzen aan" disabled={bulkBusy}>
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-sm"><UserPlus className="h-4 w-4 shrink-0" /> Toewijzen aan…</span>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__everyone__">Algemeen (iedereen)</SelectItem>

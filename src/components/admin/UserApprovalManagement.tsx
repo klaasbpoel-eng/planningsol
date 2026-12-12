@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Check, X, Clock, UserCheck, Loader2 } from "lucide-react";
@@ -197,58 +196,42 @@ export function UserApprovalManagement({ onChanged }: UserApprovalManagementProp
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-lg border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Naam</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Geregistreerd op</TableHead>
-                  <TableHead className="text-right">Acties</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pendingUsers.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-semibold">
-                      {user.full_name || "Onbekend"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                      {format(new Date(user.created_at), "d MMM yyyy HH:mm", { locale: nl })}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          size="sm"
-                                                    onClick={() => {
-                            setSelectedProfile(user);
-                            setActionType("approve");
-                            setSelectedRole("user");
-                          }}
-                        >
-                          <Check className="h-4 w-4 mr-1" />
-                          Goedkeuren
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-destructive/40 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                          onClick={() => {
-                            setSelectedProfile(user);
-                            setActionType("reject");
-                          }}
-                        >
-                          <X className="h-4 w-4 mr-1" />
-                          Afwijzen
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {pendingUsers.map((user) => (
+              <li key={user.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold">{user.full_name || "Onbekend"}</p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {user.email} · aangemeld op {format(new Date(user.created_at), "d MMM yyyy HH:mm", { locale: nl })}
+                  </p>
+                </div>
+                <div className="flex gap-2 sm:shrink-0">
+                  <Button
+                    className="h-10 flex-1 sm:h-9 sm:flex-none"
+                    onClick={() => {
+                      setSelectedProfile(user);
+                      setActionType("approve");
+                      setSelectedRole("user");
+                    }}
+                  >
+                    <Check className="h-4 w-4 mr-1" />
+                    Goedkeuren
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-10 flex-1 sm:h-9 sm:flex-none"
+                    onClick={() => {
+                      setSelectedProfile(user);
+                      setActionType("reject");
+                    }}
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Afwijzen
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
 
