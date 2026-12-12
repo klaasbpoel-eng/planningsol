@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { computeFillPlan, type FillPlanProductInput } from "@/lib/fillPlanning";
 const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
+  latest: null as string | null,
   error: null as Error | null,
   noData: false,
 }));
@@ -31,8 +32,21 @@ vi.mock("@/hooks/useGasFlowPredictor", () => ({
     dataUpdatedAt: 1797246000000,
     refetch: mocks.refetch,
     error: mocks.error,
-    data: mocks.noData ? undefined : { fillPlanInputs: inputs },
+    data: mocks.noData
+      ? undefined
+      : {
+          fillPlanInputs: inputs,
+          intake: {
+            lastReceivedAt: "2026-12-08T12:35:00+00:00",
+            locations: [
+              { location: "Emmen", lastDeliveryDate: "2026-12-08", lastReceivedAt: "2026-12-08T12:35:00+00:00" },
+              { location: "Tilburg", lastDeliveryDate: "2020-01-06", lastReceivedAt: "2020-01-06T10:00:00+00:00" },
+            ],
+          },
+        },
   }),
+  useLatestIntakeMoment: () => ({ data: mocks.latest }),
+  INTAKE_CHECK_MINUTES: 2,
 }));
 import { FillPlanning } from "./FillPlanning";
 function Address() {
@@ -49,6 +63,7 @@ function open(query = "") {
 beforeEach(() => {
   mocks.error = null;
   mocks.noData = false;
+  mocks.latest = null;
   mocks.refetch.mockClear();
 });
 describe("FillPlanning plannerweergave", () => {
@@ -138,5 +153,29 @@ describe("FillPlanning plannerweergave", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       "eerder opgehaalde gegevens",
     );
+  });
+  it("toont per vestiging tot wanneer de afname is bijgewerkt en waarschuwt bij achterstand", () => {
+    open();
+    const tilburg = screen.getByRole("group", { name: "Vestiging Tilburg" });
+    expect(within(tilburg).getByText(/Afname bijgewerkt t\/m/).textContent).toContain("6 jan");
+    expect(within(tilburg).getByRole("status").textContent).toMatch(/Afname loopt \d+ werkdagen achter/);
+    const emmen = screen.getByRole("group", { name: "Vestiging Emmen" });
+    expect(within(emmen).getByText(/Afname bijgewerkt t\/m/).textContent).toContain("8 dec");
+  });
+  it("werkt het vuladvies alleen bij als er nieuwere afname is binnengekomen", () => {
+    mocks.latest = "2026-12-08T12:35:00+00:00";
+    const first = open();
+    expect(mocks.refetch).not.toHaveBeenCalled();
+    first.unmount();
+    mocks.latest = "2026-12-14T08:00:00+00:00";
+    const second = open();
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    second.rerender(
+      <MemoryRouter initialEntries={["/productie?tab=vulplanning"]}>
+        <FillPlanning />
+        <Address />
+      </MemoryRouter>,
+    );
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 });

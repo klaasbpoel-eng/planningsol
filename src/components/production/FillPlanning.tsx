@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,7 +22,18 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { useGasFlowPredictor } from "@/hooks/useGasFlowPredictor";
+import {
+  INTAKE_CHECK_MINUTES,
+  useGasFlowPredictor,
+  useLatestIntakeMoment,
+} from "@/hooks/useGasFlowPredictor";
+import {
+  formatIntakeDay,
+  formatIntakeMoment,
+  hasNewIntake,
+  missedWorkdays,
+  type IntakeFreshness,
+} from "@/lib/fillPlanFreshness";
 import {
   computeFillPlan,
   filterFillPlan,
@@ -124,6 +135,31 @@ function EmptyList({ text, onClear }: { text: string; onClear?: () => void }) {
 export function FillPlanning() {
   const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } =
     useGasFlowPredictor();
+  const latestIntake = useLatestIntakeMoment();
+  const intake = data?.intake;
+  const loadedIntake = intake?.lastReceivedAt ?? null;
+  const requestedFor = useRef<string | null>(null);
+  // Nieuwe afname binnengekomen → vuladvies opnieuw berekenen (één keer per nieuw moment).
+  useEffect(() => {
+    const latest = latestIntake.data;
+    if (
+      data &&
+      !isFetching &&
+      hasNewIntake(latest, loadedIntake) &&
+      requestedFor.current !== latest
+    ) {
+      requestedFor.current = latest ?? null;
+      refetch();
+    }
+  }, [latestIntake.data, loadedIntake, data, isFetching, refetch]);
+  const intakeOf = (location: string) =>
+    intake?.locations.find((entry) => entry.location === location);
+  const intakeText = (location: string) => {
+    const entry = intakeOf(location);
+    return entry?.lastDeliveryDate
+      ? `t/m ${formatIntakeDay(entry.lastDeliveryDate)}${entry.lastReceivedAt ? `, binnengekomen ${formatIntakeMoment(entry.lastReceivedAt)}` : ""}`
+      : "geen afname geladen";
+  };
   const [params, setParams] = useSearchParams();
   const state = readFillView(params);
   const {
@@ -234,6 +270,12 @@ export function FillPlanning() {
     "Gegevens opgehaald": dataUpdatedAt
       ? new Date(dataUpdatedAt).toLocaleString("nl-NL")
       : "Onbekend",
+    ...Object.fromEntries(
+      (intake?.locations ?? []).map((entry) => [
+        `Afname ${entry.location} bijgewerkt`,
+        intakeText(entry.location),
+      ]),
+    ),
   };
   const doExport = () => {
     const workbook = buildFillWorkbook(scopeDays, products, metadata);
@@ -332,7 +374,12 @@ export function FillPlanning() {
               {dataUpdatedAt
                 ? `Gegevens opgehaald om ${new Date(dataUpdatedAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}`
                 : "Ophaaltijd niet beschikbaar"}
-              {isFetching ? " · Bezig met vernieuwen…" : ""}
+              {loadedIntake
+                ? ` · Laatste afname binnengekomen ${formatIntakeMoment(loadedIntake)}`
+                : ""}
+              {isFetching
+                ? " · Bezig met vernieuwen…"
+                : ` · Nieuwe afname wordt elke ${INTAKE_CHECK_MINUTES} minuten gecontroleerd; het vuladvies werkt dan vanzelf bij`}
             </span>
             <Button
               variant="ghost"
@@ -620,6 +667,7 @@ export function FillPlanning() {
                     key={row.location}
                     row={row}
                     stockLabel="Voorraad nu"
+                    intake={intakeOf(row.location)}
                     onFilter={
                       loc === "Alle" && splitLocations
                         ? () => update({ locatie: row.location })
@@ -809,6 +857,11 @@ export function FillPlanning() {
           Afgedrukt op {new Date().toLocaleString("nl-NL")} ·{" "}
           {metadata["Gegevens opgehaald"]} gegevens opgehaald
         </p>
+        {periodLocations.map((row) => (
+          <p key={row.location}>
+            Afname {row.location} bijgewerkt {intakeText(row.location)}
+          </p>
+        ))}
         {scopeDays.map((day) => (
           <section key={day.date}>
             <h2>{fullDay(day.date)}</h2>
@@ -881,12 +934,17 @@ function LocationFigures({
 function LocationCard({
   row,
   stockLabel,
+  intake,
   onFilter,
 }: {
   row: LocationSummary;
   stockLabel: string;
+  intake?: IntakeFreshness;
   onFilter?: () => void;
 }) {
+  const missed = intake?.lastDeliveryDate
+    ? missedWorkdays(intake.lastDeliveryDate, new Date())
+    : 0;
   return (
     <div
       role="group"
@@ -901,6 +959,30 @@ function LocationCard({
         </span>
       </div>
       <LocationFigures row={row} stockLabel={stockLabel} />
+      <p className="text-sm text-muted-foreground">
+        {intake?.lastDeliveryDate ? (
+          <>
+            Afname bijgewerkt t/m{" "}
+            <span className="font-medium text-foreground">
+              {formatIntakeDay(intake.lastDeliveryDate)}
+            </span>
+            {intake.lastReceivedAt
+              ? ` · binnengekomen ${formatIntakeMoment(intake.lastReceivedAt)}`
+              : ""}
+          </>
+        ) : (
+          "Geen afname geladen voor deze vestiging"
+        )}
+      </p>
+      {missed > 0 && (
+        <p
+          role="status"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+        >
+          Afname loopt {missed} {missed === 1 ? "werkdag" : "werkdagen"} achter
+          — de verwachte vraag kan te laag uitvallen.
+        </p>
+      )}
       {onFilter && (
         <Button variant="outline" size="sm" onClick={onFilter}>
           Alleen {row.location} tonen

@@ -10,6 +10,8 @@ import {
   type FillPlanProductInput,
 } from '@/lib/fillPlanning';
 
+import { summarizeIntake } from '@/lib/fillPlanFreshness';
+
 export type { FillPlanItem, FillPlanDay, FillPlanProductInput };
 
 export interface GasFlowPrediction {
@@ -179,7 +181,7 @@ async function fetchAllRows(tableName: string, columns = '*') {
 }
 
 const VOORRAAD_COLUMNS = 'SyncID,Locatie,Product,TypeVerpakking,Capaciteit,Aantal';
-const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker';
+const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker,created_at';
 
 export function useGasFlowPredictor() {
   return useQuery({
@@ -883,6 +885,7 @@ export function useGasFlowPredictor() {
         fillPlan,
         fillPlanByDay,
         fillPlanInputs,
+        intake: summarizeIntake(afnameRows),
         lastUpdated: new Date(),
         _diagnostics: {
           afnameRows: afnameRows.length,
@@ -891,6 +894,29 @@ export function useGasFlowPredictor() {
         }
       };
     },
-    refetchInterval: 5 * 60 * 1000 // Refetch every 5 mins
+    // Nieuwe afname wordt opgemerkt door useLatestIntakeMoment; dit vangt voorraadwijzigingen op.
+    refetchInterval: 30 * 60 * 1000
+  });
+}
+
+export const INTAKE_CHECK_MINUTES = 2;
+
+/** Lichte controle: wanneer kwam de nieuwste afnameregel binnen? Eén kleine aanvraag in plaats van de hele historie. */
+export function useLatestIntakeMoment() {
+  return useQuery({
+    queryKey: ['afnameLatestMoment'],
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await (supabase as any)
+        .from('Afname')
+        .select('created_at')
+        .not('Datum', 'is', null)
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0]?.created_at ?? null;
+    },
+    staleTime: 0, // de app-standaard van 5 minuten zou de controle bij terugkeer naar het scherm overslaan
+    refetchInterval: INTAKE_CHECK_MINUTES * 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 }
