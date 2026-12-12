@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Orderpicken: pickstatus betrouwbaar bewaren en terugladen per chauffeur; opslaan, terugdraaien en fouten testen.
+- [ ] Orderpicken: opgeslagen status met echte gegevens controleren (externe accountomgeving).
+
 - [x] Alle rapportage-opties controleren op leesbaarheid, periode-/filtercontext en interpretatie van cijfers.
 - [x] Rapportages verbeteren met duidelijke eenheden, vergelijkingsbasis, gegevensstatus en leesbare tabellen/grafieken.
 - [x] Rapportageregels testen en beschikbare schermen met testgegevens controleren (215 tests; desktop en telefoon).

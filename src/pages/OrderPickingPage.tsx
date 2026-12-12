@@ -35,7 +35,8 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const canPick = PICK_ROLES.includes(role);
-  const [picksMissing, setPicksMissing] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saved" | "error">("idle");
+  const picksKey = ["planning-ramses-picks", userId];
 
   const planning = useQuery({
     queryKey: ["planning-ramses"],
@@ -48,16 +49,19 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   });
 
   const picks = useQuery({
-    queryKey: ["planning-ramses-picks"],
+    queryKey: picksKey,
     refetchInterval: 30_000,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from(PICKS_TABLE).select("planning_id");
-      if (error) {
-        setPicksMissing(true);
-        return new Set<string>();
+      const ids = new Set<string>();
+      const batchSize = 500;
+      for (let offset = 0; ; offset += batchSize) {
+        const { data, error } = await (supabase as any).from(PICKS_TABLE)
+          .select("planning_id").order("planning_id").range(offset, offset + batchSize - 1);
+        if (error) throw error;
+        for (const row of data ?? []) ids.add(row.planning_id);
+        if ((data ?? []).length < batchSize) break;
       }
-      setPicksMissing(false);
-      return new Set<string>((data ?? []).map((r: { planning_id: string }) => r.planning_id));
+      return ids;
     },
   });
   const picked = picks.data ?? new Set<string>();
@@ -105,47 +109,50 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         : await table.upsert({ planning_id: id, picked_by: userId }, { onConflict: "planning_id" });
       if (error) throw error;
     },
-    onMutate: async ({ id, isPicked }) => {
-      await queryClient.cancelQueries({ queryKey: ["planning-ramses-picks"] });
-      const prev = queryClient.getQueryData<Set<string>>(["planning-ramses-picks"]);
-      const next = new Set(prev ?? []);
+    onMutate: async () => {
+      setSaveState("idle");
+      await queryClient.cancelQueries({ queryKey: picksKey });
+    },
+    onSuccess: (_data, { id, isPicked }) => {
+      const next = new Set(queryClient.getQueryData<Set<string>>(picksKey) ?? []);
       if (isPicked) next.delete(id);
       else next.add(id);
-      queryClient.setQueryData(["planning-ramses-picks"], next);
+      queryClient.setQueryData(picksKey, next);
+      setSaveState("saved");
       if (!isPicked) {
         const line = lines.find((l) => l.id === id);
         const g = groupByDriver(lines.filter((l) => (l.Chauffeur ?? "") === (line?.Chauffeur ?? "")), next)[0];
         if (g && g.picked === g.total) toast({ title: `${g.chauffeur} compleet`, description: "Alle regels voor deze chauffeur zijn gepickt." });
       }
-      return { prev };
     },
-    onError: (_e, _v, ctx) => {
-      queryClient.setQueryData(["planning-ramses-picks"], ctx?.prev);
+    onError: () => {
+      setSaveState("error");
       toast({ title: "Opslaan mislukt", description: "De pickstatus is niet bewaard. Probeer het opnieuw.", variant: "destructive" });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["planning-ramses-picks"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: picksKey }),
   });
 
-  const pickable = canPick && !picksMissing;
+  const pickable = canPick && picks.isSuccess && !picks.isError && !toggle.isPending;
   const LineRow = ({ line }: { line: PlanningLine }) => {
     const isPicked = picked.has(line.id);
     return (
-      <button
+      <Button
+        variant="outline"
         type="button"
         disabled={!pickable}
         aria-pressed={isPicked}
         aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
         onClick={() => toggle.mutate({ id: line.id, isPicked })}
         className={cn(
-          "flex w-full items-center gap-3 sm:gap-4 rounded-lg border px-3.5 sm:px-4 py-3 text-left transition-all select-none min-h-[64px]",
+          "flex h-auto w-full justify-start whitespace-normal items-center gap-3 sm:gap-4 rounded-lg border px-3.5 sm:px-4 py-3 text-left transition-all select-none min-h-[64px]",
           isPicked
-            ? "border-[#004B86]/30 bg-[#004B86]/[0.06] dark:border-[#62B5E5]/35 dark:bg-[#62B5E5]/10 text-muted-foreground"
+            ? "border-primary/30 bg-primary/10 text-muted-foreground"
             : "bg-card border-border/80 hover:border-primary/40 hover:bg-accent/60 shadow-sm",
           !pickable && "cursor-default",
         )}
       >
         {isPicked ? (
-          <CheckCircle2 className="h-7 w-7 shrink-0 text-[#004B86] dark:text-[#62B5E5]" />
+          <CheckCircle2 className="h-7 w-7 shrink-0 text-primary" />
         ) : (
           <Circle className="h-7 w-7 shrink-0 text-muted-foreground/70" />
         )}
@@ -154,7 +161,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
           <span className={cn("break-words text-base font-medium sm:flex-1", isPicked && "line-through")}>{line.Omschrijving}</span>
           <span className="font-mono text-xs sm:text-sm text-muted-foreground">{line.Artikelnummer}</span>
         </span>
-      </button>
+      </Button>
     );
   };
 
@@ -229,14 +236,16 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
               <div className="flex justify-between text-sm"><span className="text-muted-foreground font-medium">Voortgang</span><span className="font-semibold tabular-nums">{pickedCount} van {lines.length} gepickt ({pct}%)</span></div>
               <Progress value={pct} aria-label="Voortgang picken" className="h-2.5 [&>div]:bg-[#004B86] dark:[&>div]:bg-[#62B5E5]" />
             </div>
-            {picksMissing && <p className="text-sm text-[#F26B43] font-medium">Afvinken is nog niet beschikbaar: de tabel voor de pickstatus ontbreekt in de database.</p>}
-            {!canPick && !picksMissing && <p className="text-sm text-muted-foreground">Je kunt de picklijst bekijken; afvinken kan alleen een operator, supervisor of beheerder.</p>}
+            <p role="status" className={cn("text-sm", saveState === "error" || picks.isError ? "text-destructive" : "text-muted-foreground")}>
+              {toggle.isPending ? "Pickstatus opslaan…" : picks.isError ? "Pickstatus kon niet worden geladen. Kies Verversen; afvinken is tijdelijk geblokkeerd." : picks.isLoading ? "Opgeslagen pickstatus laden…" : saveState === "error" ? "Niet opgeslagen. Probeer de order opnieuw af te vinken." : saveState === "saved" ? "Pickstatus opgeslagen." : "Opgeslagen pickstatus geladen."}
+            </p>
+            {!canPick && <p className="text-sm text-muted-foreground">Je kunt de picklijst bekijken; afvinken kan alleen een operator, supervisor of beheerder.</p>}
           </CardContent>
         </Card>
 
         <h2 className="hidden text-xl font-bold print:block">Picklijst — uitlevering {dayLabel(day)}{driver !== "alle" ? ` — ${driver}` : ""}</h2>
 
-        {planning.isLoading ? (
+        {planning.isLoading || picks.isLoading ? (
           <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
         ) : planning.isError ? (
           <Card><CardContent className="py-8 text-center text-destructive">De planning kon niet worden geladen. Probeer het opnieuw met Verversen.</CardContent></Card>
