@@ -188,10 +188,11 @@ const AFNAME_KEY = ['fillAfnameRows'];
 const PREDICTIONS_KEY = ['gasFlowPredictions'];
 const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker,created_at';
 
-export function useGasFlowPredictor() {
+export function useGasFlowPredictor(enabled = true) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: PREDICTIONS_KEY,
+    enabled,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
       const [voorraadRows, afnameRows] = await Promise.all([
@@ -928,9 +929,10 @@ export function useFillDataReload() {
 }
 
 /** Lichte controle op de voorraad: alleen regel en aantal, samengevat tot een vingerafdruk. */
-export function useLatestStockSignature() {
+export function useLatestStockSignature(enabled = true) {
   return useQuery({
     queryKey: ['voorraadSignature'],
+    enabled,
     queryFn: async (): Promise<string> => {
       const rows: { id: string; Aantal: number }[] = [];
       for (let page = 0; ; page++) {
@@ -954,9 +956,10 @@ export function useLatestStockSignature() {
 export const INTAKE_CHECK_MINUTES = 2;
 
 /** Lichte controle: wanneer kwam de nieuwste afnameregel binnen? Eén kleine aanvraag in plaats van de hele historie. */
-export function useLatestIntakeMoment() {
+export function useLatestIntakeMoment(enabled = true) {
   return useQuery({
     queryKey: ['afnameLatestMoment'],
+    enabled,
     queryFn: async (): Promise<string | null> => {
       const { data, error } = await (supabase as any)
         .from('Afname')

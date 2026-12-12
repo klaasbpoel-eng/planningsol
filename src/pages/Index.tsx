@@ -79,7 +79,7 @@ const Index = () => {
         isAdmin={isAdmin}
         onSwitchView={() => navigate("/admin")}
         title="Vandaag"
-        description="Alle taken, orders en verlof per dag of week."
+        description="Taken, orders, vuladvies en verlof per dag of week."
         titleIcon={<CalendarDays className="h-8 w-8" />}
       >
         <DailyOverview />

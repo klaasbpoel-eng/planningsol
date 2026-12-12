@@ -1,10 +1,13 @@
 # Roadmap
 
+- [x] Vuladvies in Vandaag: dagcijfers per vestiging, actuele brongegevens, productdetails en doorgang naar Vulplanning.
+- [x] Vuladvies in Vandaag: datum, vestigingsscheiding, verversing, week, afdruk en telefoon gecontroleerd met eerder opgehaalde echte voorraad/afname in een proefopstelling.
+
 - [x] Vandaag-scherm (plan 12 dec 2026) fase 1–2: kop toont de dag in beeld, kerncijfers, weergavemenu, blok "Nog open van eerdere dagen", foutmelding bij laadfout.
 - [x] Vandaag fase 3–4: rustige kolommen, afwezigheid als regel, ingekorte klantlijst, stip voor nieuw/gewijzigd, gascilinderblok weg; keuzes in het adres, vestiging, mijn taken, aantallen, datumkiezer.
 - [x] Vandaag fase 5–6: weekraster met afdruk op één liggend A4, telefoonbalk onderaan, toevoegen volgens rechten.
 - [ ] Vandaag: nieuw scherm met echte gegevens bekijken, en toevoegen als niet-beheerder proberen (alleen met testgegevens als beheerder gecontroleerd; inloggen op de externe accountomgeving lukt niet).
-- [ ] Vandaag optioneel (wacht op keuze gebruiker): bezetting per dag, tegels Orderpicken/Vulplanning, slepen in de week, dagstart-afdruk per vestiging, persoonlijk startscherm, dagafsluiting, melding bij wijzigingen.
+- [ ] Vandaag optioneel (wacht op keuze gebruiker): bezetting per dag, tegel Orderpicken, slepen in de week, dagstart-afdruk per vestiging, persoonlijk startscherm, dagafsluiting, melding bij wijzigingen.
 
 
 - [x] Beheer (plan 12 dec 2026) fase 1–2: één zijmenu voor alle beheerpagina's, indeling Personeel/Werk/Gegevens/Systeem, startpagina Beheeroverzicht.

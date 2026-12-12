@@ -43,6 +43,9 @@ import {
 import { DayBlock, KIND_META, dayLabel, type DailyHandlers } from "./daily/DailyCards";
 import { DailyWeekGrid } from "./daily/DailyWeekGrid";
 import { DailyBacklog } from "./daily/DailyBacklog";
+import { DailyFillPlanning } from "./daily/DailyFillPlanning";
+import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
+import { computeDailyFillPlan, dailyFillWorkDates } from "@/lib/dailyFillPlan";
 
 const COLLAPSED_KEY = "vandaag-ingeklapt";
 const LAST_VISIT_KEY = "vandaag-laatste-bezoek";
@@ -127,6 +130,10 @@ export function DailyOverview() {
   const location: DailyLocation = view.location ?? locationFromCode(productionLocation);
   const selectedDay = view.day ?? today;
   const isWeek = view.mode === "week";
+  const canViewFill = !!permissions.canViewKPIDashboard;
+  const fillQuery = useLiveFillPlanData(canViewFill);
+  const fillPlan = useMemo(() => computeDailyFillPlan(fillQuery.data?.fillPlanInputs ?? [], parseDay(today)), [fillQuery.data, today]);
+  const fillDates = useMemo(() => canViewFill ? dailyFillWorkDates(fillPlan, location) : [], [canViewFill, fillPlan, location]);
 
   // Gegevens
   const rangeFrom = isWeek ? weekStart(selectedDay) : selectedDay;
@@ -148,9 +155,9 @@ export function DailyOverview() {
   const filtered = useMemo(() => filterDailyData(data, { ...baseFilters, q: debouncedSearch, kind: view.kind }), [data, location, view.mine, ownProfileId, debouncedSearch, view.kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Welke dag(en) staan er werkelijk in beeld
-  const selectedHasItems = hasAnything(sliceDay(base, selectedDay));
-  const upcoming = isWeek ? null : nextWorkDay(selectedDay, workDates(base));
-  const jumped = !isWeek && view.day === null && !selectedHasItems && !!upcoming && !query.isLoading;
+  const selectedHasItems = hasAnything(sliceDay(base, selectedDay)) || fillDates.includes(selectedDay);
+  const upcoming = isWeek ? null : nextWorkDay(selectedDay, [...workDates(base), ...fillDates]);
+  const jumped = !isWeek && view.day === null && !selectedHasItems && !!upcoming && !query.isLoading && (!canViewFill || !fillQuery.isLoading);
   const shownDay = jumped ? upcoming! : selectedDay;
   const shownFrom = isWeek ? rangeFrom : shownDay;
   const shownTo = isWeek ? rangeTo : shownDay;
@@ -243,14 +250,14 @@ export function DailyOverview() {
     setPrintRequested(scope);
   };
   useEffect(() => {
-    if (!printRequested || query.isFetching || view.mode !== printRequested) return;
+    if (!printRequested || query.isFetching || (canViewFill && fillQuery.isFetching) || view.mode !== printRequested) return;
     const timer = setTimeout(() => {
       window.print();
       if (modeBeforePrint.current !== printRequested) setView({ mode: modeBeforePrint.current }, true);
       setPrintRequested(null);
     }, 400);
     return () => clearTimeout(timer);
-  }, [printRequested, query.isFetching, view.mode, setView]);
+  }, [printRequested, query.isFetching, canViewFill, fillQuery.isFetching, view.mode, setView]);
 
   // Vensters
   const [dryIceOrder, setDryIceOrder] = useState<any>(null);
@@ -588,7 +595,7 @@ export function DailyOverview() {
               </div>
               {location !== "Alle" && (
                 <p className="text-xs text-muted-foreground print:hidden">
-                  Vestiging {location} geldt voor droogijs en afwezigheid. Ambulanceritten en taken hebben geen vestiging en blijven zichtbaar.
+                  Vestiging {location} geldt voor vuladvies, droogijs en afwezigheid. Ambulanceritten en taken hebben geen vestiging en blijven zichtbaar.
                 </p>
               )}
 
@@ -602,11 +609,13 @@ export function DailyOverview() {
                 </nav>
               )}
 
+              {canViewFill && <DailyFillPlanning days={days} location={location} plan={fillPlan} query={fillQuery} now={now} />}
+
               {nothingShown ? (
                 <div className="space-y-3 rounded-md border border-dashed bg-muted/20 px-4 py-10 text-center">
                   <CalendarDays className="mx-auto h-9 w-9 text-muted-foreground/50" />
                   <p className="text-sm font-semibold">
-                    {isFiltering ? "Geen resultaten met deze filters" : isWeek ? "Deze week staat er niets gepland" : `Niets gepland op ${dayLabel(shownDay)}`}
+                    {isFiltering ? "Geen taken of orders met deze filters" : isWeek ? "Deze week staan er geen taken of orders gepland" : `Geen taken of orders gepland op ${dayLabel(shownDay)}`}
                   </p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {isFiltering && <Button variant="outline" size="sm" onClick={clearFilters}>Filters wissen</Button>}

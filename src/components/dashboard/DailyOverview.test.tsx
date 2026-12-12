@@ -8,6 +8,8 @@ const db = vi.hoisted(() => ({
   rows: {} as Record<string, Row[]>,
   fail: false,
   updates: [] as Array<{ table: string; id: string; patch: Row }>,
+  fillInputs: [] as any[],
+  canFill: true,
 }));
 
 const client = vi.hoisted(() => {
@@ -46,7 +48,10 @@ const client = vi.hoisted(() => {
 vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
 vi.mock("@/lib/api", () => ({ getPrimarySupabaseClient: () => client }));
 vi.mock("@/hooks/useUserPermissions", () => ({
-  useUserPermissions: () => ({ isAdmin: true, productionLocation: null, permissions: { canCreateOrders: true, canEditOrders: true, canManageOwnTimeOff: true, canApproveRequests: true } }),
+  useUserPermissions: () => ({ isAdmin: db.canFill, productionLocation: null, permissions: { canViewKPIDashboard: db.canFill, canCreateOrders: true, canEditOrders: true, canManageOwnTimeOff: true, canApproveRequests: true } }),
+}));
+vi.mock("@/hooks/useLiveFillPlanData", () => ({
+  useLiveFillPlanData: () => ({ data: { fillPlanInputs: db.fillInputs }, isLoading: false, isFetching: false, reload: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const Nothing = vi.hoisted(() => () => null);
@@ -86,6 +91,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 12, 9, 0));
   localStorage.clear();
   db.fail = false;
+  db.fillInputs = [];
+  db.canFill = true;
   db.updates = [];
   db.rows = {
     ambulance_trips: [trip("a1", "2026-12-14")],
@@ -97,6 +104,25 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Vandaag-scherm", () => {
+  it("toont vuladvies op de dag met alleen vulwerk zonder het als taak te tellen", async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 9, 0));
+    db.rows.tasks = [];
+    db.rows.dry_ice_orders = [];
+    db.rows.ambulance_trips = [];
+    db.fillInputs = [{ key: "e", product: "Argon", packageType: "Cilinders", location: "Emmen", capacityPerUnit: 50, displayCapacityLiters: 50, isBundle: false, packSize: 1, startStock: 0, weekdayTotals12w: [120, 120, 120, 120, 120], customerSchedules: [] }];
+    open();
+    expect(await screen.findByRole("heading", { name: "Vandaag, 14 december 2026 · Wk 51" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Vuladvies" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open (0)" })).toBeInTheDocument();
+    expect(screen.queryByText(/Voortgang vandaag/)).not.toBeInTheDocument();
+  });
+  it("toont geen vuladvies zonder het bestaande kijkrecht", async () => {
+    db.canFill = false;
+    open("/?dag=2026-12-14");
+    expect(await screen.findByText("Sanquin Groningen")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Vuladvies" })).not.toBeInTheDocument();
+  });
   it("toont in de kop de dag die in beeld staat als er vandaag niets is gepland", async () => {
     open();
     expect(await screen.findByRole("heading", { name: "Maandag 14 december 2026 · Wk 51" })).toBeInTheDocument();

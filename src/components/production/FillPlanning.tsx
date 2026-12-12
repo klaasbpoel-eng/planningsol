@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,16 +24,11 @@ import {
 } from "lucide-react";
 import {
   INTAKE_CHECK_MINUTES,
-  useFillDataReload,
-  useGasFlowPredictor,
-  useLatestIntakeMoment,
-  useLatestStockSignature,
 } from "@/hooks/useGasFlowPredictor";
+import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
 import {
   formatIntakeDay,
   formatIntakeMoment,
-  hasNewIntake,
-  hasStockChanged,
   missedWorkdays,
   type IntakeFreshness,
   type StockFreshness,
@@ -137,43 +132,11 @@ function EmptyList({ text, onClear }: { text: string; onClear?: () => void }) {
 }
 
 export function FillPlanning() {
-  const { data, isLoading, error, isFetching, dataUpdatedAt } =
-    useGasFlowPredictor();
-  const reload = useFillDataReload();
-  const latestIntake = useLatestIntakeMoment();
-  const latestStock = useLatestStockSignature();
+  const { data, isLoading, error, isFetching, dataUpdatedAt, reload } =
+    useLiveFillPlanData();
   const stock = data?.stock;
-  const loadedStock = stock?.signature ?? null;
-  const stockRequestedFor = useRef<string | null>(null);
   const intake = data?.intake;
   const loadedIntake = intake?.lastReceivedAt ?? null;
-  const requestedFor = useRef<string | null>(null);
-  // Nieuwe afname binnengekomen → vuladvies opnieuw berekenen (één keer per nieuw moment).
-  useEffect(() => {
-    const latest = latestIntake.data;
-    if (
-      data &&
-      !isFetching &&
-      hasNewIntake(latest, loadedIntake) &&
-      requestedFor.current !== latest
-    ) {
-      requestedFor.current = latest ?? null;
-      reload("intake");
-    }
-  }, [latestIntake.data, loadedIntake, data, isFetching, reload]);
-  // Voorraad gewijzigd → alleen de voorraad opnieuw ophalen en het vuladvies opnieuw berekenen.
-  useEffect(() => {
-    const latest = latestStock.data;
-    if (
-      data &&
-      !isFetching &&
-      hasStockChanged(latest, loadedStock) &&
-      stockRequestedFor.current !== latest
-    ) {
-      stockRequestedFor.current = latest ?? null;
-      reload("stock");
-    }
-  }, [latestStock.data, loadedStock, data, isFetching, reload]);
   const stockOf = (location: string) =>
     stock?.locations.find((entry) => entry.location === location);
   const stockLoadedText = stock?.loadedAt
