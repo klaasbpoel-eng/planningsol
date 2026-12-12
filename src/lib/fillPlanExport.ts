@@ -4,6 +4,7 @@ import {
   dayRangeLabel,
   shortageAfterDemand,
   summarizeByUnit,
+  summarizeLocations,
 } from "./fillPlanPresentation";
 
 export function buildFillWorkbook(
@@ -64,6 +65,30 @@ export function buildFillWorkbook(
     ...Array.from({ length: 8 }, () => ({ wch: 23 })),
   ];
   XLSX.utils.book_append_sheet(workbook, daily, "Dagplanning");
+  const locationRows = days.flatMap((day) =>
+    summarizeLocations(products, day.date).map((row) => ({
+      Datum: day.date,
+      Vestiging: row.location,
+      "Beginvoorraad cilinders": row.stock.cylinders,
+      "Beginvoorraad bundels": row.stock.bundles,
+      "Verwachte vraag cilinders": row.demand.cylinders,
+      "Verwachte vraag bundels": row.demand.bundles,
+      "Te vullen cilinders": row.fill.cylinders,
+      "Te vullen bundels": row.fill.bundles,
+      "Producten met vuladvies": row.productsToFill,
+    })),
+  );
+  const locationSheet = XLSX.utils.json_to_sheet(
+    locationRows.length
+      ? locationRows
+      : [{ Melding: "Geen vestigingen in selectie" }],
+  );
+  locationSheet["!cols"] = [
+    { wch: 14 },
+    { wch: 16 },
+    ...Array.from({ length: 7 }, () => ({ wch: 26 })),
+  ];
+  XLSX.utils.book_append_sheet(workbook, locationSheet, "Per vestiging");
   const selectedDates = new Set(days.map((d) => d.date));
   const matrix = products.map((item) => {
     const row: Record<string, string | number> = {

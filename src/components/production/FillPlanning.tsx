@@ -36,8 +36,11 @@ import {
   coveredByStock,
   dayRangeLabel,
   formatLiters,
+  groupByLocation,
   shortageAfterDemand,
   summarizeByUnit,
+  summarizeLocations,
+  type LocationSummary,
   unitWord,
   type UnitTotals,
 } from "@/lib/fillPlanPresentation";
@@ -205,6 +208,9 @@ export function FillPlanning() {
     (i) => i.totalExpectedDemand,
   );
   const period = dayRangeLabel(days);
+  const periodLocations = summarizeLocations(filtered.fillPlan);
+  const dayLocations = summarizeLocations(filtered.fillPlan, selectedDay);
+  const splitLocations = periodLocations.length > 1;
   const productsToFill = filtered.fillPlan.filter(
     (i) => i.totalSuggestedFill > 0,
   ).length;
@@ -603,6 +609,31 @@ export function FillPlanning() {
               </div>
             </div>
           </div>
+          {periodLocations.length > 0 && (
+            <section aria-label="Per vestiging">
+              <p className="text-sm font-medium mb-2">
+                Per vestiging · {period}
+              </p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {periodLocations.map((row) => (
+                  <LocationCard
+                    key={row.location}
+                    row={row}
+                    stockLabel="Voorraad nu"
+                    onFilter={
+                      loc === "Alle" && splitLocations
+                        ? () => update({ locatie: row.location })
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Elke vestiging rekent alleen met haar eigen voorraad en afname;
+                voorraad van de ene vestiging dekt geen tekort van de andere.
+              </p>
+            </section>
+          )}
         </CardContent>
       </Card>
       <div className="print:hidden space-y-4">
@@ -668,6 +699,33 @@ export function FillPlanning() {
                     }
                     onClear={hasFilters ? clearFilters : undefined}
                   />
+                ) : splitLocations ? (
+                  dayLocations.map((row) => {
+                    const own = (activeDay?.items ?? []).filter(
+                      (i) => i.location === row.location,
+                    );
+                    return (
+                      <section
+                        key={row.location}
+                        aria-label={row.location}
+                        className="space-y-3"
+                      >
+                        <LocationDayHeading row={row} />
+                        {own.length ? (
+                          <DayList
+                            items={sortFillItems(own, sort)}
+                            details={details}
+                            grouped
+                          />
+                        ) : (
+                          <p className="rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">
+                            Geen vuladvies nodig in {row.location} op{" "}
+                            {activeDay?.dayLabel ?? "deze dag"}.
+                          </p>
+                        )}
+                      </section>
+                    );
+                  })
                 ) : !activeDay?.items.length ? (
                   <EmptyList
                     text={`Geen vuladvies nodig op ${activeDay?.dayLabel ?? "deze dag"}.`}
@@ -704,7 +762,23 @@ export function FillPlanning() {
                 Gesorteerd op eerste vuldag. Open ‘Dagverdeling’ voor voorraad
                 en vraag per dag.
               </p>
-              {products.length ? (
+              {products.length && splitLocations ? (
+                groupByLocation(products).map((group) => {
+                  const row = periodLocations.find(
+                    (r) => r.location === group.location,
+                  );
+                  return (
+                    <section
+                      key={group.location}
+                      aria-label={group.location}
+                      className="space-y-3"
+                    >
+                      {row && <LocationDayHeading row={row} stockLabel="Voorraad nu" />}
+                      <ProductList items={group.items} days={days} grouped />
+                    </section>
+                  );
+                })
+              ) : products.length ? (
                 <ProductList items={products} days={days} />
               ) : (
                 <EmptyList
@@ -744,15 +818,29 @@ export function FillPlanning() {
                 totals={summarizeByUnit(day.items, (i) => i.suggestedFill)}
               />
             </p>
-            {day.items.length ? (
-              <DayTable
-                items={sortFillItems(day.items, sort)}
-                details={true}
-                print
-              />
-            ) : (
-              <p>Geen vuladvies nodig op deze dag.</p>
-            )}
+            {summarizeLocations(filtered.fillPlan, day.date).map((row) => {
+              const own = day.items.filter((i) => i.location === row.location);
+              return (
+                <div key={row.location}>
+                  <h3>
+                    {row.location} — beginvoorraad{" "}
+                    <UnitText totals={row.stock} />, verwachte vraag{" "}
+                    <UnitText totals={row.demand} />, te vullen{" "}
+                    <UnitText totals={row.fill} />
+                  </h3>
+                  {own.length ? (
+                    <DayTable
+                      items={sortFillItems(own, sort)}
+                      details={true}
+                      print
+                      grouped
+                    />
+                  ) : (
+                    <p>Geen vuladvies nodig in {row.location} op deze dag.</p>
+                  )}
+                </div>
+              );
+            })}
           </section>
         ))}
       </div>
@@ -760,6 +848,81 @@ export function FillPlanning() {
   );
 }
 
+function LocationFigures({
+  row,
+  stockLabel,
+}: {
+  row: LocationSummary;
+  stockLabel: string;
+}) {
+  return (
+    <dl className="grid grid-cols-3 gap-3 text-sm">
+      <div>
+        <dt className="text-muted-foreground">{stockLabel}</dt>
+        <dd className="mt-1 font-semibold">
+          <UnitText totals={row.stock} compact />
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground">Verwachte vraag</dt>
+        <dd className="mt-1 font-semibold">
+          <UnitText totals={row.demand} compact />
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground">Te vullen</dt>
+        <dd className="mt-1 font-semibold text-primary">
+          <UnitText totals={row.fill} compact />
+        </dd>
+      </div>
+    </dl>
+  );
+}
+function LocationCard({
+  row,
+  stockLabel,
+  onFilter,
+}: {
+  row: LocationSummary;
+  stockLabel: string;
+  onFilter?: () => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`Vestiging ${row.location}`}
+      className="rounded-md border p-3 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{row.location}</h3>
+        <span className="text-xs text-muted-foreground">
+          {nl(row.productsToFill)} van {nl(row.products)} producten met
+          vuladvies
+        </span>
+      </div>
+      <LocationFigures row={row} stockLabel={stockLabel} />
+      {onFilter && (
+        <Button variant="outline" size="sm" onClick={onFilter}>
+          Alleen {row.location} tonen
+        </Button>
+      )}
+    </div>
+  );
+}
+function LocationDayHeading({
+  row,
+  stockLabel = "Beginvoorraad",
+}: {
+  row: LocationSummary;
+  stockLabel?: string;
+}) {
+  return (
+    <div className="rounded-md border border-primary/20 bg-primary/5 p-3 space-y-2">
+      <h4 className="font-semibold">{row.location}</h4>
+      <LocationFigures row={row} stockLabel={stockLabel} />
+    </div>
+  );
+}
 function Choice({
   label,
   value,
@@ -928,12 +1091,15 @@ function DayTable({
   items,
   details,
   print = false,
+  grouped = false,
 }: {
   items: FillPlanDayProductItem[];
   details: boolean;
   print?: boolean;
+  grouped?: boolean;
 }) {
-  const showLocation = print || new Set(items.map((i) => i.location)).size > 1;
+  const showLocation =
+    !grouped && (print || new Set(items.map((i) => i.location)).size > 1);
   return (
     <div className={cn("rounded-md border", !print && "overflow-x-auto")}>
       <Table>
@@ -960,7 +1126,7 @@ function DayTable({
             <TableRow key={keyFor(item)}>
               <TableCell className="min-w-56">
                 <ProductName item={item} />
-                {!showLocation && (
+                {!showLocation && !grouped && (
                   <span className="text-xs text-muted-foreground">
                     {item.location}
                   </span>
@@ -1002,14 +1168,16 @@ function DayTable({
 function DayList({
   items,
   details,
+  grouped = false,
 }: {
   items: FillPlanDayProductItem[];
   details: boolean;
+  grouped?: boolean;
 }) {
   return (
     <>
       <div className="hidden lg:block">
-        <DayTable items={items} details={details} />
+        <DayTable items={items} details={details} grouped={grouped} />
       </div>
       <div className="lg:hidden space-y-3">
         {items.map((item) => (
@@ -1086,11 +1254,14 @@ function ProductDetails({
 function ProductList({
   items,
   days,
+  grouped = false,
 }: {
   items: FillPlanItem[];
   days: FillPlanDay[];
+  grouped?: boolean;
 }) {
-  const showLocation = new Set(items.map((i) => i.location)).size > 1;
+  const showLocation =
+    !grouped && new Set(items.map((i) => i.location)).size > 1;
   return (
     <>
       <div className="hidden lg:block rounded-md border overflow-x-auto">
@@ -1121,7 +1292,7 @@ function ProductList({
               <TableRow key={keyFor(item)}>
                 <TableCell className="sticky left-0 bg-card z-10 min-w-64 max-w-80">
                   <ProductName item={item} />
-                  {!showLocation && (
+                  {!showLocation && !grouped && (
                     <span className="text-xs text-muted-foreground">
                       {item.location}
                     </span>

@@ -812,6 +812,7 @@ All colors MUST be HSL.
   .fill-print * { color: #1a1a1a !important; background: transparent !important; box-shadow: none !important; }
   .fill-print h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
   .fill-print h2 { font-size: 14px; font-weight: 600; margin: 16px 0 4px; text-transform: capitalize; }
+  .fill-print h3 { font-size: 11px; font-weight: 600; margin: 10px 0 4px; break-after: avoid; }
   .fill-print table { width: 100%; table-layout: fixed; }
   .fill-print table th, .fill-print table td { font-size: 9px; padding: 5px; min-width: 0; overflow-wrap: anywhere; }
   .fill-print table th:first-child { width: 28%; }

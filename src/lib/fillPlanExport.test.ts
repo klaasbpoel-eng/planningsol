@@ -73,4 +73,21 @@ describe("vulplanning Excel", () => {
     );
     expect(matrix.find((r) => r.Product === "Argon")["Totaal vullen"]).toBe(50);
   });
+  it("zet voorraad, vraag en vuladvies per vestiging per dag op een eigen tabblad", () => {
+    const tilburg = computeFillPlan(
+      [input(false), { ...input(false), key: "t", location: "Tilburg", startStock: 500 }],
+      {
+        today: new Date("2026-12-14T12:00:00"),
+        horizonDays: 5,
+        method: "weekday_avg",
+        safetyBuffer: 0,
+        safetyBufferMode: "units",
+      },
+    );
+    const workbook = buildFillWorkbook(tilburg.fillPlanByDay, tilburg.fillPlan, {});
+    const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets["Per vestiging"]);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toMatchObject({ Vestiging: "Emmen", "Beginvoorraad cilinders": 0, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 10 });
+    expect(rows[1]).toMatchObject({ Vestiging: "Tilburg", "Beginvoorraad cilinders": 500, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 0 });
+  });
 });

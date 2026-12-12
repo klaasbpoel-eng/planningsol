@@ -1,4 +1,8 @@
-import type { FillPlanDay, FillPlanDayProductItem } from "@/lib/fillPlanning";
+import type {
+  FillPlanDay,
+  FillPlanDayProductItem,
+  FillPlanItem,
+} from "@/lib/fillPlanning";
 
 export interface UnitTotals {
   cylinders: number;
@@ -54,4 +58,68 @@ export function unitWord(isBundle: boolean, n: number): string {
 
 export function formatLiters(l: number): string {
   return `${l.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} L`;
+}
+
+/** Vaste volgorde van vestigingen; onbekende namen volgen alfabetisch. */
+const LOCATION_ORDER = ["Emmen", "Tilburg"];
+const locationRank = (name: string) => {
+  const index = LOCATION_ORDER.indexOf(name);
+  return index === -1 ? LOCATION_ORDER.length : index;
+};
+
+/** Verdeelt regels per vestiging, in vaste volgorde, zonder de volgorde binnen een vestiging te wijzigen. */
+export function groupByLocation<T extends { location: string }>(
+  items: T[],
+): { location: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
+  items.forEach((item) => {
+    const list = groups.get(item.location);
+    if (list) list.push(item);
+    else groups.set(item.location, [item]);
+  });
+  return [...groups.entries()]
+    .sort(
+      ([a], [b]) => locationRank(a) - locationRank(b) || a.localeCompare(b, "nl"),
+    )
+    .map(([location, list]) => ({ location, items: list }));
+}
+
+export interface LocationSummary {
+  location: string;
+  /** Aantal producten van deze vestiging in de planning. */
+  products: number;
+  productsToFill: number;
+  /** Verwachte beginvoorraad: bij een periode de actuele voorraad, bij een dag de voorraad vóór de vraag van die dag. */
+  stock: UnitTotals;
+  demand: UnitTotals;
+  fill: UnitTotals;
+}
+
+/**
+ * Voorraad, verwachte vraag en vuladvies per vestiging. Zonder datum over de
+ * volledige periode, met datum alleen voor die dag. Elke vestiging rekent
+ * uitsluitend met haar eigen producten.
+ */
+export function summarizeLocations(
+  items: FillPlanItem[],
+  date?: string,
+): LocationSummary[] {
+  return groupByLocation(items).map(({ location, items: own }) => {
+    const dayOf = (item: FillPlanItem) =>
+      item.perDay.find((d) => d.date === date);
+    const stock = (item: FillPlanItem) =>
+      date ? (dayOf(item)?.projectedStockBefore ?? 0) : item.startStock;
+    const demand = (item: FillPlanItem) =>
+      date ? (dayOf(item)?.expectedDemand ?? 0) : item.totalExpectedDemand;
+    const fill = (item: FillPlanItem) =>
+      date ? (dayOf(item)?.suggestedFill ?? 0) : item.totalSuggestedFill;
+    return {
+      location,
+      products: own.length,
+      productsToFill: own.filter((item) => fill(item) > 0).length,
+      stock: summarizeByUnit(own, stock),
+      demand: summarizeByUnit(own, demand),
+      fill: summarizeByUnit(own, fill),
+    };
+  });
 }
