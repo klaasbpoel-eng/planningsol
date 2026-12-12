@@ -1,5 +1,5 @@
 import { REPORT_COLORS } from "@/lib/reportPresentation";
-import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, useInsideReportHeader, useReportExportAll } from "./ReportHeader";
 import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { reportChange } from "@/lib/reportPresentation";
 import { calculatePercentageChange, mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
@@ -165,6 +165,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   const hideDigital = externalHideDigital ?? false;
   const inHeader = useInsideReportHeader();
   const [section, setSection] = useState<ComparisonSection>("totaal");
+  const exportAll = useReportExportAll();
+  const showSection = (value: ComparisonSection) => exportAll || section === value;
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const hideExternal = externalHideExternal ?? false;
   const setHideExternal = (val: boolean) => onHideExternalChange?.(val);
@@ -1091,7 +1093,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
           </button>
         ))}
       </div>
-      {section === "totaal" && (<>
+      {showSection("totaal") && (<>
       {/* Digital t.o.v. Physical Summary */}
       {hasDigitalTypes && digitalPhysicalSplit.total > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1230,12 +1232,12 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       </div>
 
       </>)}
-      {section === "product" && (<>
+      {showSection("product") && (<>
       {/* Cumulative Gas Type Chart */}
       <CumulativeGasTypeChart location={location ?? "all"} hideDigital={hideDigital} hideExternal={hideExternal} />
 
       </>)}
-      {section === "totaal" && (<>
+      {showSection("totaal") && (<>
       {/* Growth Highlights Summary */}
       <Card>
         <CardHeader className="pb-3">
@@ -1375,7 +1377,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       </Card>
 
       </>)}
-      {section === "product" && (<>
+      {showSection("product") && (<>
       {/* Gas Type Year Comparison */}
       {gasTypeComparison.length > 0 && (
         <Card>
@@ -1890,7 +1892,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       )}
 
       </>)}
-      {section === "maand" && (<>
+      {showSection("maand") && (<>
       {/* Monthly Comparison Charts */}
       <div className="grid grid-cols-1 gap-6">
         {/* Cylinder Monthly Comparison */}
@@ -2283,7 +2285,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       </Card>
 
       </>)}
-      {section === "klant" && (<>
+      {showSection("klant") && (<>
       {/* Customer Comparison */}
       {customerComparison.length > 0 && (
         <Card>

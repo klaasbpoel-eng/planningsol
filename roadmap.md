@@ -29,3 +29,4 @@
 - [x] Ramses-correcties: persoonlijke kolomvolgorde per account in de database opslaan en op elk apparaat laden.
 - [x] Ramses-correcties: rustige kleurcontrasten voor regels, tijdgroepen en actieve sortering.
 - [x] Orderpicken: standaard uitsluitend orders voor uitlevering morgen tonen, zonder terugval naar vandaag; datumregel testen.
+- [x] Rapportage: Excel-knop bij elk rapport met cijfers én grafieken.

@@ -1,5 +1,5 @@
 import { cn as cnReport } from "@/lib/utils";
-import { ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
 import { useState, useEffect, useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
-  FileSpreadsheet,
   FileText,
   Building2,
   Cylinder,
@@ -34,7 +33,6 @@ import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
-import { exportToExcel } from "@/lib/export-utils";
 
 interface GasTypeItem {
   name: string;
@@ -569,15 +567,6 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
     },
   };
 
-  const handleExportExcel = () => {
-    setExporting(true);
-    try {
-      exportToExcel(exportData, `jaarrapport-${selectedYear}.xlsx`);
-      toast.success("Excel rapport gedownload");
-    } catch { toast.error("Fout bij exporteren"); }
-    finally { setExporting(false); }
-  };
-
   const handleExportPDF = async () => {
     if (!emmenData || !tilburgData || !totalData) {
       toast.error("Nog geen data beschikbaar voor export");
@@ -1099,16 +1088,32 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
             </Button>
             </ReportSlot>
             <ReportSlot name="actions">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
+            <ReportExcelButton
+              filename={`jaarrapport-${selectedYear}.xlsx`}
+              getData={() => exportData}
+              getCharts={() => {
+                if (!toggles.monthly || !emmenData || !tilburgData) return [];
+                const year = parseInt(selectedYear);
+                const perMonth = (kpi: YearLocationKPI | null) => MONTH_LABELS.map((_, index) => kpi?.monthlyBreakdown.find((entry) => entry.month === index + 1)?.cylinders ?? 0);
+                const previous = prevEmmenData && prevTilburgData
+                  ? [
+                      { label: `Emmen ${year - 1}`, color: "#a0bad2", values: perMonth(prevEmmenData) },
+                      { label: `Tilburg ${year - 1}`, color: "#c4def1", values: perMonth(prevTilburgData) },
+                    ]
+                  : [];
+                return [{
+                  title: "Cilinders per maand",
+                  categories: MONTH_LABELS,
+                  series: [
+                    ...previous.slice(0, 1),
+                    { label: `Emmen ${year}`, color: "#004b86", values: perMonth(emmenData) },
+                    ...previous.slice(1),
+                    { label: `Tilburg ${year}`, color: "#56a0d6", values: perMonth(tilburgData) },
+                  ],
+                }];
+              }}
               disabled={exporting || !emmenData}
-              className="gap-1.5"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Excel</span>
-            </Button>
+            />
             <Button
               variant="outline"
               size="sm"

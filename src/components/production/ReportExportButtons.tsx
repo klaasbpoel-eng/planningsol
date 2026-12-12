@@ -28,6 +28,8 @@ interface ReportExportButtonsProps {
   };
   disabled?: boolean;
   className?: string;
+  /** Laat de Excel-keuze weg wanneer de rapportkop al een Excel-knop heeft. */
+  pdfOnly?: boolean;
 }
 
 export function ReportExportButtons({
@@ -37,6 +39,7 @@ export function ReportExportButtons({
   chartOptions,
   disabled = false,
   className,
+  pdfOnly = false,
 }: ReportExportButtonsProps) {
   const [isExporting, setIsExporting] = useState(false);
 
@@ -115,16 +118,18 @@ export function ReportExportButtons({
           ) : (
             <Download className="h-4 w-4 mr-2" />
           )}
-          Exporteren
+          {pdfOnly ? "PDF" : "Exporteren"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {hasTableData && (
           <>
-            <DropdownMenuItem onClick={handleExcelExport}>
-              <FileSpreadsheet className="h-4 w-4 mr-2 text-green-600" />
-              Excel (.xlsx)
-            </DropdownMenuItem>
+            {!pdfOnly && (
+              <DropdownMenuItem onClick={handleExcelExport}>
+                <FileSpreadsheet className="h-4 w-4 mr-2 text-green-600" />
+                Excel (.xlsx)
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={handlePDFTableExport}>
               <FileText className="h-4 w-4 mr-2 text-red-600" />
               PDF (tabel)

@@ -164,7 +164,7 @@ interface ProductionReportsProps {
 }
 
 import { getGasColor } from "@/constants/gasColors";
-import { ReportHeader, ReportKpiTile } from "./ReportHeader";
+import { ReportExcelButton, ReportHeader, ReportKpiTile } from "./ReportHeader";
 import { KPIDashboard } from "./KPIDashboard";
 import { useSearchParams } from "react-router-dom";
 import { calendarYearProgress, reportChange, REPORT_TABS, reportUsesSharedPeriod, resolveReportTab, type ReportTabValue } from "@/lib/reportPresentation";
@@ -904,12 +904,19 @@ export function ProductionReports({
             controls={sharedPeriod ? periodControls : undefined}
             period={sharedPeriod ? periodText : undefined}
             actions={activeTab === "overzicht" ? (
+              <>
+              <ReportExcelButton
+                filename={`overzicht-${format(dateRange.from, "yyyy-MM-dd")}-tm-${format(dateRange.to, "yyyy-MM-dd")}.xlsx`}
+                getData={() => activeExportData ?? { title: "Overzicht", columns: [], rows: [] }}
+              />
               <ReportExportButtons
+                pdfOnly
                 tableData={activeExportData}
                 chartElementId="production-chart"
                 chartTitle="Productie per dag"
                 chartOptions={{ dateRange: { from: dateRange.from, to: dateRange.to }, location: locationLabel }}
               />
+              </>
             ) : undefined}
           >
       {loadError && <div role="alert" className="border border-destructive/40 bg-destructive/5 p-4 rounded-lg space-y-2"><p className="text-destructive">{loadError}</p><Button variant="outline" onClick={fetchReportData}>Opnieuw proberen</Button></div>}

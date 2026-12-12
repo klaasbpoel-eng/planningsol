@@ -1,5 +1,5 @@
 import { cn as cnReport } from "@/lib/utils";
-import { ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
 import { useState, useEffect, useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,6 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import {
-  FileSpreadsheet,
   FileText,
   Building2,
   Cylinder,
@@ -36,7 +35,6 @@ import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
-import { exportToExcel } from "@/lib/export-utils";
 
 interface MonthlyReportProps {
   hideDigital?: boolean;
@@ -476,15 +474,6 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     dateRange: { from: new Date(fromDate + "T00:00:00"), to: new Date(toDate + "T00:00:00") },
   };
 
-  const handleExportExcel = () => {
-    setExporting(true);
-    try {
-      exportToExcel(exportData, `maandrapport-${selectedMonth}.xlsx`);
-      toast.success("Excel rapport gedownload");
-    } catch { toast.error("Fout bij exporteren"); }
-    finally { setExporting(false); }
-  };
-
   const handleExportPDF = async () => {
     if (!emmenData || !tilburgData || !totalData) {
       toast.error("Nog geen data beschikbaar voor export");
@@ -776,16 +765,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
             </Button>
             </ReportSlot>
             <ReportSlot name="actions">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              disabled={exporting || !emmenData}
-              className="gap-1.5"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Excel</span>
-            </Button>
+            <ReportExcelButton filename={`maandrapport-${selectedMonth}.xlsx`} getData={() => exportData} disabled={exporting || !emmenData} />
             <Button
               variant="outline"
               size="sm"

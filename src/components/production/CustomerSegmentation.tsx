@@ -1,5 +1,6 @@
 import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { useState, useEffect, useMemo } from "react";
+import { ReportExcelButton, useInsideReportHeader } from "./ReportHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ interface CustomerSegment {
 }
 
 export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange, hideDigital = false, hideExternal = false, hasDigitalTypes = false }: CustomerSegmentationProps) {
+  const inHeader = useInsideReportHeader();
   const [customers, setCustomers] = useState<CustomerSegment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -270,6 +272,32 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
       <Card className="overflow-hidden">
+        {inHeader && (
+          <ReportExcelButton
+            filename="klantsegmentatie.xlsx"
+            getData={() => ({
+              title: "Klantsegmentatie",
+              columns: [
+                { header: "Klant", key: "klant", width: 34 },
+                { header: "Cilinders", key: "cilinders", width: 12 },
+                { header: "Droogijs (kg)", key: "droogijs", width: 14 },
+                { header: "Productieregels", key: "regels", width: 16 },
+                { header: "Gem. per regel", key: "gemiddeld", width: 14 },
+                { header: "Klasse", key: "klasse", width: 10 },
+                { header: "Ontwikkeling", key: "ontwikkeling", width: 14 },
+              ],
+              rows: customers.map((customer) => ({
+                klant: customer.customer_name,
+                cilinders: customer.total_cylinders,
+                droogijs: customer.total_dry_ice_kg,
+                regels: customer.order_count,
+                gemiddeld: customer.avg_order_size,
+                klasse: { gold: "Goud", silver: "Zilver", bronze: "Brons" }[customer.tier],
+                ontwikkeling: { new: "Nieuw", growing: "Groei", stable: "Stabiel", declining: "Daling" }[customer.trend],
+              })),
+            })}
+          />
+        )}
         <CollapsibleTrigger asChild>
           <CardHeader className="pb-3 cursor-pointer hover:bg-muted/30 transition-colors">
             <div className="flex items-center justify-between">

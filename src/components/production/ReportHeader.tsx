@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FileSpreadsheet, Info, Printer } from "lucide-react";
+import { FileSpreadsheet, Info, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { exportToExcel, type ExportData } from "@/lib/export-utils";
+import type { BarChartSpec } from "@/lib/reportWorkbook";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,6 +14,15 @@ import { ReportReadingGuide } from "./ReportReadingGuide";
 type SlotName = "controls" | "period" | "actions";
 type Slots = Record<SlotName, HTMLElement | null>;
 const SlotContext = createContext<Slots | null>(null);
+
+interface ExcelSource {
+  getData: () => ExportData;
+  filename: string;
+  /** Grafieken die het rapport niet op het scherm toont maar wel in de export hoort, zoals in de PDF. */
+  getCharts?: () => BarChartSpec[];
+}
+/** Cijfers die de rapporten zelf aanleveren voor de Excel-knop in de rapportkop. */
+const ExcelSourcesContext = createContext<MutableRefObject<Map<string, ExcelSource>> | null>(null);
 
 /**
  * Plaatst de periodekeuze, periodetekst of exportknoppen van een rapport in de gedeelde rapportkop.
@@ -29,6 +39,23 @@ export function ReportSlot({ name, children }: { name: SlotName; children: React
 export function useInsideReportHeader() {
   return useContext(SlotContext) !== null;
 }
+
+/** Tijdens een Excel-export tonen rapporten met secties al hun secties, zodat alle tabellen en grafieken meegaan. */
+const ExportAllContext = createContext<{ active: boolean; consumers: MutableRefObject<number> } | null>(null);
+
+export function useReportExportAll() {
+  const context = useContext(ExportAllContext);
+  const consumers = context?.consumers;
+  useEffect(() => {
+    if (!consumers) return;
+    consumers.current += 1;
+    return () => { consumers.current -= 1; };
+  }, [consumers]);
+  return context?.active ?? false;
+}
+
+/** Tijd die grafieken nodig hebben om hun openingsanimatie af te maken. */
+const CHART_SETTLE_MS = 2200;
 
 interface ReportToggle {
   id: string;
@@ -53,8 +80,44 @@ export function ReportHeader({ title, guideSection, toggles = [], controls, peri
   const [periodEl, setPeriodEl] = useState<HTMLElement | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const slots = useMemo<Slots>(() => ({ controls: controlsEl, period: periodEl, actions: actionsEl }), [controlsEl, periodEl, actionsEl]);
+  const excelSources = useRef(new Map<string, ExcelSource>());
+  const reportRef = useRef<HTMLDivElement>(null);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportAll, setExportAll] = useState(false);
+  const exportConsumers = useRef(0);
+  const exportAllValue = useMemo(() => ({ active: exportAll, consumers: exportConsumers }), [exportAll]);
+
+  const handleExcel = async () => {
+    if (!reportRef.current) return;
+    setExportingExcel(true);
+    try {
+      const sources = Array.from(excelSources.current.values());
+      const { exportReportToExcel } = await import("@/lib/reportWorkbook");
+      if (exportConsumers.current > 0) {
+        setExportAll(true);
+        await new Promise((resolve) => setTimeout(resolve, CHART_SETTLE_MS));
+      }
+      await exportReportToExcel({
+        container: reportRef.current,
+        title,
+        period: periodEl?.parentElement?.textContent?.replace(/\s+/g, " ").trim() || undefined,
+        sheets: sources.map((source) => source.getData()),
+        extraCharts: sources.flatMap((source) => source.getCharts?.() ?? []),
+        filename: sources[0]?.filename ?? `rapportage-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${new Date().toLocaleDateString("sv-SE")}.xlsx`,
+      });
+      toast.success("Excel-bestand gedownload");
+    } catch (error) {
+      console.error("Excel export error:", error);
+      toast.error("Exporteren is niet gelukt");
+    } finally {
+      setExportAll(false);
+      setExportingExcel(false);
+    }
+  };
 
   return (
+    <ExcelSourcesContext.Provider value={excelSources}>
+    <ExportAllContext.Provider value={exportAllValue}>
     <SlotContext.Provider value={slots}>
       <header className="report-header space-y-3 border-b pb-4 print:hidden">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -84,6 +147,10 @@ export function ReportHeader({ title, guideSection, toggles = [], controls, peri
                 <ReportReadingGuide section={guideSection} />
               </PopoverContent>
             </Popover>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExcel} disabled={exportingExcel} title="Cijfers en grafieken van dit rapport als Excel-bestand">
+              {exportingExcel ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+              Excel
+            </Button>
             {actions}
             <div ref={setActionsEl} className="contents" />
             <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" onClick={() => window.print()}>
@@ -92,11 +159,13 @@ export function ReportHeader({ title, guideSection, toggles = [], controls, peri
           </div>
         </div>
       </header>
-      <div className="print-area space-y-4">
+      <div ref={reportRef} className="print-area space-y-4">
         <p className="hidden text-lg font-semibold print:block">{title}</p>
         {children}
       </div>
     </SlotContext.Provider>
+    </ExportAllContext.Provider>
+    </ExcelSourcesContext.Provider>
   );
 }
 
@@ -112,24 +181,38 @@ interface ReportKpiTileProps {
 
 export function ReportKpiTile({ label, value, change, changeTone = "neutral", note, children }: ReportKpiTileProps) {
   return (
-    <div className="rounded-md border bg-card p-4">
+    <div className="rounded-md border bg-card p-4" data-report-kpi>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-sm text-muted-foreground" data-kpi="label">{label}</p>
         {change && (
-          <span className={cn("text-sm font-medium tabular-nums", changeTone === "up" && "text-success", changeTone === "down" && "text-destructive", changeTone === "neutral" && "text-muted-foreground")}>
+          <span data-kpi="change" className={cn("text-sm font-medium tabular-nums", changeTone === "up" && "text-success", changeTone === "down" && "text-destructive", changeTone === "neutral" && "text-muted-foreground")}>
             {change}
           </span>
         )}
       </div>
-      <p className="mt-1 text-2xl font-semibold tabular-nums leading-tight">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{note}</p>}
+      <p className="mt-1 text-2xl font-semibold tabular-nums leading-tight" data-kpi="value">{value}</p>
+      {note && <p className="mt-1 text-xs text-muted-foreground tabular-nums" data-kpi="note">{note}</p>}
       {children}
     </div>
   );
 }
 
-/** Excel-knop voor de rapportkop; exporteert de tabel die het rapport op dat moment toont. */
-export function ReportExcelButton({ getData, filename, disabled }: { getData: () => ExportData; filename: string; disabled?: boolean }) {
+/**
+ * Levert de cijfers van een rapport aan voor Excel. Binnen de rapportkop komen ze als tabblad in het
+ * Excel-bestand van de kop (met tabellen en grafieken); los daarvan is het een eigen Excel-knop.
+ */
+export function ReportExcelButton({ getData, filename, disabled, getCharts }: { getData: () => ExportData; filename: string; disabled?: boolean; getCharts?: () => BarChartSpec[] }) {
+  const sources = useContext(ExcelSourcesContext);
+  const id = useId();
+  const latest = useRef<ExcelSource>({ getData, filename, getCharts });
+  latest.current = { getData, filename, getCharts };
+  useEffect(() => {
+    if (!sources) return;
+    const map = sources.current;
+    map.set(id, { getData: () => latest.current.getData(), getCharts: () => latest.current.getCharts?.() ?? [], get filename() { return latest.current.filename; } });
+    return () => { map.delete(id); };
+  }, [sources, id]);
+  if (sources) return null;
   const handleClick = () => {
     try {
       const data = getData();
