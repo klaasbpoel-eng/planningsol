@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { differenceInDays, addDays, isBefore, startOfDay } from 'date-fns';
 import {
@@ -10,7 +11,7 @@ import {
   type FillPlanProductInput,
 } from '@/lib/fillPlanning';
 
-import { summarizeIntake } from '@/lib/fillPlanFreshness';
+import { stockSignature, summarizeIntake, summarizeStock } from '@/lib/fillPlanFreshness';
 
 export type { FillPlanItem, FillPlanDay, FillPlanProductInput };
 
@@ -180,18 +181,32 @@ async function fetchAllRows(tableName: string, columns = '*') {
   return all;
 }
 
-const VOORRAAD_COLUMNS = 'SyncID,Locatie,Product,TypeVerpakking,Capaciteit,Aantal';
+const VOORRAAD_COLUMNS = 'id,SyncID,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,created_at';
+// Voorraad en afname worden apart bewaard, zodat een voorraadwijziging niet de hele afnamehistorie opnieuw ophaalt.
+const VOORRAAD_KEY = ['fillVoorraadRows'];
+const AFNAME_KEY = ['fillAfnameRows'];
+const PREDICTIONS_KEY = ['gasFlowPredictions'];
 const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker,created_at';
 
 export function useGasFlowPredictor() {
+  const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ['gasFlowPredictions'],
+    queryKey: PREDICTIONS_KEY,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
       const [voorraadRows, afnameRows] = await Promise.all([
-        fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
-        fetchAllRows('Afname', AFNAME_COLUMNS)
+        queryClient.fetchQuery({
+          queryKey: VOORRAAD_KEY,
+          queryFn: () => fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
+          staleTime: Infinity,
+        }),
+        queryClient.fetchQuery({
+          queryKey: AFNAME_KEY,
+          queryFn: () => fetchAllRows('Afname', AFNAME_COLUMNS),
+          staleTime: Infinity,
+        }),
       ]);
+      const stockLoadedAt = queryClient.getQueryState(VOORRAAD_KEY)?.dataUpdatedAt;
 
       // ── Bundel/pakket mapping: 1 bundel rij telt als N individuele cilinders ──
       // Bv. 800L bundel = 16 cilinders van 50L
@@ -886,6 +901,7 @@ export function useGasFlowPredictor() {
         fillPlanByDay,
         fillPlanInputs,
         intake: summarizeIntake(afnameRows),
+        stock: summarizeStock(voorraadRows, stockLoadedAt ? new Date(stockLoadedAt).toISOString() : null),
         lastUpdated: new Date(),
         _diagnostics: {
           afnameRows: afnameRows.length,
@@ -894,8 +910,44 @@ export function useGasFlowPredictor() {
         }
       };
     },
-    // Nieuwe afname wordt opgemerkt door useLatestIntakeMoment; dit vangt voorraadwijzigingen op.
-    refetchInterval: 30 * 60 * 1000
+    // Geen vaste herlaadtimer: useLatestIntakeMoment en useLatestStockSignature merken wijzigingen op.
+  });
+}
+
+/** Haalt voorraad, afname of beide opnieuw op en rekent het vuladvies daarna opnieuw uit. */
+export function useFillDataReload() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (kind: 'stock' | 'intake' | 'all' = 'all') => {
+      if (kind !== 'intake') queryClient.removeQueries({ queryKey: VOORRAAD_KEY });
+      if (kind !== 'stock') queryClient.removeQueries({ queryKey: AFNAME_KEY });
+      return queryClient.refetchQueries({ queryKey: PREDICTIONS_KEY });
+    },
+    [queryClient],
+  );
+}
+
+/** Lichte controle op de voorraad: alleen regel en aantal, samengevat tot een vingerafdruk. */
+export function useLatestStockSignature() {
+  return useQuery({
+    queryKey: ['voorraadSignature'],
+    queryFn: async (): Promise<string> => {
+      const rows: { id: string; Aantal: number }[] = [];
+      for (let page = 0; ; page++) {
+        const { data, error } = await (supabase as any)
+          .from('Voorraad')
+          .select('id,Aantal')
+          .order('id', { ascending: true })
+          .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if (!data || data.length < PAGE_SIZE) break;
+      }
+      return stockSignature(rows);
+    },
+    staleTime: 0,
+    refetchInterval: INTAKE_CHECK_MINUTES * 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 }
 

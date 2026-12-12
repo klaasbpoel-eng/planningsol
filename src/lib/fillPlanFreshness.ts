@@ -97,3 +97,73 @@ export function formatIntakeMoment(moment: string): string {
     minute: "2-digit",
   });
 }
+
+export interface StockRow {
+  id?: string | number | null;
+  Aantal?: number | string | null;
+  SyncID?: string | null;
+  Locatie?: string | null;
+  created_at?: string | null;
+}
+export interface StockFreshness {
+  location: string;
+  /** Aantal voorraadregels van deze vestiging. */
+  rows: number;
+  /** Moment waarop de nieuwste voorraadregel van deze vestiging is toegevoegd. */
+  newestRowAt: string | null;
+}
+export interface StockSummary {
+  locations: StockFreshness[];
+  /** Vingerafdruk van alle regels en aantallen; verandert bij elke voorraadwijziging. */
+  signature: string;
+  /** Moment waarop de app deze voorraad heeft opgehaald. */
+  loadedAt: string | null;
+}
+
+/**
+ * Vingerafdruk van de voorraad (regel + aantal). De voorraadlijst houdt geen
+ * bijwerktijd bij, dus een wijziging is alleen zo te herkennen: een ander
+ * aantal, een nieuwe of een verdwenen regel geeft een andere uitkomst.
+ */
+export function stockSignature(rows: StockRow[]): string {
+  const parts = rows
+    .map((row) => `${row.id}:${Number(row.Aantal) || 0}`)
+    .sort();
+  let hash = 5381;
+  for (const part of parts)
+    for (let i = 0; i < part.length; i++)
+      hash = ((hash << 5) + hash + part.charCodeAt(i)) | 0;
+  return `${parts.length}-${(hash >>> 0).toString(36)}`;
+}
+
+/** Voorraadregels per vestiging, met vingerafdruk en ophaalmoment. */
+export function summarizeStock(
+  rows: StockRow[],
+  loadedAt: string | null = null,
+): StockSummary {
+  const perLocation = new Map<string, StockFreshness>();
+  for (const row of rows) {
+    const location = intakeLocation(row);
+    const entry = perLocation.get(location) ?? {
+      location,
+      rows: 0,
+      newestRowAt: null,
+    };
+    entry.rows++;
+    entry.newestRowAt = later(entry.newestRowAt, row.created_at);
+    perLocation.set(location, entry);
+  }
+  return {
+    locations: [...perLocation.values()],
+    signature: stockSignature(rows),
+    loadedAt,
+  };
+}
+
+/** Wijkt de voorraad in de database af van de voorraad waarmee het vuladvies rekent? */
+export function hasStockChanged(
+  latest: string | null | undefined,
+  loaded: string | null | undefined,
+): boolean {
+  return Boolean(latest && loaded && latest !== loaded);
+}

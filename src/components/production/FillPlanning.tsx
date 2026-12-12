@@ -24,15 +24,19 @@ import {
 } from "lucide-react";
 import {
   INTAKE_CHECK_MINUTES,
+  useFillDataReload,
   useGasFlowPredictor,
   useLatestIntakeMoment,
+  useLatestStockSignature,
 } from "@/hooks/useGasFlowPredictor";
 import {
   formatIntakeDay,
   formatIntakeMoment,
   hasNewIntake,
+  hasStockChanged,
   missedWorkdays,
   type IntakeFreshness,
+  type StockFreshness,
 } from "@/lib/fillPlanFreshness";
 import {
   computeFillPlan,
@@ -133,9 +137,14 @@ function EmptyList({ text, onClear }: { text: string; onClear?: () => void }) {
 }
 
 export function FillPlanning() {
-  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } =
+  const { data, isLoading, error, isFetching, dataUpdatedAt } =
     useGasFlowPredictor();
+  const reload = useFillDataReload();
   const latestIntake = useLatestIntakeMoment();
+  const latestStock = useLatestStockSignature();
+  const stock = data?.stock;
+  const loadedStock = stock?.signature ?? null;
+  const stockRequestedFor = useRef<string | null>(null);
   const intake = data?.intake;
   const loadedIntake = intake?.lastReceivedAt ?? null;
   const requestedFor = useRef<string | null>(null);
@@ -149,9 +158,27 @@ export function FillPlanning() {
       requestedFor.current !== latest
     ) {
       requestedFor.current = latest ?? null;
-      refetch();
+      reload("intake");
     }
-  }, [latestIntake.data, loadedIntake, data, isFetching, refetch]);
+  }, [latestIntake.data, loadedIntake, data, isFetching, reload]);
+  // Voorraad gewijzigd → alleen de voorraad opnieuw ophalen en het vuladvies opnieuw berekenen.
+  useEffect(() => {
+    const latest = latestStock.data;
+    if (
+      data &&
+      !isFetching &&
+      hasStockChanged(latest, loadedStock) &&
+      stockRequestedFor.current !== latest
+    ) {
+      stockRequestedFor.current = latest ?? null;
+      reload("stock");
+    }
+  }, [latestStock.data, loadedStock, data, isFetching, reload]);
+  const stockOf = (location: string) =>
+    stock?.locations.find((entry) => entry.location === location);
+  const stockLoadedText = stock?.loadedAt
+    ? formatIntakeMoment(stock.loadedAt)
+    : "onbekend";
   const intakeOf = (location: string) =>
     intake?.locations.find((entry) => entry.location === location);
   const intakeText = (location: string) => {
@@ -276,6 +303,7 @@ export function FillPlanning() {
         intakeText(entry.location),
       ]),
     ),
+    "Voorraad opgehaald": stockLoadedText,
   };
   const doExport = () => {
     const workbook = buildFillWorkbook(scopeDays, products, metadata);
@@ -308,7 +336,7 @@ export function FillPlanning() {
             variant="outline"
             className="mt-4"
             disabled={isFetching}
-            onClick={() => refetch()}
+            onClick={() => reload()}
           >
             Opnieuw proberen
           </Button>
@@ -379,13 +407,13 @@ export function FillPlanning() {
                 : ""}
               {isFetching
                 ? " · Bezig met vernieuwen…"
-                : ` · Nieuwe afname wordt elke ${INTAKE_CHECK_MINUTES} minuten gecontroleerd; het vuladvies werkt dan vanzelf bij`}
+                : ` · Afname en voorraad worden elke ${INTAKE_CHECK_MINUTES} minuten gecontroleerd; het vuladvies werkt dan vanzelf bij`}
             </span>
             <Button
               variant="ghost"
               size="sm"
               disabled={isFetching}
-              onClick={() => refetch()}
+              onClick={() => reload()}
               className="gap-2"
             >
               <RefreshCw
@@ -405,7 +433,7 @@ export function FillPlanning() {
                 variant="outline"
                 size="sm"
                 disabled={isFetching}
-                onClick={() => refetch()}
+                onClick={() => reload()}
               >
                 Opnieuw proberen
               </Button>
@@ -668,6 +696,8 @@ export function FillPlanning() {
                     row={row}
                     stockLabel="Voorraad nu"
                     intake={intakeOf(row.location)}
+                    stock={stockOf(row.location)}
+                    stockLoadedAt={stock?.loadedAt ?? null}
                     onFilter={
                       loc === "Alle" && splitLocations
                         ? () => update({ locatie: row.location })
@@ -862,6 +892,7 @@ export function FillPlanning() {
             Afname {row.location} bijgewerkt {intakeText(row.location)}
           </p>
         ))}
+        <p>Voorraad opgehaald {stockLoadedText}</p>
         {scopeDays.map((day) => (
           <section key={day.date}>
             <h2>{fullDay(day.date)}</h2>
@@ -935,11 +966,15 @@ function LocationCard({
   row,
   stockLabel,
   intake,
+  stock,
+  stockLoadedAt,
   onFilter,
 }: {
   row: LocationSummary;
   stockLabel: string;
   intake?: IntakeFreshness;
+  stock?: StockFreshness;
+  stockLoadedAt?: string | null;
   onFilter?: () => void;
 }) {
   const missed = intake?.lastDeliveryDate
@@ -959,6 +994,17 @@ function LocationCard({
         </span>
       </div>
       <LocationFigures row={row} stockLabel={stockLabel} />
+      {stockLoadedAt && (
+        <p className="text-sm text-muted-foreground">
+          Voorraad opgehaald{" "}
+          <span className="font-medium text-foreground">
+            {formatIntakeMoment(stockLoadedAt)}
+          </span>
+          {stock
+            ? ` · ${nl(stock.rows)} voorraadregels${stock.newestRowAt ? `, nieuwste toegevoegd ${formatIntakeMoment(stock.newestRowAt)}` : ""}`
+            : " · geen voorraadregels voor deze vestiging"}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         {intake?.lastDeliveryDate ? (
           <>

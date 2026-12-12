@@ -5,6 +5,7 @@ import { computeFillPlan, type FillPlanProductInput } from "@/lib/fillPlanning";
 const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
   latest: null as string | null,
+  stockLatest: null as string | null,
   error: null as Error | null,
   noData: false,
 }));
@@ -30,12 +31,19 @@ vi.mock("@/hooks/useGasFlowPredictor", () => ({
     isLoading: false,
     isFetching: false,
     dataUpdatedAt: 1797246000000,
-    refetch: mocks.refetch,
     error: mocks.error,
     data: mocks.noData
       ? undefined
       : {
           fillPlanInputs: inputs,
+          stock: {
+            signature: "2-abc",
+            loadedAt: "2026-12-12T14:10:00.000Z",
+            locations: [
+              { location: "Emmen", rows: 186, newestRowAt: "2026-12-11T09:00:00+00:00" },
+              { location: "Tilburg", rows: 258, newestRowAt: "2026-12-12T12:54:00+00:00" },
+            ],
+          },
           intake: {
             lastReceivedAt: "2026-12-08T12:35:00+00:00",
             locations: [
@@ -46,6 +54,8 @@ vi.mock("@/hooks/useGasFlowPredictor", () => ({
         },
   }),
   useLatestIntakeMoment: () => ({ data: mocks.latest }),
+  useLatestStockSignature: () => ({ data: mocks.stockLatest }),
+  useFillDataReload: () => mocks.refetch,
   INTAKE_CHECK_MINUTES: 2,
 }));
 import { FillPlanning } from "./FillPlanning";
@@ -64,6 +74,7 @@ beforeEach(() => {
   mocks.error = null;
   mocks.noData = false;
   mocks.latest = null;
+  mocks.stockLatest = null;
   mocks.refetch.mockClear();
 });
 describe("FillPlanning plannerweergave", () => {
@@ -170,6 +181,7 @@ describe("FillPlanning plannerweergave", () => {
     mocks.latest = "2026-12-14T08:00:00+00:00";
     const second = open();
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refetch).toHaveBeenCalledWith("intake");
     second.rerender(
       <MemoryRouter initialEntries={["/productie?tab=vulplanning"]}>
         <FillPlanning />
@@ -177,5 +189,22 @@ describe("FillPlanning plannerweergave", () => {
       </MemoryRouter>,
     );
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
+  });
+  it("haalt alleen de voorraad opnieuw op als die in de database is gewijzigd", () => {
+    mocks.stockLatest = "2-abc";
+    const same = open();
+    expect(mocks.refetch).not.toHaveBeenCalled();
+    same.unmount();
+    mocks.stockLatest = "3-xyz";
+    open();
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refetch).toHaveBeenCalledWith("stock");
+  });
+  it("toont per vestiging wanneer de voorraad is opgehaald en hoeveel regels er zijn", () => {
+    open();
+    const emmen = screen.getByRole("group", { name: "Vestiging Emmen" });
+    const line = within(emmen).getByText(/Voorraad opgehaald/).textContent;
+    expect(line).toContain("12 dec");
+    expect(line).toContain("186 voorraadregels");
   });
 });
