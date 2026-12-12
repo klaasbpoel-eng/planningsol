@@ -12,14 +12,17 @@ const shortcuts = [
   { keys: ["⌘", "K"], description: "Zoeken / Command Palette" },
 ];
 
-export function KeyboardShortcutsDialog() {
+/** Zonder `open` toont het zijn eigen knop; met `open` wordt het vanuit een menu geopend. */
+export function KeyboardShortcutsDialog({ open, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground">
-          <Keyboard className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open === undefined && (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" aria-label="Sneltoetsen">
+            <Keyboard className="h-4 w-4" />
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

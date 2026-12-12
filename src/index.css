@@ -618,9 +618,26 @@ All colors MUST be HSL.
   }
 
   /* Make grid columns fit landscape */
-  .print-daily-overview .grid {
-    grid-template-columns: repeat(5, 1fr) !important;
+  .print-daily-overview .daily-sections {
+    grid-template-columns: repeat(3, 1fr) !important;
     gap: 8px !important;
+  }
+
+  .print-daily-overview .daily-section,
+  .print-daily-overview .daily-day {
+    break-inside: avoid;
+  }
+
+  /* Weekoverzicht: het raster vult één liggend A4 */
+  .print-daily-overview .daily-week-grid {
+    min-width: 0 !important;
+    font-size: 10px !important;
+  }
+
+  .print-daily-overview .daily-week-grid th,
+  .print-daily-overview .daily-week-grid td {
+    border: 1px solid #999 !important;
+    padding: 4px !important;
   }
 
   /* Section cards */
