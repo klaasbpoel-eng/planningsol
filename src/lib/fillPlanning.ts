@@ -5,6 +5,8 @@ export type SafetyBufferMode = "units" | "percent" | "service_level";
 export type LocFilter = "Alle" | "Emmen" | "Tilburg";
 export type PackageFilter = "Alle" | "Cilinders" | "Bundels";
 
+export const CYLINDERS_PER_FILL_RACK = 16;
+
 export interface CustomerScheduleInput {
   customerName: string;
   lastDeliveryDate: Date;
@@ -339,6 +341,10 @@ export function computeFillPlan(
       let suggestedFill = 0;
       if (projectedStockAfter < safetyTarget && (expectedDemand > 0 || (i === 0 && totalRawDemand > 0))) {
         suggestedFill = Math.ceil(safetyTarget - projectedStockAfter);
+        // Round each product/location before carrying its extra stock into the next day.
+        if (!input.isBundle && !/dewar|minibulk|pallet|tank/i.test(input.packageType)) {
+          suggestedFill = Math.ceil(suggestedFill / CYLINDERS_PER_FILL_RACK) * CYLINDERS_PER_FILL_RACK;
+        }
       }
 
       totalFill += suggestedFill;

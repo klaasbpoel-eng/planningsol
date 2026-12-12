@@ -75,7 +75,7 @@ describe("fillPlanning calculation engine", () => {
     });
     // Friday demand = 10 * 1.2 = 12
     expect(plan.fillPlanByDay[0].items[0].expectedDemand).toBe(12);
-    expect(plan.fillPlanByDay[0].items[0].suggestedFill).toBe(12);
+    expect(plan.fillPlanByDay[0].items[0].suggestedFill).toBe(16);
   });
 
   it("supports configurable safetyBuffer in units, percent, and service_level", () => {
@@ -97,7 +97,7 @@ describe("fillPlanning calculation engine", () => {
       method: "customer_interval",
       today: BASE_TODAY,
     });
-    expect(noBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(10);
+    expect(noBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(16);
 
     const unitBuffer = computeFillPlan([input], {
       horizonDays: 5,
@@ -106,7 +106,7 @@ describe("fillPlanning calculation engine", () => {
       method: "customer_interval",
       today: BASE_TODAY,
     });
-    expect(unitBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(15);
+    expect(unitBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(16);
 
     const pctBuffer = computeFillPlan([input], {
       horizonDays: 5,
@@ -115,7 +115,7 @@ describe("fillPlanning calculation engine", () => {
       method: "customer_interval",
       today: BASE_TODAY,
     });
-    expect(pctBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(15);
+    expect(pctBuffer.fillPlanByDay[0].items[0].suggestedFill).toBe(16);
 
     const slBuffer = computeFillPlan([input], {
       horizonDays: 5,
@@ -206,7 +206,7 @@ describe("fillPlanning calculation engine", () => {
     });
     expect(plan.fillPlanByDay[0].items[0].currentStock).toBe(12);
     expect(plan.fillPlanByDay[1].items[0].currentStock).toBe(12);
-    expect(plan.fillPlanByDay[1].items[0].suggestedFill).toBe(20);
+    expect(plan.fillPlanByDay[1].items[0].suggestedFill).toBe(16);
   });
 
   it("recalculates per-day totals when filtering and excludes discontinued product", () => {
@@ -262,7 +262,7 @@ describe("fillPlanning calculation engine", () => {
     });
 
     expect(base.fillPlan).toHaveLength(2);
-    expect(base.fillPlanByDay[0].totalSuggestedFill).toBe(30);
+    expect(base.fillPlanByDay[0].totalSuggestedFill).toBe(36);
 
     const emmenOnly = filterFillPlan(base.fillPlan, base.fillPlanByDay, {
       location: "Emmen",
@@ -270,5 +270,43 @@ describe("fillPlanning calculation engine", () => {
       packageFilter: "Alle",
     });
     expect(emmenOnly.fillPlanByDay[0].totalSuggestedFill).toBe(20);
+  });
+});
+
+describe("vulrekken van 16 cilinders", () => {
+  const options = { horizonDays: 2, safetyBuffer: 0, safetyBufferMode: "units" as const, method: "weekday_avg" as const, today: new Date(2026, 11, 14) };
+
+  it.each([[1, 16], [16, 16], [17, 32], [32, 32]])("rondt een tekort van %i per product af naar %i cilinders", (demand, fill) => {
+    const plan = computeFillPlan([makeInput({ startStock: 0, weekdayTotals12w: [demand * 12, 0, 0, 0, 0], customerSchedules: [] })], options);
+    expect(plan.fillPlan[0].perDay[0].expectedDemand).toBe(demand);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(fill);
+    expect(plan.fillPlan[0].perDay[0].endStock).toBe(fill - demand);
+    expect(plan.fillPlanByDay[0].items[0].suggestedFill).toBe(fill);
+  });
+
+  it("neemt de extra gevulde voorraad mee zodat de volgende dag niet opnieuw gevuld wordt", () => {
+    const plan = computeFillPlan([makeInput({ startStock: 0, weekdayTotals12w: [17 * 12, 10 * 12, 0, 0, 0], customerSchedules: [] })], options);
+    expect(plan.fillPlan[0].perDay.map((d) => [d.projectedStockBefore, d.suggestedFill, d.endStock])).toEqual([[0, 32, 15], [15, 0, 5]]);
+    expect(plan.fillPlan[0].totalSuggestedFill).toBe(32);
+    expect(plan.fillPlanByDay[1].items).toEqual([]);
+  });
+
+  it("rondt producten en vestigingen afzonderlijk af, zonder hun voorraad te delen", () => {
+    const inputs = [makeInput({ startStock: 0, weekdayTotals12w: [12, 0, 0, 0, 0], customerSchedules: [] }), makeInput({ product: "Argon", startStock: 0, weekdayTotals12w: [12, 0, 0, 0, 0], customerSchedules: [] }), makeInput({ location: "Tilburg", startStock: 1, weekdayTotals12w: [12, 0, 0, 0, 0], customerSchedules: [] })];
+    const plan = computeFillPlan(inputs, options);
+    expect(plan.fillPlan.filter((p) => p.location === "Emmen").map((p) => p.totalSuggestedFill)).toEqual([16, 16]);
+    expect(plan.fillPlan.find((p) => p.location === "Tilburg")?.totalSuggestedFill).toBe(0);
+    expect(plan.fillPlanByDay[0].totalSuggestedFill).toBe(32);
+  });
+
+  it("rondt bundels niet af op vulrekken", () => {
+    const plan = computeFillPlan([makeInput({ isBundle: true, packSize: 16, startStock: 0, weekdayTotals12w: [17 * 16 * 12, 0, 0, 0, 0], customerSchedules: [] })], options);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(17);
+    expect(plan.fillPlan[0].perDay[0].endStock).toBe(0);
+  });
+
+  it.each(["Dewar/Minibulk", "Pallet", "Tank"])("past cilinderrekken niet toe op %s", (packageType) => {
+    const plan = computeFillPlan([makeInput({ packageType, startStock: 0, weekdayTotals12w: [12, 0, 0, 0, 0], customerSchedules: [] })], options);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(1);
   });
 });

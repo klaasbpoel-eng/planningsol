@@ -29,6 +29,7 @@ export function buildFillWorkbook(
       "Interpretatie",
       "Voorspelling op basis van historische afname, geen bevestigde orders",
     ],
+    ["Vulrekken", "Cilinderadvies per product en vestiging omhoog afgerond op volle rekken van 16; extra voorraad telt mee voor volgende dagen. Bundels niet afgerond op vulrekken."],
     [],
   ]);
   XLSX.utils.sheet_add_json(

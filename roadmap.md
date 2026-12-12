@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Vulplanning: cilinderadvies per product/vestiging afronden op volle rekken van 16; extra voorraad meenemen, bundels en niet-cilinderverpakkingen ongewijzigd; tests en schermcontrole.
+
 - [x] Vuladvies in Vandaag: dagcijfers per vestiging, actuele brongegevens, productdetails en doorgang naar Vulplanning.
 - [x] Vuladvies in Vandaag: datum, vestigingsscheiding, verversing, week, afdruk en telefoon gecontroleerd met eerder opgehaalde echte voorraad/afname in een proefopstelling.
 

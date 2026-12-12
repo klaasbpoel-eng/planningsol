@@ -37,10 +37,10 @@ describe("vulplanning Excel", () => {
       workbook.Sheets.Samenvatting,
       { range: header },
     );
-    expect(summary[0]["Te vullen cilinders"]).toBe(10);
+    expect(summary[0]["Te vullen cilinders"]).toBe(16);
     expect(summary[0]["Te vullen bundels"]).toBe(1);
     const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets.Dagplanning);
-    expect(rows.find((r) => r.Product === "Argon")["Te vullen"]).toBe(10);
+    expect(rows.find((r) => r.Product === "Argon")["Te vullen"]).toBe(16);
     expect(rows.find((r) => r.Product === "Stikstof bundel").Eenheid).toBe(
       "bundels",
     );
@@ -58,8 +58,8 @@ describe("vulplanning Excel", () => {
     const matrix = XLSX.utils.sheet_to_json<any>(
       workbook.Sheets["Per product"],
     );
-    expect(matrix[0]["Totaal vullen"]).toBe(10);
-    expect(matrix[0][`${selected} vullen`]).toBe(10);
+    expect(matrix[0]["Totaal vullen"]).toBe(16);
+    expect(matrix[0][`${selected} vullen`]).toBe(16);
     expect(matrix[0][`${result.fillPlanByDay[0].date} vullen`]).toBeUndefined();
   });
   it("geeft voor de volledige periode de som van alle dagen", () => {
@@ -71,7 +71,8 @@ describe("vulplanning Excel", () => {
     const matrix = XLSX.utils.sheet_to_json<any>(
       workbook.Sheets["Per product"],
     );
-    expect(matrix.find((r) => r.Product === "Argon")["Totaal vullen"]).toBe(50);
+    // 50 expected cylinders require four racks; the surplus is carried forward.
+    expect(matrix.find((r) => r.Product === "Argon")["Totaal vullen"]).toBe(64);
   });
   it("zet voorraad, vraag en vuladvies per vestiging per dag op een eigen tabblad", () => {
     const tilburg = computeFillPlan(
@@ -87,7 +88,7 @@ describe("vulplanning Excel", () => {
     const workbook = buildFillWorkbook(tilburg.fillPlanByDay, tilburg.fillPlan, {});
     const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets["Per vestiging"]);
     expect(rows).toHaveLength(10);
-    expect(rows[0]).toMatchObject({ Vestiging: "Emmen", "Beginvoorraad cilinders": 0, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 10 });
+    expect(rows[0]).toMatchObject({ Vestiging: "Emmen", "Beginvoorraad cilinders": 0, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 16 });
     expect(rows[1]).toMatchObject({ Vestiging: "Tilburg", "Beginvoorraad cilinders": 500, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 0 });
   });
 });

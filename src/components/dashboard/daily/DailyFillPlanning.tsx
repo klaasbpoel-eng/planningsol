@@ -27,6 +27,7 @@ export function DailyFillPlanning({ days, location, plan, query, now }: {
         <div>
           <h3 className="flex items-center gap-2 text-base font-semibold"><Factory className="h-4 w-4 text-primary" />Vuladvies</h3>
           <p className="mt-1 text-xs text-muted-foreground">Verwachte afname, geen bevestigde orders. Standaardinstellingen; telt niet mee in de taakvoortgang. Zoek- en statusfilters gelden voor taken en orders.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Cilinderadvies per product en vestiging in volle vulrekken van 16. Extra voorraad telt mee voor volgende dagen; bundels blijven apart.</p>
         </div>
         <Button size="sm" variant="outline" className="gap-1.5 print:hidden" disabled={query.isFetching} onClick={() => query.reload()}><RefreshCw className="h-3.5 w-3.5" />Vuladvies vernieuwen</Button>
       </div>

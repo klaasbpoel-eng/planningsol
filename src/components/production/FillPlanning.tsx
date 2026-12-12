@@ -586,7 +586,9 @@ export function FillPlanning() {
                 <p>
                   <b className="text-foreground">Te vullen:</b> advies om de
                   verwachte voorraad na de vraag tot het bufferdoel aan te
-                  vullen.
+                  vullen. Cilinders worden per product en vestiging omhoog
+                  afgerond op volle vulrekken van 16. Extra voorraad telt mee
+                  voor volgende dagen; bundels worden niet afgerond op vulrekken.
                 </p>
                 <p>
                   <b className="text-foreground">Capaciteit:</b> waterinhoud in
@@ -596,7 +598,7 @@ export function FillPlanning() {
                   <b className="text-foreground">Afgeleid uit voorraad:</b>{" "}
                   verwachte vraag minus vuladvies, minimaal nul. Dit is geen
                   gemeten voorraadprestatie en vuladvies kan ook bufferopbouw
-                  bevatten.
+                  of extra voorraad door afronding op vulrekken bevatten.
                 </p>
                 <p>
                   <UnitText
@@ -841,6 +843,10 @@ export function FillPlanning() {
         </p>
         <p>
           Vuladvies op basis van historische afname — geen bevestigde orders.
+        </p>
+        <p>
+          Cilinderadvies per product en vestiging in volle vulrekken van 16.
+          Extra voorraad telt mee voor volgende dagen; bundels blijven apart.
         </p>
         <p>
           {METHODS[method].label} · {bufferLabel}

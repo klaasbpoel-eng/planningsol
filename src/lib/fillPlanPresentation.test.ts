@@ -75,7 +75,7 @@ describe("fillPlanPresentation", () => {
       const [emmen, tilburg] = summarizeLocations(fillPlan);
       expect(emmen.stock).toMatchObject({ cylinders: 5, bundles: 0 });
       expect(emmen.demand).toMatchObject({ cylinders: 50, bundles: 10 });
-      expect(emmen.fill).toMatchObject({ cylinders: 45, bundles: 10 });
+      expect(emmen.fill).toMatchObject({ cylinders: 48, bundles: 10 });
       expect(emmen.productsToFill).toBe(2);
       // De ruime voorraad in Tilburg dekt het tekort in Emmen niet af.
       expect(tilburg.stock.cylinders).toBe(100);
@@ -86,9 +86,9 @@ describe("fillPlanPresentation", () => {
     it("geeft per dag de beginvoorraad vóór de vraag van die dag", () => {
       const second = fillPlanByDay[1].date;
       const [emmen, tilburg] = summarizeLocations(fillPlan, second);
-      expect(emmen.stock.cylinders).toBe(0);
+      expect(emmen.stock.cylinders).toBe(11);
       expect(emmen.demand.cylinders).toBe(10);
-      expect(emmen.fill).toMatchObject({ cylinders: 10, bundles: 2 });
+      expect(emmen.fill).toMatchObject({ cylinders: 0, bundles: 2 });
       expect(tilburg.stock.cylinders).toBe(90);
       expect(tilburg.fill.cylinders).toBe(0);
     });

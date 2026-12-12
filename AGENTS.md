@@ -21,3 +21,4 @@
 - Detect fill-planning changes with the light `useLatestIntakeMoment` and `useLatestStockSignature` checks and reload only the changed source through `useFillDataReload` (stock and intake rows are cached separately); freshness rules live in `fillPlanFreshness`, because reloading the whole Afname history on a timer costs dozens of requests and Voorraad has no update timestamp.
 
 - Share live fill data through `useLiveFillPlanData`; Vandaag uses `dailyFillPlan` with the standard method/buffer and an explicit workday horizon, and keeps advice outside task status/progress. This makes the same day/location agree with Vulplanning without inventing historical forecasts.
+- Round cylinder fill advice per product/location in `computeFillPlan` using `CYLINDERS_PER_FILL_RACK` before advancing projected stock; leave bundles unchanged, so daily advice and exports share the same rack-aware stock trajectory.
