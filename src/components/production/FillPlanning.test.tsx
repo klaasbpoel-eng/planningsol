@@ -26,6 +26,18 @@ const input = (
   customerSchedules: [],
 });
 const inputs = [input(false), input(true), input(false, "Tilburg")];
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
+      }),
+      upsert: async () => ({ data: null, error: null }),
+    }),
+  },
+}));
 vi.mock("@/hooks/useGasFlowPredictor", () => ({
   useGasFlowPredictor: () => ({
     isLoading: false,
@@ -71,6 +83,7 @@ function open(query = "") {
   );
 }
 beforeEach(() => {
+  window.localStorage.clear();
   mocks.error = null;
   mocks.noData = false;
   mocks.latest = null;
@@ -206,5 +219,22 @@ describe("FillPlanning plannerweergave", () => {
     const line = within(emmen).getByText(/Voorraad opgehaald/).textContent;
     expect(line).toContain("12 dec");
     expect(line).toContain("186 voorraadregels");
+  });
+  it("laat productiedoorlooptijd (>2 werkdagen) instellen voor cilinders en bundels", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Doorlooptijd \(1 wd/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("Productiedoorlooptijd & laadmoment"),
+    ).toBeTruthy();
+    const argonInput = within(dialog).getByLabelText(
+      /Doorlooptijd Argon 50 L Emmen/i,
+    );
+    fireEvent.change(argonInput, { target: { value: "4" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opslaan" }));
+    expect(
+      await screen.findByRole("button", { name: /Doorlooptijd \(1 wd · \+1\)/ }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("4 wd vooruit").length).toBeGreaterThan(0);
   });
 });

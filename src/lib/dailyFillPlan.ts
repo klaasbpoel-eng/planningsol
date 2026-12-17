@@ -1,4 +1,5 @@
 import { computeFillPlan, type FillPlanProductInput, type FillPlanResult } from "./fillPlanning";
+import type { LeadTimeConfig } from "./fillPlanLeadTime";
 import type { MinStockMap } from "./fillPlanMinStock";
 import { summarizeLocations } from "./fillPlanPresentation";
 import type { DailyLocation } from "./dailyOverview";
@@ -8,8 +9,17 @@ export function computeDailyFillPlan(
   inputs: FillPlanProductInput[],
   today: Date,
   minStockMap?: MinStockMap,
+  leadTimeConfig?: LeadTimeConfig,
 ): FillPlanResult {
-  return computeFillPlan(inputs, { horizonDays: 15, safetyBuffer: 0, safetyBufferMode: "units", method: "ewma_seasonal", today, minStockMap });
+  return computeFillPlan(inputs, {
+    horizonDays: 15,
+    safetyBuffer: 0,
+    safetyBufferMode: "units",
+    method: "ewma_seasonal",
+    today,
+    minStockMap,
+    leadTimeConfig,
+  });
 }
 
 export function dailyFillLocations(plan: FillPlanResult, day: string, location: DailyLocation) {

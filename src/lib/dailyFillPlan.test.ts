@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
+import { DEFAULT_LEAD_TIME_CONFIG } from "./fillPlanLeadTime";
 import { computeDailyFillPlan, dailyFillLocations, dailyFillLink, dailyFillWorkDates } from "./dailyFillPlan";
 
 export const fillInput = (location: string, stock: number, bundle = false): FillPlanProductInput => ({
@@ -15,6 +16,17 @@ describe("Vuladvies in de dagplanning", () => {
     const plan = computeDailyFillPlan(inputs, today);
     const original = computeFillPlan(inputs, { horizonDays: 5, safetyBuffer: 0, safetyBufferMode: "units", method: "ewma_seasonal", today });
     expect(plan.fillPlanByDay.slice(0, 5)).toEqual(original.fillPlanByDay);
+
+    const planWithLeadTime = computeDailyFillPlan(inputs, today, undefined, DEFAULT_LEAD_TIME_CONFIG);
+    const originalWithLeadTime = computeFillPlan(inputs, {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "ewma_seasonal",
+      today,
+      leadTimeConfig: DEFAULT_LEAD_TIME_CONFIG,
+    });
+    expect(planWithLeadTime.fillPlanByDay.slice(0, 5)).toEqual(originalWithLeadTime.fillPlanByDay);
   });
   it("gebruikt uitsluitend eigen voorraad en houdt cilinders en bundels apart", () => {
     const summaries = dailyFillLocations(computeDailyFillPlan(inputs, today), "2026-12-14", "Alle");

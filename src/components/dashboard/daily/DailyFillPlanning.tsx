@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronDown, ChevronUp, Factory, Layers, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Clock, Factory, Layers, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,6 +8,7 @@ import { getGasColor } from "@/constants/gasColors";
 import { cn } from "@/lib/utils";
 import type { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import type { DailyLocation } from "@/lib/dailyOverview";
 import { isItalyOrderedProduct } from "@/lib/fillPlanItaly";
@@ -19,8 +20,10 @@ import {
   fillRackCount,
   type FillWorkGroupKey,
   formatFillWorkParts,
+  formatLeadTimeDemandNote,
   formatPackageBadge,
   formatTilburgDemandNote,
+  formatWorkdayLeadLabel,
   groupFillItemsByWork,
   rackWord,
   shortageAfterDemand,
@@ -106,10 +109,15 @@ export function DailyFillPlanning({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const { config: italyConfig } = useItalyProductsSetting();
   const { minStockMap } = useMinStockSetting();
-  const basePlan =
-    Object.keys(minStockMap).length > 0 && query.data?.fillPlanInputs?.length
-      ? computeDailyFillPlan(query.data.fillPlanInputs, now, minStockMap)
-      : plan;
+  const { leadTimeConfig } = useLeadTimeSetting();
+  const basePlan = query.data?.fillPlanInputs?.length
+    ? computeDailyFillPlan(
+        query.data.fillPlanInputs,
+        now,
+        minStockMap,
+        leadTimeConfig,
+      )
+    : plan;
   const visiblePlan = filterFillPlan(
     basePlan.fillPlan,
     basePlan.fillPlanByDay,
@@ -135,7 +143,7 @@ export function DailyFillPlanning({
             Vuladvies
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Voorspelling uit voorraad en afname (geen bevestigde orders) · 50 L O₂/Weldmix/N₂/Ar, 10 L medische O₂ en 5 L O₂ per rek van 16 · 2 L 300 bar per 60 · 300 bar vullen in Emmen (rit Tilburg op wo/vr) · excl. extern bestelde producten.
+            Voorspelling uit voorraad en afname · doorlooptijd {formatWorkdayLeadLabel(leadTimeConfig.defaultDays).toLowerCase()} vóór levering · 50 L O₂/Weldmix/N₂/Ar, 10 L medische O₂ en 5 L O₂ per rek van 16 · 2 L 300 bar per 60 · 300 bar vullen in Emmen (rit Tilburg op wo/vr) · excl. extern bestelde producten.
           </p>
         </div>
         <Button
@@ -415,6 +423,7 @@ export function DailyFillPlanning({
                                           const is300 = /300\s*bar/i.test(`${item.product} ${item.packageType}`);
                                           const tilburgQty = item.tilburgTransport ?? 0;
                                           const tilburgNote = formatTilburgDemandNote(item);
+                                          const leadNote = formatLeadTimeDemandNote(item);
                                           return (
                                             <li
                                               key={index}
@@ -448,12 +457,19 @@ export function DailyFillPlanning({
                                                       Rit Tilburg: {nl(tilburgQty)}
                                                     </span>
                                                   )}
+                                                  {(item.leadTimeDays ?? 0) > 1 && (
+                                                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#F26B43]/35 bg-[#F26B43]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#b5411f] dark:text-[#fdba74]">
+                                                      <Clock className="h-2.5 w-2.5" />
+                                                      {nl(item.leadTimeDays!)} wd
+                                                    </span>
+                                                  )}
                                                 </div>
                                               </div>
                                               <div className="flex shrink-0 items-center gap-3">
                                                 <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
                                                   vrd {nl(item.projectedStockBefore)} · vraag {nl(item.expectedDemand)}
                                                   {tilburgNote ? ` (${tilburgNote})` : ""}
+                                                  {leadNote ? ` · ${leadNote}` : ""}
                                                   {isRack && shortage > 0 && shortage < item.suggestedFill
                                                     ? ` · tekort ${nl(shortage)}`
                                                     : ""}
@@ -462,6 +478,7 @@ export function DailyFillPlanning({
                                                   <FillAmount item={item} groupKey={group.key} />
                                                   <span className="block text-[11px] tabular-nums text-muted-foreground sm:hidden">
                                                     vrd {nl(item.projectedStockBefore)} · vrg {nl(item.expectedDemand)}
+                                                    {leadNote ? ` (${leadNote})` : ""}
                                                     {tilburgQty > 0 ? ` (Tilburg ${nl(tilburgQty)})` : ""}
                                                   </span>
                                                 </div>

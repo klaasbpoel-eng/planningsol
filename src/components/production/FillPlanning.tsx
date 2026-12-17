@@ -20,6 +20,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Cylinder,
   Download,
   Factory,
@@ -38,9 +39,16 @@ import {
 } from "@/hooks/useGasFlowPredictor";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog";
+import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
 import { MinStockDialog, type MinStockSelectableItem } from "@/components/production/MinStockDialog";
+import {
+  DEFAULT_LEAD_TIME_CONFIG,
+  hasCustomLeadTime,
+  type LeadTimeConfig,
+} from "@/lib/fillPlanLeadTime";
 import {
   DEFAULT_ITALY_PRODUCTS_CONFIG,
   getEffectiveItalyKeys,
@@ -72,9 +80,11 @@ import {
   fillRackCount,
   type FillWorkGroupKey,
   formatFillWorkParts,
+  formatLeadTimeDemandNote,
   formatLiters,
   formatPackageBadge,
   formatTilburgDemandNote,
+  formatWorkdayLeadLabel,
   groupByLocation,
   groupFillItemsByWork,
   rackWord,
@@ -98,6 +108,7 @@ import { buildFillWorkbook } from "@/lib/fillPlanExport";
 
 const nl = (n: number) => n.toLocaleString("nl-NL");
 const ItalyConfigContext = createContext(DEFAULT_ITALY_PRODUCTS_CONFIG);
+const LeadTimeConfigContext = createContext<LeadTimeConfig>(DEFAULT_LEAD_TIME_CONFIG);
 const fullDay = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("nl-NL", {
     weekday: "long",
@@ -252,6 +263,8 @@ export function FillPlanning() {
   const [italyDialogOpen, setItalyDialogOpen] = useState(false);
   const [minStockDialogOpen, setMinStockDialogOpen] = useState(false);
   const [minStockInitialSearch, setMinStockInitialSearch] = useState("");
+  const [leadTimeDialogOpen, setLeadTimeDialogOpen] = useState(false);
+  const [leadTimeInitialSearch, setLeadTimeInitialSearch] = useState("");
   const {
     config: italyConfig,
     isSaving: isSavingItaly,
@@ -262,6 +275,11 @@ export function FillPlanning() {
     isSaving: isSavingMinStock,
     saveMinStockMap,
   } = useMinStockSetting();
+  const {
+    leadTimeConfig,
+    isSaving: isSavingLeadTime,
+    saveLeadTimeConfig,
+  } = useLeadTimeSetting();
   const update = (
     values: Record<string, string | number | null>,
     replace = false,
@@ -297,13 +315,22 @@ export function FillPlanning() {
           safetyBufferMode,
           method,
           minStockMap,
+          leadTimeConfig,
         })
       : {
           fillPlan: data?.fillPlan ?? [],
           fillPlanByDay: data?.fillPlanByDay ?? [],
           zeroStockWarnings: [],
         };
-  }, [data, horizonDays, safetyBuffer, safetyBufferMode, method, minStockMap]);
+  }, [
+    data,
+    horizonDays,
+    safetyBuffer,
+    safetyBufferMode,
+    method,
+    minStockMap,
+    leadTimeConfig,
+  ]);
   const filtered = useMemo(
     () =>
       filterFillPlan(
@@ -351,6 +378,14 @@ export function FillPlanning() {
     () => Object.values(minStockMap).filter((v) => v > 0).length,
     [minStockMap],
   );
+  const leadTimeOverrideCount = useMemo(
+    () => Object.keys(leadTimeConfig.overrides).length,
+    [leadTimeConfig.overrides],
+  );
+  const leadTimeSummaryLabel =
+    leadTimeOverrideCount > 0
+      ? `${formatWorkdayLeadLabel(leadTimeConfig.defaultDays)} (+${leadTimeOverrideCount} afwijkend)`
+      : formatWorkdayLeadLabel(leadTimeConfig.defaultDays);
   const selectableItalyProducts = useMemo(() => {
     const inputs = data?.fillPlanInputs ?? [];
     if (inputs.length) {
@@ -431,6 +466,7 @@ export function FillPlanning() {
     "Externe bestellingen": italyFilterLabel[italyFilter],
     Berekening: METHODS[method].label,
     Buffer: bufferLabel,
+    Doorlooptijd: leadTimeSummaryLabel,
     Bereik: scope === "day" ? "Geselecteerde dag" : "Volledige periode",
     "Gegevens opgehaald": dataUpdatedAt
       ? new Date(dataUpdatedAt).toLocaleString("nl-NL")
@@ -495,6 +531,7 @@ export function FillPlanning() {
 
   return (
     <ItalyConfigContext.Provider value={italyConfig}>
+    <LeadTimeConfigContext.Provider value={leadTimeConfig}>
     <div className="fill-planning min-w-0 space-y-5">
       {/* 1. Kop & Filterpaneel */}
       <Card className="print:hidden overflow-hidden border-t-[3px] border-t-[#004B86] shadow-sm dark:border-t-[#62B5E5]">
@@ -515,10 +552,10 @@ export function FillPlanning() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Vuladvies op basis van historische afname (geen bevestigde
-                  orders) · 50 L O₂/Weldmix/N₂/Ar, 10 L medische O₂ en 5 L O₂ per
-                  16 · 2 L 300 bar per 60 · 300 bar vullen in Emmen (rit Tilburg
-                  op wo/vr).
+                  Vuladvies op basis van afname/afzet · doorlooptijd{" "}
+                  {leadTimeSummaryLabel.toLowerCase()} vóór levering · 50 L
+                  O₂/Weldmix/N₂/Ar, 10 L medische O₂ en 5 L O₂ per 16 · 2 L 300
+                  bar per 60 · 300 bar vullen in Emmen (rit Tilburg op wo/vr).
                 </p>
               </div>
             </div>
@@ -688,6 +725,19 @@ export function FillPlanning() {
                   <ShieldAlert className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
                   Minimumvoorraad ({minStockCount})
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="bg-background gap-1.5"
+                  onClick={() => {
+                    setLeadTimeInitialSearch("");
+                    setLeadTimeDialogOpen(true);
+                  }}
+                >
+                  <Clock className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                  Doorlooptijd ({leadTimeConfig.defaultDays} wd
+                  {leadTimeOverrideCount > 0 ? ` · +${leadTimeOverrideCount}` : ""})
+                </Button>
               </div>
               {hasFilters && (
                 <Button variant="outline" size="sm" className="bg-background" onClick={clearFilters}>
@@ -702,7 +752,7 @@ export function FillPlanning() {
               <summary className="cursor-pointer text-sm font-medium py-1.5 hover:text-primary">
                 Planningsinstellingen{" "}
                 <span className="font-normal text-muted-foreground">
-                  · {bufferLabel}
+                  · {bufferLabel} · Doorlooptijd {leadTimeSummaryLabel.toLowerCase()}
                   {method !== "ewma_seasonal"
                     ? ` · ${METHODS[method].label}`
                     : ""}
@@ -819,8 +869,16 @@ export function FillPlanning() {
                   eerder geadviseerde vullingen.
                 </p>
                 <p>
-                  <b className="text-foreground">Verwachte vraag:</b> voorspelde
-                  afname, geen bevestigde orders.
+                  <b className="text-foreground">Productiedoorlooptijd & laden:</b>{" "}
+                  standaard {formatWorkdayLeadLabel(leadTimeConfig.defaultDays).toLowerCase()}
+                  {leadTimeOverrideCount > 0
+                    ? ` (${leadTimeOverrideCount} ${leadTimeOverrideCount === 1 ? "product heeft" : "producten hebben"} een eigen doorlooptijd)`
+                    : ""}
+                  . Met 1 werkdag staat wat morgen geleverd wordt vandaag al op de
+                  vullijst zodat vanmiddag geladen kan worden; bij langere
+                  doorlooptijden (bv. 2–5+ werkdagen voor mengsels of pakketten)
+                  schuift het vulmoment overeenkomstig naar voren zonder lopende
+                  producties dubbel te plannen.
                 </p>
                 <p>
                   <b className="text-foreground">Te vullen:</b> advies om de
@@ -1202,7 +1260,8 @@ export function FillPlanning() {
           en bundels op stuksaantal.
         </p>
         <p>
-          {METHODS[method].label} · {bufferLabel}
+          {METHODS[method].label} · {bufferLabel} · Doorlooptijd:{" "}
+          {leadTimeSummaryLabel}
           {q ? ` · Zoekfilter: ${q}` : ""}
         </p>
         <p>
@@ -1292,7 +1351,27 @@ export function FillPlanning() {
           }
         }}
       />
+      <LeadTimeDialog
+        open={leadTimeDialogOpen}
+        onOpenChange={setLeadTimeDialogOpen}
+        items={minStockSelectableItems}
+        leadTimeConfig={leadTimeConfig}
+        initialSearch={leadTimeInitialSearch}
+        isSaving={isSavingLeadTime}
+        onSave={async (nextConfig) => {
+          const res = await saveLeadTimeConfig(nextConfig);
+          setLeadTimeDialogOpen(false);
+          const customCount = Object.keys(res.leadTimeConfig.overrides).length;
+          const summary = `Standaard ${formatWorkdayLeadLabel(res.leadTimeConfig.defaultDays).toLowerCase()}${customCount > 0 ? ` en ${customCount} afwijkende ${customCount === 1 ? "doorlooptijd" : "doorlooptijden"}` : ""}`;
+          if (res.savedRemotely) {
+            toast.success(`${summary} opgeslagen voor het hele team`);
+          } else {
+            toast.info(`${summary} opgeslagen in deze browser`);
+          }
+        }}
+      />
     </div>
+    </LeadTimeConfigContext.Provider>
     </ItalyConfigContext.Provider>
   );
 }
@@ -1668,6 +1747,7 @@ function ProductName({
   item: {
     product: string;
     packageType: string;
+    location?: string;
     capacityPerUnit?: number;
     displayCapacityLiters: number;
     isBundle: boolean;
@@ -1675,9 +1755,11 @@ function ProductName({
     tilburgTransport?: number;
     totalTilburgTransport?: number;
     minStock?: number;
+    leadTimeDays?: number;
   };
 }) {
   const italyConfig = useContext(ItalyConfigContext);
+  const leadTimeConfig = useContext(LeadTimeConfigContext);
   const rackSize = fillRackSize(item);
   const cleanName = cleanFillProductName(item.product);
   const badgeText = formatPackageBadge(item);
@@ -1686,6 +1768,22 @@ function ProductName({
   const gasColor = getGasColor(cleanName, "#004B86");
   const dayTilburg = item.tilburgTransport ?? 0;
   const periodTilburg = item.totalTilburgTransport ?? 0;
+  const customLead =
+    item.location !== undefined &&
+    hasCustomLeadTime(
+      {
+        location: item.location,
+        product: item.product,
+        packageType: item.packageType,
+        capacityPerUnit: item.capacityPerUnit,
+        displayCapacityLiters: item.displayCapacityLiters,
+        isBundle: item.isBundle,
+      },
+      leadTimeConfig,
+    );
+  const effectiveLeadDays =
+    item.leadTimeDays ?? (customLead ? 0 : undefined);
+  const showLeadBadge = (effectiveLeadDays ?? 0) > 1 || customLead;
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-2">
@@ -1717,6 +1815,14 @@ function ProductName({
         {(item.minStock ?? 0) > 0 && (
           <span className="inline-flex items-center rounded border border-[#289AAB]/35 bg-[#289AAB]/10 px-1.5 py-0.5 font-semibold text-[#176874] dark:text-[#7dd3fc]">
             Min: {nl(item.minStock!)}
+          </span>
+        )}
+        {showLeadBadge && effectiveLeadDays !== undefined && (
+          <span className="inline-flex items-center gap-1 rounded border border-[#F26B43]/35 bg-[#F26B43]/10 px-1.5 py-0.5 font-semibold text-[#b5411f] dark:text-[#fdba74]">
+            <Clock className="h-3 w-3" />
+            {effectiveLeadDays === 0
+              ? "Zelfde dag"
+              : `${nl(effectiveLeadDays)} wd vooruit`}
           </span>
         )}
         {isItaly && (
@@ -1872,12 +1978,22 @@ function FragmentGroup({
             </TableCell>
             <TableCell className="text-right tabular-nums text-muted-foreground">
               {nl(item.projectedStockBefore)}
+              {(item.inProductionBefore ?? 0) > 0 && (
+                <span className="mt-0.5 block text-xs text-[#004B86] dark:text-[#62B5E5]">
+                  + {nl(item.inProductionBefore!)} in prod.
+                </span>
+              )}
             </TableCell>
             <TableCell className="text-right tabular-nums font-medium">
               {nl(item.expectedDemand)}
               {formatTilburgDemandNote(item) && (
                 <span className="mt-0.5 block text-xs font-normal text-[#004B86] dark:text-[#62B5E5]">
                   {formatTilburgDemandNote(item)}
+                </span>
+              )}
+              {formatLeadTimeDemandNote(item) && (
+                <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                  {formatLeadTimeDemandNote(item)}
                 </span>
               )}
             </TableCell>
@@ -1982,6 +2098,11 @@ function DayList({
                       <strong className="block">
                         {nl(item.projectedStockBefore)}
                       </strong>
+                      {(item.inProductionBefore ?? 0) > 0 && (
+                        <span className="block text-xs font-medium text-[#004B86] dark:text-[#62B5E5]">
+                          + {nl(item.inProductionBefore!)} in productie
+                        </span>
+                      )}
                     </div>
                     <div>
                       <span className="text-muted-foreground">
@@ -1993,6 +2114,11 @@ function DayList({
                       {formatTilburgDemandNote(item) && (
                         <span className="block text-xs font-medium text-[#004B86] dark:text-[#62B5E5]">
                           {formatTilburgDemandNote(item)}
+                        </span>
+                      )}
+                      {formatLeadTimeDemandNote(item) && (
+                        <span className="block text-xs text-muted-foreground">
+                          {formatLeadTimeDemandNote(item)}
                         </span>
                       )}
                     </div>
@@ -2038,10 +2164,16 @@ function ProductDetails({
               {unitWord(item.isBundle, day.suggestedFill)} te vullen
             </p>
             <p className="text-muted-foreground">
-              Beginvoorraad {nl(day.projectedStockBefore)} · Vraag{" "}
-              {nl(day.expectedDemand)}
+              Beginvoorraad {nl(day.projectedStockBefore)}
+              {(day.inProductionBefore ?? 0) > 0
+                ? ` (+${nl(day.inProductionBefore!)} in prod.)`
+                : ""}{" "}
+              · Vraag {nl(day.expectedDemand)}
               {formatTilburgDemandNote(day)
                 ? ` (${formatTilburgDemandNote(day)})`
+                : ""}
+              {formatLeadTimeDemandNote(day)
+                ? ` · ${formatLeadTimeDemandNote(day)}`
                 : ""}{" "}
               · Buffer {nl(day.safetyTarget)} · Eindvoorraad {nl(day.endStock)}
             </p>

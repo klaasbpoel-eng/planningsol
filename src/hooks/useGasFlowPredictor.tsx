@@ -250,6 +250,7 @@ export function useGasFlowPredictor(enabled = true) {
       const weekdayTotals12wMap = new Map<string, number[]>();
       const weekdayBuckets12wMap = new Map<string, number[][]>();
       const lySeasonalMap = new Map<string, { target4w: number; base12w: number }>();
+      const scheduledDemandByDateMap = new Map<string, Record<string, number>>();
       const productMetaMap = new Map<string, { isBundle: boolean; packSize: number; displayCapacityLiters: number }>();
 
       const detectBundle = (rawCap: number, product: string, containerType?: any): { isBundle: boolean; packSize: number; displayCapacityLiters: number } => {
@@ -371,6 +372,21 @@ export function useGasFlowPredictor(enabled = true) {
         const prevMeta = productMetaMap.get(fKey);
         if (!prevMeta || (bundleInfo.isBundle && !prevMeta.isBundle) || bundleInfo.packSize > prevMeta.packSize) {
           productMetaMap.set(fKey, bundleInfo);
+        }
+
+        // Reeds in Afname (afzet) geboekte toekomstige leveringen (Datum > vandaag): tel mee als geplande order op die leverdag zonder historische intervallen te verstoren
+        const parsedDayStart = startOfDay(parsedDate);
+        if (parsedDayStart > today) {
+          if (aantal > 0) {
+            const futureKey = `${parsedDayStart.getFullYear()}-${String(parsedDayStart.getMonth() + 1).padStart(2, '0')}-${String(parsedDayStart.getDate()).padStart(2, '0')}`;
+            let perDate = scheduledDemandByDateMap.get(fKey);
+            if (!perDate) {
+              perDate = {};
+              scheduledDemandByDateMap.set(fKey, perDate);
+            }
+            perDate[futureKey] = (perDate[futureKey] || 0) + aantal;
+          }
+          continue;
         }
 
         // Accumulate 12-week weekday totals & per-week buckets [5][12] (captures ALL customers, including sporadic/one-off orders)
@@ -683,6 +699,7 @@ export function useGasFlowPredictor(enabled = true) {
       const allFillKeys = new Set<string>([
         ...Array.from(customerSchedulesPerPKey.keys()),
         ...Array.from(weekdayTotals12wMap.keys()),
+        ...Array.from(scheduledDemandByDateMap.keys()),
         ...Array.from(fillStockMap.keys()).filter((k) => /300\s*bar/i.test(k)),
       ]);
       const fillPlanInputs: FillPlanProductInput[] = [];
@@ -716,6 +733,9 @@ export function useGasFlowPredictor(enabled = true) {
           weekdayBuckets12w: weekdayBuckets12wMap.get(fKey),
           seasonalFactor,
           customerSchedules: customerSchedulesPerPKey.get(fKey) || [],
+          ...(scheduledDemandByDateMap.has(fKey)
+            ? { scheduledDemandByDate: scheduledDemandByDateMap.get(fKey) }
+            : {}),
         });
       }
 

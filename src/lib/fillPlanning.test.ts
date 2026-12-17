@@ -7,6 +7,7 @@ import {
   type FillPlanProductInput,
 } from "./fillPlanning";
 import { buildMinStockKey } from "./fillPlanMinStock";
+import { buildLeadTimeKey, DEFAULT_LEAD_TIME_CONFIG } from "./fillPlanLeadTime";
 
 const BASE_TODAY = new Date(2026, 10, 20); // Friday 20 Nov 2026
 
@@ -648,5 +649,164 @@ describe("vulrekken van 16 cilinders", () => {
     expect(plan.zeroStockWarnings![0].product).toBe("Menggas 30% CO2 / 70% O2  in cylinders");
     expect(plan.zeroStockWarnings![0].demand12w).toBe(4);
     expect(plan.zeroStockWarnings![0].lastDeliveryDate).toBe("2026-11-16");
+  });
+
+  it("plant 300 bar Argon- en Weldmix-pakketten voor levering morgen vandaag al in om vanmiddag te kunnen laden (1 werkdag doorlooptijd, incl. vrijdagrit Tilburg)", () => {
+    const donderdag = new Date(2026, 11, 17); // Donderdag 17 dec 2026 -> morgen is Vrijdag 18 dec 2026
+    const argonBundelEmmen = makeInput({
+      key: "argon-300-bundel-emmen",
+      location: "Emmen",
+      product: "Argon 5.0 in Bundles 300bar",
+      packageType: "Bundel 300 Bar",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 0,
+      weekdayTotals12w: [0, 0, 0, 0, 2 * 16 * 12], // 0 op do, 2 bundels op vr in Emmen
+      customerSchedules: [],
+    });
+    const weldmixBundelTilburg = makeInput({
+      key: "weldmix-300-bundel-tilburg",
+      location: "Tilburg",
+      product: "Weldmix 15 in Bundles 300bar",
+      packageType: "Bundel 300 Bar",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 0,
+      weekdayTotals12w: [0, 0, 0, 0, 1 * 16 * 12], // 1 bundel op vr in Tilburg -> moet mee op vrijdagrit vanuit Emmen
+      customerSchedules: [],
+    });
+
+    const plan = computeFillPlan([argonBundelEmmen, weldmixBundelTilburg], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: donderdag,
+      leadTimeConfig: DEFAULT_LEAD_TIME_CONFIG, // standaard 1 werkdag
+    });
+
+    const argon = plan.fillPlan.find((p) => p.product.includes("Argon 5.0"))!;
+    const weldmix = plan.fillPlan.find((p) => p.product.includes("Weldmix 15"))!;
+
+    // Donderdag 17 dec (idx 0): allebei vandaag al vullen zodat vanmiddag geladen kan worden voor vrijdag 18 dec
+    expect(argon.perDay[0].date).toBe("2026-12-17");
+    expect(argon.perDay[0].expectedDemand).toBe(0);
+    expect(argon.perDay[0].leadTimeDemand).toBe(2);
+    expect(argon.perDay[0].leadTimeTargetDate).toBe("2026-12-18");
+    expect(argon.perDay[0].suggestedFill).toBe(2);
+    // Vrijdag 18 dec (idx 1): staan gevuld klaar in beginvoorraad (2), niet nog eens op vrijdag vullen
+    expect(argon.perDay[1].projectedStockBefore).toBe(2);
+    expect(argon.perDay[1].expectedDemand).toBe(2);
+    expect(argon.perDay[1].suggestedFill).toBe(0);
+
+    // Weldmix 300 bar voor de vrijdagrit naar Tilburg wordt óók op donderdag in Emmen gevuld
+    expect(weldmix.location).toBe("Emmen");
+    expect(weldmix.perDay[0].suggestedFill).toBe(1);
+    expect(weldmix.perDay[1].tilburgTransport).toBe(1);
+    expect(weldmix.perDay[1].projectedStockBefore).toBe(1);
+    expect(weldmix.perDay[1].suggestedFill).toBe(0);
+  });
+
+  it("ondersteunt doorlooptijden langer dan 2 werkdagen voor zowel cilinders als bundels zonder lopende productie dubbel te tellen", () => {
+    const donderdag = new Date(2026, 11, 17); // idx 0=do 17, 1=vr 18, 2=ma 21, 3=di 22, 4=wo 23
+    const menggasCilinder = makeInput({
+      key: "menggas-cil",
+      location: "Tilburg",
+      product: "5%H2 + 10%CO2 in N2 in Cylinders",
+      packageType: "Cylinders",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 50,
+      isBundle: false,
+      packSize: 1,
+      startStock: 0,
+      weekdayTotals12w: [0, 6 * 12, 2 * 12, 0, 0], // 6 cil. op dinsdag (idx 3), 2 cil. op woensdag (idx 4)
+      customerSchedules: [],
+    });
+    const rackCilinder = makeInput({
+      key: "argon-rek-3wd",
+      location: "Emmen",
+      product: "Argon 5.0 in Cylinders 300bar",
+      packageType: "Cylinders 300 Bar",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 50,
+      isBundle: false,
+      packSize: 1,
+      startStock: 0,
+      weekdayTotals12w: [0, 5 * 12, 4 * 12, 0, 0], // 5 cil. op di (idx 3) + 4 cil. op wo (idx 4) -> 1 rek van 16 dekt beide!
+      customerSchedules: [],
+    });
+
+    const leadTimeConfig = {
+      defaultDays: 1,
+      overrides: {
+        [buildLeadTimeKey(menggasCilinder)]: 3,
+        [buildLeadTimeKey(rackCilinder)]: 3,
+      },
+    };
+
+    const plan = computeFillPlan([menggasCilinder, rackCilinder], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: donderdag,
+      leadTimeConfig,
+    });
+
+    const menggas = plan.fillPlan.find((p) => p.product.includes("5%H2"))!;
+    expect(menggas.leadTimeDays).toBe(3);
+    // Donderdag (idx 0) kijkt 3 werkdagen vooruit t/m dinsdag (idx 3: vraag 6) -> start vandaag 6 cil.
+    expect(menggas.perDay[0].suggestedFill).toBe(6);
+    expect(menggas.perDay[0].leadTimeTargetDate).toBe("2026-12-22");
+    // Vrijdag (idx 1): 6 zijn in productie; woensdag (idx 4: vraag 2) komt erbij -> alleen 2 extra opstarten, niet opnieuw 6!
+    expect(menggas.perDay[1].inProductionBefore).toBe(6);
+    expect(menggas.perDay[1].suggestedFill).toBe(2);
+    // Maandag (idx 2): 8 in productie, aan eind van maandag zijn de 6 van donderdag klaar voor dinsdagochtend
+    expect(menggas.perDay[2].inProductionBefore).toBe(8);
+    expect(menggas.perDay[2].suggestedFill).toBe(0);
+    expect(menggas.perDay[3].projectedStockBefore).toBe(6);
+
+    // Vulrekcilinder met 3 werkdagen doorlooptijd: 1 rek van 16 op donderdag dekt zowel dinsdag (5) als woensdag (4)
+    const argonRek = plan.fillPlan.find((p) => p.product.includes("Argon 5.0"))!;
+    expect(argonRek.perDay[0].suggestedFill).toBe(16);
+    expect(argonRek.perDay[1].suggestedFill).toBe(0);
+  });
+
+  it("neemt reeds in Afname (afzet) aanwezige toekomstige leverdagen mee en vervroegt ze met de doorlooptijd", () => {
+    const donderdag = new Date(2026, 11, 17);
+    const pakketMetAfzetOrder = makeInput({
+      key: "weldmix-order",
+      location: "Emmen",
+      product: "Weldmix 15 in Bundles",
+      packageType: "Bundles",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 1 * 16, // 1 bundel op voorraad
+      weekdayTotals12w: [0, 0, 0, 0, 1 * 16 * 12], // historisch gem. maar 1 bundel op vrijdag
+      customerSchedules: [],
+      scheduledDemandByDate: {
+        "2026-12-18": 4 * 16, // 4 bundels voor morgen in Afname -> netto 3 tekort om vandaag te vullen!
+      },
+    });
+
+    const plan = computeFillPlan([pakketMetAfzetOrder], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: donderdag,
+      leadTimeConfig: DEFAULT_LEAD_TIME_CONFIG,
+    });
+
+    expect(plan.fillPlan[0].perDay[0].leadTimeDemand).toBe(4);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(3);
+    expect(plan.fillPlan[0].perDay[1].expectedDemand).toBe(4);
+    expect(plan.fillPlan[0].perDay[1].suggestedFill).toBe(0);
   });
 });

@@ -70,8 +70,13 @@ export function buildFillWorkbook(
         Verpakking: item.packageType,
         Locatie: item.location,
         "Capaciteit (L)": item.displayCapacityLiters,
+        "Doorlooptijd (werkdagen)": item.leadTimeDays ?? 0,
         "Verwachte beginvoorraad": item.projectedStockBefore,
+        ...(item.inProductionBefore
+          ? { "Reeds in productie": item.inProductionBefore }
+          : {}),
         "Verwachte vraag": item.expectedDemand,
+        "Vooruitvraag (doorlooptijd)": item.leadTimeDemand ?? 0,
         "Waarvan rit Tilburg": item.tilburgTransport || 0,
         Bufferdoel: item.safetyTarget,
         Tekort: shortageAfterDemand(item),
@@ -129,6 +134,7 @@ export function buildFillWorkbook(
       Verpakking: item.packageType,
       Locatie: item.location,
       "Capaciteit (L)": item.displayCapacityLiters,
+      "Doorlooptijd (werkdagen)": item.leadTimeDays ?? 0,
       Startvoorraad: item.startStock,
       Eenheid: item.isBundle ? "bundels" : "cilinders",
       "Extern besteld": isItalyOrderedProduct(item.product, italyConfig)

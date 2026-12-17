@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as XLSX from "xlsx";
 import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
+import { DEFAULT_LEAD_TIME_CONFIG } from "./fillPlanLeadTime";
 import { buildFillWorkbook } from "./fillPlanExport";
 import { exportDays } from "./fillPlanViewState";
 const input = (isBundle: boolean): FillPlanProductInput => ({
@@ -90,5 +91,19 @@ describe("vulplanning Excel", () => {
     expect(rows).toHaveLength(10);
     expect(rows[0]).toMatchObject({ Vestiging: "Emmen", "Beginvoorraad cilinders": 0, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 16 });
     expect(rows[1]).toMatchObject({ Vestiging: "Tilburg", "Beginvoorraad cilinders": 500, "Verwachte vraag cilinders": 10, "Te vullen cilinders": 0 });
+  });
+  it("neemt doorlooptijd en vooruitvraag op in het Excel-werkboek", () => {
+    const withLead = computeFillPlan([input(true)], {
+      today: new Date("2026-12-14T12:00:00"),
+      horizonDays: 5,
+      method: "weekday_avg",
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      leadTimeConfig: DEFAULT_LEAD_TIME_CONFIG,
+    });
+    const workbook = buildFillWorkbook(withLead.fillPlanByDay, withLead.fillPlan, {});
+    const rows = XLSX.utils.sheet_to_json<any>(workbook.Sheets.Dagplanning);
+    expect(rows[0]["Doorlooptijd (werkdagen)"]).toBe(1);
+    expect(rows[0]["Vooruitvraag (doorlooptijd)"]).toBeGreaterThan(0);
   });
 });

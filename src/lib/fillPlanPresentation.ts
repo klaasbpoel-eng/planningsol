@@ -38,9 +38,21 @@ export function coveredByStock(demand: number, fill: number): number {
   return Math.max(0, demand - fill);
 }
 
-/** Tekort na de vraag van die dag t.o.v. het bufferdoel: verklaart het bijvul-advies. */
-export function shortageAfterDemand(it: Pick<FillPlanDayProductItem, "projectedStockBefore" | "expectedDemand" | "safetyTarget">): number {
-  return Math.max(0, it.safetyTarget - (it.projectedStockBefore - it.expectedDemand));
+/** Tekort na de vraag (incl. vooruitvraag tijdens de doorlooptijd) t.o.v. het bufferdoel: verklaart het bijvul-advies. */
+export function shortageAfterDemand(
+  it: Pick<
+    FillPlanDayProductItem,
+    "projectedStockBefore" | "expectedDemand" | "safetyTarget"
+  > & {
+    leadTimeDemand?: number;
+    inProductionBefore?: number;
+    shortage?: number;
+  },
+): number {
+  if (typeof it.shortage === "number") return it.shortage;
+  const available = it.projectedStockBefore + (it.inProductionBefore ?? 0);
+  const needed = it.expectedDemand + (it.leadTimeDemand ?? 0);
+  return Math.max(0, it.safetyTarget - (available - needed));
 }
 
 const fmtDay = (iso: string) =>
@@ -124,6 +136,35 @@ export function formatTilburgDemandNote(item: {
   return local > 0
     ? `${nl(local)} Emmen + ${nl(tilburg)} rit Tilburg`
     : "rit Tilburg";
+}
+
+/**
+ * Toelichting bij vooruitvullen voor productiedoorlooptijd / laden vrachtauto:
+ * bv. "+ 3 voor vr 18 dec" (bij 1 werkdag) of "+ 4 t/m di 22 dec (3 wd)" (bij >1 werkdag).
+ */
+export function formatLeadTimeDemandNote(item: {
+  leadTimeDays?: number;
+  leadTimeDemand?: number;
+  leadTimeTargetDate?: string;
+}): string | null {
+  const days = item.leadTimeDays ?? 0;
+  const demand = item.leadTimeDemand ?? 0;
+  if (days <= 0 || demand <= 0) return null;
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const target = item.leadTimeTargetDate ? fmtDay(item.leadTimeTargetDate) : null;
+  if (days === 1) {
+    return target
+      ? `+ ${nl(demand)} voor ${target} (laden)`
+      : `+ ${nl(demand)} volgende werkdag`;
+  }
+  return target
+    ? `+ ${nl(demand)} t/m ${target} (${nl(days)} wd)`
+    : `+ ${nl(demand)} komende ${nl(days)} werkdagen`;
+}
+
+export function formatWorkdayLeadLabel(days: number): string {
+  if (days <= 0) return "Zelfde dag (0 wd)";
+  return days === 1 ? "1 werkdag" : `${days.toLocaleString("nl-NL")} werkdagen`;
 }
 
 /** Compacte maat- en verpakkingsbadge, bv. "50 L", "2 L · 300 bar · geïntegreerd", "5 L · pin-index", "800 L bundel". */

@@ -5,6 +5,11 @@ import {
   type ItalyFilterMode,
   type ItalyProductsConfig,
 } from "./fillPlanItaly";
+import {
+  getLeadTimeForItem,
+  maxConfiguredLeadTime,
+  type LeadTimeConfig,
+} from "./fillPlanLeadTime";
 import { getMinStockForItem, type MinStockMap } from "./fillPlanMinStock";
 
 export type FillPlanMethod = "ewma_seasonal" | "hybrid" | "customer_interval" | "weekday_avg";
@@ -137,6 +142,7 @@ export interface FillPlanProductInput {
   weekdayBuckets12w?: number[][]; // [5][12]: per weekdag (0=Ma..4=Vr), 12 weekbuckets (index 0 = meest recent .. 11 = 12 wkn terug)
   seasonalFactor?: number;       // YoY seizoensfactor (begrensd op [0.75, 1.35], standaard 1.0)
   customerSchedules: CustomerScheduleInput[];
+  scheduledDemandByDate?: Record<string, number>; // reeds in Afname geboekte toekomstige leveringen (YYYY-MM-DD -> stuks)
 }
 
 export interface FillPlanOptions {
@@ -146,6 +152,7 @@ export interface FillPlanOptions {
   method: FillPlanMethod;
   today?: Date;
   minStockMap?: MinStockMap;
+  leadTimeConfig?: LeadTimeConfig;
 }
 
 export interface FillPlanDayEntry {
@@ -153,11 +160,16 @@ export interface FillPlanDayEntry {
   expectedDemand: number;       // totaal stuks verwacht deze dag (eigen vraag + evt. rit Tilburg op wo/vr)
   localExpectedDemand?: number; // eigen vraag op deze vestiging (excl. rit Tilburg)
   tilburgTransport?: number;    // stuks mee op de woensdag-/vrijdagrit naar Tilburg (alleen bij 300 bar in Emmen)
+  leadTimeDays?: number;        // productiedoorlooptijd in werkdagen (wanneer > 0)
+  leadTimeDemand?: number;      // totale verwachte vraag in het vooruitkijkvenster (dag i+1 t/m i+doorlooptijd)
+  leadTimeTargetDate?: string;  // uiterste leverdag (YYYY-MM-DD) waarvoor vulling op deze dag op tijd klaar is
+  inProductionBefore?: number;  // stuks eerder opgestart die aan het begin van deze dag nog in productie zijn
+  shortage?: number;            // netto tekort t.o.v. bufferdoel aan het eind van de doorlooptijd
   projectedStockBefore: number; // voorraad voor vraag van die dag
   projectedStockAfter: number;  // voorraad na vraag, voor vullen
   safetyTarget: number;         // benodigde minimumvoorraad op deze dag
   suggestedFill: number;        // stuks bij te vullen om voorraad >= safetyTarget te houden
-  endStock: number;             // voorraad einde dag (na vulling)
+  endStock: number;             // voorraad einde dag (na afgeronde vulling)
 }
 
 export interface FillPlanItem {
@@ -170,6 +182,7 @@ export interface FillPlanItem {
   packSize: number;
   startStock: number;
   minStock?: number;
+  leadTimeDays?: number;
   tilburgStartStock?: number;
   seasonalFactor: number;
   dailyStdDev: number;
@@ -189,6 +202,11 @@ export interface FillPlanDayProductItem {
   packSize: number;
   currentStock: number;
   minStock?: number;
+  leadTimeDays?: number;
+  leadTimeDemand?: number;
+  leadTimeTargetDate?: string;
+  inProductionBefore?: number;
+  shortage?: number;
   expectedDemand: number;
   localExpectedDemand?: number;
   tilburgTransport?: number;
@@ -367,6 +385,13 @@ function mergeProductInputs(a: FillPlanProductInput, b: FillPlanProductInput): F
       Array.from({ length: 12 }, (_, w) => (a.weekdayBuckets12w?.[d]?.[w] || 0) + (b.weekdayBuckets12w?.[d]?.[w] || 0)),
     );
   }
+  let scheduledDemandByDate: Record<string, number> | undefined;
+  if (a.scheduledDemandByDate || b.scheduledDemandByDate) {
+    scheduledDemandByDate = { ...(a.scheduledDemandByDate || {}) };
+    for (const [dt, qty] of Object.entries(b.scheduledDemandByDate || {})) {
+      scheduledDemandByDate[dt] = (scheduledDemandByDate[dt] || 0) + (qty || 0);
+    }
+  }
   return {
     ...a,
     isBundle: a.isBundle || b.isBundle,
@@ -376,6 +401,7 @@ function mergeProductInputs(a: FillPlanProductInput, b: FillPlanProductInput): F
     weekdayTotals12w,
     weekdayBuckets12w,
     customerSchedules: [...a.customerSchedules, ...b.customerSchedules],
+    ...(scheduledDemandByDate ? { scheduledDemandByDate } : {}),
   };
 }
 
@@ -440,20 +466,25 @@ function computeCombinedDailyDemand(
     return base * seasonalFactor;
   });
 
-  const combinedDemand = days.map((_, i) => {
+  const combinedDemand = days.map((pd, i) => {
     const cDem = customerDemand[i];
     const wDem = weekdayDemand[i];
     const eDem = ewmaSeasonalDemand[i];
+    const booked = (input.scheduledDemandByDate?.[pd.key] || 0) / unitDivisor;
 
-    if (method === "customer_interval") return cDem;
-    if (method === "weekday_avg") return wDem;
-    if (method === "ewma_seasonal") {
-      return eDem > 0 ? Math.max(eDem, lumpyCustomerDemand[i]) : cDem;
+    let forecast: number;
+    if (method === "customer_interval") {
+      forecast = cDem;
+    } else if (method === "weekday_avg") {
+      forecast = wDem;
+    } else if (method === "ewma_seasonal") {
+      forecast = eDem > 0 ? Math.max(eDem, lumpyCustomerDemand[i]) : cDem;
+    } else if (cDem > 0 && wDem > 0) {
+      forecast = Math.max(cDem * 0.65 + wDem * 0.35, wDem * 0.75);
+    } else {
+      forecast = cDem > 0 ? cDem : wDem;
     }
-    if (cDem > 0 && wDem > 0) {
-      return Math.max(cDem * 0.65 + wDem * 0.35, wDem * 0.75);
-    }
-    return cDem > 0 ? cDem : wDem;
+    return booked > 0 ? Math.max(forecast, booked) : forecast;
   });
 
   const dailyStdDev =
@@ -482,8 +513,11 @@ export function computeFillPlan(
   const safetyBufferMode = options.safetyBufferMode || "units";
   const method = options.method || "ewma_seasonal";
 
-  // Extra 3 werkdagen vooruit voor de vrijdagrit naar Tilburg (dekt vr + ma + di tot de woensdagrit)
-  const extendedDays = buildWorkdays(today, horizonDays + 3);
+  const maxLeadTime = maxConfiguredLeadTime(options.leadTimeConfig);
+  const simDaysCount = horizonDays + maxLeadTime;
+  // Extra werkdagen vooruit voor zowel productiedoorlooptijd als de vrijdagrit naar Tilburg (dekt vr + ma + di tot de woensdagrit)
+  const extendedDays = buildWorkdays(today, simDaysCount + 3);
+  const simDays = extendedDays.slice(0, simDaysCount);
   const planDays = extendedDays.slice(0, horizonDays);
   const serviceLevelZ = safetyBufferMode === "service_level" ? serviceLevelToZ(safetyBuffer) : 0;
 
@@ -583,36 +617,72 @@ export function computeFillPlan(
     dailyStdDev: number,
   ): number => {
     const itemMinStock = getMinStockForItem(baseInput, options.minStockMap);
-    const localTotalRaw = localRawDemand.reduce((s, d) => s + d, 0);
-    const totalTilburgTransport = tilburgTransportPerDay.reduce((s, d) => s + d, 0);
+    const itemLeadTime = getLeadTimeForItem(baseInput, options.leadTimeConfig);
+    const effectiveSpan = horizonDays + itemLeadTime;
+    const localWindowRaw = localRawDemand.slice(0, effectiveSpan);
+    const localTotalRaw = localWindowRaw.reduce((s, d) => s + d, 0);
+    const totalTilburgWindow = tilburgTransportPerDay
+      .slice(0, effectiveSpan)
+      .reduce((s, d) => s + d, 0);
     if (
       localTotalRaw + tilburgRawHorizonDemand < 0.5 &&
-      totalTilburgTransport <= 0 &&
+      totalTilburgWindow <= 0 &&
       itemMinStock <= 0
     ) {
       return 0;
     }
 
-    const localRounded = roundDailyDemandWithCarry(localRawDemand);
+    const localRounded = roundDailyDemandWithCarry(localWindowRaw);
+    const fullExpectedDemand = Array.from(
+      { length: effectiveSpan },
+      (_, k) => (localRounded[k] || 0) + (tilburgTransportPerDay[k] || 0),
+    );
     const startStockUnits = baseInput.startStock / unitDivisor;
-    let running = startStockUnits;
+    let onHand = startStockUnits;
+    const completionsAtEndOfDay = new Array<number>(effectiveSpan + 2).fill(0);
+    let inProduction = 0;
     let totalFill = 0;
     let totalRoundedDemand = 0;
+    let totalDisplayedTilburgTransport = 0;
 
     const perDay: FillPlanDayEntry[] = planDays.map((pd, i) => {
       const localExpectedDemand = localRounded[i] || 0;
       const tilburgTransport = tilburgTransportPerDay[i] || 0;
       const expectedDemand = localExpectedDemand + tilburgTransport;
       totalRoundedDemand += expectedDemand;
+      totalDisplayedTilburgTransport += tilburgTransport;
 
-      const projectedStockBefore = Math.round(running);
-      const projectedStockAfter = Math.round(running - expectedDemand);
+      let leadTimeDemand = 0;
+      for (let k = i + 1; k <= i + itemLeadTime; k++) {
+        leadTimeDemand += fullExpectedDemand[k] || 0;
+      }
+      const horizonDayDemand = fullExpectedDemand[i + itemLeadTime] || 0;
+      const windowDemand = expectedDemand + leadTimeDemand;
+
+      const projectedStockBefore =
+        itemLeadTime > 0 ? Math.max(0, Math.round(onHand)) : Math.round(onHand);
+      const inProductionBefore = Math.round(inProduction);
+      const projectedStockAfter = Math.round(onHand - expectedDemand);
+      const pipelineAfterHorizon = Math.round(
+        onHand + inProduction - expectedDemand - leadTimeDemand,
+      );
 
       let safetyTarget = 0;
       if (safetyBufferMode === "percent") {
-        safetyTarget = Math.ceil(expectedDemand * (safetyBuffer / 100));
+        const refDemand =
+          itemLeadTime > 0
+            ? i === 0
+              ? Math.max(expectedDemand, horizonDayDemand)
+              : horizonDayDemand
+            : expectedDemand;
+        safetyTarget = Math.ceil(refDemand * (safetyBuffer / 100));
       } else if (safetyBufferMode === "service_level") {
-        safetyTarget = expectedDemand > 0 || i === 0 ? Math.ceil(serviceLevelZ * dailyStdDev) : 0;
+        safetyTarget =
+          windowDemand > 0 || i === 0
+            ? Math.ceil(
+                serviceLevelZ * dailyStdDev * Math.sqrt(1 + itemLeadTime),
+              )
+            : 0;
       } else {
         safetyTarget = Math.round(safetyBuffer);
       }
@@ -620,12 +690,14 @@ export function computeFillPlan(
         safetyTarget = Math.max(safetyTarget, itemMinStock);
       }
 
+      const shortage = Math.max(0, Math.ceil(safetyTarget - pipelineAfterHorizon));
+
       let suggestedFill = 0;
       if (
-        projectedStockAfter < safetyTarget &&
-        (expectedDemand > 0 || itemMinStock > 0 || (i === 0 && localTotalRaw > 0))
+        pipelineAfterHorizon < safetyTarget &&
+        (windowDemand > 0 || itemMinStock > 0 || (i === 0 && localTotalRaw > 0))
       ) {
-        suggestedFill = Math.ceil(safetyTarget - projectedStockAfter);
+        suggestedFill = shortage;
         const rackSize = fillRackSize(baseInput);
         if (rackSize !== null) {
           suggestedFill = Math.ceil(suggestedFill / rackSize) * rackSize;
@@ -633,14 +705,39 @@ export function computeFillPlan(
       }
 
       totalFill += suggestedFill;
-      const endStock = projectedStockAfter + suggestedFill;
-      running = endStock;
+
+      let endStock: number;
+      if (itemLeadTime === 0) {
+        endStock = projectedStockAfter + suggestedFill;
+        onHand = endStock;
+      } else {
+        const finishDayIdx = i + itemLeadTime - 1;
+        completionsAtEndOfDay[finishDayIdx] =
+          (completionsAtEndOfDay[finishDayIdx] || 0) + suggestedFill;
+        inProduction += suggestedFill;
+
+        const completedToday = completionsAtEndOfDay[i] || 0;
+        inProduction -= completedToday;
+        onHand = onHand - expectedDemand + completedToday;
+        endStock = Math.max(0, Math.round(onHand));
+      }
+
+      const targetSlot = itemLeadTime > 0 ? simDays[i + itemLeadTime] : undefined;
 
       return {
         date: pd.key,
         expectedDemand,
         ...(tilburgTransport > 0 || tilburgStartStockUnits !== undefined
           ? { localExpectedDemand, tilburgTransport }
+          : {}),
+        ...(itemLeadTime > 0
+          ? {
+              leadTimeDays: itemLeadTime,
+              leadTimeDemand,
+              ...(targetSlot ? { leadTimeTargetDate: targetSlot.key } : {}),
+              ...(inProductionBefore > 0 ? { inProductionBefore } : {}),
+              shortage,
+            }
           : {}),
         projectedStockBefore,
         projectedStockAfter,
@@ -668,14 +765,15 @@ export function computeFillPlan(
       packSize: baseInput.packSize,
       startStock: Math.round(startStockUnits),
       ...(itemMinStock > 0 ? { minStock: itemMinStock } : {}),
+      ...(itemLeadTime > 0 ? { leadTimeDays: itemLeadTime } : {}),
       ...(tilburgStartStockUnits !== undefined
         ? { tilburgStartStock: Math.round(tilburgStartStockUnits) }
         : {}),
       seasonalFactor,
       dailyStdDev: Math.round(dailyStdDev * 10) / 10,
       totalExpectedDemand: totalRoundedDemand,
-      ...(totalTilburgTransport > 0 || tilburgStartStockUnits !== undefined
-        ? { totalTilburgTransport }
+      ...(totalDisplayedTilburgTransport > 0 || tilburgStartStockUnits !== undefined
+        ? { totalTilburgTransport: totalDisplayedTilburgTransport }
         : {}),
       totalSuggestedFill: totalFill,
       perDay,
@@ -686,11 +784,11 @@ export function computeFillPlan(
   // 1. Reguliere (niet-300 bar) producten per eigen vestiging
   for (const input of regularInputs) {
     const { combinedDemand, unitDivisor, seasonalFactor, dailyStdDev } =
-      computeCombinedDailyDemand(input, planDays, today, method, false);
+      computeCombinedDailyDemand(input, simDays, today, method, false);
     const fillTotal = simulateEmmenOrRegularItem(
       input,
       combinedDemand,
-      new Array<number>(horizonDays).fill(0),
+      new Array<number>(simDaysCount).fill(0),
       0,
       undefined,
       unitDivisor,
@@ -713,17 +811,21 @@ export function computeFillPlan(
           weekdayTotals12w: [0, 0, 0, 0, 0],
           weekdayBuckets12w: undefined,
           customerSchedules: [],
+          scheduledDemandByDate: undefined,
         };
+
+    const emmenLeadTime = getLeadTimeForItem(emmenBase, options.leadTimeConfig);
+    const emmenEffectiveSpan = horizonDays + emmenLeadTime;
 
     const emmenForecast = computeCombinedDailyDemand(
       emmenBase,
-      planDays,
+      simDays,
       today,
       method,
       true,
     );
 
-    const tilburgTransportPerDay = new Array<number>(horizonDays).fill(0);
+    const tilburgTransportPerDay = new Array<number>(simDaysCount).fill(0);
     let tilburgRawHorizonDemand = 0;
     let tilburgStartStockUnits: number | undefined;
 
@@ -736,7 +838,7 @@ export function computeFillPlan(
         true,
       );
       tilburgRawHorizonDemand = tilburgForecast.combinedDemand
-        .slice(0, horizonDays)
+        .slice(0, emmenEffectiveSpan)
         .reduce((s, d) => s + d, 0);
       const tilburgDailyRounded = roundDailyDemandWithCarry(
         tilburgForecast.combinedDemand,
@@ -746,8 +848,8 @@ export function computeFillPlan(
       let seenFirstShuttle = false;
 
       const tilburgMinStock = getMinStockForItem(tilburg, options.minStockMap);
-      for (let i = 0; i < horizonDays; i++) {
-        const dowIdx = planDays[i].weekdayIdx;
+      for (let i = 0; i < emmenEffectiveSpan; i++) {
+        const dowIdx = simDays[i].weekdayIdx;
         if (isTilburgShuttleWeekday(dowIdx)) {
           // Woensdagrit (dowIdx=2) dekt wo+do (2 werkdagen); vrijdagrit (dowIdx=4) dekt vr+ma+di (3 werkdagen)
           const windowLen = dowIdx === 2 ? 2 : 3;
@@ -833,6 +935,21 @@ export function computeFillPlan(
         packSize: fp.packSize,
         currentStock: fp.startStock,
         ...(fp.minStock !== undefined ? { minStock: fp.minStock } : {}),
+        ...(fp.perDay[i].leadTimeDays !== undefined
+          ? { leadTimeDays: fp.perDay[i].leadTimeDays }
+          : {}),
+        ...(fp.perDay[i].leadTimeDemand !== undefined
+          ? { leadTimeDemand: fp.perDay[i].leadTimeDemand }
+          : {}),
+        ...(fp.perDay[i].leadTimeTargetDate !== undefined
+          ? { leadTimeTargetDate: fp.perDay[i].leadTimeTargetDate }
+          : {}),
+        ...(fp.perDay[i].inProductionBefore !== undefined
+          ? { inProductionBefore: fp.perDay[i].inProductionBefore }
+          : {}),
+        ...(fp.perDay[i].shortage !== undefined
+          ? { shortage: fp.perDay[i].shortage }
+          : {}),
         expectedDemand: fp.perDay[i].expectedDemand,
         ...(fp.perDay[i].localExpectedDemand !== undefined
           ? { localExpectedDemand: fp.perDay[i].localExpectedDemand }

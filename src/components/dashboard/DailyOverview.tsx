@@ -45,6 +45,8 @@ import { DailyWeekGrid } from "./daily/DailyWeekGrid";
 import { DailyBacklog } from "./daily/DailyBacklog";
 import { DailyFillPlanning } from "./daily/DailyFillPlanning";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
+import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
+import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import { computeDailyFillPlan, dailyFillWorkDates } from "@/lib/dailyFillPlan";
 
 const COLLAPSED_KEY = "vandaag-ingeklapt";
@@ -132,7 +134,18 @@ export function DailyOverview() {
   const isWeek = view.mode === "week";
   const canViewFill = !!permissions.canViewKPIDashboard;
   const fillQuery = useLiveFillPlanData(canViewFill);
-  const fillPlan = useMemo(() => computeDailyFillPlan(fillQuery.data?.fillPlanInputs ?? [], parseDay(today)), [fillQuery.data, today]);
+  const { minStockMap } = useMinStockSetting();
+  const { leadTimeConfig } = useLeadTimeSetting();
+  const fillPlan = useMemo(
+    () =>
+      computeDailyFillPlan(
+        fillQuery.data?.fillPlanInputs ?? [],
+        parseDay(today),
+        minStockMap,
+        leadTimeConfig,
+      ),
+    [fillQuery.data, today, minStockMap, leadTimeConfig],
+  );
   const fillDates = useMemo(() => canViewFill ? dailyFillWorkDates(fillPlan, location) : [], [canViewFill, fillPlan, location]);
 
   // Gegevens
