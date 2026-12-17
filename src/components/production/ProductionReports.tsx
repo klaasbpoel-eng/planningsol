@@ -72,9 +72,14 @@ import {
   ChevronDown,
   ChevronUp,
   EyeOff,
+  Globe,
   TrendingDown,
   Minus,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { getEffectiveItalyKeys, isItalyOrderedProduct } from "@/lib/fillPlanItaly";
+import { ItalyProductsDialog, type ItalySelectableProduct } from "./ItalyProductsDialog";
 import { ChartSkeleton, StatCardSkeleton } from "@/components/ui/skeletons";
 import { StatCard } from "@/components/ui/stat-card";
 
@@ -193,8 +198,27 @@ export function ProductionReports({
   const [gasCategoryDistributionData, setGasCategoryDistributionData] = useState<GasCategoryDistributionData[]>([]);
   const hideDigital = externalHideDigital ?? false;
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
-  const hideExternal = externalHideExternal ?? false;
-  const setHideExternal = (val: boolean) => onHideExternalChange?.(val);
+  const [internalHideExternal, setInternalHideExternal] = useState(true);
+  const hideExternal = externalHideExternal ?? internalHideExternal;
+  const setHideExternal = (val: boolean) => {
+    setInternalHideExternal(val);
+    onHideExternalChange?.(val);
+  };
+  const {
+    config: italyConfig,
+    isSaving: isSavingItaly,
+    saveConfig: saveItalyConfig,
+  } = useItalyProductsSetting();
+  const [italyDialogOpen, setItalyDialogOpen] = useState(false);
+  const [selectableItalyProducts, setSelectableItalyProducts] = useState<ItalySelectableProduct[]>([]);
+  const selectedItalyCount = useMemo(
+    () =>
+      getEffectiveItalyKeys(
+        selectableItalyProducts.map((p) => p.product),
+        italyConfig,
+      ).length,
+    [selectableItalyProducts, italyConfig],
+  );
   const [hasDigitalTypes, setHasDigitalTypes] = useState(false);
   const [hasExternalTypes, setHasExternalTypes] = useState(false);
   const [cylinderEfficiency, setCylinderEfficiency] = useState<EfficiencyData | null>(null);
@@ -247,7 +271,7 @@ export function ProductionReports({
 
   useEffect(() => {
     fetchReportData();
-  }, [dateRange, refreshKey, location, hideDigital, hideExternal]);
+  }, [dateRange, refreshKey, location, hideDigital, hideExternal, italyConfig]);
 
   const fetchReportData = async () => {
     setLoading(true);
@@ -340,15 +364,38 @@ export function ProductionReports({
       ]);
       const gasTypeMap = new Map<string, any>(gasTypesData?.map(gt => [gt.name, gt]) || []);
 
+      const productMap = new Map<string, ItalySelectableProduct>();
+      for (const gt of gasTypesData || []) {
+        if (gt?.name && !productMap.has(gt.name)) {
+          productMap.set(gt.name, { product: String(gt.name) });
+        }
+      }
+      for (const row of rawCurrentRows) {
+        const name = row?.Product;
+        if (name && !productMap.has(name)) {
+          productMap.set(name, {
+            product: String(name),
+            location: row.Locatie ? (mapProductionLocation(row.Locatie) === "sol_tilburg" ? "Tilburg" : "Emmen") : undefined,
+            displayCapacityLiters: row.Capaciteit ? Number(row.Capaciteit) : undefined,
+          });
+        }
+      }
+      setSelectableItalyProducts(Array.from(productMap.values()));
+
       const includeRow = (row: any) => {
         const meta = gasTypeMap.get(row.Product);
-        return (!hideDigital || !meta?.is_digital) && (!hideExternal || !meta?.is_external);
+        const isExt = Boolean(meta?.is_external) || isItalyOrderedProduct(row.Product, italyConfig);
+        return (!hideDigital || !meta?.is_digital) && (!hideExternal || !isExt);
       };
       const currentRows = rawCurrentRows.filter(includeRow);
       const prevRows = rawPrevRows.filter(includeRow);
       const detailRows = (rawDetailRows ?? rawCurrentRows).filter(includeRow);
       setHasDigitalTypes(rawCurrentRows.some(row => gasTypeMap.get(row.Product)?.is_digital));
-      setHasExternalTypes(rawCurrentRows.some(row => gasTypeMap.get(row.Product)?.is_external));
+      setHasExternalTypes(
+        rawCurrentRows.some(
+          row => Boolean(gasTypeMap.get(row.Product)?.is_external) || isItalyOrderedProduct(row.Product, italyConfig),
+        ),
+      );
 
       // Build EfficiencyData preserving exact order_count from aggregated rows
       const buildEfficiency = (rows: any[]): EfficiencyData => {
@@ -428,7 +475,7 @@ export function ProductionReports({
             gas_type_color: gt?.color || "",
             total_cylinders: total,
             is_digital: gt?.is_digital || false,
-            is_external: gt?.is_external || false,
+            is_external: Boolean(gt?.is_external) || isItalyOrderedProduct(name, italyConfig),
           };
         }).sort((a, b) => b.total_cylinders - a.total_cylinders);
       };
@@ -878,29 +925,44 @@ export function ProductionReports({
   );
   const toggles = [
     ...(hasDigitalTypes ? [{ id: "rapport-digitaal", label: "Digitaal meetellen", checked: !hideDigital, onChange: (checked: boolean) => setHideDigital(!checked) }] : []),
-    ...(hasExternalTypes ? [{ id: "rapport-extern", label: "Extern meetellen", checked: !hideExternal, onChange: (checked: boolean) => setHideExternal(!checked) }] : []),
+    ...((hasExternalTypes || selectedItalyCount > 0 || !hideExternal)
+      ? [{ id: "rapport-extern", label: "Extern meetellen", checked: !hideExternal, onChange: (checked: boolean) => setHideExternal(!checked) }]
+      : []),
   ];
+  const italyToggleAction = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-7 gap-1.5 bg-background text-xs"
+      onClick={() => setItalyDialogOpen(true)}
+    >
+      <Globe className="h-3.5 w-3.5 text-[#004B86] dark:text-[#62B5E5]" />
+      Extern besteld ({selectedItalyCount})
+    </Button>
+  );
 
   return (
     <div className="production-reports">
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(resolveReportTab(value))}>
-        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-0 border-b bg-transparent p-0 scrollbar-none">
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-slate-100/85 p-1 scrollbar-none dark:bg-muted/35">
           {REPORT_TABS.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+              className="shrink-0 rounded-md px-3.5 py-2 text-sm font-medium text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:font-semibold data-[state=active]:text-[#004B86] data-[state=active]:shadow-sm dark:data-[state=active]:text-[#62B5E5]"
             >
               {tab.label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        <div className="space-y-4 pt-5">
+        <div className="space-y-4 pt-4">
           <ReportHeader
             title={REPORT_TABS.find((tab) => tab.value === activeTab)?.label ?? "Overzicht"}
             guideSection={activeTab}
             toggles={toggles}
+            toggleActions={italyToggleAction}
             controls={sharedPeriod ? periodControls : undefined}
             period={sharedPeriod ? periodText : undefined}
             actions={activeTab === "overzicht" ? (
@@ -1205,6 +1267,26 @@ export function ProductionReports({
           </ReportHeader>
         </div>
       </Tabs>
+      <ItalyProductsDialog
+        open={italyDialogOpen}
+        onOpenChange={setItalyDialogOpen}
+        products={selectableItalyProducts}
+        config={italyConfig}
+        isSaving={isSavingItaly}
+        onSave={async (keys) => {
+          const res = await saveItalyConfig(keys);
+          setItalyDialogOpen(false);
+          if (res.savedRemotely) {
+            toast.success(
+              `${keys.length} ${keys.length === 1 ? "product" : "producten"} opgeslagen als extern besteld voor het hele team`,
+            );
+          } else {
+            toast.info(
+              `${keys.length} ${keys.length === 1 ? "product" : "producten"} opgeslagen in deze browser`,
+            );
+          }
+        }}
+      />
     </div>
   );
 }

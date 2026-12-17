@@ -21,6 +21,8 @@ import { CylinderSizeMultiSelect } from "./CylinderSizeMultiSelect";
 import { CumulativeYearChart } from "./CumulativeYearChart";
 import { CumulativeGasTypeChart } from "./CumulativeGasTypeChart";
 import { getGasColor } from "@/constants/gasColors";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { isItalyOrderedProduct } from "@/lib/fillPlanItaly";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BarChart,
@@ -170,6 +172,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const hideExternal = externalHideExternal ?? false;
   const setHideExternal = (val: boolean) => onHideExternalChange?.(val);
+  const { config: italyConfig } = useItalyProductsSetting();
 
   const hasDigitalTypes = useMemo(() => {
     return gasTypes.some((gt: any) => gt.is_digital);
@@ -210,13 +213,17 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       data = data.filter(gt => !digitalGasTypeIds.has(gt.gas_type_id));
     }
     if (hideExternal) {
-      data = data.filter(gt => !externalGasTypeIds.has(gt.gas_type_id));
+      data = data.filter(
+        (gt) =>
+          !externalGasTypeIds.has(gt.gas_type_id) &&
+          !isItalyOrderedProduct(gt.gas_type_name || gt.gas_type_id, italyConfig),
+      );
     }
     if (selectedGasTypes.length > 0) {
       data = data.filter(gt => selectedGasTypes.includes(gt.gas_type_id));
     }
     return data;
-  }, [gasTypeComparison, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds]);
+  }, [gasTypeComparison, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig]);
 
   // Herberekende cylinder totalen op basis van gastype filter
   const filteredCylinderTotals = useMemo(() => {
@@ -236,14 +243,17 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     const hasGasTypeFilter = selectedGasTypes.length > 0;
     if (!hasGasTypeFilter && !hideDigital && !hideExternal) return monthlyGasTypeData;
 
+    const isAllowedId = (id: string) =>
+      (!hideDigital || !digitalGasTypeIds.has(id)) &&
+      (!hideExternal || (!externalGasTypeIds.has(id) && !isItalyOrderedProduct(id, italyConfig)));
     const activeIds = hasGasTypeFilter
-      ? selectedGasTypes.filter(id => (!hideDigital || !digitalGasTypeIds.has(id)) && (!hideExternal || !externalGasTypeIds.has(id)))
+      ? selectedGasTypes.filter(isAllowedId)
       : Array.from(
           new Set([
             ...monthlyGasTypeData.current.flatMap(m => Object.keys(m).filter(k => k !== 'month' && k !== 'monthName')),
             ...monthlyGasTypeData.previous.flatMap(m => Object.keys(m).filter(k => k !== 'month' && k !== 'monthName')),
           ])
-        ).filter(id => (!hideDigital || !digitalGasTypeIds.has(id)) && (!hideExternal || !externalGasTypeIds.has(id)));
+        ).filter(isAllowedId);
 
     const filterMonthData = (data: MonthlyGasTypeChartData[]) => {
       return data.map(month => {
@@ -259,7 +269,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       current: filterMonthData(monthlyGasTypeData.current),
       previous: filterMonthData(monthlyGasTypeData.previous)
     };
-  }, [monthlyGasTypeData, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds]);
+  }, [monthlyGasTypeData, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig]);
 
   // Herberekende cylinder maanddata op basis van gastype filter
   const filteredCylinderData = useMemo(() => {

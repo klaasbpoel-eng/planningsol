@@ -107,13 +107,25 @@ function detectKind(values: unknown[]): ColumnKind {
 }
 
 /** Columns in the order they first appear, technical columns such as `id` and `created_at` left out when other columns exist. */
-export function deriveColumns(rows: DataRow[]): DataColumn[] {
+export function deriveColumns(rows: DataRow[], options?: { hideEmpty?: boolean }): DataColumn[] {
   const keys: string[] = [];
   for (const row of rows) {
     for (const key of Object.keys(row)) if (!keys.includes(key)) keys.push(key);
   }
   const visible = keys.filter((k) => !HIDDEN_COLUMNS.has(normalizeKey(k)));
-  return (visible.length ? visible : keys).map((key) => {
+  const candidates = visible.length ? visible : keys;
+  const nonEmpty = options?.hideEmpty
+    ? candidates.filter((k) =>
+        rows.some((r) => {
+          const v = r[k];
+          if (v === null || v === undefined) return false;
+          if (typeof v === "string") return v.trim() !== "";
+          if (Array.isArray(v)) return v.length > 0;
+          return true;
+        }),
+      )
+    : candidates;
+  return (nonEmpty.length ? nonEmpty : candidates).map((key) => {
     const values = rows.map((r) => r[key]);
     const list = detectList(values);
     const column: DataColumn = {
@@ -132,13 +144,19 @@ const TIMESTAMP_KEY = /timestamp|tijdstip|datetime/i;
 /** Exact keys that always win over the loose timestamp match (RamsesCorrecties uses `dt_dn`). */
 const PREFERRED_TIMESTAMP_KEYS = ["dt_dn", "dtdn"];
 
-/** Column whose value groups rows that belong together: `dt_dn`, else a timestamp-like key, else the first date column. */
+/** Column whose value groups rows that belong together: populated `dt_dn`, else a populated timestamp/date column, else fallback by name. */
 export function findTimestampColumn(columns: DataColumn[]): string | null {
+  const dateCols = columns.filter((c) => c.kind === "date");
+  const preferredDate = dateCols.find((c) => PREFERRED_TIMESTAMP_KEYS.includes(c.key.toLowerCase()));
+  if (preferredDate) return preferredDate.key;
+  const namedDate = dateCols.find((c) => TIMESTAMP_KEY.test(c.key));
+  if (namedDate) return namedDate.key;
+  if (dateCols.length > 0) return dateCols[0].key;
+
   const preferred = columns.find((c) => PREFERRED_TIMESTAMP_KEYS.includes(c.key.toLowerCase()));
   if (preferred) return preferred.key;
   const named = columns.find((c) => TIMESTAMP_KEY.test(c.key));
-  if (named) return named.key;
-  return columns.find((c) => c.kind === "date")?.key ?? null;
+  return named?.key ?? null;
 }
 
 export interface TimestampGroup {

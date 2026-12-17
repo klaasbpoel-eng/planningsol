@@ -29,7 +29,8 @@ import {
 import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber, normalizeDatum } from "@/lib/utils";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
@@ -136,6 +137,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
   const [selectedYear, setSelectedYear] = useState(String(currentYear));
   const [ytdMode, setYtdMode] = useState(true);
   const [toggles, setToggles] = useState<SectionToggles>(loadToggles);
+  const { config: italyConfig } = useItalyProductsSetting();
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -178,9 +180,9 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       const years: number[] = [];
       for (let y = currentYear - 4; y <= currentYear; y++) years.push(y);
       try {
-        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
         const filterDigital = (rows: any[]) =>
-          digitalNames.size > 0 ? rows.filter((r: any) => !digitalNames.has(r.Product)) : rows;
+          rows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
         const results = await Promise.all(
           years.map(async (y) => {
             const from = `${y}-01-01`;
@@ -204,7 +206,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
     };
     loadTrend();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hideDigital, hideExternal]);
+  }, [hideDigital, hideExternal, italyConfig]);
 
   const yearOptions = useMemo(() => {
     const options = [];
@@ -251,9 +253,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
         : api.reports.getDryIceEfficiency(from, to, location),
     ]);
 
-    const rows = digitalNames.size > 0
-      ? rawRows.filter((r: any) => !digitalNames.has(r.Product))
-      : rawRows;
+    const rows = rawRows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
 
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
     const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
@@ -333,7 +333,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       setLoading(true);
     setLoadError(false);
       try {
-        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
         const [emmen, tilburg, prevEmmen, prevTilburg] = await Promise.all([
           fetchLocationData("sol_emmen", "SOL Emmen", fromDate, toDate, digitalNames),
           fetchLocationData("sol_tilburg", "SOL Tilburg", fromDate, toDate, digitalNames),
@@ -352,7 +352,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       }
     };
     load();
-  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal]);
+  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig]);
 
   const totalData = useMemo((): YearLocationKPI | null => {
     if (!emmenData || !tilburgData) return null;
@@ -648,13 +648,31 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       1
     );
 
+    const isEmmenCol = data.location === "sol_emmen";
+    const isTilburgCol = data.location === "sol_tilburg";
+    const cardAccent = isEmmenCol
+      ? "border-t-[3px] border-t-[#F26B43] bg-card"
+      : isTilburgCol
+        ? "border-t-[3px] border-t-[#004B86] bg-card dark:border-t-[#62B5E5]"
+        : "border-t-[3px] border-t-[#289AAB] bg-slate-50/75 dark:bg-muted/20";
+    const dotClass = isEmmenCol
+      ? "bg-[#F26B43]"
+      : isTilburgCol
+        ? "bg-[#004B86] dark:bg-[#62B5E5]"
+        : "bg-[#289AAB]";
+
     return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Building2 className={`h-4 w-4 ${color}`} />
-          <h3 className="font-semibold text-sm">{data.label}</h3>
+      <div className={`space-y-4 rounded-xl border p-4 shadow-sm ${cardAccent}`}>
+        <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+          <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
+            <Building2 className={`h-4 w-4 ${color}`} />
+            <h3 className="font-semibold text-sm">{data.label}</h3>
+          </div>
           {data.label === "Totaal" && (
-            <Badge variant="outline" className="text-[10px] h-5">Gecombineerd</Badge>
+            <Badge className="h-5 border border-[#289AAB]/30 bg-[#289AAB]/12 text-[10px] font-semibold text-[#176874] hover:bg-[#289AAB]/15 dark:text-[#7dd3fc]">
+              Gecombineerd
+            </Badge>
           )}
         </div>
 
@@ -1158,15 +1176,15 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
 
       <CardContent className="space-y-6">
         {emmenData && tilburgData && totalData ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="min-w-0 md:pr-4">
-              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-report-emmen" targets={targets} cumulativeMode={cumulativeMode} />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="min-w-0">
+              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-[#F26B43]" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
-            <div className="min-w-0 md:border-l md:px-4">
-              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-report-tilburg" targets={targets} cumulativeMode={cumulativeMode} />
+            <div className="min-w-0">
+              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-[#004B86] dark:text-[#62B5E5]" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
-            <div className="min-w-0 md:border-l md:pl-4">
-              <LocationColumn data={totalData} prevData={prevTotalData} color="text-primary" targets={targets} cumulativeMode={cumulativeMode} />
+            <div className="min-w-0">
+              <LocationColumn data={totalData} prevData={prevTotalData} color="text-[#289AAB]" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
           </div>
         ) : (

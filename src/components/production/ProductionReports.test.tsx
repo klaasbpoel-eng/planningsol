@@ -1,6 +1,6 @@
 import "@/test/access/browserStubs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { ProductionReports } from "./ProductionReports";
 
@@ -9,6 +9,7 @@ const rows = [
   { Datum: "2026-01-08", Locatie: "SOL Emmen", Product: "Fysiek", Aantal: 20, Capaciteit: 50 },
   { Datum: "2026-01-08", Locatie: "SOL Tilburg", Product: "Digitaal", Aantal: 100, Capaciteit: 10 },
   { Datum: "2026-01-09", Locatie: "SOL Emmen", Product: "Extern", Aantal: 50, Capaciteit: 50 },
+  { Datum: "2026-01-09", Locatie: "SOL Emmen", Product: "Acetyleen in Cylinders", Aantal: 15, Capaciteit: 50 },
   { Datum: "2026-01-06", Locatie: "SOL Emmen", Product: "Fysiek", Aantal: 10, Capaciteit: 50 },
 ];
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
@@ -76,5 +77,16 @@ describe("rapportagesamenvatting", () => {
     expect(await screen.findByText("maandrapport-inhoud")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Maandrapport" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Periode" })).not.toBeInTheDocument();
+  });
+  it("sluit standaard extern bestelde producten (zoals acetyleen) uit van productiecijfers en biedt selectie + toggle", async () => {
+    renderReports({ dateRange: { from: new Date(2026, 0, 8), to: new Date(2026, 0, 9) }, hideDigital: true });
+    // Standaard: alleen Fysiek (20), zowel Extern (50) als Acetyleen (15) zijn uitgesloten
+    await waitFor(() => expect(state.chart.reduce((total, row) => total + row.cylinders, 0)).toBe(20));
+    expect(screen.getByRole("button", { name: /Extern besteld \(1\)/ })).toBeInTheDocument();
+
+    const externSwitch = await screen.findByRole("switch", { name: "Extern meetellen" });
+    expect(externSwitch).not.toBeChecked();
+    fireEvent.click(externSwitch);
+    await waitFor(() => expect(state.chart.reduce((total, row) => total + row.cylinders, 0)).toBe(85));
   });
 });

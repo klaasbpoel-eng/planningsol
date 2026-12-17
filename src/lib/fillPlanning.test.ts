@@ -6,6 +6,7 @@ import {
   filterFillPlan,
   type FillPlanProductInput,
 } from "./fillPlanning";
+import { buildMinStockKey } from "./fillPlanMinStock";
 
 const BASE_TODAY = new Date(2026, 10, 20); // Friday 20 Nov 2026
 
@@ -308,5 +309,344 @@ describe("vulrekken van 16 cilinders", () => {
   it.each(["Dewar/Minibulk", "Pallet", "Tank"])("past cilinderrekken niet toe op %s", (packageType) => {
     const plan = computeFillPlan([makeInput({ packageType, startStock: 0, weekdayTotals12w: [12, 0, 0, 0, 0], customerSchedules: [] })], options);
     expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(1);
+  });
+
+  it.each([
+    ["Zuurstof in Cylinders", "Cylinders", 50],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders", "Cylinders", 50],
+    ["Weldmix 15 in Cylinders", "Cylinders", 50],
+    ["Weldmix RVS-96H1 in Cylinders", "Cylinders", 50],
+    ["Stikstof 4.8 300bar in cilinders", "Cylinders 300 Bar", 50],
+    ["Argon 4.8 in Cylinders", "Cylinders 300 Bar", 50],
+    ["Argon 5.0 in Cylinders 300bar", "Cylinders 300 Bar", 50],
+    ["AliSOL Stikstof in Cylinders", "Cylinders", 50],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders", "Cylinders", 10],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders integrated", "Cylinders integrated 200 Bar", 10],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders Active Integrated Alu.", "Cylinders Active Integrated Alu 200 Bar.", 10],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders pin index connection", "Cylinders pin index connection", 10],
+    ["Zuurstof in Cylinders", "Cylinders", 5],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders Active Integrated Alu.", "Cylinders Active Integrated Alu 200 Bar.", 5],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders pin index connection", "Cylinders pin index connection", 5],
+  ])("rondt vulrekgas %s (%s, %i L) wel af op 16 cilinders", (product, packageType, capacityPerUnit) => {
+    const plan = computeFillPlan(
+      [makeInput({ product, packageType, capacityPerUnit, displayCapacityLiters: capacityPerUnit, startStock: 0, weekdayTotals12w: [5 * 12, 0, 0, 0, 0], customerSchedules: [] })],
+      options,
+    );
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(16);
+  });
+
+  it.each([
+    [1, 60],
+    [45, 60],
+    [60, 60],
+    [61, 120],
+  ])("rondt 2 L 300 bar bij vraag %i af naar volle rekken van 60 (%i stuks) en neemt restvoorraad mee", (demand, fill) => {
+    const plan = computeFillPlan(
+      [
+        makeInput({
+          product: "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated",
+          packageType: "Cylinders 300 Bar Act. Gëint. Alu.",
+          capacityPerUnit: 2,
+          displayCapacityLiters: 2,
+          startStock: 0,
+          weekdayTotals12w: [demand * 12, 10 * 12, 0, 0, 0],
+          customerSchedules: [],
+        }),
+      ],
+      options,
+    );
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(fill);
+    expect(plan.fillPlan[0].perDay[0].endStock).toBe(fill - demand);
+  });
+
+  it.each([
+    ["Zuurstof in Cylinders", "Cylinders", 10, 9],
+    ["Zuurstof 3.5 in Cylinders", "Cylinders", 10, 6],
+    ["Zuurstof Medicinaal Gasv. SOL in Cylinders", "Cylinders", 2, 14],
+    ["Air Medical in Cylinder Aluminium active integrated", "Cylinders Active Integrated Alu 200 Bar.", 5, 7],
+    ["Stikstof 4.8 in Cylinders", "Cylinders", 5, 4],
+    ["Weldmix 20 in Cylinders", "Cylinders", 5, 3],
+    ["9%He + 20%O2 in N2 in Cylinders", "Cylinders", 10, 4],
+    ["4% Etheen in N2 in Cyl", "Cylinders", 50, 2],
+    ["10% Methaan in Argon IN Cylinders", "Cylinders", 50, 3],
+    ["CO2 / Helium / Argon in Cylinders", "Cylinders", 50, 2],
+    ["Distikstoffmonoxide medizinische in Cyl.", "Cylinders", 50, 3],
+    ["Kooldioxide Industrieel in Cylinders", "Cylinders", 50, 5],
+    ["Helium 5.0 300bar in cilinders", "Cylinders 300 Bar", 50, 4],
+    ["Argon 4.8 in Cylinders", "Cylinders", 20, 6],
+  ])("rondt niet-vulrekproduct %s (%s, %i L) NIET af maar houdt exact aantal %i", (product, packageType, liters, demand) => {
+    const plan = computeFillPlan(
+      [makeInput({ product, packageType, capacityPerUnit: liters, displayCapacityLiters: liters, startStock: 0, weekdayTotals12w: [demand * 12, 0, 0, 0, 0], customerSchedules: [] })],
+      options,
+    );
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(demand);
+  });
+
+  it("plant 2 L 300 bar medische zuurstof, 300 bar cilinders en 300 bar pakketten uitsluitend in Emmen en berekent op woensdag en vrijdag de rit naar Tilburg", () => {
+    const weekOptions = {
+      horizonDays: 5, // Ma 14 dec t/m Vr 18 dec 2026
+      safetyBuffer: 0,
+      safetyBufferMode: "units" as const,
+      method: "weekday_avg" as const,
+      today: new Date(2026, 11, 14), // Maandag 14 dec 2026
+    };
+
+    const inputs = [
+      // 2 L 300 bar medische zuurstof: Emmen startvoorraad 40, vraag 20/dag; Tilburg startvoorraad 80, vraag 30/dag
+      makeInput({
+        key: "o2-2l-300-emmen",
+        location: "Emmen",
+        product: "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated",
+        packageType: "Cylinders 300 Bar Act. Gëint. Alu.",
+        capacityPerUnit: 2,
+        displayCapacityLiters: 2,
+        startStock: 40,
+        weekdayTotals12w: [20 * 12, 20 * 12, 20 * 12, 20 * 12, 20 * 12],
+        customerSchedules: [],
+      }),
+      makeInput({
+        key: "o2-2l-300-tilburg",
+        location: "Tilburg",
+        product: "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated",
+        packageType: "Cylinders 300 Bar Act. Gëint. Alu.",
+        capacityPerUnit: 2,
+        displayCapacityLiters: 2,
+        startStock: 80,
+        weekdayTotals12w: [30 * 12, 30 * 12, 30 * 12, 30 * 12, 30 * 12],
+        customerSchedules: [],
+      }),
+      // 300 bar bundel die alleen klantafname in Tilburg heeft (0 in Emmen): moet alsnog op wo/vr bij Emmen verschijnen!
+      makeInput({
+        key: "o2-bundel-300-tilburg",
+        location: "Tilburg",
+        product: "Zuurstof 3.5 in bundles 300bar",
+        packageType: "Bundel 300 Bar",
+        capacityPerUnit: 50,
+        displayCapacityLiters: 800,
+        isBundle: true,
+        packSize: 16,
+        startStock: 0,
+        weekdayTotals12w: [0, 0, 1 * 16 * 12, 0, 1 * 16 * 12], // 1 bundel op wo en 1 bundel op vr in Tilburg
+        customerSchedules: [],
+      }),
+      // 50 L 300 bar cilinder met ruime voorraad in Tilburg (200 stuks vs 5/dag): geen rit nodig deze week
+      makeInput({
+        key: "ar-300-tilburg-ample",
+        location: "Tilburg",
+        product: "Argon 4.8 in cilinders 300bar",
+        packageType: "Cylinders 300 Bar",
+        capacityPerUnit: 50,
+        displayCapacityLiters: 50,
+        startStock: 200,
+        weekdayTotals12w: [5 * 12, 5 * 12, 5 * 12, 5 * 12, 5 * 12],
+        customerSchedules: [],
+      }),
+      // 200 bar kalibratiemengsel met '300CO2' (300 ppm) in Tilburg mag WEL gewoon in Tilburg blijven!
+      makeInput({
+        key: "cal-300ppm-tilburg",
+        location: "Tilburg",
+        product: "C;ppm;5CO;300CO2;850Ar;b.N2O in cylinders",
+        packageType: "Cylinders",
+        capacityPerUnit: 50,
+        displayCapacityLiters: 50,
+        startStock: 0,
+        weekdayTotals12w: [3 * 12, 0, 0, 0, 0],
+        customerSchedules: [],
+      }),
+    ];
+
+    const plan = computeFillPlan(inputs, weekOptions);
+    const tilburgItems = plan.fillPlan.filter((p) => p.location === "Tilburg");
+    expect(tilburgItems.map((p) => p.product)).toEqual([
+      "C;ppm;5CO;300CO2;850Ar;b.N2O in cylinders",
+    ]);
+
+    const o2Emmen = plan.fillPlan.find(
+      (p) => p.product === "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated",
+    )!;
+    expect(o2Emmen.location).toBe("Emmen");
+    expect(o2Emmen.tilburgStartStock).toBe(80);
+    // Tilburg start 80: na ma(-30)=50, di(-30)=20. Woensdagrit dekt wo+do (60) -> tekort 40 op wo.
+    // Donderdag eindigt Tilburg op 0. Vrijdagrit dekt vr+ma+di (90) -> tekort 90 op vr.
+    expect(o2Emmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 40, 0, 90]);
+    expect(o2Emmen.totalTilburgTransport).toBe(130);
+    expect(o2Emmen.perDay.map((d) => d.expectedDemand)).toEqual([20, 20, 60, 20, 110]);
+    // Woensdag (idx 2): voorraad 0, vraag 60 -> 1 rek (60); Vrijdag (idx 4): voorraad 40, vraag 110 -> 2 rekken (120)
+    expect(o2Emmen.perDay[2].suggestedFill).toBe(60);
+    expect(o2Emmen.perDay[4].suggestedFill).toBe(120);
+    expect(plan.fillPlanByDay[2].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(40);
+    expect(plan.fillPlanByDay[4].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(90);
+
+    const bundleEmmen = plan.fillPlan.find(
+      (p) => p.product === "Zuurstof 3.5 in bundles 300bar",
+    )!;
+    expect(bundleEmmen.location).toBe("Emmen");
+    expect(bundleEmmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 1, 0, 1]);
+    expect(bundleEmmen.perDay.map((d) => d.suggestedFill)).toEqual([0, 0, 1, 0, 1]);
+
+    // Argon 4.8 300bar had 200 voorraad in Tilburg (ruim voldoende) en 0 vraag in Emmen -> geen vuladvies nodig
+    expect(plan.fillPlan.find((p) => p.product === "Argon 4.8 in cilinders 300bar")).toBeUndefined();
+  });
+
+  it("negeert interne D00 - NTG Tilburg schema's bij 300 bar om dubbeltelling met de wo/vr-rit te voorkomen", () => {
+    const plan = computeFillPlan(
+      [
+        makeInput({
+          key: "o2-300-emmen",
+          location: "Emmen",
+          product: "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated",
+          packageType: "Cylinders 300 Bar Act. Gëint. Alu.",
+          capacityPerUnit: 2,
+          displayCapacityLiters: 2,
+          startStock: 0,
+          weekdayTotals12w: [0, 0, 0, 0, 0],
+          customerSchedules: [
+            {
+              customerName: "D00 - NTG Tilburg",
+              lastDeliveryDate: new Date(2026, 11, 11),
+              medianInterval: 3,
+              avgAmount: 120,
+              deliveryCount: 10,
+            },
+            {
+              customerName: "UMCG",
+              lastDeliveryDate: new Date(2026, 11, 7),
+              medianInterval: 7,
+              avgAmount: 25,
+              deliveryCount: 8,
+            },
+          ],
+        }),
+      ],
+      {
+        horizonDays: 5,
+        safetyBuffer: 0,
+        safetyBufferMode: "units",
+        method: "customer_interval",
+        today: new Date(2026, 11, 14),
+      },
+    );
+
+    // Alleen UMCG (25 op maandag -> 1 rek van 60) telt mee; D00 - NTG Tilburg wordt niet dubbel geteld.
+    expect(plan.fillPlan[0].totalExpectedDemand).toBe(25);
+    expect(plan.fillPlan[0].totalSuggestedFill).toBe(60);
+  });
+
+  it("houdt producten met een ingestelde minimumvoorraad altijd op peil, ook zonder directe weekvraag", () => {
+    const menggas10 = makeInput({
+      key: "menggas-10-tilburg",
+      location: "Tilburg",
+      product: "Menggas 30% CO2 / 70% O2  in cylinders",
+      packageType: "Cylinders",
+      capacityPerUnit: 10,
+      displayCapacityLiters: 10,
+      startStock: 0,
+      weekdayTotals12w: [0, 0, 0, 0, 0],
+      customerSchedules: [],
+    });
+
+    const minStockMap = {
+      [buildMinStockKey(menggas10)]: 20,
+    };
+
+    const plan = computeFillPlan([menggas10], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "ewma_seasonal",
+      today: new Date(2026, 11, 15),
+      minStockMap,
+    });
+
+    expect(plan.fillPlan).toHaveLength(1);
+    expect(plan.fillPlan[0].minStock).toBe(20);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(20);
+    expect(plan.fillPlan[0].perDay[0].endStock).toBe(20);
+    expect(plan.fillPlanByDay[0].items[0].minStock).toBe(20);
+  });
+
+  it("vangt piekafname met lang klantinterval (bv. 70 dagen) op in ewma_seasonal", () => {
+    // 1 oude levering (12 stuks, 10 weken geleden) zakt in EWMA onder 0.5, maar klant bestelt elke 70 dagen -> vervalt 17 dec!
+    const menggas50 = makeInput({
+      key: "menggas-50-tilburg",
+      location: "Tilburg",
+      product: "Menggas 30% CO2 / 70% O2  in cylinders",
+      packageType: "Cylinders",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 50,
+      startStock: 0,
+      weekdayTotals12w: [0, 0, 0, 12, 0],
+      weekdayBuckets12w: [
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0],
+        new Array(12).fill(0),
+      ],
+      customerSchedules: [
+        {
+          customerName: "Adrienne Dieleman",
+          lastDeliveryDate: new Date(2026, 9, 8), // 8 okt + 70 dagen = 17 dec 2026
+          medianInterval: 70,
+          avgAmount: 12,
+          deliveryCount: 2,
+        },
+      ],
+    });
+
+    const plan = computeFillPlan([menggas50], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "ewma_seasonal",
+      today: new Date(2026, 11, 15), // di 15 dec -> do 17 dec is idx 2
+    });
+
+    expect(plan.fillPlan).toHaveLength(1);
+    expect(plan.fillPlan[0].perDay[2].expectedDemand).toBeGreaterThanOrEqual(12);
+    expect(plan.fillPlan[0].totalSuggestedFill).toBeGreaterThanOrEqual(12);
+  });
+
+  it("geeft een 0-voorraadwaarschuwing voor producten met recente afname zonder actief vuladvies", () => {
+    const menggas50Later = makeInput({
+      key: "menggas-50-emmen",
+      location: "Emmen",
+      product: "Menggas 30% CO2 / 70% O2  in cylinders",
+      packageType: "Cylinders",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 50,
+      startStock: 0,
+      weekdayTotals12w: [4, 0, 0, 0, 0],
+      weekdayBuckets12w: [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0], // verwatert in EWMA onder 0.5
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+      ],
+      customerSchedules: [
+        {
+          customerName: "Willemijn van den Berg",
+          lastDeliveryDate: new Date(2026, 10, 16), // +56 dagen -> pas in jan
+          medianInterval: 56,
+          avgAmount: 4,
+          deliveryCount: 2,
+        },
+      ],
+    });
+
+    const plan = computeFillPlan([menggas50Later], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "ewma_seasonal",
+      today: new Date(2026, 11, 15),
+    });
+
+    expect(plan.fillPlan).toHaveLength(0);
+    expect(plan.zeroStockWarnings).toHaveLength(1);
+    expect(plan.zeroStockWarnings![0].product).toBe("Menggas 30% CO2 / 70% O2  in cylinders");
+    expect(plan.zeroStockWarnings![0].demand12w).toBe(4);
+    expect(plan.zeroStockWarnings![0].lastDeliveryDate).toBe("2026-11-16");
   });
 });

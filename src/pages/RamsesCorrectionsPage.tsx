@@ -214,7 +214,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       const result = (data ?? []) as DataRow[];
       setRows(result);
       setTotal(count ?? result.length);
-      if (!columns && result.length > 0) setColumns(deriveColumns(result));
+      if (!columns && result.length > 0) setColumns(deriveColumns(result, { hideEmpty: true }));
     }
     setLoading(false);
   }, [buildQuery, page, pageSize, columns]);
@@ -223,7 +223,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     load();
   }, [load]);
 
-  const baseColumns = useMemo(() => columns ?? deriveColumns(rows), [columns, rows]);
+  const baseColumns = useMemo(() => columns ?? deriveColumns(rows, { hideEmpty: true }), [columns, rows]);
   const visibleColumns = useMemo(() => applyColumnLabels(baseColumns, columnLabels), [baseColumns, columnLabels]);
   const timestampKey = useMemo(() => findTimestampColumn(visibleColumns), [visibleColumns]);
   // The column used for grouping is not repeated as a table column: its value is already in every group header.
@@ -567,7 +567,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
         all.push(...((data ?? []) as DataRow[]));
         if (!data || data.length < EXPORT_BATCH) break;
       }
-      const csv = rowsToCsv(applyColumnLabels(columns ?? deriveColumns(all), columnLabels), all);
+      const csv = rowsToCsv(applyColumnLabels(columns ?? deriveColumns(all, { hideEmpty: true }), columnLabels), all);
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");

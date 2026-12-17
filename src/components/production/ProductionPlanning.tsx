@@ -82,7 +82,7 @@ export function ProductionPlanning({
   const [refreshKey, setRefreshKey] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hideDigital, setHideDigital] = useState(false);
-  const [hideExternal, setHideExternal] = useState(false);
+  const [hideExternal, setHideExternal] = useState(true);
   const [statsCollapsed, setStatsCollapsed] = useState(() => {
     try { return localStorage.getItem("production-stats-collapsed") === "true"; } catch { return false; }
   });
@@ -94,6 +94,60 @@ export function ProductionPlanning({
     from: startOfYear(new Date()),
     to: new Date()
   });
+
+  // Helper function to map current dateRange to preset key
+  const getActivePeriodPreset = useCallback((range: DateRange): string => {
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const { from, to } = range;
+    if (isSameDay(from, startOfYear(now)) && isSameDay(to, todayMidnight)) return "this-year";
+    if (isSameDay(from, startOfYear(now)) && isSameDay(to, endOfYear(now))) return "full-year";
+    const lastYear = subYears(now, 1);
+    if (isSameDay(from, startOfYear(lastYear)) && isSameDay(to, endOfYear(lastYear))) return "last-year";
+    if (isSameDay(from, startOfMonth(now)) && isSameDay(to, todayMidnight)) return "mtd";
+    if (isSameDay(from, startOfMonth(now)) && isSameDay(to, endOfMonth(now))) return "month";
+    const lastMonth = subMonths(now, 1);
+    if (isSameDay(from, startOfMonth(lastMonth)) && isSameDay(to, endOfMonth(lastMonth))) return "last-month";
+    if (isSameDay(from, startOfWeek(now, { weekStartsOn: 1 })) && isSameDay(to, endOfWeek(now, { weekStartsOn: 1 }))) return "week";
+    const threeMonthsAgo = subMonths(startOfMonth(now), 2);
+    if (isSameDay(from, threeMonthsAgo) && isSameDay(to, endOfMonth(now))) return "quarter";
+    return "custom";
+  }, []);
+
+  const applyPeriodPreset = useCallback((preset: string) => {
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    switch (preset) {
+      case "week":
+        setDateRange({ from: startOfWeek(now, { weekStartsOn: 1 }), to: endOfWeek(now, { weekStartsOn: 1 }) });
+        break;
+      case "mtd":
+        setDateRange({ from: startOfMonth(now), to: todayMidnight });
+        break;
+      case "month":
+        setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
+        break;
+      case "last-month": {
+        const prev = subMonths(now, 1);
+        setDateRange({ from: startOfMonth(prev), to: endOfMonth(prev) });
+        break;
+      }
+      case "quarter":
+        setDateRange({ from: subMonths(startOfMonth(now), 2), to: endOfMonth(now) });
+        break;
+      case "last-year": {
+        const prev = subYears(now, 1);
+        setDateRange({ from: startOfYear(prev), to: endOfYear(prev) });
+        break;
+      }
+      case "this-year":
+        setDateRange({ from: startOfYear(now), to: todayMidnight });
+        break;
+      case "full-year":
+        setDateRange({ from: startOfYear(now), to: endOfYear(now) });
+        break;
+    }
+  }, []);
 
   // Helper function to format date range as human-readable label
   const getDateRangeLabel = useCallback((range: DateRange): string => {
@@ -417,25 +471,35 @@ export function ProductionPlanning({
           )}
         </div>
 
-        {/* Period indicator — klikbaar naar Rapportage tab waar de picker zit */}
-        <button
-          type="button"
-          onClick={() => showAdvancedTabs && setActiveTab("rapportage")}
-          disabled={!showAdvancedTabs}
-          className={cn(
-            "flex items-center gap-2 text-sm rounded-md px-3 py-1.5 transition-colors",
-            showAdvancedTabs
-              ? "bg-background hover:bg-background/80 border border-border cursor-pointer"
-              : "bg-muted/40 cursor-default"
-          )}
-          title={showAdvancedTabs ? "Klik om periode te wijzigen in Rapportage" : undefined}
-        >
-          <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-            Periode
-          </span>
-          <span className="font-medium">{getDateRangeLabel(dateRange)}</span>
-          {showAdvancedTabs && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-        </button>
+        {/* Periodekeuze (alleen buiten Rapportage, omdat Rapportage zijn eigen periodekeuze in de kop heeft) */}
+        {activeTab !== "rapportage" && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+              Periode
+            </span>
+            <Select
+              value={getActivePeriodPreset(dateRange)}
+              onValueChange={(val) => val !== "custom" && applyPeriodPreset(val)}
+            >
+              <SelectTrigger className="h-8 w-44 bg-background text-sm" aria-label="Periode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="week">Deze week</SelectItem>
+                <SelectItem value="mtd">Maand t/m vandaag</SelectItem>
+                <SelectItem value="month">Deze maand</SelectItem>
+                <SelectItem value="last-month">Vorige maand</SelectItem>
+                <SelectItem value="quarter">Laatste 3 maanden</SelectItem>
+                <SelectItem value="last-year">Vorig jaar</SelectItem>
+                <SelectItem value="this-year">Jaar t/m vandaag</SelectItem>
+                <SelectItem value="full-year">Heel jaar</SelectItem>
+                {getActivePeriodPreset(dateRange) === "custom" && (
+                  <SelectItem value="custom">{getDateRangeLabel(dateRange)}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>}
 
       {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
@@ -592,18 +656,18 @@ export function ProductionPlanning({
           </Select>
         </div>
         <TabsList className={cn(
-          "hidden md:inline-flex w-auto max-w-full overflow-x-auto h-11 p-1 gap-1",
+          "hidden md:inline-flex w-auto max-w-full overflow-x-auto h-auto rounded-xl border bg-card p-1.5 gap-1 shadow-sm",
         )}>
           <TabsTrigger
             value="gascilinders"
-            className="flex items-center gap-2 text-sm px-3.5"
+            className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
           >
             <Cylinder className="h-4 w-4 flex-shrink-0" />
             <span>Gascilinders</span>
           </TabsTrigger>
           <TabsTrigger
             value="droogijs"
-            className="flex items-center gap-2 text-sm px-3.5"
+            className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
           >
             <Snowflake className="h-4 w-4 flex-shrink-0" />
             <span>Droogijs</span>
@@ -611,7 +675,7 @@ export function ProductionPlanning({
           {showFillPlanning && (
             <TabsTrigger
               value="vulplanning"
-              className="flex items-center gap-2 text-sm px-3.5"
+              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
             >
               <CalendarClock className="h-4 w-4 flex-shrink-0" />
               <span>Vulplanning</span>
@@ -620,7 +684,7 @@ export function ProductionPlanning({
           {showAdvancedTabs && (
             <TabsTrigger
               value="rapportage"
-              className="flex items-center gap-2 text-sm px-3.5"
+              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
             >
               <BarChart3 className="h-4 w-4 flex-shrink-0" />
               <span>Rapportage</span>
@@ -629,7 +693,7 @@ export function ProductionPlanning({
           {showRecipemaker && (
             <TabsTrigger
               value="recepten"
-              className="flex items-center gap-2 text-sm px-3.5"
+              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
             >
               <FlaskConical className="h-4 w-4 flex-shrink-0" />
               <span>Recepten</span>

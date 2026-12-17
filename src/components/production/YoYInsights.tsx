@@ -10,7 +10,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { TrendingUp, TrendingDown, Users, Flame, Container, ChevronDown, ChevronUp, ArrowUpDown, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { format, subYears, differenceInCalendarDays } from "date-fns";
@@ -89,6 +90,7 @@ export function YoYInsights({
   hideExternal = false,
   hasDigitalTypes = false,
 }: YoYInsightsProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [rowsCurrent, setRowsCurrent] = useState<Row[]>([]);
@@ -139,7 +141,7 @@ export function YoYInsights({
     (async () => {
       try {
         const locationParam = location === "all" ? null : location;
-        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
 
         // Load gas_packages mapping for bundle expansion
         const { data: pkgRows } = await (supabase as any)
@@ -165,7 +167,7 @@ export function YoYInsights({
               const loc = mapProductionLocation(row.Locatie);
               if (loc !== locationParam) return false;
             }
-            if (digitalNames.size > 0 && digitalNames.has(row.Product)) return false;
+            if (isProductionProductExcluded(row.Product, digitalNames, hideExternal, italyConfig)) return false;
             return true;
           });
         };
@@ -198,7 +200,7 @@ export function YoYInsights({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location, refreshKey, fromDate, toDate, hideDigital, hideExternal]);
+  }, [location, refreshKey, fromDate, toDate, hideDigital, hideExternal, italyConfig]);
 
   // Aggregations
   const agg = useMemo(() => {

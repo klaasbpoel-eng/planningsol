@@ -16,11 +16,24 @@ function open(overrides: Record<string, unknown> = {}) {
 afterEach(() => { cleanup(); reload.mockClear(); });
 
 describe("Dagblok vuladvies", () => {
-  it("laat productdetails zien en vernieuwt op verzoek", () => {
-    open();
+  it("toont direct gegroepeerde productdetails (vulrekken ×16 vs losse cilinders), kan inklappen en vernieuwt op verzoek", () => {
+    const mixedPlan = computeDailyFillPlan(
+      [
+        input("Emmen"),
+        { ...input("Emmen"), key: "spec", product: "4% Etheen in N2 in Cyl", capacityPerUnit: 50, displayCapacityLiters: 50, weekdayTotals12w: Array(5).fill(24) },
+        input("Tilburg", 1000),
+      ],
+      now,
+    );
+    open({ plan: mixedPlan });
     const emmen = screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" });
-    fireEvent.click(within(emmen).getByRole("button", { name: "Toon producten" }));
+    expect(within(emmen).getByText("Vulrekken (per 16)")).toBeVisible();
+    expect(within(emmen).getByText("Losse cilinders & speciaalgas")).toBeVisible();
     expect(within(emmen).getByText("Argon")).toBeVisible();
+    expect(within(emmen).getByText("4% Etheen in N2")).toBeVisible();
+    expect(within(emmen).getByText("2 cil.")).toBeVisible();
+    fireEvent.click(within(emmen).getByRole("button", { name: "Producten verbergen" }));
+    expect(within(emmen).getByRole("button", { name: "Toon producten" })).toHaveAttribute("aria-expanded", "false");
     expect(within(emmen).getByRole("link", { name: "Open vulplanning" })).toHaveAttribute("href", expect.stringContaining("vul_dag=2026-12-14"));
     fireEvent.click(screen.getByRole("button", { name: "Vuladvies vernieuwen" }));
     expect(reload).toHaveBeenCalledOnce();

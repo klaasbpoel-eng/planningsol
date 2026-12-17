@@ -69,6 +69,16 @@ describe("deriveColumns", () => {
     expect(rowsToCsv(cols, rows)).not.toContain("Created at");
   });
 
+  it("kiest een gevulde Datum-kolom boven een lege oude dt_dn-kolom voor groepering en periodefilter", () => {
+    const rows = [
+      { id: 1, Datum: "2026-12-07T00:00:00+00:00", dt_dn: null, Klant: "UMCG" },
+      { id: 2, Datum: "2026-12-03T00:00:00+00:00", dt_dn: null, Klant: "AZG" },
+    ];
+    const cols = deriveColumns(rows);
+    expect(findTimestampColumn(cols)).toBe("Datum");
+    expect(deriveColumns(rows, { hideEmpty: true }).map((c) => c.key)).toEqual(["Datum", "Klant"]);
+  });
+
   it("houdt Nr dn num tekst, ook als alle waarden getallen zijn", () => {
     const cols = deriveColumns([{ "Nr dn num": 1234567, Aantal: 5 }]);
     const nr = cols.find((c) => c.key === "Nr dn num");

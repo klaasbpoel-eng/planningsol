@@ -31,7 +31,8 @@ import { nl } from "date-fns/locale";
 import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/utils";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation } from "@/lib/productionMetrics";
 import { toast } from "sonner";
@@ -121,6 +122,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     return format(now, "yyyy-MM");
   });
   const [toggles, setToggles] = useState<SectionToggles>(loadToggles);
+  const { config: italyConfig } = useItalyProductsSetting();
   const [showSettings, setShowSettings] = useState(false);
   const [trendMode, setTrendMode] = useState<"prev_month" | "prev_year" | "ytd">("prev_month");
 
@@ -190,9 +192,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
         : api.reports.getDryIceEfficiency(from, to, location),
     ]);
 
-    const rows = digitalNames.size > 0
-      ? rawRows.filter((r: any) => !digitalNames.has(r.Product))
-      : rawRows;
+    const rows = rawRows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
 
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
     const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
@@ -250,7 +250,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
       setLoading(true);
     setLoadError(false);
       try {
-        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
         const selectedYear = parseInt(selectedMonth.substring(0, 4));
         const ytdFrom = `${selectedYear}-01-01`;
         const [emmen, tilburg, prevEmmen, prevTilburg, ytdEmmen, ytdTilburg] = await Promise.all([
@@ -275,7 +275,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
       }
     };
     load();
-  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal]);
+  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig]);
 
   const totalData = useMemo((): LocationKPI | null => {
     if (!emmenData || !tilburgData) return null;
@@ -522,13 +522,31 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     const shareBase = totalCylinders ?? data.totalCylinders;
     const sharePercent = shareBase > 0 ? Math.round(data.totalCylinders / shareBase * 100) : null;
 
+    const isEmmenCol = data.location === "sol_emmen";
+    const isTilburgCol = data.location === "sol_tilburg";
+    const cardAccent = isEmmenCol
+      ? "border-t-[3px] border-t-[#F26B43] bg-card"
+      : isTilburgCol
+        ? "border-t-[3px] border-t-[#004B86] bg-card dark:border-t-[#62B5E5]"
+        : "border-t-[3px] border-t-[#289AAB] bg-slate-50/75 dark:bg-muted/20";
+    const dotClass = isEmmenCol
+      ? "bg-[#F26B43]"
+      : isTilburgCol
+        ? "bg-[#004B86] dark:bg-[#62B5E5]"
+        : "bg-[#289AAB]";
+
     return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Building2 className={`h-4 w-4 ${color}`} />
-          <h3 className="font-semibold text-sm">{data.label}</h3>
+      <div className={`space-y-4 rounded-xl border p-4 shadow-sm ${cardAccent}`}>
+        <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+          <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
+            <Building2 className={`h-4 w-4 ${color}`} />
+            <h3 className="font-semibold text-sm">{data.label}</h3>
+          </div>
           {data.label === "Totaal" && (
-            <Badge variant="outline" className="text-[10px] h-5">Gecombineerd</Badge>
+            <Badge className="h-5 border border-[#289AAB]/30 bg-[#289AAB]/12 text-[10px] font-semibold text-[#176874] hover:bg-[#289AAB]/15 dark:text-[#7dd3fc]">
+              Gecombineerd
+            </Badge>
           )}
         </div>
 
@@ -540,12 +558,12 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
               Cilinders
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div className="bg-muted/30 rounded-lg p-2.5">
+              <div className="rounded-lg border bg-slate-50/85 p-2.5 dark:bg-muted/30">
                 <div className="text-lg font-bold">{formatNumber(data.totalCylinders, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">Gevuld</div>
                 {prevData && <TrendBadge current={data.totalCylinders} previous={prevData.totalCylinders} />}
               </div>
-              <div className="bg-muted/30 rounded-lg p-2.5">
+              <div className="rounded-lg border bg-slate-50/85 p-2.5 dark:bg-muted/30">
                 <div className="text-lg font-bold">{formatNumber(data.cylinderOrders, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">Productieregels</div>
                 {prevData && <TrendBadge current={data.cylinderOrders} previous={prevData.cylinderOrders} />}
@@ -561,7 +579,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
               <Gauge className="h-3 w-3" />
               Aandeel van totaal
             </div>
-            <div className="bg-muted/30 rounded-lg p-2.5 space-y-1.5">
+            <div className="rounded-lg border bg-slate-50/85 p-2.5 space-y-1.5 dark:bg-muted/30">
               <div className="flex items-center justify-between">
                 <span className="text-lg font-bold">
                   {sharePercent !== null ? `${sharePercent}%` : "—"}
@@ -809,15 +827,15 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
       <CardContent>
         {emmenData && tilburgData && totalData ? (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="min-w-0 md:pr-4">
-                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-report-emmen" totalCylinders={totalData?.totalCylinders} />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="min-w-0">
+                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-[#F26B43]" totalCylinders={totalData?.totalCylinders} />
               </div>
-              <div className="min-w-0 md:border-l md:px-4">
-                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-report-tilburg" totalCylinders={totalData?.totalCylinders} />
+              <div className="min-w-0">
+                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-[#004B86] dark:text-[#62B5E5]" totalCylinders={totalData?.totalCylinders} />
               </div>
-              <div className="min-w-0 md:border-l md:pl-4">
-                <LocationColumn data={totalData} prevData={prevTotalData} color="text-primary" />
+              <div className="min-w-0">
+                <LocationColumn data={totalData} prevData={prevTotalData} color="text-[#289AAB]" />
               </div>
             </div>
 

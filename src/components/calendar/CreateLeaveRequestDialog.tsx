@@ -64,6 +64,7 @@ export function CreateLeaveRequestDialog({
   const [typeId, setTypeId] = useState<string>("");
   const [reason, setReason] = useState("");
   const [selectedProfileId, setSelectedProfileId] = useState(currentProfileId || "");
+  const [liveProfiles, setLiveProfiles] = useState<Profile[]>(profiles);
   const [leaveTypes, setLeaveTypes] = useState<TimeOffTypeRecord[]>([]);
   const [dayPart, setDayPart] = useState<DayPart>("full_day");
   const [startTime, setStartTime] = useState("09:00");
@@ -73,8 +74,21 @@ export function CreateLeaveRequestDialog({
   const [seriesEndDate, setSeriesEndDate] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
+    setLiveProfiles(profiles);
+  }, [profiles]);
+
+  useEffect(() => {
     if (open) {
       fetchLeaveTypes();
+      supabase
+        .from("profiles")
+        .select("*")
+        .order("full_name")
+        .then(({ data, error }) => {
+          if (!error && data) {
+            setLiveProfiles(data);
+          }
+        });
     }
   }, [open]);
 
@@ -219,7 +233,7 @@ export function CreateLeaveRequestDialog({
         : reason.trim() || null;
 
       const employeeName = isAdmin
-        ? profiles.find(p => p.id === profileId)?.full_name || "Medewerker"
+        ? liveProfiles.find(p => p.id === profileId)?.full_name || "Medewerker"
         : "Je";
 
       if (repeatMode === "none") {
@@ -338,8 +352,8 @@ export function CreateLeaveRequestDialog({
                 <SelectTrigger className="bg-background">
                   <SelectValue placeholder="Selecteer medewerker" />
                 </SelectTrigger>
-                <SelectContent className="bg-background border shadow-lg z-50">
-                  {profiles.map((profile) => (
+                <SelectContent className="bg-background border shadow-lg z-[60] max-h-72">
+                  {liveProfiles.map((profile) => (
                     <SelectItem
                       key={profile.id}
                       value={profile.id}

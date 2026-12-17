@@ -297,7 +297,7 @@ function commonFindings(s: LocSet, cmpLabel: string): string[] {
 }
 
 const exclusionNote = (hideDigital?: boolean, hideExternal?: boolean) => {
-  const ex = [hideDigital ? "digitale gastypen" : null, hideExternal ? "externe gastypen" : null].filter(Boolean);
+  const ex = [hideDigital ? "digitale gastypen" : null, hideExternal ? "extern bestelde producten" : null].filter(Boolean);
   return ex.length ? `Uitgesloten van deze rapportage: ${ex.join(" en ")}.` : "Alle gastypen (inclusief digitale en externe) zijn meegenomen.";
 };
 const SOURCE_NOTE = "Bron: productieregistratie Ramses, gesynchroniseerd naar SOL Planner. Aantallen betreffen geregistreerde gevulde cilinders; een productieregel is een registratieregel per product, klant en dag.";

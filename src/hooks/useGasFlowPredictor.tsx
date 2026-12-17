@@ -5,6 +5,8 @@ import { differenceInDays, addDays, isBefore, startOfDay } from 'date-fns';
 import {
   computeFillPlan,
   computeMedian,
+  is300BarProduct,
+  isInterBranchTransferCustomer,
   type CustomerScheduleInput,
   type FillPlanDay,
   type FillPlanItem,
@@ -353,6 +355,12 @@ export function useGasFlowPredictor(enabled = true) {
         if (prodStr.toLowerCase().includes('leeg')) continue;
 
         const pkgType = safeStr(row.TypeVerpakking || row.ContainerTypeDescription, '').trim();
+        const custStr = safeStr(customerName).trim();
+        // Voor 300 bar producten berekenen we de woensdag-/vrijdagrit naar Tilburg rechtstreeks uit
+        // de actuele voorraad en klantafname van Tilburg; sla interne D00/D14-boekingen over om dubbeltelling te voorkomen.
+        if (is300BarProduct({ product: prodStr, packageType: pkgType }) && isInterBranchTransferCustomer(custStr)) {
+          continue;
+        }
         const bundleInfo = detectBundle(rawCap, prodStr, pkgType);
         const normLoc = supplyLocDerived.toLowerCase().includes('tilburg')
           ? 'Tilburg'
@@ -675,6 +683,7 @@ export function useGasFlowPredictor(enabled = true) {
       const allFillKeys = new Set<string>([
         ...Array.from(customerSchedulesPerPKey.keys()),
         ...Array.from(weekdayTotals12wMap.keys()),
+        ...Array.from(fillStockMap.keys()).filter((k) => /300\s*bar/i.test(k)),
       ]);
       const fillPlanInputs: FillPlanProductInput[] = [];
       for (const fKey of allFillKeys) {

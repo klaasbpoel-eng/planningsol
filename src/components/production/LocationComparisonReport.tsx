@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Building2, TrendingUp, TrendingDown, Minus, Cylinder, Sparkles, Calendar, RefreshCw, Download } from "lucide-react";
 import { api } from "@/lib/api";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,6 +75,7 @@ interface LocationComparisonReportProps {
 
 export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false, periodYear, periodYtd }: LocationComparisonReportProps) {
   const hideDigital = externalHideDigital ?? false;
+  const { config: italyConfig } = useItalyProductsSetting();
   const inHeader = useInsideReportHeader();
   const setHideDigital = (val: boolean) => onHideDigitalChange?.(val);
   const [loading, setLoading] = useState(true);
@@ -133,7 +136,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
 
   useEffect(() => {
     fetchData();
-  }, [selectedYear, hideDigital, hideExternal, ytdMode]);
+  }, [selectedYear, hideDigital, hideExternal, ytdMode, italyConfig]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -159,10 +162,11 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
 
       // Fetch daily-aggregated rows for current + previous year in just 2 RPC calls instead of 80+ paginated calls
       const prevYear = selectedYear - 1;
-      const [currAllRows, prevAllRows, gasTypes] = await Promise.all([
+      const [currAllRows, prevAllRows, gasTypes, excludedNames] = await Promise.all([
         fetchYearDailyRows(selectedYear),
         fetchYearDailyRows(prevYear),
         api.gasTypes.getAllIncludingInactive(),
+        buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
       ]);
 
       const emmenRowsRaw = currAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_emmen");
@@ -171,9 +175,8 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const tilburgRowsPrevRaw = prevAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_tilburg");
 
       const cutoffMonthDay = `${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
-      const excludedNames = new Set((gasTypes || []).filter((type: any) => (hideDigital && type.is_digital) || (hideExternal && type.is_external)).map((type: any) => type.name));
       const throughYtdDay = (rows: any[], year: number) => rows.filter(row => {
-        if (excludedNames.has(row.Product)) return false;
+        if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
         if (!ytdMode) return true;
         const iso = normalizeDatum(row.Datum);
         return iso !== "" && iso <= `${year}-${cutoffMonthDay}`;
@@ -188,7 +191,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const prevFullMap = new Map<string, { emmen: number; tilburg: number }>();
       const addPrevFull = (rows: any[], loc: "emmen" | "tilburg") => {
         for (const row of rows) {
-          if (excludedNames.has(row.Product)) continue;
+          if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) continue;
           const name = row.Product || "Onbekend";
           const ex = prevFullMap.get(name) || { emmen: 0, tilburg: 0 };
           ex[loc] += Number(row.Aantal) || 0;

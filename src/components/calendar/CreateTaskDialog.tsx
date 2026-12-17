@@ -63,6 +63,7 @@ export function CreateTaskDialog({
   const [endTime, setEndTime] = useState("");
 
   // Category state
+  const [liveProfiles, setLiveProfiles] = useState<Profile[]>(profiles);
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([]);
   const [mainCategoryId, setMainCategoryId] = useState<string | null>(null);
   const [subCategoryId, setSubCategoryId] = useState<string | null>(null);
@@ -73,7 +74,11 @@ export function CreateTaskDialog({
   const [isInfiniteRecurrence, setIsInfiniteRecurrence] = useState(false);
   const [recurrenceEndDate, setRecurrenceEndDate] = useState<Date | undefined>(undefined);
 
-  // Load task types
+  useEffect(() => {
+    setLiveProfiles(profiles);
+  }, [profiles]);
+
+  // Load task types & fresh profiles when opening dialog
   useEffect(() => {
     const fetchTaskTypes = async () => {
       const { data } = await supabase
@@ -83,7 +88,18 @@ export function CreateTaskDialog({
         .order("sort_order");
       setTaskTypes((data as TaskType[]) || []);
     };
-    if (open) fetchTaskTypes();
+    if (open) {
+      fetchTaskTypes();
+      supabase
+        .from("profiles")
+        .select("*")
+        .order("full_name")
+        .then(({ data, error }) => {
+          if (!error && data) {
+            setLiveProfiles(data);
+          }
+        });
+    }
   }, [open]);
 
   const mainCategories = taskTypes.filter((t) => !t.parent_id);
@@ -234,7 +250,7 @@ export function CreateTaskDialog({
               <SelectTrigger className="bg-background">
                 <SelectValue placeholder="Selecteer medewerker" />
               </SelectTrigger>
-              <SelectContent className="bg-background border shadow-lg z-50">
+              <SelectContent className="bg-background border shadow-lg z-[60] max-h-72">
                 <SelectItem value="everyone" className="font-medium border-b mb-1">
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4" />
@@ -242,7 +258,7 @@ export function CreateTaskDialog({
                     <span className="text-xs text-muted-foreground">(algemeen)</span>
                   </div>
                 </SelectItem>
-                {profiles.map((profile) => (
+                {liveProfiles.map((profile) => (
                   <SelectItem
                     key={profile.id}
                     value={profile.id}

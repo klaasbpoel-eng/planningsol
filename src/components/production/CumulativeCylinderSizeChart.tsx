@@ -1,5 +1,6 @@
 import { splitSeriesName, reportChange } from "@/lib/reportPresentation";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { Button } from "@/components/ui/button";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,6 +80,7 @@ interface CumulativeCylinderSizeChartProps {
 }
 
 export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinderSizeChart({ location = "all", hideDigital = false, hasDigitalTypes = false, hideExternal = false }: CumulativeCylinderSizeChartProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -102,12 +104,12 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
 
   useEffect(() => {
     fetchBothYearsData();
-  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal]);
+  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, italyConfig]);
 
   const fetchBothYearsData = async () => {
     setLoading(true);
 
-    const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal);
+    const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
     const locationParam = location !== "all" ? location : null;
 
     const fetchAllRowsForYear = async (year: number): Promise<any[]> => {
@@ -118,7 +120,7 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
       if (error) throw error;
       return ((data as any[]) || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
-        if (excludedNames.has(row.Product)) return false;
+        if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
         return true;
       });
     };

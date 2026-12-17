@@ -1,10 +1,15 @@
 import { computeFillPlan, type FillPlanProductInput, type FillPlanResult } from "./fillPlanning";
+import type { MinStockMap } from "./fillPlanMinStock";
 import { summarizeLocations } from "./fillPlanPresentation";
 import type { DailyLocation } from "./dailyOverview";
 
 // Dezelfde standaardmethode en buffer als Vulplanning; 15 werkdagen voor navigatie in Vandaag.
-export function computeDailyFillPlan(inputs: FillPlanProductInput[], today: Date): FillPlanResult {
-  return computeFillPlan(inputs, { horizonDays: 15, safetyBuffer: 0, safetyBufferMode: "units", method: "ewma_seasonal", today });
+export function computeDailyFillPlan(
+  inputs: FillPlanProductInput[],
+  today: Date,
+  minStockMap?: MinStockMap,
+): FillPlanResult {
+  return computeFillPlan(inputs, { horizonDays: 15, safetyBuffer: 0, safetyBufferMode: "units", method: "ewma_seasonal", today, minStockMap });
 }
 
 export function dailyFillLocations(plan: FillPlanResult, day: string, location: DailyLocation) {

@@ -420,8 +420,8 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
     ytdMode
       ? `Year-to-date: beide jaren worden vergeleken tot en met dezelfde kalenderdag (${generatedAt.getDate()} ${MONTHS_FULL[generatedAt.getMonth()]}). De lopende maand (${MONTHS_FULL[lastMonth - 1]}) is daardoor onvolledig.`
       : "Volledig kalenderjaar: alle maanden van het gekozen jaar zijn meegenomen.",
-    [hideDigital ? "digitale gastypen" : null, hideExternal ? "externe gastypen" : null].filter(Boolean).length
-      ? `Uitgesloten van deze rapportage: ${[hideDigital ? "digitale gastypen" : null, hideExternal ? "externe gastypen" : null].filter(Boolean).join(" en ")}.`
+    [hideDigital ? "digitale gastypen" : null, hideExternal ? "extern bestelde producten" : null].filter(Boolean).length
+      ? `Uitgesloten van deze rapportage: ${[hideDigital ? "digitale gastypen" : null, hideExternal ? "extern bestelde producten" : null].filter(Boolean).join(" en ")}.`
       : "Alle gastypen (inclusief digitale en externe) zijn meegenomen.",
   ];
   const noteLinesOf = () => {

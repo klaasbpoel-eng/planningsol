@@ -1,4 +1,5 @@
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useState, useEffect, useMemo } from "react";
 import { ReportExcelButton, useInsideReportHeader } from "./ReportHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,6 +59,7 @@ interface CustomerSegment {
 
 export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange, hideDigital = false, hideExternal = false, hasDigitalTypes = false }: CustomerSegmentationProps) {
   const inHeader = useInsideReportHeader();
+  const { config: italyConfig } = useItalyProductsSetting();
   const [customers, setCustomers] = useState<CustomerSegment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -72,7 +74,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
   useEffect(() => {
     fetchCustomerSegments();
-  }, [location, refreshKey, currentYear, fromDateStr, toDateStr, hideDigital, hideExternal]);
+  }, [location, refreshKey, currentYear, fromDateStr, toDateStr, hideDigital, hideExternal, italyConfig]);
 
   const fetchCustomerSegments = async () => {
     setLoading(true);
@@ -80,7 +82,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
     const locationParam = location === "all" ? null : location;
 
     try {
-      const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal);
+      const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
       const fDate = fromDateStr ?? `${currentYear}-01-01`;
       const tDate = toDateStr ?? `${currentYear}-12-31`;
       const fromYear = parseInt(fDate.substring(0, 4));
@@ -94,7 +96,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
         if (error) throw error;
         return ((data as any[]) || []).filter((row: any) => {
           if (locationParam && mapProductionLocation(row.locatie) !== locationParam) return false;
-          if (excludedNames.has(row.product)) return false;
+          if (isProductionProductExcluded(row.product, excludedNames, hideExternal, italyConfig)) return false;
           return true;
         });
       };

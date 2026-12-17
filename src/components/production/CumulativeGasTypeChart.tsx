@@ -1,7 +1,8 @@
 import { ReportExcelButton, ReportSlot } from "./ReportHeader";
 import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { splitSeriesName, reportChange } from "@/lib/reportPresentation";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { Button } from "@/components/ui/button";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +66,7 @@ interface CumulativeGasTypeChartProps {
 }
 
 export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, periodYear, periodYtd, exportInHeader = false }: CumulativeGasTypeChartProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
   const [selectedGasTypes, setSelectedGasTypes] = useState<string[]>([]);
@@ -100,12 +102,12 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
 
   useEffect(() => {
     fetchBothYearsData();
-  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, ytdMode]);
+  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, ytdMode, italyConfig]);
 
   const fetchBothYearsData = async () => {
     setLoading(true);
 
-    const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal);
+    const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
     const locationParam = location !== "all" ? location : null;
 
     // YTD: beide jaren t/m dezelfde kalenderdag als vandaag (niet t/m einde van de maand)
@@ -117,7 +119,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
       if (error) throw error;
       return ((data as any[]) || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
-        if (excludedNames.has(row.Product)) return false;
+        if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
         return true;
       });
     };

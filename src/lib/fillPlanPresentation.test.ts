@@ -1,6 +1,21 @@
 import { describe, it, expect } from "vitest";
 import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
-import { groupByLocation, summarizeLocations, summarizeByUnit, coveredByStock, shortageAfterDemand, dayRangeLabel, unitWord, formatLiters } from "./fillPlanPresentation";
+import {
+  cleanFillProductName,
+  coveredByStock,
+  dayRangeLabel,
+  formatFillWorkParts,
+  formatLiters,
+  formatPackageBadge,
+  formatTilburgDemandNote,
+  groupByLocation,
+  groupFillItemsByWork,
+  shortageAfterDemand,
+  summarizeByUnit,
+  summarizeFillWork,
+  summarizeLocations,
+  unitWord,
+} from "./fillPlanPresentation";
 
 describe("fillPlanPresentation", () => {
   it("telt cilinders en bundels apart", () => {
@@ -29,6 +44,50 @@ describe("fillPlanPresentation", () => {
     expect(unitWord(true, 1)).toBe("bundel");
     expect(unitWord(false, 3)).toBe("cilinders");
     expect(formatLiters(1200)).toBe("1.200 L");
+  });
+
+  it("schoont productnamen op en maakt duidelijke maat-/verpakkingsbadges", () => {
+    expect(cleanFillProductName("4% Etheen in N2 in Cyl")).toBe("4% Etheen in N2");
+    expect(cleanFillProductName("Zuurstof Medicinaal Gasv. SOL in Cylinders integrated")).toBe("Zuurstof Medicinaal Gasv. SOL");
+    expect(cleanFillProductName("Argon 5.0 in Cylinders 300bar")).toBe("Argon 5.0");
+    expect(cleanFillProductName("Helium 5.0 300bar in cilinders")).toBe("Helium 5.0");
+    expect(cleanFillProductName("Weldmix 8 in Bundles")).toBe("Weldmix 8");
+
+    expect(formatPackageBadge({ product: "Argon 4.8 in Cylinders", packageType: "Cylinders 300 Bar", displayCapacityLiters: 50, isBundle: false })).toBe("50 L · 300 bar");
+    expect(formatPackageBadge({ product: "Zuurstof Medicinaal Gasv. SOL in Cylinders integrated", packageType: "Cylinders integrated 200 Bar", displayCapacityLiters: 10, isBundle: false })).toBe("10 L · geïntegreerd");
+    expect(formatPackageBadge({ product: "Weldmix 8 in Bundles", packageType: "Bundles", displayCapacityLiters: 800, isBundle: true })).toBe("800 L bundel");
+
+    expect(formatTilburgDemandNote({ expectedDemand: 60, localExpectedDemand: 20, tilburgTransport: 40 })).toBe(
+      "20 Emmen + 40 rit Tilburg",
+    );
+    expect(formatTilburgDemandNote({ expectedDemand: 2, localExpectedDemand: 0, tilburgTransport: 2 })).toBe(
+      "rit Tilburg",
+    );
+    expect(formatTilburgDemandNote({ expectedDemand: 15 })).toBeNull();
+  });
+
+  it("verdeelt vulwerk in vulrekken (×16 / ×60), losse cilinders en bundels/vloeibaar", () => {
+    const sample = [
+      { product: "Argon 4.8 in Cylinders", packageType: "Cylinders 300 Bar", capacityPerUnit: 50, displayCapacityLiters: 50, isBundle: false, fill: 32 },
+      { product: "Zuurstof Medicinaal Gasv. SOL in Cylinders integrated", packageType: "Cylinders integrated 200 Bar", capacityPerUnit: 10, displayCapacityLiters: 10, isBundle: false, fill: 16 },
+      { product: "Zuurstof Medicinaal Gasv. SOL 300bar in Cylinders integrated", packageType: "Cylinders 300 Bar Act. Gëint. Alu.", capacityPerUnit: 2, displayCapacityLiters: 2, isBundle: false, fill: 60 },
+      { product: "4% Etheen in N2 in Cyl", packageType: "Cylinders", capacityPerUnit: 50, displayCapacityLiters: 50, isBundle: false, fill: 2 },
+      { product: "Zuurstof in Cylinders", packageType: "Cylinders", capacityPerUnit: 10, displayCapacityLiters: 10, isBundle: false, fill: 9 },
+      { product: "Weldmix 8 in Bundles", packageType: "Bundles", capacityPerUnit: 50, displayCapacityLiters: 800, isBundle: true, fill: 1 },
+      { product: "Zuurstof Medicinaal Vloeib. SOL IN Dewar/Minibulk", packageType: "Dewar/Minibulk", capacityPerUnit: 240, displayCapacityLiters: 240, isBundle: false, fill: 1 },
+    ];
+    const groups = groupFillItemsByWork(sample, (i) => i.fill);
+    expect(groups.map((g) => [g.key, g.title, g.subtotalLabel])).toEqual([
+      ["racks", "Vulrekken (per 16 / 60)", "4 rekken · 108 cil."],
+      ["loose", "Losse cilinders & speciaalgas", "11 cilinders"],
+      ["bundles", "Bundels & vloeibaar", "1 bundel · 1 dewar"],
+    ]);
+    expect(formatFillWorkParts(summarizeFillWork(sample, (i) => i.fill), true)).toEqual([
+      "4 rekken (108)",
+      "11 losse cil.",
+      "1 bundel",
+      "1 dewar",
+    ]);
   });
 
   describe("per vestiging", () => {

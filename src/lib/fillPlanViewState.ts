@@ -1,3 +1,4 @@
+import type { ItalyFilterMode } from "./fillPlanItaly";
 import type {
   FillPlanDay,
   FillPlanItem,
@@ -58,6 +59,11 @@ export function readFillView(params: URLSearchParams) {
     ),
     onlyFill: params.get("vul_acties") === "1",
     details: params.get("vul_details") === "1",
+    italyFilter: pick<ItalyFilterMode>(
+      params.get("vul_italie"),
+      ["exclude", "include", "only"],
+      "exclude",
+    ),
   };
 }
 export function validFillDay(

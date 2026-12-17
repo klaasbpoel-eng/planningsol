@@ -1,7 +1,10 @@
-import type {
-  FillPlanDay,
-  FillPlanDayProductItem,
-  FillPlanItem,
+import {
+  fillRackSize,
+  isFillRackCylinder,
+  isLiquidContainer,
+  type FillPlanDay,
+  type FillPlanDayProductItem,
+  type FillPlanItem,
 } from "@/lib/fillPlanning";
 
 export interface UnitTotals {
@@ -60,6 +63,234 @@ export function formatLiters(l: number): string {
   return `${l.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} L`;
 }
 
+export function rackWord(n: number): string {
+  return n === 1 ? "rek" : "rekken";
+}
+
+export function containerUnitWord(
+  item: { isBundle: boolean; product?: string; packageType?: string },
+  n: number,
+): string {
+  if (item.isBundle) return unitWord(true, n);
+  const combined = `${item.product ?? ""} ${item.packageType ?? ""}`;
+  if (/dewar|minibulk/i.test(combined)) return n === 1 ? "dewar" : "dewars";
+  return unitWord(false, n);
+}
+
+/** Aantal volle vulrekken (bv. ×16 of ×60) voor een vulrek-cilinder (0 voor overige producten). */
+export function fillRackCount(
+  item: {
+    product: string;
+    packageType?: string;
+    capacityPerUnit?: number;
+    displayCapacityLiters?: number;
+    isBundle: boolean;
+  },
+  amount: number,
+): number {
+  const size = fillRackSize(item);
+  if (amount <= 0 || size === null) return 0;
+  return Math.ceil(amount / size);
+}
+
+/** Verwijdert dubbele achtervoegsels zoals "in Cylinders" of "in Bundles" voor een rustige schermnaam. */
+export function cleanFillProductName(product: string): string {
+  const lines = (product || "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const base = lines.length > 1 ? lines[lines.length - 1] : (lines[0] ?? "");
+  const cleaned = base
+    .replace(
+      /\s+(?:300\s*bar\s+)?in\s+(?:300\s*bar\s+)?(?:alu(?:minium)?\.?\s+)?(?:(?:active\s+)?(?:integrated|ge[iï]nt\.?|g[eë]int\.?)\s+)?(?:cylinders?|cilinders?|cyl\.?|cyilinders?|bundles?|bundels?|dewar\/minibulk|alu(?:minium)?\.?)(?:\s+(?:active|act\.?|alu(?:minium)?\.?|integrated|ge[iï]nt\.?|g[eë]int\.?|pin\s+index(?:\s+connection)?|300\s*bar))*\.?$/i,
+      "",
+    )
+    .replace(/\s+CYL\.?$/i, "")
+    .trim();
+  return cleaned || base;
+}
+
+/** Uitsplitsing van de vraag wanneer een 300 bar-regel in Emmen ook aanvoer voor de rit naar Tilburg bevat. */
+export function formatTilburgDemandNote(item: {
+  expectedDemand: number;
+  localExpectedDemand?: number;
+  tilburgTransport?: number;
+}): string | null {
+  const tilburg = item.tilburgTransport ?? 0;
+  if (tilburg <= 0) return null;
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const local =
+    item.localExpectedDemand ?? Math.max(0, item.expectedDemand - tilburg);
+  return local > 0
+    ? `${nl(local)} Emmen + ${nl(tilburg)} rit Tilburg`
+    : "rit Tilburg";
+}
+
+/** Compacte maat- en verpakkingsbadge, bv. "50 L", "2 L · 300 bar · geïntegreerd", "5 L · pin-index", "800 L bundel". */
+export function formatPackageBadge(item: {
+  product: string;
+  packageType: string;
+  displayCapacityLiters: number;
+  isBundle: boolean;
+}): string {
+  const cap = formatLiters(item.displayCapacityLiters);
+  const combined = `${item.product} ${item.packageType}`;
+  const is300 = /300\s*bar/i.test(combined);
+  if (item.isBundle) return is300 ? `${cap} bundel · 300 bar` : `${cap} bundel`;
+  if (/dewar|minibulk/i.test(combined)) return `${cap} dewar`;
+  if (/pallet/i.test(combined)) return `${cap} pallet`;
+  if (/tank/i.test(combined)) return `${cap} tank`;
+
+  const tags: string[] = [];
+  if (is300) tags.push("300 bar");
+  if (/active\s+integrated|act\.\s*g[eë]int/i.test(combined)) {
+    tags.push(is300 ? "geïntegreerd" : "actief geïnt.");
+  } else if (/integrated|ge[iï]nt|g[eë]int/i.test(combined)) {
+    tags.push("geïntegreerd");
+  }
+  if (/pin\s*index/i.test(combined)) tags.push("pin-index");
+  if (/stijgbuis/i.test(combined)) tags.push("stijgbuis");
+  return tags.length ? `${cap} · ${tags.join(" · ")}` : cap;
+}
+
+export type FillWorkGroupKey = "racks" | "loose" | "bundles";
+
+export interface FillWorkGroup<T> {
+  key: FillWorkGroupKey;
+  title: string;
+  subtotalLabel: string;
+  items: T[];
+}
+
+export interface FillWorkSummary {
+  racks: number;
+  rackCylinders: number;
+  looseCylinders: number;
+  bundles: number;
+  dewars: number;
+}
+
+type CategorizableItem = {
+  product: string;
+  packageType: string;
+  capacityPerUnit?: number;
+  displayCapacityLiters: number;
+  isBundle: boolean;
+};
+
+export function fillWorkGroupOf(item: CategorizableItem): FillWorkGroupKey {
+  if (item.isBundle || isLiquidContainer(item)) return "bundles";
+  if (isFillRackCylinder(item)) return "racks";
+  return "loose";
+}
+
+export function summarizeFillWork<T extends CategorizableItem>(
+  items: T[],
+  value: (item: T) => number,
+): FillWorkSummary {
+  return items.reduce<FillWorkSummary>(
+    (acc, item) => {
+      const v = value(item);
+      if (v <= 0) return acc;
+      if (item.isBundle) {
+        acc.bundles += v;
+      } else if (isLiquidContainer(item)) {
+        acc.dewars += v;
+      } else if (isFillRackCylinder(item)) {
+        acc.racks += fillRackCount(item, v);
+        acc.rackCylinders += v;
+      } else {
+        acc.looseCylinders += v;
+      }
+      return acc;
+    },
+    { racks: 0, rackCylinders: 0, looseCylinders: 0, bundles: 0, dewars: 0 },
+  );
+}
+
+export function formatFillWorkParts(work: FillWorkSummary, compact = false): string[] {
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const parts: string[] = [];
+  if (work.racks > 0) {
+    parts.push(
+      compact
+        ? `${nl(work.racks)} ${rackWord(work.racks)} (${nl(work.rackCylinders)})`
+        : `${nl(work.racks)} ${rackWord(work.racks)} (${nl(work.rackCylinders)} cil.)`,
+    );
+  }
+  if (work.looseCylinders > 0) {
+    parts.push(
+      compact
+        ? `${nl(work.looseCylinders)} losse cil.`
+        : `${nl(work.looseCylinders)} losse ${unitWord(false, work.looseCylinders)}`,
+    );
+  }
+  if (work.bundles > 0) {
+    parts.push(`${nl(work.bundles)} ${unitWord(true, work.bundles)}`);
+  }
+  if (work.dewars > 0) {
+    parts.push(`${nl(work.dewars)} ${work.dewars === 1 ? "dewar" : "dewars"}`);
+  }
+  return parts;
+}
+
+/** Groepeert vulregels in de 3 werkstromen op de vulvloer (alleen niet-lege groepen). */
+export function groupFillItemsByWork<T extends CategorizableItem>(
+  items: T[],
+  value: (item: T) => number,
+): FillWorkGroup<T>[] {
+  const buckets: Record<FillWorkGroupKey, T[]> = { racks: [], loose: [], bundles: [] };
+  for (const item of items) buckets[fillWorkGroupOf(item)].push(item);
+
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const rackSizes = [...new Set(buckets.racks.map((i) => fillRackSize(i)).filter((n): n is number => n !== null))].sort(
+    (a, b) => a - b,
+  );
+  const rackTitle =
+    rackSizes.length > 0 ? `Vulrekken (per ${rackSizes.join(" / ")})` : "Vulrekken";
+
+  const defs: { key: FillWorkGroupKey; title: string; subtotal: (list: T[]) => string }[] = [
+    {
+      key: "racks",
+      title: rackTitle,
+      subtotal: (list) => {
+        const w = summarizeFillWork(list, value);
+        return `${nl(w.racks)} ${rackWord(w.racks)} · ${nl(w.rackCylinders)} cil.`;
+      },
+    },
+    {
+      key: "loose",
+      title: "Losse cilinders & speciaalgas",
+      subtotal: (list) => {
+        const sum = list.reduce((s, i) => s + value(i), 0);
+        return `${nl(sum)} ${unitWord(false, sum)}`;
+      },
+    },
+    {
+      key: "bundles",
+      title: "Bundels & vloeibaar",
+      subtotal: (list) => {
+        const w = summarizeFillWork(list, value);
+        return [
+          w.bundles > 0 ? `${nl(w.bundles)} ${unitWord(true, w.bundles)}` : "",
+          w.dewars > 0 ? `${nl(w.dewars)} ${w.dewars === 1 ? "dewar" : "dewars"}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      },
+    },
+  ];
+
+  return defs
+    .filter((d) => buckets[d.key].length > 0)
+    .map((d) => ({
+      key: d.key,
+      title: d.title,
+      subtotalLabel: d.subtotal(buckets[d.key]),
+      items: buckets[d.key],
+    }));
+}
+
 /** Vaste volgorde van vestigingen; onbekende namen volgen alfabetisch. */
 const LOCATION_ORDER = ["Emmen", "Tilburg"];
 const locationRank = (name: string) => {
@@ -92,6 +323,8 @@ export interface LocationSummary {
   /** Verwachte beginvoorraad: bij een periode de actuele voorraad, bij een dag de voorraad vóór de vraag van die dag. */
   stock: UnitTotals;
   demand: UnitTotals;
+  /** Deel van de vraag bij Emmen dat op woensdag/vrijdag mee op de rit naar Tilburg gaat (alleen 300 bar). */
+  tilburgTransport: UnitTotals;
   fill: UnitTotals;
 }
 
@@ -111,6 +344,10 @@ export function summarizeLocations(
       date ? (dayOf(item)?.projectedStockBefore ?? 0) : item.startStock;
     const demand = (item: FillPlanItem) =>
       date ? (dayOf(item)?.expectedDemand ?? 0) : item.totalExpectedDemand;
+    const tilburg = (item: FillPlanItem) =>
+      date
+        ? (dayOf(item)?.tilburgTransport ?? 0)
+        : (item.totalTilburgTransport ?? 0);
     const fill = (item: FillPlanItem) =>
       date ? (dayOf(item)?.suggestedFill ?? 0) : item.totalSuggestedFill;
     return {
@@ -119,6 +356,7 @@ export function summarizeLocations(
       productsToFill: own.filter((item) => fill(item) > 0).length,
       stock: summarizeByUnit(own, stock),
       demand: summarizeByUnit(own, demand),
+      tilburgTransport: summarizeByUnit(own, tilburg),
       fill: summarizeByUnit(own, fill),
     };
   });

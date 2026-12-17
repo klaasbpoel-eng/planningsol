@@ -68,6 +68,7 @@ interface ReportHeaderProps {
   title: string;
   guideSection: string;
   toggles?: ReportToggle[];
+  toggleActions?: ReactNode;
   /** Periodekeuze van de kop zelf; rapporten met een eigen keuze vullen dit via ReportSlot. */
   controls?: ReactNode;
   period?: ReactNode;
@@ -75,7 +76,7 @@ interface ReportHeaderProps {
   children: ReactNode;
 }
 
-export function ReportHeader({ title, guideSection, toggles = [], controls, period, actions, children }: ReportHeaderProps) {
+export function ReportHeader({ title, guideSection, toggles = [], toggleActions, controls, period, actions, children }: ReportHeaderProps) {
   const [controlsEl, setControlsEl] = useState<HTMLElement | null>(null);
   const [periodEl, setPeriodEl] = useState<HTMLElement | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
@@ -119,25 +120,28 @@ export function ReportHeader({ title, guideSection, toggles = [], controls, peri
     <ExcelSourcesContext.Provider value={excelSources}>
     <ExportAllContext.Provider value={exportAllValue}>
     <SlotContext.Provider value={slots}>
-      <header className="report-header space-y-3 border-b pb-4 print:hidden">
+      <header className="report-header space-y-3 rounded-xl border border-t-[3px] border-t-[#004B86] bg-card p-4 shadow-sm dark:border-t-[#62B5E5] print:hidden">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <h2 className="text-xl font-semibold leading-tight">{title}</h2>
+          <div>
+            <h2 className="text-xl font-semibold leading-tight text-foreground">{title}</h2>
+            <div className="mt-1 text-sm text-muted-foreground">
+              {period}
+              <div ref={setPeriodEl} className="contents" />
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {controls}
             <div ref={setControlsEl} className="contents" />
           </div>
         </div>
-        <div className="text-sm text-muted-foreground">
-          {period}
-          <div ref={setPeriodEl} className="contents" />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-slate-100/75 px-3 py-2 dark:bg-muted/30">
           {toggles.map((toggle) => (
             <div key={toggle.id} className="flex items-center gap-2">
               <Switch id={toggle.id} checked={toggle.checked} onCheckedChange={toggle.onChange} />
-              <Label htmlFor={toggle.id} className="text-sm font-normal">{toggle.label}</Label>
+              <Label htmlFor={toggle.id} className="text-sm font-medium">{toggle.label}</Label>
             </div>
           ))}
+          {toggleActions}
           <div className={cn("flex flex-wrap items-center gap-2", "sm:ml-auto")}>
             <Popover>
               <PopoverTrigger asChild>
@@ -147,13 +151,13 @@ export function ReportHeader({ title, guideSection, toggles = [], controls, peri
                 <ReportReadingGuide section={guideSection} />
               </PopoverContent>
             </Popover>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExcel} disabled={exportingExcel} title="Cijfers en grafieken van dit rapport als Excel-bestand">
+            <Button variant="outline" size="sm" className="gap-1.5 bg-background" onClick={handleExcel} disabled={exportingExcel} title="Cijfers en grafieken van dit rapport als Excel-bestand">
               {exportingExcel ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
               Excel
             </Button>
             {actions}
             <div ref={setActionsEl} className="contents" />
-            <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" className="hidden gap-1.5 bg-background sm:inline-flex" onClick={() => window.print()}>
               <Printer className="h-4 w-4" />Afdrukken
             </Button>
           </div>

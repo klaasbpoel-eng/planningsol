@@ -110,8 +110,27 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
           }
         : null
     );
-    setAccountDialogOpen(true);
+    window.setTimeout(() => setAccountDialogOpen(true), 0);
   };
+
+  // Voorkom dat Radix DropdownMenu + Dialog een resterende pointer-events: none op <body> achterlaat na sluiten.
+  useEffect(() => {
+    const anyModalOpen =
+      detailDialogOpen ||
+      accountDialogOpen ||
+      balanceDialogOpen ||
+      deleteDialogOpen ||
+      Boolean(resetTarget) ||
+      Boolean(dossier);
+    if (!anyModalOpen && typeof document !== "undefined") {
+      const timer = window.setTimeout(() => {
+        if (document.body.style.pointerEvents === "none") {
+          document.body.style.pointerEvents = "";
+        }
+      }, 50);
+      return () => window.clearTimeout(timer);
+    }
+  }, [detailDialogOpen, accountDialogOpen, balanceDialogOpen, deleteDialogOpen, resetTarget, dossier]);
 
   const fetchEmployees = async () => {
     setLoadError(false);
@@ -244,23 +263,23 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
   const handleEditEmployee = (employee: Profile) => {
     setSelectedEmployee(employee);
     setDialogMode("edit");
-    setDetailDialogOpen(true);
+    window.setTimeout(() => setDetailDialogOpen(true), 0);
   };
 
   const handleAddEmployee = () => {
     setSelectedEmployee(null);
     setDialogMode("create");
-    setDetailDialogOpen(true);
+    window.setTimeout(() => setDetailDialogOpen(true), 0);
   };
 
   const handleManageLeaveBalances = (employee: Profile) => {
     setSelectedEmployee(employee);
-    setBalanceDialogOpen(true);
+    window.setTimeout(() => setBalanceDialogOpen(true), 0);
   };
 
   const handleDeleteClick = (employee: Profile) => {
     setEmployeeToDelete(employee);
-    setDeleteDialogOpen(true);
+    window.setTimeout(() => setDeleteDialogOpen(true), 0);
   };
 
   const handleDeleteConfirm = async () => {
@@ -309,7 +328,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                 <Download className="h-4 w-4" />
                 Excel
               </Button>
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button className="gap-2">
                     <UserPlus className="h-4 w-4" />
@@ -509,7 +528,7 @@ export function EmployeeList({ refreshKey = 0, onEmployeesChanged }: EmployeeLis
                           >
                             Dossier
                           </Button>
-                          <DropdownMenu>
+                          <DropdownMenu modal={false}>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Meer acties voor ${employee.full_name || employee.email || "medewerker"}`}>
                                 <MoreHorizontal className="h-4 w-4" />

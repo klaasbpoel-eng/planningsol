@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,6 +42,7 @@ interface DailyData {
 }
 
 export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDigital = false, hasDigitalTypes = false, hideExternal = false }: ProductionHeatMapProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [currentDate, setCurrentDate] = useState(dateRange?.from ?? new Date());
   const [viewType, setViewType] = useState<ViewType>("cylinders");
   const [dailyData, setDailyData] = useState<Map<string, DailyData>>(new Map());
@@ -59,7 +61,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
 
   useEffect(() => {
     fetchHeatMapData();
-  }, [currentDate, location, refreshKey, hideDigital, hideExternal]);
+  }, [currentDate, location, refreshKey, hideDigital, hideExternal, italyConfig]);
 
   const fetchHeatMapData = async () => {
     setLoading(true);
@@ -71,7 +73,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
 
     try {
       const [excludedNames, rpcRes] = await Promise.all([
-        buildExcludedProductNames(hideDigital, hideExternal),
+        buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
         (supabase as any).rpc("get_productie_daily_agg", {
           p_from: fromDate,
           p_to: toDate,
@@ -85,7 +87,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
         const raw: string = row.Datum || "";
         if (!raw) continue;
         const iso = normalizeDatum(raw);
-        if (excludedNames.has(row.Product)) continue;
+        if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) continue;
         if (iso < fromDate || iso > toDate) continue;
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) continue;
         const existing = dataMap.get(iso) || { date: iso, cylinders: 0, dryIce: 0 };
