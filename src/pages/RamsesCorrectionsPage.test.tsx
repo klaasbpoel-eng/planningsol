@@ -465,3 +465,29 @@ describe("persoonlijke kolomvolgorde in de database", () => {
     }
   });
 });
+
+describe("vaste kolomkoppen en kleurindeling", () => {
+  it("houdt de kolomkoppen direct in één scrollcontainer vast", async () => {
+    await openPage();
+    const thead = document.querySelector("thead") as HTMLElement;
+    const table = thead.closest("table") as HTMLElement;
+    const scrollWrapper = table.parentElement as HTMLElement;
+    expect(thead.className).toContain("sticky");
+    expect(thead.className).toContain("top-0");
+    expect(scrollWrapper.className).toContain("overflow-auto");
+    expect(scrollWrapper.className).toContain("max-h-[68vh]");
+    expect(scrollWrapper.parentElement?.className).not.toContain("overflow-auto");
+  });
+
+  it("toont de kleurencodes per kolomgroep", async () => {
+    await openPage();
+    expect(screen.getByText("Cilinder & capaciteit")).toBeInTheDocument();
+    expect(screen.getByText("Afgeboekt op")).toBeInTheDocument();
+    expect(screen.getByText("Retour via")).toBeInTheDocument();
+
+    const typeHeader = screen.getByRole("button", { name: "Sorteer op Type" }).closest("th") as HTMLElement;
+    const klantHeader = screen.getByRole("button", { name: "Sorteer op Klant" }).closest("th") as HTMLElement;
+    expect(typeHeader.className).toContain("border-t-[#004B86]");
+    expect(klantHeader.className).toContain("border-t-[#F26B43]");
+  });
+});
