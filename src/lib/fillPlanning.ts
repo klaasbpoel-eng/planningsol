@@ -11,6 +11,14 @@ import {
   type LeadTimeConfig,
 } from "./fillPlanLeadTime";
 import { getMinStockForItem, type MinStockMap } from "./fillPlanMinStock";
+import {
+  canSubstituteProduct,
+  parseSubstitutableGas,
+  type StockSubstitutionSource,
+  type StockSubstitutionUsage,
+} from "./fillPlanSubstitution";
+
+export type { StockSubstitutionSource, StockSubstitutionUsage };
 
 export type FillPlanMethod = "ewma_seasonal" | "hybrid" | "customer_interval" | "weekday_avg";
 export type SafetyBufferMode = "units" | "percent" | "service_level";
@@ -153,6 +161,8 @@ export interface FillPlanOptions {
   today?: Date;
   minStockMap?: MinStockMap;
   leadTimeConfig?: LeadTimeConfig;
+  /** Hogere zuiverheid (bijv. 5.0) eerst inzetten voor lagere (bijv. 4.8) op vrije voorraad (standaard aan). */
+  allowSubstitutions?: boolean;
 }
 
 export interface FillPlanDayEntry {
@@ -189,6 +199,8 @@ export interface FillPlanItem {
   totalExpectedDemand: number;
   totalTilburgTransport?: number;
   totalSuggestedFill: number;
+  substitutedUnits?: number;
+  substitutedFrom?: StockSubstitutionSource[];
   perDay: FillPlanDayEntry[];
 }
 
@@ -210,9 +222,12 @@ export interface FillPlanDayProductItem {
   expectedDemand: number;
   localExpectedDemand?: number;
   tilburgTransport?: number;
+  tilburgStartStock?: number;
   projectedStockBefore: number;
   safetyTarget: number;
   suggestedFill: number;
+  substitutedUnits?: number;
+  substitutedFrom?: StockSubstitutionSource[];
 }
 
 export interface ZeroStockWarningItem {
@@ -239,6 +254,7 @@ export interface FillPlanResult {
   fillPlan: FillPlanItem[];
   fillPlanByDay: FillPlanDay[];
   zeroStockWarnings?: ZeroStockWarningItem[];
+  substitutions?: StockSubstitutionUsage[];
 }
 
 // Verouderde/uitgefaseerde producten of verpakkingstypes die niet in de vulplanning getoond hoeven te worden
@@ -560,7 +576,25 @@ export function computeFillPlan(
     }
   }
 
-  const fillPlan: FillPlanItem[] = [];
+  const allowSubstitutions = options.allowSubstitutions !== false;
+
+  interface SimulatedEntry {
+    baseInput: FillPlanProductInput;
+    localRawDemand: number[];
+    tilburgTransportPerDay: number[];
+    tilburgRawHorizonDemand: number;
+    tilburgStartStockUnits: number | undefined;
+    unitDivisor: number;
+    seasonalFactor: number;
+    dailyStdDev: number;
+    startStockUnits: number;
+    itemMinStock: number;
+    fillItem: FillPlanItem | null;
+    freeStock: number;
+    maxNeededForZeroFill: number;
+  }
+
+  const simulatedEntries: SimulatedEntry[] = [];
   const zeroStockWarnings: ZeroStockWarningItem[] = [];
 
   const recordZeroStockWarningIfApplicable = (
@@ -606,7 +640,7 @@ export function computeFillPlan(
     });
   };
 
-  const simulateEmmenOrRegularItem = (
+  const runSimulation = (
     baseInput: FillPlanProductInput,
     localRawDemand: number[],
     tilburgTransportPerDay: number[],
@@ -615,7 +649,14 @@ export function computeFillPlan(
     unitDivisor: number,
     seasonalFactor: number,
     dailyStdDev: number,
-  ): number => {
+    extraSubstituteStock = 0,
+  ): {
+    fillItem: FillPlanItem | null;
+    freeStock: number;
+    maxNeededForZeroFill: number;
+    itemMinStock: number;
+    startStockUnits: number;
+  } => {
     const itemMinStock = getMinStockForItem(baseInput, options.minStockMap);
     const itemLeadTime = getLeadTimeForItem(baseInput, options.leadTimeConfig);
     const effectiveSpan = horizonDays + itemLeadTime;
@@ -624,12 +665,20 @@ export function computeFillPlan(
     const totalTilburgWindow = tilburgTransportPerDay
       .slice(0, effectiveSpan)
       .reduce((s, d) => s + d, 0);
+    const ownStartStockUnits = baseInput.startStock / unitDivisor;
+
     if (
       localTotalRaw + tilburgRawHorizonDemand < 0.5 &&
       totalTilburgWindow <= 0 &&
       itemMinStock <= 0
     ) {
-      return 0;
+      return {
+        fillItem: null,
+        freeStock: Math.max(0, Math.floor(ownStartStockUnits)),
+        maxNeededForZeroFill: 0,
+        itemMinStock,
+        startStockUnits: ownStartStockUnits,
+      };
     }
 
     const localRounded = roundDailyDemandWithCarry(localWindowRaw);
@@ -637,13 +686,15 @@ export function computeFillPlan(
       { length: effectiveSpan },
       (_, k) => (localRounded[k] || 0) + (tilburgTransportPerDay[k] || 0),
     );
-    const startStockUnits = baseInput.startStock / unitDivisor;
-    let onHand = startStockUnits;
+    let onHand = ownStartStockUnits + extraSubstituteStock;
+    let noFillOnHand = ownStartStockUnits;
     const completionsAtEndOfDay = new Array<number>(effectiveSpan + 2).fill(0);
     let inProduction = 0;
     let totalFill = 0;
     let totalRoundedDemand = 0;
     let totalDisplayedTilburgTransport = 0;
+    let minHeadroom = ownStartStockUnits - itemMinStock;
+    let maxNeededForZeroFill = 0;
 
     const perDay: FillPlanDayEntry[] = planDays.map((pd, i) => {
       const localExpectedDemand = localRounded[i] || 0;
@@ -689,6 +740,19 @@ export function computeFillPlan(
       if (itemMinStock > 0) {
         safetyTarget = Math.max(safetyTarget, itemMinStock);
       }
+
+      const noFillPipeline = Math.round(
+        noFillOnHand - expectedDemand - leadTimeDemand,
+      );
+      if (windowDemand > 0 || itemMinStock > 0 || (i === 0 && localTotalRaw > 0)) {
+        maxNeededForZeroFill = Math.max(
+          maxNeededForZeroFill,
+          Math.max(0, Math.ceil(safetyTarget - noFillPipeline)),
+        );
+      }
+      noFillOnHand -= expectedDemand;
+
+      minHeadroom = Math.min(minHeadroom, pipelineAfterHorizon - safetyTarget);
 
       const shortage = Math.max(0, Math.ceil(safetyTarget - pipelineAfterHorizon));
 
@@ -747,7 +811,22 @@ export function computeFillPlan(
       };
     });
 
-    if (totalRoundedDemand <= 0 && totalFill <= 0) return 0;
+    const freeStock =
+      totalFill > 0
+        ? 0
+        : totalRoundedDemand === 0 && totalDisplayedTilburgTransport === 0
+          ? Math.max(0, Math.floor(ownStartStockUnits - itemMinStock))
+          : Math.max(0, Math.floor(Math.min(ownStartStockUnits - itemMinStock, minHeadroom)));
+
+    if (totalRoundedDemand <= 0 && totalFill <= 0) {
+      return {
+        fillItem: null,
+        freeStock,
+        maxNeededForZeroFill: 0,
+        itemMinStock,
+        startStockUnits: ownStartStockUnits,
+      };
+    }
 
     const displayCapacityLiters = baseInput.isBundle
       ? baseInput.displayCapacityLiters >= 200
@@ -755,37 +834,80 @@ export function computeFillPlan(
         : 800
       : baseInput.displayCapacityLiters || baseInput.capacityPerUnit;
 
-    fillPlan.push({
-      product: baseInput.product,
-      packageType: baseInput.packageType,
-      location: baseInput.location,
-      capacityPerUnit: baseInput.capacityPerUnit,
-      displayCapacityLiters,
-      isBundle: baseInput.isBundle,
-      packSize: baseInput.packSize,
-      startStock: Math.round(startStockUnits),
-      ...(itemMinStock > 0 ? { minStock: itemMinStock } : {}),
-      ...(itemLeadTime > 0 ? { leadTimeDays: itemLeadTime } : {}),
-      ...(tilburgStartStockUnits !== undefined
-        ? { tilburgStartStock: Math.round(tilburgStartStockUnits) }
-        : {}),
+    return {
+      fillItem: {
+        product: baseInput.product,
+        packageType: baseInput.packageType,
+        location: baseInput.location,
+        capacityPerUnit: baseInput.capacityPerUnit,
+        displayCapacityLiters,
+        isBundle: baseInput.isBundle,
+        packSize: baseInput.packSize,
+        startStock: Math.round(ownStartStockUnits),
+        ...(itemMinStock > 0 ? { minStock: itemMinStock } : {}),
+        ...(itemLeadTime > 0 ? { leadTimeDays: itemLeadTime } : {}),
+        ...(tilburgStartStockUnits !== undefined
+          ? { tilburgStartStock: Math.round(tilburgStartStockUnits) }
+          : {}),
+        seasonalFactor,
+        dailyStdDev: Math.round(dailyStdDev * 10) / 10,
+        totalExpectedDemand: totalRoundedDemand,
+        ...(totalDisplayedTilburgTransport > 0 || tilburgStartStockUnits !== undefined
+          ? { totalTilburgTransport: totalDisplayedTilburgTransport }
+          : {}),
+        totalSuggestedFill: totalFill,
+        perDay,
+      },
+      freeStock,
+      maxNeededForZeroFill,
+      itemMinStock,
+      startStockUnits: ownStartStockUnits,
+    };
+  };
+
+  const simulateEmmenOrRegularItem = (
+    baseInput: FillPlanProductInput,
+    localRawDemand: number[],
+    tilburgTransportPerDay: number[],
+    tilburgRawHorizonDemand: number,
+    tilburgStartStockUnits: number | undefined,
+    unitDivisor: number,
+    seasonalFactor: number,
+    dailyStdDev: number,
+  ): number => {
+    const sim = runSimulation(
+      baseInput,
+      localRawDemand,
+      tilburgTransportPerDay,
+      tilburgRawHorizonDemand,
+      tilburgStartStockUnits,
+      unitDivisor,
       seasonalFactor,
-      dailyStdDev: Math.round(dailyStdDev * 10) / 10,
-      totalExpectedDemand: totalRoundedDemand,
-      ...(totalDisplayedTilburgTransport > 0 || tilburgStartStockUnits !== undefined
-        ? { totalTilburgTransport: totalDisplayedTilburgTransport }
-        : {}),
-      totalSuggestedFill: totalFill,
-      perDay,
+      dailyStdDev,
+    );
+    simulatedEntries.push({
+      baseInput,
+      localRawDemand,
+      tilburgTransportPerDay,
+      tilburgRawHorizonDemand,
+      tilburgStartStockUnits,
+      unitDivisor,
+      seasonalFactor,
+      dailyStdDev,
+      startStockUnits: sim.startStockUnits,
+      itemMinStock: sim.itemMinStock,
+      fillItem: sim.fillItem,
+      freeStock: sim.freeStock,
+      maxNeededForZeroFill: sim.maxNeededForZeroFill,
     });
-    return totalFill;
+    return sim.fillItem?.totalSuggestedFill ?? 0;
   };
 
   // 1. Reguliere (niet-300 bar) producten per eigen vestiging
   for (const input of regularInputs) {
     const { combinedDemand, unitDivisor, seasonalFactor, dailyStdDev } =
       computeCombinedDailyDemand(input, simDays, today, method, false);
-    const fillTotal = simulateEmmenOrRegularItem(
+    simulateEmmenOrRegularItem(
       input,
       combinedDemand,
       new Array<number>(simDaysCount).fill(0),
@@ -795,7 +917,6 @@ export function computeFillPlan(
       seasonalFactor,
       dailyStdDev,
     );
-    recordZeroStockWarningIfApplicable(input, unitDivisor, fillTotal);
   }
 
   // 2. 300 bar producten: uitsluitend vullen in Emmen, incl. woensdag-/vrijdagrit naar Tilburg
@@ -844,7 +965,9 @@ export function computeFillPlan(
         tilburgForecast.combinedDemand,
       );
       tilburgStartStockUnits = tilburg.startStock / tilburgForecast.unitDivisor;
-      let tilburgRunning = tilburgStartStockUnits;
+      // Voorraad per vestiging strikt scheiden: reken voor de wo/vr-aanvoer naar Tilburg niet met de
+      // Tilburgse voorraad (start op 0), maar geef tilburgStartStock wel door zodat de voorraad inzichtelijk blijft.
+      let tilburgRunning = 0;
       let seenFirstShuttle = false;
 
       const tilburgMinStock = getMinStockForItem(tilburg, options.minStockMap);
@@ -911,6 +1034,138 @@ export function computeFillPlan(
     );
   }
 
+  // 3. Uitwisselbare vrije voorraad: hogere zuiverheid eerst inzetten (bijv. Stikstof 5.0 -> 4.8)
+  const substitutions: StockSubstitutionUsage[] = [];
+  if (allowSubstitutions) {
+    const targets = simulatedEntries
+      .filter(
+        (entry) =>
+          entry.fillItem &&
+          entry.fillItem.totalSuggestedFill > 0 &&
+          entry.maxNeededForZeroFill > 0 &&
+          parseSubstitutableGas(
+            entry.baseInput.product,
+            entry.baseInput.packageType,
+          ) !== null,
+      )
+      .sort((a, b) => {
+        const aDay = a.fillItem!.perDay.findIndex((p) => p.suggestedFill > 0);
+        const bDay = b.fillItem!.perDay.findIndex((p) => p.suggestedFill > 0);
+        if (aDay !== bDay) return (aDay === -1 ? 999 : aDay) - (bDay === -1 ? 999 : bDay);
+        return b.fillItem!.totalSuggestedFill - a.fillItem!.totalSuggestedFill;
+      });
+
+    for (const target of targets) {
+      const targetItem = target.fillItem!;
+      const matchingDonors = simulatedEntries
+        .filter(
+          (donor) =>
+            donor !== target &&
+            donor.freeStock > 0 &&
+            canSubstituteProduct(donor.baseInput, target.baseInput),
+        )
+        .sort((a, b) => {
+          const ga =
+            parseSubstitutableGas(a.baseInput.product, a.baseInput.packageType)
+              ?.grade ?? 0;
+          const gb =
+            parseSubstitutableGas(b.baseInput.product, b.baseInput.packageType)
+              ?.grade ?? 0;
+          if (ga !== gb) return ga - gb;
+          return b.freeStock - a.freeStock;
+        });
+
+      if (!matchingDonors.length) continue;
+
+      let remainingNeed = target.maxNeededForZeroFill;
+      const plannedSources: {
+        donor: SimulatedEntry;
+        usedQuantity: number;
+        initialFreeStock: number;
+      }[] = [];
+
+      for (const donor of matchingDonors) {
+        if (remainingNeed <= 0) break;
+        const take = Math.min(remainingNeed, donor.freeStock);
+        if (take <= 0) continue;
+        plannedSources.push({
+          donor,
+          usedQuantity: take,
+          initialFreeStock: donor.freeStock,
+        });
+        remainingNeed -= take;
+      }
+
+      const totalAllocated = plannedSources.reduce((s, p) => s + p.usedQuantity, 0);
+      if (totalAllocated <= 0) continue;
+
+      const updated = runSimulation(
+        target.baseInput,
+        target.localRawDemand,
+        target.tilburgTransportPerDay,
+        target.tilburgRawHorizonDemand,
+        target.tilburgStartStockUnits,
+        target.unitDivisor,
+        target.seasonalFactor,
+        target.dailyStdDev,
+        totalAllocated,
+      );
+
+      const newFillTotal = updated.fillItem?.totalSuggestedFill ?? 0;
+      if (newFillTotal >= targetItem.totalSuggestedFill) continue;
+
+      for (const p of plannedSources) {
+        p.donor.freeStock = Math.max(0, p.donor.freeStock - p.usedQuantity);
+      }
+
+      const sourceDetails: StockSubstitutionSource[] = plannedSources.map((p) => ({
+        product: p.donor.baseInput.product,
+        packageType: p.donor.baseInput.packageType,
+        usedQuantity: p.usedQuantity,
+        currentStock: Math.round(p.donor.startStockUnits),
+        freeStock: p.initialFreeStock,
+      }));
+
+      if (updated.fillItem) {
+        updated.fillItem.substitutedUnits = totalAllocated;
+        updated.fillItem.substitutedFrom = sourceDetails;
+        target.fillItem = updated.fillItem;
+      }
+
+      substitutions.push({
+        targetProduct: targetItem.product,
+        targetPackageType: targetItem.packageType,
+        location: targetItem.location,
+        capacityPerUnit: targetItem.capacityPerUnit,
+        displayCapacityLiters: targetItem.displayCapacityLiters,
+        isBundle: targetItem.isBundle,
+        packSize: targetItem.packSize,
+        targetCurrentStock: targetItem.startStock,
+        targetTotalDemand: targetItem.totalExpectedDemand,
+        targetShortfallBefore: target.maxNeededForZeroFill,
+        originalFillBefore: targetItem.totalSuggestedFill,
+        usedQuantity: totalAllocated,
+        remainingFill: newFillTotal,
+        sources: sourceDetails,
+      });
+    }
+  }
+
+  for (const entry of simulatedEntries) {
+    if (!is300BarProduct(entry.baseInput)) {
+      recordZeroStockWarningIfApplicable(
+        entry.baseInput,
+        entry.unitDivisor,
+        (entry.fillItem?.totalSuggestedFill ?? 0) +
+          (entry.fillItem?.substitutedUnits ?? 0),
+      );
+    }
+  }
+
+  const fillPlan: FillPlanItem[] = simulatedEntries
+    .map((e) => e.fillItem)
+    .filter((item): item is FillPlanItem => item !== null);
+
   // Sort: earliest required fill first, then highest total fill, then highest demand
   fillPlan.sort((a, b) => {
     const aFirstFillDay = a.perDay.findIndex((p) => p.suggestedFill > 0);
@@ -957,9 +1212,18 @@ export function computeFillPlan(
         ...(fp.perDay[i].tilburgTransport !== undefined
           ? { tilburgTransport: fp.perDay[i].tilburgTransport }
           : {}),
+        ...(fp.tilburgStartStock !== undefined
+          ? { tilburgStartStock: fp.tilburgStartStock }
+          : {}),
         projectedStockBefore: fp.perDay[i].projectedStockBefore,
         safetyTarget: fp.perDay[i].safetyTarget,
         suggestedFill: fp.perDay[i].suggestedFill,
+        ...(fp.substitutedUnits !== undefined
+          ? { substitutedUnits: fp.substitutedUnits }
+          : {}),
+        ...(fp.substitutedFrom !== undefined
+          ? { substitutedFrom: fp.substitutedFrom }
+          : {}),
       }))
       .sort((a, b) => b.suggestedFill - a.suggestedFill);
 
@@ -976,6 +1240,7 @@ export function computeFillPlan(
     fillPlan,
     fillPlanByDay,
     ...(zeroStockWarnings.length ? { zeroStockWarnings } : {}),
+    ...(substitutions.length ? { substitutions } : {}),
   };
 }
 
@@ -990,6 +1255,7 @@ export function filterFillPlan(
     italyConfig?: ItalyProductsConfig;
   },
   zeroStockWarnings: ZeroStockWarningItem[] = [],
+  substitutions: StockSubstitutionUsage[] = [],
 ): FillPlanResult {
   const qLower = filters.search.trim().toLowerCase();
   const italyFilter = filters.italyFilter ?? "include";
@@ -1023,10 +1289,19 @@ export function filterFillPlan(
   });
 
   const filteredWarnings = zeroStockWarnings.filter(matches);
+  const filteredSubstitutions = substitutions.filter((sub) =>
+    matches({
+      product: sub.targetProduct,
+      packageType: sub.targetPackageType,
+      location: sub.location,
+      isBundle: sub.isBundle,
+    }),
+  );
 
   return {
     fillPlan: filteredFillPlan,
     fillPlanByDay: filteredByDay,
     ...(filteredWarnings.length ? { zeroStockWarnings: filteredWarnings } : {}),
+    ...(filteredSubstitutions.length ? { substitutions: filteredSubstitutions } : {}),
   };
 }

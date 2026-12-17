@@ -64,4 +64,45 @@ describe("Dagblok vuladvies", () => {
     expect(emmen.querySelectorAll("dd")[0].textContent).not.toBe(before);
     expect(screen.getByRole("article", { name: "Vuladvies Tilburg 2026-12-14" }).querySelectorAll("dd")[0].textContent).toBe(beforeTilburg);
   });
+  it("toont actuele voorraad per product én in het uitwisselbare-voorraadblok", () => {
+    const subPlan = computeDailyFillPlan(
+      [
+        input("Emmen", 2),
+        {
+          key: "n48",
+          location: "Emmen",
+          product: "Stikstof 4.8 in Bundles",
+          packageType: "Bundles",
+          capacityPerUnit: 50,
+          displayCapacityLiters: 800,
+          isBundle: true,
+          packSize: 16,
+          startStock: 0,
+          weekdayTotals12w: Array(5).fill(192),
+          customerSchedules: [],
+        },
+        {
+          key: "n50",
+          location: "Emmen",
+          product: "Stikstof 5.0 in Bundles",
+          packageType: "Bundles",
+          capacityPerUnit: 50,
+          displayCapacityLiters: 800,
+          isBundle: true,
+          packSize: 16,
+          startStock: 16 * 15, // 15 bundels
+          weekdayTotals12w: Array(5).fill(0),
+          customerSchedules: [],
+        },
+      ],
+      now,
+    );
+    open({ plan: subPlan });
+    const emmen = screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" });
+    expect(within(emmen).getAllByText(/actuele vrd 2/).length).toBeGreaterThan(0);
+    const banner = screen.getByRole("region", { name: "Uitwisselbare voorraad" });
+    expect(banner.textContent).toContain("Volledig op te vangen (geen vulling nodig):");
+    expect(banner.textContent).toContain("Actuele voorraad: 0 bundels");
+    expect(banner.textContent).toContain("actuele voorraad: 15");
+  });
 });

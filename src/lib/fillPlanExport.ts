@@ -9,6 +9,7 @@ import {
   type FillPlanDay,
   type FillPlanDayProductItem,
   type FillPlanItem,
+  type StockSubstitutionUsage,
 } from "./fillPlanning";
 import {
   dayRangeLabel,
@@ -24,6 +25,7 @@ export function buildFillWorkbook(
   products: FillPlanItem[],
   metadata: Record<string, string | number>,
   italyConfig: ItalyProductsConfig = DEFAULT_ITALY_PRODUCTS_CONFIG,
+  substitutions: StockSubstitutionUsage[] = [],
 ) {
   const workbook = XLSX.utils.book_new();
   const summary = days.map((day) => {
@@ -71,6 +73,10 @@ export function buildFillWorkbook(
         Locatie: item.location,
         "Capaciteit (L)": item.displayCapacityLiters,
         "Doorlooptijd (werkdagen)": item.leadTimeDays ?? 0,
+        "Actuele voorraad": item.currentStock,
+        ...(item.tilburgStartStock !== undefined
+          ? { "Voorraad Tilburg": item.tilburgStartStock }
+          : {}),
         "Verwachte beginvoorraad": item.projectedStockBefore,
         ...(item.inProductionBefore
           ? { "Reeds in productie": item.inProductionBefore }
@@ -135,7 +141,10 @@ export function buildFillWorkbook(
       Locatie: item.location,
       "Capaciteit (L)": item.displayCapacityLiters,
       "Doorlooptijd (werkdagen)": item.leadTimeDays ?? 0,
-      Startvoorraad: item.startStock,
+      "Actuele voorraad": item.startStock,
+      ...(item.tilburgStartStock !== undefined
+        ? { "Voorraad Tilburg": item.tilburgStartStock }
+        : {}),
       Eenheid: item.isBundle ? "bundels" : "cilinders",
       "Extern besteld": isItalyOrderedProduct(item.product, italyConfig)
         ? "Ja"
@@ -170,5 +179,35 @@ export function buildFillWorkbook(
     ...Array.from({ length: 35 }, () => ({ wch: 22 })),
   ];
   XLSX.utils.book_append_sheet(workbook, productSheet, "Per product");
+  if (substitutions.length > 0) {
+    const subRows = substitutions.flatMap((sub) =>
+      sub.sources.map((src) => ({
+        Locatie: sub.location,
+        Doelproduct: sub.targetProduct,
+        Verpakking: sub.targetPackageType,
+        "Capaciteit (L)": sub.displayCapacityLiters,
+        "Actuele voorraad doel": sub.targetCurrentStock,
+        "Ingezet uit vrije voorraad": src.usedQuantity,
+        "Uitwisselbaar product": src.product,
+        "Actuele voorraad uitwisselbaar": src.currentStock,
+        "Vrije voorraad": src.freeStock,
+        "Nog te vullen": sub.remainingFill,
+      })),
+    );
+    const subSheet = XLSX.utils.json_to_sheet(subRows);
+    subSheet["!cols"] = [
+      { wch: 12 },
+      { wch: 36 },
+      { wch: 28 },
+      { wch: 16 },
+      { wch: 22 },
+      { wch: 24 },
+      { wch: 36 },
+      { wch: 26 },
+      { wch: 18 },
+      { wch: 16 },
+    ];
+    XLSX.utils.book_append_sheet(workbook, subSheet, "Uitwisselbare voorraad");
+  }
   return workbook;
 }

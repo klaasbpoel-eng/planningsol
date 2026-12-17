@@ -44,6 +44,7 @@ import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog";
 import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
 import { MinStockDialog, type MinStockSelectableItem } from "@/components/production/MinStockDialog";
+import { SubstitutionsBanner } from "@/components/production/SubstitutionsBanner";
 import {
   DEFAULT_LEAD_TIME_CONFIG,
   hasCustomLeadTime,
@@ -70,6 +71,7 @@ import {
   type FillPlanDayProductItem,
   type FillPlanItem,
   type FillPlanMethod,
+  type StockSubstitutionSource,
 } from "@/lib/fillPlanning";
 import { cn } from "@/lib/utils";
 import {
@@ -344,6 +346,7 @@ export function FillPlanning() {
           italyConfig,
         },
         computed.zeroStockWarnings ?? [],
+        computed.substitutions ?? [],
       ),
     [computed, loc, q, packageFilter, italyFilter, italyConfig],
   );
@@ -440,6 +443,28 @@ export function FillPlanning() {
   );
   const period = dayRangeLabel(days);
   const periodLocations = summarizeLocations(filtered.fillPlan);
+  const tilburg300BarStocks = useMemo(() => {
+    const qLower = q.trim().toLowerCase();
+    return computed.fillPlan.filter((item) => {
+      if (item.tilburgStartStock === undefined) return false;
+      if (
+        qLower !== "" &&
+        !item.product.toLowerCase().includes(qLower) &&
+        !(item.packageType || "").toLowerCase().includes(qLower)
+      ) {
+        return false;
+      }
+      if (
+        packageFilter !== "Alle" &&
+        (packageFilter === "Bundels" ? !item.isBundle : item.isBundle)
+      ) {
+        return false;
+      }
+      if (italyFilter === "exclude") return !isItalyOrderedProduct(item.product, italyConfig);
+      if (italyFilter === "only") return isItalyOrderedProduct(item.product, italyConfig);
+      return true;
+    });
+  }, [computed.fillPlan, q, packageFilter, italyFilter, italyConfig]);
   const dayLocations = summarizeLocations(filtered.fillPlan, selectedDay);
   const splitLocations = periodLocations.length > 1;
   const productsToFill = filtered.fillPlan.filter(
@@ -485,6 +510,7 @@ export function FillPlanning() {
       products,
       metadata,
       italyConfig,
+      filtered.substitutions ?? [],
     );
     XLSX.writeFile(
       workbook,
@@ -863,10 +889,24 @@ export function FillPlanning() {
               </summary>
               <div className="rounded-md border p-3 mt-2 space-y-2 text-sm text-muted-foreground">
                 <p>
+                  <b className="text-foreground">Actuele voorraad:</b> de
+                  huidige volle voorraad die op dit moment in het magazijn staat
+                  (bijgewerkt op het weergegeven voorraadmoment).
+                </p>
+                <p>
                   <b className="text-foreground">Verwachte beginvoorraad:</b> de
                   volle voorraad vóór de afname van die dag. Op de eerste dag is
                   dit de actuele voorraad; latere dagen zijn berekend, inclusief
                   eerder geadviseerde vullingen.
+                </p>
+                <p>
+                  <b className="text-foreground">Uitwisselbare voorraad:</b>{" "}
+                  heeft een technisch gas met hogere zuiverheid (zoals{" "}
+                  <i>Stikstof 5.0</i> of <i>Argon 5.0</i>) op dezelfde vestiging,
+                  verpakking en druk vrije voorraad over, dan wordt dit automatisch
+                  ingezet om tekorten van een lagere graad (zoals{" "}
+                  <i>4.8</i>) op te vangen zodat er minder of niet gevuld hoeft te
+                  worden.
                 </p>
                 <p>
                   <b className="text-foreground">Productiedoorlooptijd & laden:</b>{" "}
@@ -889,9 +929,11 @@ export function FillPlanning() {
                   afgerond op volle vulrekken van 16; 2 L 300 bar op volle
                   rekken van 60. Alle 300 bar cilinders en pakketten worden
                   uitsluitend in Emmen gevuld: op woensdag en vrijdag wordt uit
-                  de actuele voorraad en klantvraag van Tilburg berekend hoeveel
+                  de klantafname van Tilburg berekend hoeveel
                   er mee moet op de rit naar Tilburg tot de eerstvolgende rit,
-                  en dat aantal wordt bij Emmen meegeteld en apart vermeld.
+                  en dat aantal wordt bij Emmen meegeteld en apart vermeld. De
+                  actuele voorraad in Tilburg wordt niet afgetrokken van het
+                  vuladvies, maar blijft wel zichtbaar ter controle.
                   Extra voorraad telt mee voor volgende dagen; overige
                   cilinders, speciaalgassen, dewars en bundels blijven op het
                   exacte stuksaantal.
@@ -1047,6 +1089,9 @@ export function FillPlanning() {
         </details>
       )}
 
+      {/* 2c. Gedekt uit uitwisselbare vrije voorraad */}
+      <SubstitutionsBanner substitutions={filtered.substitutions ?? []} />
+
       {/* 3. Vestigingskaarten met eigen kleuraccent (Emmen koraal / Tilburg SOL-blauw) */}
       {periodLocations.length > 0 && (
         <section aria-label="Per vestiging" className="print:hidden space-y-2">
@@ -1075,6 +1120,68 @@ export function FillPlanning() {
               />
             ))}
           </div>
+          {(loc === "Tilburg" || loc === "Alle") &&
+            tilburg300BarStocks.length > 0 && (
+              <details
+                open={loc === "Tilburg" || undefined}
+                className="rounded-lg border border-[#004B86]/25 bg-card px-4 py-2.5 shadow-xs dark:border-[#62B5E5]/30"
+              >
+                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#004B86] dark:text-[#62B5E5]">
+                  <span>
+                    Voorraad in Tilburg — 300 bar ({nl(tilburg300BarStocks.length)}{" "}
+                    {tilburg300BarStocks.length === 1 ? "product" : "producten"})
+                  </span>
+                  <span className="font-normal text-muted-foreground">
+                    300 bar wordt in Emmen gevuld; voorraad Tilburg blijft hier inzichtelijk
+                  </span>
+                </summary>
+                <div className="mt-2.5 overflow-x-auto border-t pt-2">
+                  <table className="w-full text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="py-1.5 pr-3 font-semibold">Product en verpakking</th>
+                        <th className="py-1.5 px-3 text-right font-semibold">Capaciteit</th>
+                        <th className="py-1.5 px-3 text-right font-semibold text-[#004B86] dark:text-[#62B5E5]">
+                          Voorraad Tilburg
+                        </th>
+                        <th className="py-1.5 pl-3 text-right font-semibold">Voorraad Emmen</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {tilburg300BarStocks.map((item) => (
+                        <tr key={`t300-${keyFor(item)}`}>
+                          <td className="py-1.5 pr-3">
+                            <span className="font-medium text-foreground">
+                              {cleanFillProductName(item.product)}
+                            </span>{" "}
+                            <span className="text-muted-foreground">
+                              ({formatPackageBadge(item)})
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-3 text-right text-muted-foreground">
+                            {formatLiters(item.displayCapacityLiters)}
+                          </td>
+                          <td
+                            className={cn(
+                              "py-1.5 px-3 text-right font-semibold",
+                              (item.tilburgStartStock ?? 0) <= 0
+                                ? "text-amber-700 dark:text-amber-300"
+                                : "text-[#004B86] dark:text-[#62B5E5]",
+                            )}
+                          >
+                            {nl(item.tilburgStartStock ?? 0)}{" "}
+                            {containerUnitWord(item, item.tilburgStartStock ?? 0)}
+                          </td>
+                          <td className="py-1.5 pl-3 text-right text-muted-foreground">
+                            {nl(item.startStock)} {containerUnitWord(item, item.startStock)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
         </section>
       )}
       <div className="print:hidden space-y-4">
@@ -1756,6 +1863,8 @@ function ProductName({
     totalTilburgTransport?: number;
     minStock?: number;
     leadTimeDays?: number;
+    substitutedUnits?: number;
+    substitutedFrom?: StockSubstitutionSource[];
   };
 }) {
   const italyConfig = useContext(ItalyConfigContext);
@@ -1843,6 +1952,18 @@ function ProductName({
         {item.isBundle && item.packSize > 1 && (
           <span>{item.packSize} cil. per bundel</span>
         )}
+        {(item.substitutedUnits ?? 0) > 0 &&
+          (item.substitutedFrom?.length ?? 0) > 0 && (
+            <span className="inline-flex items-center rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-800 dark:text-emerald-200">
+              Alternatief:{" "}
+              {item.substitutedFrom!
+                .map(
+                  (src) =>
+                    `${nl(src.usedQuantity)}× ${cleanFillProductName(src.product)} (vrd ${nl(src.currentStock)}, ${nl(src.freeStock)} beschikbaar)`,
+                )
+                .join(" + ")}
+            </span>
+          )}
       </div>
     </div>
   );
@@ -1860,7 +1981,7 @@ function DayTable({
 }) {
   const showLocation =
     !grouped && (print || new Set(items.map((i) => i.location)).size > 1);
-  const colCount = 5 + (showLocation ? 1 : 0) + (details ? 2 : 0);
+  const colCount = 5 + (showLocation ? 1 : 0) + (details ? 3 : 0);
   const workGroups = groupFillItemsByWork(items, (i) => i.suggestedFill);
 
   return (
@@ -1880,8 +2001,13 @@ function DayTable({
               Capaciteit
             </TableHead>
             <TableHead className="text-right font-semibold text-foreground">
-              Verwachte beginvoorraad
+              Actuele voorraad
             </TableHead>
+            {details && (
+              <TableHead className="text-right font-semibold text-foreground">
+                Verwachte beginvoorraad
+              </TableHead>
+            )}
             <TableHead className="text-right font-semibold text-foreground">
               Verwachte vraag
             </TableHead>
@@ -1976,14 +2102,41 @@ function FragmentGroup({
             <TableCell className="text-right whitespace-nowrap tabular-nums">
               {formatLiters(item.displayCapacityLiters)}
             </TableCell>
-            <TableCell className="text-right tabular-nums text-muted-foreground">
-              {nl(item.projectedStockBefore)}
-              {(item.inProductionBefore ?? 0) > 0 && (
-                <span className="mt-0.5 block text-xs text-[#004B86] dark:text-[#62B5E5]">
+            <TableCell
+              className={cn(
+                "text-right tabular-nums font-medium",
+                item.currentStock <= 0
+                  ? "text-amber-700 dark:text-amber-300"
+                  : "text-foreground",
+              )}
+            >
+              {nl(item.currentStock)}
+              {item.tilburgStartStock !== undefined && (
+                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+                  Tilburg: {nl(item.tilburgStartStock)}
+                </span>
+              )}
+              {(item.inProductionBefore ?? 0) > 0 && !details && (
+                <span className="mt-0.5 block text-[11px] font-normal text-[#004B86] dark:text-[#62B5E5]">
                   + {nl(item.inProductionBefore!)} in prod.
                 </span>
               )}
             </TableCell>
+            {details && (
+              <TableCell className="text-right tabular-nums text-muted-foreground">
+                {nl(item.projectedStockBefore)}
+                {(item.inProductionBefore ?? 0) > 0 && (
+                  <span className="mt-0.5 block text-xs text-[#004B86] dark:text-[#62B5E5]">
+                    + {nl(item.inProductionBefore!)} in prod.
+                  </span>
+                )}
+                {(item.substitutedUnits ?? 0) > 0 && (
+                  <span className="mt-0.5 block text-xs text-emerald-700 dark:text-emerald-300">
+                    incl. {nl(item.substitutedUnits!)} alternatief
+                  </span>
+                )}
+              </TableCell>
+            )}
             <TableCell className="text-right tabular-nums font-medium">
               {nl(item.expectedDemand)}
               {formatTilburgDemandNote(item) && (
@@ -2093,11 +2246,22 @@ function DayList({
                   <div className="grid grid-cols-2 gap-3 bg-muted/30 rounded p-3 text-sm">
                     <div>
                       <span className="text-muted-foreground">
-                        Beginvoorraad
+                        Actuele voorraad
                       </span>
-                      <strong className="block">
-                        {nl(item.projectedStockBefore)}
+                      <strong
+                        className={cn(
+                          "block",
+                          item.currentStock <= 0 &&
+                            "text-amber-700 dark:text-amber-300",
+                        )}
+                      >
+                        {nl(item.currentStock)}
                       </strong>
+                      {item.tilburgStartStock !== undefined && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          Tilburg: {nl(item.tilburgStartStock)}
+                        </span>
+                      )}
                       {(item.inProductionBefore ?? 0) > 0 && (
                         <span className="block text-xs font-medium text-[#004B86] dark:text-[#62B5E5]">
                           + {nl(item.inProductionBefore!)} in productie
@@ -2128,7 +2292,8 @@ function DayList({
                       Onderbouwing
                     </summary>
                     <div className="text-sm mt-2 text-muted-foreground">
-                      Bufferdoel: {nl(item.safetyTarget)} · Tekort:{" "}
+                      Berekende dagvoorraad: {nl(item.projectedStockBefore)} · Bufferdoel:{" "}
+                      {nl(item.safetyTarget)} · Tekort:{" "}
                       {nl(shortageAfterDemand(item))}{" "}
                       {containerUnitWord(item, shortageAfterDemand(item))}
                     </div>
@@ -2156,6 +2321,13 @@ function ProductDetails({
         Dagverdeling
       </summary>
       <div className="space-y-2 mt-1">
+        <p className="text-xs font-medium text-foreground">
+          Actuele voorraad nu: {nl(item.startStock)}{" "}
+          {containerUnitWord(item, item.startStock)}
+          {item.tilburgStartStock !== undefined
+            ? ` · Tilburg: ${nl(item.tilburgStartStock)}`
+            : ""}
+        </p>
         {item.perDay.map((day) => (
           <div key={day.date} className="border-t pt-2 text-sm">
             <p className="font-medium capitalize">
@@ -2212,7 +2384,7 @@ function ProductList({
                 Capaciteit
               </TableHead>
               <TableHead className="text-right font-semibold text-foreground">
-                Startvoorraad
+                Actuele voorraad
               </TableHead>
               {days.map((day) => (
                 <TableHead
@@ -2256,8 +2428,20 @@ function ProductList({
                 <TableCell className="text-right whitespace-nowrap tabular-nums">
                   {formatLiters(item.displayCapacityLiters)}
                 </TableCell>
-                <TableCell className="text-right tabular-nums text-muted-foreground">
+                <TableCell
+                  className={cn(
+                    "text-right tabular-nums font-medium",
+                    item.startStock <= 0
+                      ? "text-amber-700 dark:text-amber-300"
+                      : "text-foreground",
+                  )}
+                >
                   {nl(item.startStock)}
+                  {item.tilburgStartStock !== undefined && (
+                    <span className="block text-[11px] font-normal text-muted-foreground">
+                      Tilburg: {nl(item.tilburgStartStock)}
+                    </span>
+                  )}
                 </TableCell>
                 {item.perDay.map((day) => {
                   const dayRacks = fillRackCount(item, day.suggestedFill);
@@ -2333,7 +2517,10 @@ function ProductList({
             <ProductName item={item} />
             <p className="text-sm text-muted-foreground">
               {item.location} · {formatLiters(item.displayCapacityLiters)} ·
-              Startvoorraad {nl(item.startStock)}
+              Actuele voorraad {nl(item.startStock)}
+              {item.tilburgStartStock !== undefined
+                ? ` · Tilburg: ${nl(item.tilburgStartStock)}`
+                : ""}
             </p>
             <p className="font-semibold text-primary">
               {nl(item.totalSuggestedFill)}{" "}

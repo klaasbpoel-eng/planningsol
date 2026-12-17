@@ -700,7 +700,7 @@ export function useGasFlowPredictor(enabled = true) {
         ...Array.from(customerSchedulesPerPKey.keys()),
         ...Array.from(weekdayTotals12wMap.keys()),
         ...Array.from(scheduledDemandByDateMap.keys()),
-        ...Array.from(fillStockMap.keys()).filter((k) => /300\s*bar/i.test(k)),
+        ...Array.from(fillStockMap.keys()),
       ]);
       const fillPlanInputs: FillPlanProductInput[] = [];
       for (const fKey of allFillKeys) {

@@ -96,9 +96,14 @@ describe("FillPlanning plannerweergave", () => {
     const table = screen.getAllByRole("table")[0];
     expect(
       within(table).getByRole("columnheader", {
-        name: "Verwachte beginvoorraad",
+        name: "Actuele voorraad",
       }),
     ).toBeTruthy();
+    expect(
+      within(table).queryByRole("columnheader", {
+        name: "Verwachte beginvoorraad",
+      }),
+    ).toBeNull();
     expect(
       within(table).getByRole("columnheader", { name: "Verwachte vraag" }),
     ).toBeTruthy();
@@ -122,8 +127,14 @@ describe("FillPlanning plannerweergave", () => {
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Toon onderbouwing" }),
     );
+    const table = screen.getAllByRole("table")[0];
     expect(
-      within(screen.getAllByRole("table")[0]).getByRole("columnheader", {
+      within(table).getByRole("columnheader", {
+        name: "Verwachte beginvoorraad",
+      }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", {
         name: "Tekort",
       }),
     ).toBeTruthy();

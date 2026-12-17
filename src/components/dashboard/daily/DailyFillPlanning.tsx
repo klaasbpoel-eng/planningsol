@@ -13,6 +13,7 @@ import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import type { DailyLocation } from "@/lib/dailyOverview";
 import { isItalyOrderedProduct } from "@/lib/fillPlanItaly";
 import { filterFillPlan, type FillPlanDayProductItem, type FillPlanResult } from "@/lib/fillPlanning";
+import { SubstitutionsBanner } from "@/components/production/SubstitutionsBanner";
 import { computeDailyFillPlan, dailyFillLink, dailyFillLocations } from "@/lib/dailyFillPlan";
 import {
   cleanFillProductName,
@@ -129,6 +130,10 @@ export function DailyFillPlanning({
       italyConfig,
     },
     basePlan.zeroStockWarnings ?? [],
+    basePlan.substitutions ?? [],
+  );
+  const visibleSubstitutions = (visiblePlan.substitutions ?? []).filter(
+    (s) => location === "Alle" || s.location === location,
   );
 
   return (
@@ -173,6 +178,9 @@ export function DailyFillPlanning({
                 : "De automatische controle is mislukt; vernieuw het vuladvies om de cijfers te controleren."}
             </p>
           )}
+
+          {/* Uitwisselbare vrije voorraad */}
+          <SubstitutionsBanner substitutions={visibleSubstitutions} compact />
 
           {/* Weekoverzicht / afdruktabel */}
           <div className={days.length > 1 ? "hidden lg:block print:block" : "hidden print:block"}>
@@ -467,7 +475,16 @@ export function DailyFillPlanning({
                                               </div>
                                               <div className="flex shrink-0 items-center gap-3">
                                                 <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
-                                                  vrd {nl(item.projectedStockBefore)} · vraag {nl(item.expectedDemand)}
+                                                  <span
+                                                    className={cn(
+                                                      item.currentStock <= 0
+                                                        ? "font-semibold text-amber-700 dark:text-amber-300"
+                                                        : "font-medium text-foreground/80",
+                                                    )}
+                                                  >
+                                                    actuele vrd {nl(item.currentStock)}
+                                                  </span>{" "}
+                                                  · vraag {nl(item.expectedDemand)}
                                                   {tilburgNote ? ` (${tilburgNote})` : ""}
                                                   {leadNote ? ` · ${leadNote}` : ""}
                                                   {isRack && shortage > 0 && shortage < item.suggestedFill
@@ -477,7 +494,16 @@ export function DailyFillPlanning({
                                                 <div className="min-w-[5.25rem] text-right">
                                                   <FillAmount item={item} groupKey={group.key} />
                                                   <span className="block text-[11px] tabular-nums text-muted-foreground sm:hidden">
-                                                    vrd {nl(item.projectedStockBefore)} · vrg {nl(item.expectedDemand)}
+                                                    <span
+                                                      className={cn(
+                                                        item.currentStock <= 0
+                                                          ? "font-semibold text-amber-700 dark:text-amber-300"
+                                                          : "font-medium text-foreground/80",
+                                                      )}
+                                                    >
+                                                      act. vrd {nl(item.currentStock)}
+                                                    </span>{" "}
+                                                    · vrg {nl(item.expectedDemand)}
                                                     {leadNote ? ` (${leadNote})` : ""}
                                                     {tilburgQty > 0 ? ` (Tilburg ${nl(tilburgQty)})` : ""}
                                                   </span>

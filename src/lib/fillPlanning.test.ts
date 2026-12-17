@@ -430,7 +430,7 @@ describe("vulrekken van 16 cilinders", () => {
         weekdayTotals12w: [0, 0, 1 * 16 * 12, 0, 1 * 16 * 12], // 1 bundel op wo en 1 bundel op vr in Tilburg
         customerSchedules: [],
       }),
-      // 50 L 300 bar cilinder met ruime voorraad in Tilburg (200 stuks vs 5/dag): geen rit nodig deze week
+      // 50 L 300 bar cilinder met eigen voorraad in Tilburg (200 stuks vs 5/dag): Tilburg-voorraad telt NIET mee in Emmen, maar blijft wel inzichtelijk
       makeInput({
         key: "ar-300-tilburg-ample",
         location: "Tilburg",
@@ -467,15 +467,15 @@ describe("vulrekken van 16 cilinders", () => {
     )!;
     expect(o2Emmen.location).toBe("Emmen");
     expect(o2Emmen.tilburgStartStock).toBe(80);
-    // Tilburg start 80: na ma(-30)=50, di(-30)=20. Woensdagrit dekt wo+do (60) -> tekort 40 op wo.
-    // Donderdag eindigt Tilburg op 0. Vrijdagrit dekt vr+ma+di (90) -> tekort 90 op vr.
-    expect(o2Emmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 40, 0, 90]);
-    expect(o2Emmen.totalTilburgTransport).toBe(130);
-    expect(o2Emmen.perDay.map((d) => d.expectedDemand)).toEqual([20, 20, 60, 20, 110]);
-    // Woensdag (idx 2): voorraad 0, vraag 60 -> 1 rek (60); Vrijdag (idx 4): voorraad 40, vraag 110 -> 2 rekken (120)
-    expect(o2Emmen.perDay[2].suggestedFill).toBe(60);
+    // Tilburgse voorraad (80) wordt buiten de Emmen-berekening gelaten:
+    // Woensdagrit dekt ma+di+wo+do Tilburg-vraag (30*4 = 120); Vrijdagrit dekt vr+ma+di (30*3 = 90).
+    expect(o2Emmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 120, 0, 90]);
+    expect(o2Emmen.totalTilburgTransport).toBe(210);
+    expect(o2Emmen.perDay.map((d) => d.expectedDemand)).toEqual([20, 20, 140, 20, 110]);
+    // Woensdag (idx 2): Emmen-voorraad 0, vraag 140 -> 3 rekken (180); do na vraag=20, vr (idx 4): vraag 110 -> tekort 90 -> 2 rekken (120)
+    expect(o2Emmen.perDay[2].suggestedFill).toBe(180);
     expect(o2Emmen.perDay[4].suggestedFill).toBe(120);
-    expect(plan.fillPlanByDay[2].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(40);
+    expect(plan.fillPlanByDay[2].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(120);
     expect(plan.fillPlanByDay[4].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(90);
 
     const bundleEmmen = plan.fillPlan.find(
@@ -485,8 +485,12 @@ describe("vulrekken van 16 cilinders", () => {
     expect(bundleEmmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 1, 0, 1]);
     expect(bundleEmmen.perDay.map((d) => d.suggestedFill)).toEqual([0, 0, 1, 0, 1]);
 
-    // Argon 4.8 300bar had 200 voorraad in Tilburg (ruim voldoende) en 0 vraag in Emmen -> geen vuladvies nodig
-    expect(plan.fillPlan.find((p) => p.product === "Argon 4.8 in cilinders 300bar")).toBeUndefined();
+    // Argon 4.8 300bar heeft 200 voorraad in Tilburg (inzichtelijk via tilburgStartStock), maar telt niet mee voor Emmen -> wél gevuld in Emmen
+    const argonEmmen = plan.fillPlan.find((p) => p.product === "Argon 4.8 in cilinders 300bar")!;
+    expect(argonEmmen.location).toBe("Emmen");
+    expect(argonEmmen.tilburgStartStock).toBe(200);
+    expect(argonEmmen.totalTilburgTransport).toBe(35);
+    expect(argonEmmen.totalSuggestedFill).toBe(48);
   });
 
   it("negeert interne D00 - NTG Tilburg schema's bij 300 bar om dubbeltelling met de wo/vr-rit te voorkomen", () => {
