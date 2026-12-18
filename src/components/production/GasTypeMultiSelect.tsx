@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { ChevronsUpDown } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronsUpDown, Cylinder, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,25 +11,18 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
-import { supabase } from "@/integrations/supabase/client";
+import { cn, formatNumber } from "@/lib/utils";
 
-interface GasType {
+export interface GasTypeFilterOption {
   id: string;
   name: string;
   color: string;
-  category_id?: string | null;
-}
-
-interface GasTypeCategory {
-  id: string;
-  name: string;
-  sort_order: number;
+  count?: number;
 }
 
 interface GasTypeMultiSelectProps {
-  gasTypes: GasType[];
+  gasTypes: GasTypeFilterOption[];
   selectedGasTypes: string[];
   onSelectionChange: (selected: string[]) => void;
   placeholder?: string;
@@ -40,207 +33,151 @@ export function GasTypeMultiSelect({
   gasTypes,
   selectedGasTypes,
   onSelectionChange,
-  placeholder = "Alle gastypes",
+  placeholder = "Alle producten / gastypes",
   className = "",
 }: GasTypeMultiSelectProps) {
-  const [categories, setCategories] = useState<GasTypeCategory[]>([]);
+  const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchCategories = async () => {
-      const { data, error } = await supabase
-        .from("gas_type_categories")
-        .select("id, name, sort_order")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true });
+  const sortedGasTypes = useMemo(() => {
+    return [...gasTypes].sort((a, b) => {
+      const diff = (b.count ?? 0) - (a.count ?? 0);
+      if (diff !== 0) return diff;
+      return a.name.localeCompare(b.name, "nl");
+    });
+  }, [gasTypes]);
 
-      if (!error && data) {
-        setCategories(data);
-      }
-    };
-    fetchCategories();
-  }, []);
+  const isActive = selectedGasTypes.length > 0;
 
-  // Group gas types by category from database
-  const categorizedGasTypes = categories.map(category => ({
-    id: category.id,
-    name: category.name,
-    gasTypes: gasTypes
-      .filter(gt => gt.category_id === category.id)
-      .sort((a, b) => a.name.localeCompare(b.name, 'nl')),
-  }));
-
-  // Find uncategorized gas types and sort alphabetically
-  const categorizedIds = categorizedGasTypes.flatMap(c => c.gasTypes.map(g => g.id));
-  const uncategorized = gasTypes
-    .filter(gt => !categorizedIds.includes(gt.id))
-    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-
-  const getDisplayText = () => {
-    if (selectedGasTypes.length === 0) return placeholder;
+  const displayText = useMemo(() => {
+    if (!isActive) return placeholder;
     if (selectedGasTypes.length === 1) {
-      return gasTypes.find(g => g.id === selectedGasTypes[0])?.name || "1 geselecteerd";
+      return (
+        gasTypes.find((g) => g.id === selectedGasTypes[0])?.name ||
+        selectedGasTypes[0]
+      );
     }
-    return `${selectedGasTypes.length} gastypes geselecteerd`;
-  };
+    return `${selectedGasTypes.length} producten gekozen`;
+  }, [gasTypes, isActive, placeholder, selectedGasTypes]);
 
-  const handleSelectAll = () => {
-    if (selectedGasTypes.length === gasTypes.length) {
-      onSelectionChange([]);
+  const toggleItem = (id: string) => {
+    if (selectedGasTypes.includes(id)) {
+      onSelectionChange(selectedGasTypes.filter((x) => x !== id));
     } else {
-      onSelectionChange(gasTypes.map(g => g.id));
-    }
-  };
-
-  const handleCategorySelect = (categoryIds: string[]) => {
-    const allSelected = categoryIds.every(id => selectedGasTypes.includes(id));
-    if (allSelected) {
-      onSelectionChange(selectedGasTypes.filter(id => !categoryIds.includes(id)));
-    } else {
-      const newSelection = [...selectedGasTypes];
-      categoryIds.forEach(id => {
-        if (!newSelection.includes(id)) {
-          newSelection.push(id);
-        }
-      });
-      onSelectionChange(newSelection);
+      onSelectionChange([...selectedGasTypes, id]);
     }
   };
 
-  const handleGasTypeSelect = (gasTypeId: string) => {
-    if (selectedGasTypes.includes(gasTypeId)) {
-      onSelectionChange(selectedGasTypes.filter(id => id !== gasTypeId));
-    } else {
-      onSelectionChange([...selectedGasTypes, gasTypeId]);
-    }
+  const clearAll = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    onSelectionChange([]);
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           role="combobox"
-          className={`justify-between bg-background ${className}`}
+          aria-expanded={open}
+          aria-label="Filter op product of gastype"
+          className={cn(
+            "h-10 justify-between bg-background px-3 font-normal",
+            isActive &&
+              "border-[#004B86] bg-[#004B86]/[0.07] font-semibold text-[#004B86] hover:bg-[#004B86]/[0.11] dark:border-[#62B5E5] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+            className,
+          )}
         >
-          <span className="truncate">{getDisplayText()}</span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <span className="flex min-w-0 items-center gap-2 truncate">
+            <Cylinder
+              className={cn(
+                "h-4 w-4 shrink-0",
+                isActive
+                  ? "text-[#004B86] dark:text-[#62B5E5]"
+                  : "text-muted-foreground",
+              )}
+            />
+            <span className="truncate">{displayText}</span>
+          </span>
+          <span className="ml-2 flex shrink-0 items-center gap-1">
+            {isActive ? (
+              <span
+                role="button"
+                tabIndex={0}
+                title="Productfilter wissen"
+                aria-label="Productfilter wissen"
+                onClick={clearAll}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    clearAll();
+                  }
+                }}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#004B86]/15 text-[#004B86] hover:bg-destructive hover:text-destructive-foreground dark:bg-[#62B5E5]/25 dark:text-[#62B5E5]"
+              >
+                <X className="h-3 w-3" />
+              </span>
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+              >
+                {sortedGasTypes.length}
+              </Badge>
+            )}
+            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+          </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+      <PopoverContent
+        className="w-[min(92vw,360px)] p-0"
+        align="start"
+      >
         <Command>
-          <CommandInput placeholder="Zoek gastype..." />
-          <CommandList>
-            <CommandEmpty>Geen gastypes gevonden.</CommandEmpty>
-            <CommandGroup>
-              {/* Select All */}
-              <CommandItem
-                onSelect={handleSelectAll}
-                className="text-primary font-medium"
+          <CommandInput placeholder="Zoek product of gastype…" />
+          {isActive && (
+            <div className="flex items-center justify-between border-b bg-muted/30 px-3 py-1.5 text-xs">
+              <span className="font-medium text-[#004B86] dark:text-[#62B5E5]">
+                {selectedGasTypes.length} geselecteerd
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectionChange([])}
+                className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
               >
-                <Checkbox
-                  checked={selectedGasTypes.length === gasTypes.length}
-                  className="mr-2"
-                />
-                {selectedGasTypes.length === gasTypes.length ? "Deselecteer alles" : "Selecteer alles"}
-              </CommandItem>
-              <CommandSeparator />
-
-              {/* Categorized gas types from database */}
-              {categorizedGasTypes.map((category, idx) => {
-                if (category.gasTypes.length === 0) return null;
-                const categoryIds = category.gasTypes.map(g => g.id);
-                const allCategorySelected = categoryIds.every(id => selectedGasTypes.includes(id));
-                const someCategorySelected = categoryIds.some(id => selectedGasTypes.includes(id));
-                const selectedInCategory = categoryIds.filter(id => selectedGasTypes.includes(id)).length;
-
+                <RotateCcw className="h-3 w-3" />
+                Toon alle producten
+              </button>
+            </div>
+          )}
+          <CommandList className="max-h-[300px]">
+            <CommandEmpty>Geen producten gevonden.</CommandEmpty>
+            <CommandGroup>
+              {sortedGasTypes.map((gasType) => {
+                const checked = selectedGasTypes.includes(gasType.id);
                 return (
-                  <div key={category.id}>
-                    {idx > 0 && <CommandSeparator />}
-                    <CommandItem
-                      onSelect={() => handleCategorySelect(categoryIds)}
-                      className="text-xs font-semibold text-muted-foreground"
-                    >
-                      <Checkbox
-                        checked={allCategorySelected}
-                        className="mr-2"
-                        data-state={someCategorySelected && !allCategorySelected ? "indeterminate" : allCategorySelected ? "checked" : "unchecked"}
+                  <CommandItem
+                    key={gasType.id}
+                    value={gasType.name}
+                    onSelect={() => toggleItem(gasType.id)}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Checkbox checked={checked} className="pointer-events-none" />
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: gasType.color }}
                       />
-                      <span className="flex-1">{category.name}</span>
-                      {selectedInCategory > 0 && (
-                        <Badge variant="secondary" className="ml-2 text-xs px-1.5 py-0">
-                          {selectedInCategory}/{categoryIds.length}
-                        </Badge>
-                      )}
-                    </CommandItem>
-                    {category.gasTypes.map((gasType) => (
-                      <CommandItem
-                        key={gasType.id}
-                        value={gasType.name}
-                        onSelect={() => handleGasTypeSelect(gasType.id)}
-                        className="pl-6"
-                      >
-                        <Checkbox
-                          checked={selectedGasTypes.includes(gasType.id)}
-                          className="mr-2"
-                        />
-                        <div
-                          className="w-2.5 h-2.5 rounded-full mr-2"
-                          style={{ backgroundColor: gasType.color }}
-                        />
-                        <span>{gasType.name}</span>
-                      </CommandItem>
-                    ))}
-                  </div>
+                      <span className="truncate">{gasType.name}</span>
+                    </span>
+                    {gasType.count !== undefined && (
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {formatNumber(gasType.count, 0)}
+                      </span>
+                    )}
+                  </CommandItem>
                 );
               })}
-
-              {/* Uncategorized gas types */}
-              {uncategorized.length > 0 && (() => {
-                const uncategorizedIds = uncategorized.map(g => g.id);
-                const allUncategorizedSelected = uncategorizedIds.every(id => selectedGasTypes.includes(id));
-                const someUncategorizedSelected = uncategorizedIds.some(id => selectedGasTypes.includes(id));
-                const selectedInUncategorized = uncategorizedIds.filter(id => selectedGasTypes.includes(id)).length;
-
-                return (
-                  <div>
-                    <CommandSeparator />
-                    <CommandItem
-                      onSelect={() => handleCategorySelect(uncategorizedIds)}
-                      className="text-xs font-semibold text-muted-foreground"
-                    >
-                      <Checkbox
-                        checked={allUncategorizedSelected}
-                        className="mr-2"
-                        data-state={someUncategorizedSelected && !allUncategorizedSelected ? "indeterminate" : allUncategorizedSelected ? "checked" : "unchecked"}
-                      />
-                      <span className="flex-1">Overige</span>
-                      {selectedInUncategorized > 0 && (
-                        <Badge variant="secondary" className="ml-2 text-xs px-1.5 py-0">
-                          {selectedInUncategorized}/{uncategorizedIds.length}
-                        </Badge>
-                      )}
-                    </CommandItem>
-                    {uncategorized.map((gasType) => (
-                      <CommandItem
-                        key={gasType.id}
-                        value={gasType.name}
-                        onSelect={() => handleGasTypeSelect(gasType.id)}
-                        className="pl-6"
-                      >
-                        <Checkbox
-                          checked={selectedGasTypes.includes(gasType.id)}
-                          className="mr-2"
-                        />
-                        <div
-                          className="w-2.5 h-2.5 rounded-full mr-2"
-                          style={{ backgroundColor: gasType.color }}
-                        />
-                        <span>{gasType.name}</span>
-                      </CommandItem>
-                    ))}
-                  </div>
-                );
-              })()}
             </CommandGroup>
           </CommandList>
         </Command>

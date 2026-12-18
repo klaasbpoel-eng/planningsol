@@ -1,4 +1,8 @@
 import { computeFillPlan, type FillPlanProductInput, type FillPlanResult } from "./fillPlanning";
+import {
+  DEFAULT_INTERCHANGEABLE_CONFIG,
+  type InterchangeableConfig,
+} from "./fillPlanInterchangeable";
 import type { LeadTimeConfig } from "./fillPlanLeadTime";
 import type { MinStockMap } from "./fillPlanMinStock";
 import { summarizeLocations } from "./fillPlanPresentation";
@@ -10,6 +14,7 @@ export function computeDailyFillPlan(
   today: Date,
   minStockMap?: MinStockMap,
   leadTimeConfig?: LeadTimeConfig,
+  interchangeableConfig: InterchangeableConfig = DEFAULT_INTERCHANGEABLE_CONFIG,
 ): FillPlanResult {
   return computeFillPlan(inputs, {
     horizonDays: 15,
@@ -19,6 +24,7 @@ export function computeDailyFillPlan(
     today,
     minStockMap,
     leadTimeConfig,
+    interchangeableConfig,
   });
 }
 

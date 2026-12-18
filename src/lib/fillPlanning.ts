@@ -6,6 +6,10 @@ import {
   type ItalyProductsConfig,
 } from "./fillPlanItaly";
 import {
+  buildInterchangeablePoolKey,
+  type InterchangeableConfig,
+} from "./fillPlanInterchangeable";
+import {
   getLeadTimeForItem,
   maxConfiguredLeadTime,
   type LeadTimeConfig,
@@ -161,7 +165,9 @@ export interface FillPlanOptions {
   today?: Date;
   minStockMap?: MinStockMap;
   leadTimeConfig?: LeadTimeConfig;
-  /** Hogere zuiverheid (bijv. 5.0) eerst inzetten voor lagere (bijv. 4.8) op vrije voorraad (standaard aan). */
+  /** Ingestelde wederzijds uitwisselbare koppels (zoals Stikstof 4.8 <-> 5.0 bundels). */
+  interchangeableConfig?: InterchangeableConfig;
+  /** Hogere zuiverheid (bijv. 5.0) of ingestelde koppels inzetten op vrije voorraad (standaard aan). */
   allowSubstitutions?: boolean;
 }
 
@@ -1034,7 +1040,7 @@ export function computeFillPlan(
     );
   }
 
-  // 3. Uitwisselbare vrije voorraad: hogere zuiverheid eerst inzetten (bijv. Stikstof 5.0 -> 4.8)
+  // 3. Uitwisselbare vrije voorraad: ingestelde koppels (bijv. Stikstof 4.8 <-> 5.0 bundels) en hogere zuiverheid
   const substitutions: StockSubstitutionUsage[] = [];
   if (allowSubstitutions) {
     const targets = simulatedEntries
@@ -1043,10 +1049,17 @@ export function computeFillPlan(
           entry.fillItem &&
           entry.fillItem.totalSuggestedFill > 0 &&
           entry.maxNeededForZeroFill > 0 &&
-          parseSubstitutableGas(
+          (parseSubstitutableGas(
             entry.baseInput.product,
             entry.baseInput.packageType,
-          ) !== null,
+          ) !== null ||
+            buildInterchangeablePoolKey(
+              {
+                ...entry.baseInput,
+                displayCapacityLiters: entry.fillItem.displayCapacityLiters,
+              },
+              options.interchangeableConfig,
+            ) !== null),
       )
       .sort((a, b) => {
         const aDay = a.fillItem!.perDay.findIndex((p) => p.suggestedFill > 0);
@@ -1062,7 +1075,11 @@ export function computeFillPlan(
           (donor) =>
             donor !== target &&
             donor.freeStock > 0 &&
-            canSubstituteProduct(donor.baseInput, target.baseInput),
+            canSubstituteProduct(
+              donor.baseInput,
+              target.baseInput,
+              options.interchangeableConfig,
+            ),
         )
         .sort((a, b) => {
           const ga =

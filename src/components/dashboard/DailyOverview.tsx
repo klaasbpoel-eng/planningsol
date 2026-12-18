@@ -45,6 +45,7 @@ import { DailyWeekGrid } from "./daily/DailyWeekGrid";
 import { DailyBacklog } from "./daily/DailyBacklog";
 import { DailyFillPlanning } from "./daily/DailyFillPlanning";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
+import { useInterchangeableSetting } from "@/hooks/useInterchangeableSetting";
 import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import { computeDailyFillPlan, dailyFillWorkDates } from "@/lib/dailyFillPlan";
@@ -136,6 +137,7 @@ export function DailyOverview() {
   const fillQuery = useLiveFillPlanData(canViewFill);
   const { minStockMap } = useMinStockSetting();
   const { leadTimeConfig } = useLeadTimeSetting();
+  const { interchangeableConfig } = useInterchangeableSetting();
   const fillPlan = useMemo(
     () =>
       computeDailyFillPlan(
@@ -143,8 +145,9 @@ export function DailyOverview() {
         parseDay(today),
         minStockMap,
         leadTimeConfig,
+        interchangeableConfig,
       ),
-    [fillQuery.data, today, minStockMap, leadTimeConfig],
+    [fillQuery.data, today, minStockMap, leadTimeConfig, interchangeableConfig],
   );
   const fillDates = useMemo(() => canViewFill ? dailyFillWorkDates(fillPlan, location) : [], [canViewFill, fillPlan, location]);
 

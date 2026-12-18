@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Check, ChevronsUpDown, Building2, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Building2, ChevronsUpDown, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,15 +16,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
-interface Customer {
+export interface CustomerFilterOption {
   id: string | null;
   name: string;
+  count?: number;
 }
 
 interface CustomerMultiSelectProps {
-  customers: Customer[];
+  customers: CustomerFilterOption[];
   selectedCustomers: string[];
   onSelectionChange: (selected: string[]) => void;
   placeholder?: string;
@@ -40,58 +41,37 @@ export function CustomerMultiSelect({
 }: CustomerMultiSelectProps) {
   const [open, setOpen] = useState(false);
 
-  // Sort customers alphabetically
   const sortedCustomers = useMemo(() => {
-    return [...customers].sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    return [...customers].sort((a, b) => {
+      const diff = (b.count ?? 0) - (a.count ?? 0);
+      if (diff !== 0) return diff;
+      return a.name.localeCompare(b.name, "nl");
+    });
   }, [customers]);
 
-  // Get customer keys for comparison
-  const customerKeys = useMemo(() => {
-    return sortedCustomers.map(c => c.id || c.name);
-  }, [sortedCustomers]);
+  const isActive = selectedCustomers.length > 0;
 
-  const allSelected = selectedCustomers.length === 0 || selectedCustomers.length === customerKeys.length;
-
-  const handleSelectAll = () => {
-    if (allSelected && selectedCustomers.length > 0) {
-      // If all are selected, deselect all
-      onSelectionChange([]);
-    } else if (selectedCustomers.length === 0) {
-      // If none selected (showing all), select all explicitly
-      onSelectionChange(customerKeys);
-    } else {
-      // Otherwise select all
-      onSelectionChange([]);
+  const displayText = useMemo(() => {
+    if (!isActive) return placeholder;
+    if (selectedCustomers.length === 1) {
+      const customer = sortedCustomers.find(
+        (c) => (c.id || c.name) === selectedCustomers[0],
+      );
+      return customer?.name || selectedCustomers[0];
     }
-  };
+    return `${selectedCustomers.length} klanten gekozen`;
+  }, [isActive, placeholder, selectedCustomers, sortedCustomers]);
 
   const handleCustomerToggle = (customerKey: string) => {
-    if (selectedCustomers.length === 0) {
-      // Currently showing all - select only this one
-      onSelectionChange([customerKey]);
-    } else if (selectedCustomers.includes(customerKey)) {
-      // Remove this customer
-      const newSelection = selectedCustomers.filter(k => k !== customerKey);
-      onSelectionChange(newSelection);
+    if (selectedCustomers.includes(customerKey)) {
+      onSelectionChange(selectedCustomers.filter((k) => k !== customerKey));
     } else {
-      // Add this customer
       onSelectionChange([...selectedCustomers, customerKey]);
     }
   };
 
-  const getDisplayText = () => {
-    if (selectedCustomers.length === 0) {
-      return placeholder;
-    }
-    if (selectedCustomers.length === 1) {
-      const customer = sortedCustomers.find(c => (c.id || c.name) === selectedCustomers[0]);
-      return customer?.name || selectedCustomers[0];
-    }
-    return `${selectedCustomers.length} klanten geselecteerd`;
-  };
-
-  const clearSelection = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const clearAll = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     onSelectionChange([]);
   };
 
@@ -99,71 +79,101 @@ export function CustomerMultiSelect({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("justify-between bg-background", className)}
+          aria-label="Filter op klant"
+          className={cn(
+            "h-10 justify-between bg-background px-3 font-normal",
+            isActive &&
+              "border-[#004B86] bg-[#004B86]/[0.07] font-semibold text-[#004B86] hover:bg-[#004B86]/[0.11] dark:border-[#62B5E5] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+            className,
+          )}
         >
-          <span className="truncate flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
-            {getDisplayText()}
+          <span className="flex min-w-0 items-center gap-2 truncate">
+            <Building2
+              className={cn(
+                "h-4 w-4 shrink-0",
+                isActive
+                  ? "text-[#004B86] dark:text-[#62B5E5]"
+                  : "text-muted-foreground",
+              )}
+            />
+            <span className="truncate">{displayText}</span>
           </span>
-          <div className="flex items-center gap-1 ml-2">
-            {selectedCustomers.length > 0 && (
-              <Badge
-                variant="secondary"
-                className="h-5 px-1.5 text-xs cursor-pointer hover:bg-destructive hover:text-destructive-foreground"
-                onClick={clearSelection}
+          <span className="ml-2 flex shrink-0 items-center gap-1">
+            {isActive ? (
+              <span
+                role="button"
+                tabIndex={0}
+                title="Klantfilter wissen"
+                aria-label="Klantfilter wissen"
+                onClick={clearAll}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    clearAll();
+                  }
+                }}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#004B86]/15 text-[#004B86] hover:bg-destructive hover:text-destructive-foreground dark:bg-[#62B5E5]/25 dark:text-[#62B5E5]"
               >
                 <X className="h-3 w-3" />
+              </span>
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+              >
+                {sortedCustomers.length}
               </Badge>
             )}
             <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-          </div>
+          </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0" align="start">
+      <PopoverContent className="w-[min(92vw,360px)] p-0" align="start">
         <Command>
-          <CommandInput placeholder="Zoek klant..." />
+          <CommandInput placeholder="Zoek klant…" />
+          {isActive && (
+            <div className="flex items-center justify-between border-b bg-muted/30 px-3 py-1.5 text-xs">
+              <span className="font-medium text-[#004B86] dark:text-[#62B5E5]">
+                {selectedCustomers.length} geselecteerd
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectionChange([])}
+                className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Toon alle klanten
+              </button>
+            </div>
+          )}
           <CommandList className="max-h-[300px]">
             <CommandEmpty>Geen klanten gevonden.</CommandEmpty>
             <CommandGroup>
-              {/* Select All Option */}
-              <CommandItem
-                onSelect={handleSelectAll}
-                className="font-medium border-b mb-1"
-              >
-                <Checkbox
-                  checked={allSelected}
-                  className="mr-2"
-                />
-                <span className="flex-1">
-                  {allSelected && selectedCustomers.length === 0 ? "Alle klanten" : "Selecteer alles"}
-                </span>
-                <Badge variant="outline" className="ml-2 text-xs">
-                  {customerKeys.length}
-                </Badge>
-              </CommandItem>
-
-              {/* Individual Customers */}
               {sortedCustomers.map((customer) => {
                 const customerKey = customer.id || customer.name;
-                const isSelected = selectedCustomers.length === 0 || selectedCustomers.includes(customerKey);
-                
+                const checked = selectedCustomers.includes(customerKey);
+
                 return (
                   <CommandItem
                     key={customerKey}
                     value={customer.name}
                     onSelect={() => handleCustomerToggle(customerKey)}
-                    className="pl-4"
+                    className="flex items-center justify-between gap-2"
                   >
-                    <Checkbox
-                      checked={isSelected && selectedCustomers.length > 0}
-                      className="mr-2"
-                      data-state={selectedCustomers.length === 0 ? "indeterminate" : isSelected ? "checked" : "unchecked"}
-                    />
-                    <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{customer.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Checkbox checked={checked} className="pointer-events-none" />
+                      <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{customer.name}</span>
+                    </span>
+                    {customer.count !== undefined && (
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {formatNumber(customer.count, 0)}
+                      </span>
+                    )}
                   </CommandItem>
                 );
               })}

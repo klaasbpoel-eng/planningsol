@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
+import { DEFAULT_INTERCHANGEABLE_CONFIG } from "./fillPlanInterchangeable";
 import { canSubstituteProduct, parseSubstitutableGas } from "./fillPlanSubstitution";
 
 const today = new Date("2026-12-14T12:00:00");
@@ -175,6 +176,47 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       usedQuantity: 3,
       currentStock: 4,
       freeStock: 4,
+    });
+  });
+
+  it("ondersteunt wederzijdse uitwisseling (Stikstof 4.8 <-> 5.0 bundels) via interchangeableConfig", () => {
+    const n2_48 = makeBundleInput({
+      key: "48",
+      product: "Stikstof 4.8 in Bundles",
+      startStock: 4 * 16, // 4 bundels vrije overloopvoorraad
+      weekdayTotals12w: [192, 0, 0, 0, 0], // 1 bundel eigen vraag -> 3 bundels vrij
+    });
+    const n2_50 = makeBundleInput({
+      key: "50",
+      product: "Stikstof 5.0 in Bundles",
+      startStock: 0,
+      weekdayTotals12w: [192, 192, 192, 192, 192], // 5 bundels vraag
+    });
+
+    const plan = computeFillPlan([n2_48, n2_50], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today,
+      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
+    });
+
+    const target50 = plan.fillPlan.find((p) => p.product === "Stikstof 5.0 in Bundles")!;
+    expect(target50.substitutedUnits).toBe(3);
+    expect(target50.totalSuggestedFill).toBe(2);
+    expect(plan.substitutions?.[0]).toMatchObject({
+      targetProduct: "Stikstof 5.0 in Bundles",
+      usedQuantity: 3,
+      remainingFill: 2,
+      sources: [
+        {
+          product: "Stikstof 4.8 in Bundles",
+          usedQuantity: 3,
+          currentStock: 4,
+          freeStock: 3,
+        },
+      ],
     });
   });
 });

@@ -1,3 +1,8 @@
+import {
+  buildInterchangeablePoolKey,
+  normalizeInterchangeableProductKey,
+  type InterchangeableConfig,
+} from "@/lib/fillPlanInterchangeable";
 import { cleanFillProductName } from "@/lib/fillPlanPresentation";
 
 export interface StockSubstitutionSource {
@@ -123,11 +128,24 @@ export function substitutionPackageKey(item: SubstitutionPackageComparable): str
 export function canSubstituteProduct(
   donor: SubstitutionPackageComparable,
   target: SubstitutionPackageComparable,
+  interchangeableConfig?: InterchangeableConfig,
 ): boolean {
+  if (substitutionPackageKey(donor) !== substitutionPackageKey(target)) {
+    return false;
+  }
+  const donorPool = buildInterchangeablePoolKey(donor, interchangeableConfig);
+  if (
+    donorPool &&
+    donorPool === buildInterchangeablePoolKey(target, interchangeableConfig)
+  ) {
+    return (
+      normalizeInterchangeableProductKey(donor.product) !==
+      normalizeInterchangeableProductKey(target.product)
+    );
+  }
   const donorGas = parseSubstitutableGas(donor.product, donor.packageType);
   const targetGas = parseSubstitutableGas(target.product, target.packageType);
   if (!donorGas || !targetGas) return false;
   if (donorGas.family !== targetGas.family) return false;
-  if (donorGas.grade <= targetGas.grade) return false;
-  return substitutionPackageKey(donor) === substitutionPackageKey(target);
+  return donorGas.grade > targetGas.grade;
 }

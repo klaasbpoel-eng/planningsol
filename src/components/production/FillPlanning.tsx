@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -38,9 +39,11 @@ import {
   INTAKE_CHECK_MINUTES,
 } from "@/hooks/useGasFlowPredictor";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
+import { useInterchangeableSetting } from "@/hooks/useInterchangeableSetting";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
+import { InterchangeableDialog } from "@/components/production/InterchangeableDialog";
 import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog";
 import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
 import { MinStockDialog, type MinStockSelectableItem } from "@/components/production/MinStockDialog";
@@ -267,6 +270,8 @@ export function FillPlanning() {
   const [minStockInitialSearch, setMinStockInitialSearch] = useState("");
   const [leadTimeDialogOpen, setLeadTimeDialogOpen] = useState(false);
   const [leadTimeInitialSearch, setLeadTimeInitialSearch] = useState("");
+  const [interchangeableDialogOpen, setInterchangeableDialogOpen] =
+    useState(false);
   const {
     config: italyConfig,
     isSaving: isSavingItaly,
@@ -282,6 +287,11 @@ export function FillPlanning() {
     isSaving: isSavingLeadTime,
     saveLeadTimeConfig,
   } = useLeadTimeSetting();
+  const {
+    interchangeableConfig,
+    isSaving: isSavingInterchangeable,
+    saveInterchangeableConfig,
+  } = useInterchangeableSetting();
   const update = (
     values: Record<string, string | number | null>,
     replace = false,
@@ -318,6 +328,7 @@ export function FillPlanning() {
           method,
           minStockMap,
           leadTimeConfig,
+          interchangeableConfig,
         })
       : {
           fillPlan: data?.fillPlan ?? [],
@@ -332,6 +343,7 @@ export function FillPlanning() {
     method,
     minStockMap,
     leadTimeConfig,
+    interchangeableConfig,
   ]);
   const filtered = useMemo(
     () =>
@@ -389,6 +401,13 @@ export function FillPlanning() {
     leadTimeOverrideCount > 0
       ? `${formatWorkdayLeadLabel(leadTimeConfig.defaultDays)} (+${leadTimeOverrideCount} afwijkend)`
       : formatWorkdayLeadLabel(leadTimeConfig.defaultDays);
+  const activeInterchangeableGroups = useMemo(
+    () =>
+      interchangeableConfig.groups.filter(
+        (g) => g.enabled && g.products.length >= 2,
+      ),
+    [interchangeableConfig.groups],
+  );
   const selectableItalyProducts = useMemo(() => {
     const inputs = data?.fillPlanInputs ?? [];
     if (inputs.length) {
@@ -492,6 +511,10 @@ export function FillPlanning() {
     Berekening: METHODS[method].label,
     Buffer: bufferLabel,
     Doorlooptijd: leadTimeSummaryLabel,
+    "Uitwisselbare koppels":
+      activeInterchangeableGroups.length > 0
+        ? activeInterchangeableGroups.map((g) => g.label).join("; ")
+        : "Geen",
     Bereik: scope === "day" ? "Geselecteerde dag" : "Volledige periode",
     "Gegevens opgehaald": dataUpdatedAt
       ? new Date(dataUpdatedAt).toLocaleString("nl-NL")
@@ -763,6 +786,15 @@ export function FillPlanning() {
                   <Clock className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
                   Doorlooptijd ({leadTimeConfig.defaultDays} wd
                   {leadTimeOverrideCount > 0 ? ` · +${leadTimeOverrideCount}` : ""})
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="bg-background gap-1.5"
+                  onClick={() => setInterchangeableDialogOpen(true)}
+                >
+                  <ArrowLeftRight className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                  Uitwisselbaar ({activeInterchangeableGroups.length})
                 </Button>
               </div>
               {hasFilters && (
@@ -1474,6 +1506,26 @@ export function FillPlanning() {
             toast.success(`${summary} opgeslagen voor het hele team`);
           } else {
             toast.info(`${summary} opgeslagen in deze browser`);
+          }
+        }}
+      />
+      <InterchangeableDialog
+        open={interchangeableDialogOpen}
+        onOpenChange={setInterchangeableDialogOpen}
+        items={minStockSelectableItems}
+        config={interchangeableConfig}
+        isSaving={isSavingInterchangeable}
+        onSave={async (nextConfig) => {
+          const res = await saveInterchangeableConfig(nextConfig);
+          setInterchangeableDialogOpen(false);
+          const count = res.interchangeableConfig.groups.filter(
+            (g) => g.enabled && g.products.length >= 2,
+          ).length;
+          const label = `${count} uitwisselbare ${count === 1 ? "productgroep" : "productgroepen"}`;
+          if (res.savedRemotely) {
+            toast.success(`${label} opgeslagen voor het hele team`);
+          } else {
+            toast.info(`${label} opgeslagen in deze browser`);
           }
         }}
       />

@@ -64,6 +64,58 @@ interface ReportToggle {
   onChange: (checked: boolean) => void;
 }
 
+/**
+ * Duidelijke 2-keuze schakelaar tussen 'T/m vandaag' (vergelijkt dezelfde kalenderdagen)
+ * en 'Heel jaar' (volledige kalenderjaren), zodat beide opties zichtbaar zijn.
+ */
+export function ReportYearScopeToggle({
+  ytd,
+  onChange,
+  size = "default",
+}: {
+  ytd: boolean;
+  onChange: (nextYtd: boolean) => void;
+  size?: "sm" | "default";
+}) {
+  const btnHeight = size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-xs";
+  return (
+    <div
+      role="group"
+      aria-label="Vergelijkingsbereik"
+      className="inline-flex items-center rounded-md border bg-slate-100/90 p-0.5 shadow-xs dark:bg-muted/50"
+    >
+      <button
+        type="button"
+        aria-pressed={ytd}
+        onClick={() => onChange(true)}
+        className={cn(
+          "rounded-[5px] font-medium transition-colors",
+          btnHeight,
+          ytd
+            ? "bg-[#004B86] text-white shadow-xs dark:bg-[#62B5E5] dark:text-slate-950"
+            : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        T/m vandaag
+      </button>
+      <button
+        type="button"
+        aria-pressed={!ytd}
+        onClick={() => onChange(false)}
+        className={cn(
+          "rounded-[5px] font-medium transition-colors",
+          btnHeight,
+          !ytd
+            ? "bg-[#004B86] text-white shadow-xs dark:bg-[#62B5E5] dark:text-slate-950"
+            : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        Heel jaar
+      </button>
+    </div>
+  );
+}
+
 interface ReportHeaderProps {
   title: string;
   guideSection: string;
@@ -134,13 +186,40 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
             <div ref={setControlsEl} className="contents" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-slate-100/75 px-3 py-2 dark:bg-muted/30">
-          {toggles.map((toggle) => (
-            <div key={toggle.id} className="flex items-center gap-2">
-              <Switch id={toggle.id} checked={toggle.checked} onCheckedChange={toggle.onChange} />
-              <Label htmlFor={toggle.id} className="text-sm font-medium">{toggle.label}</Label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-slate-100/75 px-3 py-2 dark:bg-muted/30">
+          {toggles.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Bronselectie:
+              </span>
+              {toggles.map((toggle) => (
+                <div
+                  key={toggle.id}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-md border px-2.5 py-1 transition-colors",
+                    toggle.checked
+                      ? "border-[#004B86]/35 bg-[#004B86]/[0.08] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15"
+                      : "border-border/80 bg-background/85",
+                  )}
+                >
+                  <Switch id={toggle.id} checked={toggle.checked} onCheckedChange={toggle.onChange} />
+                  <Label htmlFor={toggle.id} className="cursor-pointer text-xs font-medium sm:text-sm">
+                    {toggle.label}
+                  </Label>
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[11px] font-semibold",
+                      toggle.checked
+                        ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                        : "bg-slate-200/80 text-slate-600 dark:bg-muted dark:text-muted-foreground",
+                    )}
+                  >
+                    {toggle.checked ? "Aan" : "Uit"}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {toggleActions}
           <div className={cn("flex flex-wrap items-center gap-2", "sm:ml-auto")}>
             <Popover>

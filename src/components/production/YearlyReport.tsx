@@ -1,5 +1,5 @@
 import { cn as cnReport } from "@/lib/utils";
-import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, ReportYearScopeToggle, useInsideReportHeader } from "./ReportHeader";
 import { useState, useEffect, useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1055,26 +1055,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
                 ))}
               </SelectContent>
             </Select>
-            <TooltipProvider delayDuration={200}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={ytdMode ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setYtdMode(!ytdMode)}
-                    className="gap-1.5"
-                  >
-                    <CalendarIcon className="h-3.5 w-3.5" />
-                    <span>T/m vandaag</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs max-w-[200px]">
-                  {ytdMode
-                    ? `Actief: vergelijkt t/m ${todayDay} ${todayMonthLabel} in beide jaren`
-                    : "Vergelijkt dezelfde periode in beide jaren"}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <ReportYearScopeToggle ytd={ytdMode} onChange={setYtdMode} />
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>

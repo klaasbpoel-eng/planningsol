@@ -248,4 +248,15 @@ describe("FillPlanning plannerweergave", () => {
     ).toBeTruthy();
     expect(screen.getAllByText("4 wd vooruit").length).toBeGreaterThan(0);
   });
+  it("opent het dialoogvenster voor uitwisselbare productkoppels met Stikstof 4.8 <-> 5.0 standaard aan", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Uitwisselbaar \(1\)/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("Uitwisselbare producten (overloopvoorraad)"),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText("Stikstof 4.8 ↔ Stikstof 5.0"),
+    ).toBeTruthy();
+  });
 });

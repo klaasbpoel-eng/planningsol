@@ -932,13 +932,14 @@ export function ProductionReports({
   const italyToggleAction = (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
-      className="h-7 gap-1.5 bg-background text-xs"
+      title="Beheer welke producten als extern besteld gelden"
+      className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
       onClick={() => setItalyDialogOpen(true)}
     >
       <Globe className="h-3.5 w-3.5 text-[#004B86] dark:text-[#62B5E5]" />
-      Extern besteld ({selectedItalyCount})
+      <span>Extern besteld ({selectedItalyCount}) beheren</span>
     </Button>
   );
 

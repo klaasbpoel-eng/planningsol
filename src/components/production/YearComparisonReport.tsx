@@ -1,5 +1,5 @@
 import { REPORT_COLORS } from "@/lib/reportPresentation";
-import { ReportExcelButton, ReportSlot, useInsideReportHeader, useReportExportAll } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, ReportYearScopeToggle, useInsideReportHeader, useReportExportAll } from "./ReportHeader";
 import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { reportChange } from "@/lib/reportPresentation";
 import { calculatePercentageChange, mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
@@ -7,7 +7,7 @@ import { cn, normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, TrendingUp, TrendingDown, Minus, Cylinder, Snowflake, Award, AlertTriangle, X, Filter, Users, Building2, Ruler, Sparkles, Calendar } from "lucide-react";
+import { Loader2, TrendingUp, TrendingDown, Minus, Cylinder, Snowflake, Award, AlertTriangle, X, Filter, Users, Building2, Ruler, Sparkles, Calendar, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -141,29 +141,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   const [loadError, setLoadError] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number>(periodYear ?? new Date().getFullYear());
   const [ytdMode, setYtdMode] = useState<boolean>((periodYear ?? new Date().getFullYear()) === new Date().getFullYear() && (periodYtd ?? true));
-  const [cylinderData, setCylinderData] = useState<MonthlyData[]>([]);
+  const [rawCurrentRows, setRawCurrentRows] = useState<any[]>([]);
+  const [rawPreviousRows, setRawPreviousRows] = useState<any[]>([]);
   const [dryIceData, setDryIceData] = useState<MonthlyData[]>([]);
-  const [cylinderTotals, setCylinderTotals] = useState<YearlyTotals | null>(null);
   const [dryIceTotals, setDryIceTotals] = useState<YearlyTotals | null>(null);
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [highlightSignificant, setHighlightSignificant] = useState(false);
-  const [gasTypeComparison, setGasTypeComparison] = useState<GasTypeYearComparison[]>([]);
-  const [gasTypes, setGasTypes] = useState<{ id: string; name: string; color: string }[]>([]);
+  const [gasTypes, setGasTypes] = useState<{ id: string; name: string; color: string; is_digital?: boolean; is_external?: boolean }[]>([]);
   const [selectedGasTypes, setSelectedGasTypes] = useState<string[]>([]);
-  const [monthlyGasTypeData, setMonthlyGasTypeData] = useState<{ current: MonthlyGasTypeChartData[]; previous: MonthlyGasTypeChartData[] }>({ current: [], previous: [] });
-  const [gasTypeInfo, setGasTypeInfo] = useState<Map<string, { name: string; color: string }>>(new Map());
-  const [customerComparison, setCustomerComparison] = useState<CustomerComparison[]>([]);
   const [customerSortBy, setCustomerSortBy] = useState<"cylinders" | "dryIce" | "total">("total");
   const [selectedCustomers, setSelectedCustomers] = useState<string[]>([]);
-  const [monthlyCustomerCylinderData, setMonthlyCustomerCylinderData] = useState<{
-    current: Map<number, MonthlyCustomerCylinderData[]>;
-    previous: Map<number, MonthlyCustomerCylinderData[]>;
-  }>({ current: new Map(), previous: new Map() });
 
-  // Cylinder size state
-  const [cylinderSizes, setCylinderSizes] = useState<{ id: string; name: string; capacity_liters: number | null }[]>([]);
+  // Cylinder size filter state
   const [selectedCylinderSizes, setSelectedCylinderSizes] = useState<string[]>([]);
-  const [cylinderSizeComparison, setCylinderSizeComparison] = useState<CylinderSizeComparison[]>([]);
   const hideDigital = externalHideDigital ?? false;
   const inHeader = useInsideReportHeader();
   const [section, setSection] = useState<ComparisonSection>("totaal");
@@ -182,139 +172,292 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   }, [gasTypes]);
 
   const digitalGasTypeIds = useMemo(() => {
-    return new Set(gasTypes.filter((gt: any) => gt.is_digital).map((gt: any) => gt.id));
+    const set = new Set<string>();
+    for (const gt of gasTypes) {
+      if ((gt as any).is_digital) {
+        if (gt.id) set.add(gt.id);
+        if (gt.name) set.add(gt.name);
+      }
+    }
+    return set;
   }, [gasTypes]);
   const externalGasTypeIds = useMemo(() => {
-    return new Set(gasTypes.filter((gt: any) => gt.is_external).map((gt: any) => gt.id));
+    const set = new Set<string>();
+    for (const gt of gasTypes) {
+      if ((gt as any).is_external) {
+        if (gt.id) set.add(gt.id);
+        if (gt.name) set.add(gt.name);
+      }
+    }
+    return set;
   }, [gasTypes]);
   const isSignificantGrowth = (percent: number) => percent > 10 || percent < -10;
 
+  const getRowMonth = useCallback((row: any): number | null => {
+    const raw = row.Datum;
+    if (!raw) return null;
+    const iso = typeof raw === "string" && raw.includes("T") ? raw.substring(0, 10) : String(raw);
+    if (!iso || iso.length < 7) return null;
+    const m = parseInt(iso.substring(5, 7), 10);
+    return Number.isFinite(m) && m >= 1 && m <= 12 ? m : null;
+  }, []);
+  const getRowProduct = useCallback((row: any): string => String(row.Product || "Onbekend"), []);
+  const getRowCustomer = useCallback((row: any): string => String(row.Klant || "Onbekend"), []);
+  const getRowSize = useCallback((row: any): string => {
+    if (row.Capaciteit == null || row.Capaciteit === "") return "Onbekend";
+    const num = Number(row.Capaciteit);
+    return Number.isFinite(num) && num > 0 ? `${num}L` : `${row.Capaciteit}L`;
+  }, []);
+
+  // 1. Bronfilter (Digitaal & Extern besteld uit ReportHeader)
+  const isRowAllowedBySource = useCallback(
+    (row: any) => {
+      const prod = getRowProduct(row);
+      if (hideDigital && digitalGasTypeIds.has(prod)) return false;
+      if (
+        hideExternal &&
+        (externalGasTypeIds.has(prod) || isItalyOrderedProduct(prod, italyConfig))
+      ) {
+        return false;
+      }
+      return true;
+    },
+    [hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig, getRowProduct],
+  );
+
+  const scopedCurrentRows = useMemo(
+    () => rawCurrentRows.filter(isRowAllowedBySource),
+    [rawCurrentRows, isRowAllowedBySource],
+  );
+  const scopedPreviousRows = useMemo(
+    () => rawPreviousRows.filter(isRowAllowedBySource),
+    [rawPreviousRows, isRowAllowedBySource],
+  );
+
+  // 2. Keuzelijsten voor de 3 filterdropdowns rechtstreeks uit de werkelijke rapportdata
+  const gasTypeFilterOptions = useMemo(() => {
+    const counts = new Map<string, { current: number; previous: number }>();
+    for (const row of scopedCurrentRows) {
+      const p = getRowProduct(row);
+      const entry = counts.get(p) || { current: 0, previous: 0 };
+      entry.current += Number(row.Aantal) || 0;
+      counts.set(p, entry);
+    }
+    for (const row of scopedPreviousRows) {
+      const p = getRowProduct(row);
+      const entry = counts.get(p) || { current: 0, previous: 0 };
+      entry.previous += Number(row.Aantal) || 0;
+      counts.set(p, entry);
+    }
+    return Array.from(counts.entries()).map(([name, c]) => ({
+      id: name,
+      name,
+      color: getGasColor(name, "#004B86"),
+      count: c.current,
+    }));
+  }, [scopedCurrentRows, scopedPreviousRows, getRowProduct]);
+
+  const cylinderSizeFilterOptions = useMemo(() => {
+    const counts = new Map<string, { liters: number | null; current: number }>();
+    const addRow = (row: any, isCurrent: boolean) => {
+      const label = getRowSize(row);
+      const num = Number(row.Capaciteit);
+      const liters = Number.isFinite(num) && num > 0 ? num : null;
+      const entry = counts.get(label) || { liters, current: 0 };
+      if (isCurrent) entry.current += Number(row.Aantal) || 0;
+      counts.set(label, entry);
+    };
+    for (const row of scopedCurrentRows) addRow(row, true);
+    for (const row of scopedPreviousRows) addRow(row, false);
+    return Array.from(counts.entries()).map(([name, info]) => ({
+      id: name,
+      name,
+      capacity_liters: info.liters,
+      count: info.current,
+    }));
+  }, [scopedCurrentRows, scopedPreviousRows, getRowSize]);
+
+  const customerFilterOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of scopedCurrentRows) {
+      const c = getRowCustomer(row);
+      counts.set(c, (counts.get(c) || 0) + (Number(row.Aantal) || 0));
+    }
+    for (const row of scopedPreviousRows) {
+      const c = getRowCustomer(row);
+      if (!counts.has(c)) counts.set(c, 0);
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({
+      id: null,
+      name,
+      count,
+    }));
+  }, [scopedCurrentRows, scopedPreviousRows, getRowCustomer]);
+
+  // 3. Gecombineerde kruisfiltering over Product + Cilindergrootte + Klant voor ALLE tabbladen
+  const matchesCrossFilters = useCallback(
+    (row: any) => {
+      if (selectedGasTypes.length > 0 && !selectedGasTypes.includes(getRowProduct(row))) {
+        return false;
+      }
+      if (selectedCylinderSizes.length > 0 && !selectedCylinderSizes.includes(getRowSize(row))) {
+        return false;
+      }
+      if (selectedCustomers.length > 0 && !selectedCustomers.includes(getRowCustomer(row))) {
+        return false;
+      }
+      return true;
+    },
+    [selectedGasTypes, selectedCylinderSizes, selectedCustomers, getRowProduct, getRowSize, getRowCustomer],
+  );
+
+  const activeCurrentRows = useMemo(
+    () => scopedCurrentRows.filter(matchesCrossFilters),
+    [scopedCurrentRows, matchesCrossFilters],
+  );
+  const activePreviousRows = useMemo(
+    () => scopedPreviousRows.filter(matchesCrossFilters),
+    [scopedPreviousRows, matchesCrossFilters],
+  );
+
   const digitalPhysicalSplit = useMemo(() => {
-    const digital = gasTypeComparison
-      .filter(gt => digitalGasTypeIds.has(gt.gas_type_id))
-      .reduce((s, gt) => s + gt.currentYear, 0);
-    const physical = gasTypeComparison
-      .filter(gt => !digitalGasTypeIds.has(gt.gas_type_id))
-      .reduce((s, gt) => s + gt.currentYear, 0);
+    let digital = 0;
+    let physical = 0;
+    for (const row of rawCurrentRows) {
+      const prod = getRowProduct(row);
+      if (
+        hideExternal &&
+        (externalGasTypeIds.has(prod) || isItalyOrderedProduct(prod, italyConfig))
+      ) {
+        continue;
+      }
+      if (!matchesCrossFilters(row)) continue;
+      const qty = Number(row.Aantal) || 0;
+      if (digitalGasTypeIds.has(prod)) digital += qty;
+      else physical += qty;
+    }
     const total = digital + physical;
     return {
-      digital, physical, total,
+      digital,
+      physical,
+      total,
       digitalPercent: total > 0 ? Math.round((digital / total) * 100) : 0,
       physicalPercent: total > 0 ? Math.round((physical / total) * 100) : 0,
     };
-  }, [gasTypeComparison, digitalGasTypeIds]);
+  }, [rawCurrentRows, hideExternal, externalGasTypeIds, italyConfig, matchesCrossFilters, digitalGasTypeIds, getRowProduct]);
 
-  // =================== FILTERED DATA CALCULATIONS ===================
-
-  // Gefilterde gastype vergelijking data
-  const filteredGasTypeData = useMemo(() => {
-    let data = gasTypeComparison;
-    if (hideDigital) {
-      data = data.filter(gt => !digitalGasTypeIds.has(gt.gas_type_id));
-    }
-    if (hideExternal) {
-      data = data.filter(
-        (gt) =>
-          !externalGasTypeIds.has(gt.gas_type_id) &&
-          !isItalyOrderedProduct(gt.gas_type_name || gt.gas_type_id, italyConfig),
-      );
-    }
-    if (selectedGasTypes.length > 0) {
-      data = data.filter(gt => selectedGasTypes.includes(gt.gas_type_id));
-    }
-    return data;
-  }, [gasTypeComparison, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig]);
-
-  // Herberekende cylinder totalen op basis van gastype filter
-  const filteredCylinderTotals = useMemo(() => {
-    if (selectedGasTypes.length === 0 && !hideDigital && !hideExternal) return cylinderTotals;
-    if (!cylinderTotals) return null;
-
-    // Bereken totalen alleen voor gefilterde gastypes
-    const currentTotal = filteredGasTypeData.reduce((sum, gt) => sum + gt.currentYear, 0);
-    const previousTotal = filteredGasTypeData.reduce((sum, gt) => sum + gt.previousYear, 0);
-    const change = currentTotal - previousTotal;
-    const changePercent = previousTotal > 0 ? ((change / previousTotal) * 100) : (currentTotal > 0 ? 100 : 0);
-    return { currentYear: currentTotal, previousYear: previousTotal, change, changePercent };
-  }, [cylinderTotals, filteredGasTypeData, selectedGasTypes, hideDigital, hideExternal]);
-
-  // Gefilterde maandelijkse data voor cilinders per gastype
-  const filteredMonthlyGasTypeData = useMemo(() => {
-    const hasGasTypeFilter = selectedGasTypes.length > 0;
-    if (!hasGasTypeFilter && !hideDigital && !hideExternal) return monthlyGasTypeData;
-
-    const isAllowedId = (id: string) =>
-      (!hideDigital || !digitalGasTypeIds.has(id)) &&
-      (!hideExternal || (!externalGasTypeIds.has(id) && !isItalyOrderedProduct(id, italyConfig)));
-    const activeIds = hasGasTypeFilter
-      ? selectedGasTypes.filter(isAllowedId)
-      : Array.from(
-          new Set([
-            ...monthlyGasTypeData.current.flatMap(m => Object.keys(m).filter(k => k !== 'month' && k !== 'monthName')),
-            ...monthlyGasTypeData.previous.flatMap(m => Object.keys(m).filter(k => k !== 'month' && k !== 'monthName')),
-          ])
-        ).filter(isAllowedId);
-
-    const filterMonthData = (data: MonthlyGasTypeChartData[]) => {
-      return data.map(month => {
-        const filtered: MonthlyGasTypeChartData = { month: month.month, monthName: month.monthName };
-        activeIds.forEach(gtId => {
-          if (month[gtId] !== undefined) filtered[gtId] = month[gtId];
-        });
-        return filtered;
-      });
+  const {
+    filteredCylinderDataByCustomer,
+    filteredCylinderTotalsByCustomer,
+    gasTypeComparison,
+    filteredGasTypeData,
+    filteredMonthlyGasTypeData,
+    gasTypeInfo,
+    cylinderSizeComparison,
+    filteredCylinderSizeComparison,
+    customerComparison,
+    filteredCustomerComparison,
+  } = useMemo(() => {
+    const aggMonths = (rows: any[]) => {
+      const monthMap = new Map<number, number>();
+      for (const row of rows) {
+        const m = getRowMonth(row);
+        if (!m) continue;
+        monthMap.set(m, (monthMap.get(m) || 0) + (Number(row.Aantal) || 0));
+      }
+      return Array.from(monthMap.entries()).map(([month, total_value]) => ({
+        month,
+        total_value,
+      }));
     };
+
+    const aggGasTypes = (rows: any[]) => {
+      const map = new Map<string, { month: number; name: string; total: number }>();
+      for (const row of rows) {
+        const month = getRowMonth(row);
+        if (!month) continue;
+        const name = getRowProduct(row);
+        const key = `${month}::${name}`;
+        const existing = map.get(key) || { month, name, total: 0 };
+        existing.total += Number(row.Aantal) || 0;
+        map.set(key, existing);
+      }
+      return Array.from(map.values()).map((v) => ({
+        month: v.month,
+        gas_type_id: v.name,
+        gas_type_name: v.name,
+        gas_type_color: getGasColor(v.name, "#8b5cf6"),
+        total_cylinders: v.total,
+      }));
+    };
+
+    const aggSizes = (rows: any[]) => {
+      const map = new Map<string, { month: number; size: string; total: number }>();
+      for (const row of rows) {
+        const month = getRowMonth(row);
+        if (!month) continue;
+        const size = getRowSize(row);
+        const key = `${month}::${size}`;
+        const existing = map.get(key) || { month, size, total: 0 };
+        existing.total += Number(row.Aantal) || 0;
+        map.set(key, existing);
+      }
+      return Array.from(map.values()).map((v) => ({
+        month: v.month,
+        cylinder_size: v.size,
+        total_cylinders: v.total,
+      }));
+    };
+
+    const aggCustomers = (rows: any[]) => {
+      const map = new Map<string, number>();
+      for (const row of rows) {
+        const name = getRowCustomer(row);
+        map.set(name, (map.get(name) || 0) + (Number(row.Aantal) || 0));
+      }
+      return Array.from(map.entries()).map(([customer_name, total_cylinders]) => ({
+        customer_id: null as string | null,
+        customer_name,
+        total_cylinders,
+        total_dry_ice_kg: 0,
+      }));
+    };
+
+    const monthlyCyl = processMonthlyDataFromAggregated(
+      aggMonths(activeCurrentRows),
+      aggMonths(activePreviousRows),
+    );
+    const totalsCyl = calculateTotals(monthlyCyl);
+    const gasProcessed = processGasTypeData(
+      aggGasTypes(activeCurrentRows),
+      aggGasTypes(activePreviousRows),
+    );
+    const sizesProcessed = processCylinderSizeComparison(
+      aggSizes(activeCurrentRows),
+      aggSizes(activePreviousRows),
+    );
+    const custProcessed = processCustomerComparison(
+      aggCustomers(activeCurrentRows),
+      aggCustomers(activePreviousRows),
+    );
 
     return {
-      current: filterMonthData(monthlyGasTypeData.current),
-      previous: filterMonthData(monthlyGasTypeData.previous)
+      filteredCylinderDataByCustomer: monthlyCyl,
+      filteredCylinderTotalsByCustomer: totalsCyl,
+      gasTypeComparison: gasProcessed.comparison,
+      filteredGasTypeData: gasProcessed.comparison,
+      filteredMonthlyGasTypeData: gasProcessed.monthlyData,
+      gasTypeInfo: gasProcessed.typeInfo,
+      cylinderSizeComparison: sizesProcessed,
+      filteredCylinderSizeComparison: sizesProcessed,
+      customerComparison: custProcessed,
+      filteredCustomerComparison: custProcessed,
     };
-  }, [monthlyGasTypeData, selectedGasTypes, hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig]);
+  }, [activeCurrentRows, activePreviousRows, getRowMonth, getRowProduct, getRowSize, getRowCustomer]);
 
-  // Herberekende cylinder maanddata op basis van gastype filter
-  const filteredCylinderData = useMemo(() => {
-    if (selectedGasTypes.length === 0 && !hideDigital && !hideExternal) return cylinderData;
-
-    // Get active gas type IDs from filtered monthly data
-    const activeIds = Object.keys(filteredMonthlyGasTypeData.current[0] || {}).filter(k => k !== 'month' && k !== 'monthName');
-
-    // Bereken nieuwe maandtotalen uit gefilterde gastype data
-    return cylinderData.map((month, idx) => {
-      const currentMonthData = filteredMonthlyGasTypeData.current[idx];
-      const previousMonthData = filteredMonthlyGasTypeData.previous[idx];
-
-      const currentTotal = activeIds.reduce((sum, gtId) =>
-        sum + (Number(currentMonthData?.[gtId]) || 0), 0);
-      const previousTotal = activeIds.reduce((sum, gtId) =>
-        sum + (Number(previousMonthData?.[gtId]) || 0), 0);
-
-      const change = currentTotal - previousTotal;
-      const changePercent = previousTotal > 0 ? ((change / previousTotal) * 100) : (currentTotal > 0 ? 100 : 0);
-
-      return {
-        ...month,
-        currentYear: currentTotal,
-        previousYear: previousTotal,
-        change,
-        changePercent
-      };
-    });
-  }, [cylinderData, filteredMonthlyGasTypeData, selectedGasTypes, hideDigital, hideExternal]);
-
-  // Gefilterde klant data
-  const filteredCustomerComparison = useMemo(() => {
-    if (selectedCustomers.length === 0) return customerComparison;
-    return customerComparison.filter(c => {
-      const customerKey = c.customer_id || c.customer_name;
-      return selectedCustomers.includes(customerKey);
-    });
-  }, [customerComparison, selectedCustomers]);
-
-  // Herberekende droogijs totalen op basis van klant filter
   const filteredDryIceTotals = useMemo(() => {
     if (selectedCustomers.length === 0) return dryIceTotals;
     if (!dryIceTotals) return null;
-
     const currentTotal = filteredCustomerComparison.reduce((sum, c) => sum + c.currentDryIce, 0);
     const previousTotal = filteredCustomerComparison.reduce((sum, c) => sum + c.previousDryIce, 0);
     const change = currentTotal - previousTotal;
@@ -322,56 +465,19 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return { currentYear: currentTotal, previousYear: previousTotal, change, changePercent };
   }, [dryIceTotals, filteredCustomerComparison, selectedCustomers]);
 
-  // Herberekende cilinder maanddata op basis van klant filter
-  const filteredCylinderDataByCustomer = useMemo(() => {
-    // Geen klantfilter actief = gebruik de gastype gefilterde data
-    if (selectedCustomers.length === 0) return filteredCylinderData;
-
-    // Herbereken maandtotalen uit klant-specifieke data
-    return cylinderData.map((month) => {
-      const currentMonthCustomerData = monthlyCustomerCylinderData.current.get(month.month) || [];
-      const previousMonthCustomerData = monthlyCustomerCylinderData.previous.get(month.month) || [];
-
-      const currentTotal = currentMonthCustomerData
-        .filter(c => selectedCustomers.includes(c.customer_id || c.customer_name))
-        .reduce((sum, c) => sum + Number(c.total_cylinders), 0);
-
-      const previousTotal = previousMonthCustomerData
-        .filter(c => selectedCustomers.includes(c.customer_id || c.customer_name))
-        .reduce((sum, c) => sum + Number(c.total_cylinders), 0);
-
-      const change = currentTotal - previousTotal;
-      const changePercent = previousTotal > 0 ? ((change / previousTotal) * 100) : (currentTotal > 0 ? 100 : 0);
-
-      return {
-        ...month,
-        currentYear: currentTotal,
-        previousYear: previousTotal,
-        change,
-        changePercent
-      };
-    });
-  }, [filteredCylinderData, monthlyCustomerCylinderData, selectedCustomers, cylinderData]);
-
-  // Herberekende cilinder totalen op basis van klant filter
-  const filteredCylinderTotalsByCustomer = useMemo(() => {
-    // Geen klantfilter = gebruik de gastype gefilterde totalen
-    if (selectedCustomers.length === 0) return filteredCylinderTotals;
-    if (!cylinderTotals) return null;
-
-    // Bereken totalen alleen voor geselecteerde klanten
-    const currentTotal = filteredCustomerComparison.reduce((sum, c) => sum + c.currentCylinders, 0);
-    const previousTotal = filteredCustomerComparison.reduce((sum, c) => sum + c.previousCylinders, 0);
-    const change = currentTotal - previousTotal;
-    const changePercent = previousTotal > 0 ? ((change / previousTotal) * 100) : (currentTotal > 0 ? 100 : 0);
-    return { currentYear: currentTotal, previousYear: previousTotal, change, changePercent };
-  }, [filteredCylinderTotals, filteredCustomerComparison, selectedCustomers, cylinderTotals]);
-
-  // Gefilterde cilindergrootte vergelijking data
-  const filteredCylinderSizeComparison = useMemo(() => {
-    if (selectedCylinderSizes.length === 0) return cylinderSizeComparison;
-    return cylinderSizeComparison.filter(cs => selectedCylinderSizes.includes(cs.cylinder_size));
-  }, [cylinderSizeComparison, selectedCylinderSizes]);
+  const hasActiveFilters =
+    selectedGasTypes.length > 0 ||
+    selectedCylinderSizes.length > 0 ||
+    selectedCustomers.length > 0;
+  const activeFilterGroupCount =
+    (selectedGasTypes.length > 0 ? 1 : 0) +
+    (selectedCylinderSizes.length > 0 ? 1 : 0) +
+    (selectedCustomers.length > 0 ? 1 : 0);
+  const clearAllFilters = () => {
+    setSelectedGasTypes([]);
+    setSelectedCylinderSizes([]);
+    setSelectedCustomers([]);
+  };
 
   useEffect(() => {
     setYtdMode(selectedYear === new Date().getFullYear() && (periodYtd ?? true));
@@ -392,9 +498,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     }
     setAvailableYears(years);
 
-    // Fetch gas types and cylinder sizes for filters
+    // Fetch gas types metadata (digital / external flags)
     fetchGasTypes();
-    fetchCylinderSizes();
   }, []);
 
   const fetchGasTypes = async () => {
@@ -402,14 +507,6 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
     if (data) {
       setGasTypes(data);
-    }
-  };
-
-  const fetchCylinderSizes = async () => {
-    const data = await api.cylinderSizes.getAll();
-
-    if (data) {
-      setCylinderSizes(data);
     }
   };
 
@@ -439,106 +536,6 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       return rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam);
     };
 
-    // Helper: get month number from a Productie row's Datum field
-    const getRowMonth = (row: any): number | null => {
-      const raw = row.Datum;
-      if (!raw) return null;
-      const iso = raw.includes("T") ? raw.substring(0, 10) : raw;
-      if (!iso || iso.length < 7) return null;
-      return parseInt(iso.substring(5, 7));
-    };
-
-    // Helper: aggregate rows into monthly order totals {month, total_cylinders, total_orders}
-    const aggregateMonthlyOrderTotals = (rows: any[]): { month: number; total_value: number }[] => {
-      const monthMap = new Map<number, { cylinders: number; orders: number }>();
-      for (const row of rows) {
-        const month = getRowMonth(row);
-        if (!month) continue;
-        const existing = monthMap.get(month) || { cylinders: 0, orders: 0 };
-        existing.cylinders += Number(row.Aantal) || 0;
-        existing.orders += Number(row.order_count) || 1;
-        monthMap.set(month, existing);
-      }
-      return Array.from(monthMap.entries()).map(([month, v]) => ({ month, total_value: v.cylinders }));
-    };
-
-    // Helper: aggregate rows into monthly gas type totals
-    const aggregateMonthlyCylinderTotalsByGasType = (rows: any[]): { month: number; gas_type_id: string; gas_type_name: string; gas_type_color: string; total_cylinders: number }[] => {
-      const map = new Map<string, { month: number; name: string; total: number }>();
-      for (const row of rows) {
-        const month = getRowMonth(row);
-        if (!month) continue;
-        const name = row.Product || "Onbekend";
-        const key = `${month}::${name}`;
-        const existing = map.get(key) || { month, name, total: 0 };
-        existing.total += Number(row.Aantal) || 0;
-        map.set(key, existing);
-      }
-      return Array.from(map.values()).map(v => ({
-        month: v.month,
-        gas_type_id: v.name,
-        gas_type_name: v.name,
-        gas_type_color: getGasColor(v.name, "#8b5cf6"),
-        total_cylinders: v.total,
-      }));
-    };
-
-    // Helper: aggregate rows into yearly totals by customer
-    const aggregateYearlyTotalsByCustomer = (rows: any[]): { customer_id: string | null; customer_name: string; total_cylinders: number; total_dry_ice_kg: number }[] => {
-      const map = new Map<string, { name: string; total: number }>();
-      for (const row of rows) {
-        const name = row.Klant || "Onbekend";
-        const existing = map.get(name) || { name, total: 0 };
-        existing.total += Number(row.Aantal) || 0;
-        map.set(name, existing);
-      }
-      return Array.from(map.values()).map(v => ({
-        customer_id: null,
-        customer_name: v.name,
-        total_cylinders: v.total,
-        total_dry_ice_kg: 0,
-      }));
-    };
-
-    // Helper: aggregate rows into monthly totals by customer
-    const aggregateMonthlyCylinderTotalsByCustomer = (rows: any[]): MonthlyCustomerCylinderData[] => {
-      const map = new Map<string, { month: number; name: string; total: number }>();
-      for (const row of rows) {
-        const month = getRowMonth(row);
-        if (!month) continue;
-        const name = row.Klant || "Onbekend";
-        const key = `${month}::${name}`;
-        const existing = map.get(key) || { month, name, total: 0 };
-        existing.total += Number(row.Aantal) || 0;
-        map.set(key, existing);
-      }
-      return Array.from(map.values()).map(v => ({
-        month: v.month,
-        customer_id: null,
-        customer_name: v.name,
-        total_cylinders: v.total,
-      }));
-    };
-
-    // Helper: aggregate rows into monthly totals by cylinder size
-    const aggregateMonthlyCylinderTotalsBySize = (rows: any[]): { month: number; cylinder_size: string; total_cylinders: number }[] => {
-      const map = new Map<string, { month: number; size: string; total: number }>();
-      for (const row of rows) {
-        const month = getRowMonth(row);
-        if (!month) continue;
-        const size = row.Capaciteit != null ? `${row.Capaciteit}L` : "OnbekendL";
-        const key = `${month}::${size}`;
-        const existing = map.get(key) || { month, size, total: 0 };
-        existing.total += Number(row.Aantal) || 0;
-        map.set(key, existing);
-      }
-      return Array.from(map.values()).map(v => ({
-        month: v.month,
-        cylinder_size: v.size,
-        total_cylinders: v.total,
-      }));
-    };
-
     try {
       // Fetch rows from Productie for current and previous year in parallel
       const [allCurrentRows, allPreviousRows] = await Promise.all([
@@ -555,18 +552,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         ? allPreviousRows.filter(row => { const m = getRowMonth(row); return m !== null && m <= todayMonth; })
         : allPreviousRows;
 
+      setRawCurrentRows(currentRows);
+      setRawPreviousRows(previousRows);
+
       // Dry ice data still uses the old API (not in Productie)
       const [currentDryIceRes, previousDryIceRes] = await Promise.all([
         api.reports.getMonthlyOrderTotals(currentYear, "dry_ice", locationFilter).then(data => ({ data })).catch(error => ({ data: [], error })),
         api.reports.getMonthlyOrderTotals(previousYear, "dry_ice", locationFilter).then(data => ({ data })).catch(error => ({ data: [], error })),
       ]);
-
-      // Compute cylinder monthly data
-      const currentCylinderAgg = aggregateMonthlyOrderTotals(currentRows);
-      const previousCylinderAgg = aggregateMonthlyOrderTotals(previousRows);
-      const cylinderMonthly = processMonthlyDataFromAggregated(currentCylinderAgg, previousCylinderAgg);
-      setCylinderData(cylinderMonthly);
-      setCylinderTotals(calculateTotals(cylinderMonthly));
 
       // Process dry ice data from API results
       const dryIceMonthly = processMonthlyDataFromAggregated(
@@ -575,46 +568,6 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       );
       setDryIceData(dryIceMonthly);
       setDryIceTotals(calculateTotals(dryIceMonthly));
-
-      // Compute gas type data
-      const currentGasTypeAgg = aggregateMonthlyCylinderTotalsByGasType(currentRows);
-      const previousGasTypeAgg = aggregateMonthlyCylinderTotalsByGasType(previousRows);
-      const { comparison: gasTypeDataResult, monthlyData: gasTypeMonthlyData, typeInfo } = processGasTypeData(
-        currentGasTypeAgg,
-        previousGasTypeAgg
-      );
-      setGasTypeComparison(gasTypeDataResult);
-      setMonthlyGasTypeData(gasTypeMonthlyData);
-      setGasTypeInfo(typeInfo);
-
-      // Compute customer comparison data
-      const currentCustomerAgg = aggregateYearlyTotalsByCustomer(currentRows);
-      const previousCustomerAgg = aggregateYearlyTotalsByCustomer(previousRows);
-      const customerData = processCustomerComparison(currentCustomerAgg, previousCustomerAgg);
-      setCustomerComparison(customerData);
-
-      // Compute monthly customer cylinder data
-      const currentMonthlyCustAgg = aggregateMonthlyCylinderTotalsByCustomer(currentRows);
-      const previousMonthlyCustAgg = aggregateMonthlyCylinderTotalsByCustomer(previousRows);
-      const currentMonthlyCustMap = new Map<number, MonthlyCustomerCylinderData[]>();
-      const previousMonthlyCustMap = new Map<number, MonthlyCustomerCylinderData[]>();
-      currentMonthlyCustAgg.forEach((item) => {
-        const existing = currentMonthlyCustMap.get(item.month) || [];
-        existing.push(item);
-        currentMonthlyCustMap.set(item.month, existing);
-      });
-      previousMonthlyCustAgg.forEach((item) => {
-        const existing = previousMonthlyCustMap.get(item.month) || [];
-        existing.push(item);
-        previousMonthlyCustMap.set(item.month, existing);
-      });
-      setMonthlyCustomerCylinderData({ current: currentMonthlyCustMap, previous: previousMonthlyCustMap });
-
-      // Compute cylinder size comparison data
-      const currentCylinderSizeAgg = aggregateMonthlyCylinderTotalsBySize(currentRows);
-      const previousCylinderSizeAgg = aggregateMonthlyCylinderTotalsBySize(previousRows);
-      const cylinderSizeData = processCylinderSizeComparison(currentCylinderSizeAgg, previousCylinderSizeAgg);
-      setCylinderSizeComparison(cylinderSizeData);
     } catch (err) {
       console.error("Error fetching year comparison data:", err);
       setLoadError(true);
@@ -623,10 +576,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     setLoading(false);
   };
 
-  const processCustomerComparison = (
+  function processCustomerComparison(
     currentData: { customer_id: string | null; customer_name: string; total_cylinders: number; total_dry_ice_kg: number }[],
     previousData: { customer_id: string | null; customer_name: string; total_cylinders: number; total_dry_ice_kg: number }[]
-  ): CustomerComparison[] => {
+  ): CustomerComparison[] {
     // Create maps for quick lookup
     const currentMap = new Map<string, { cylinders: number; dryIce: number }>();
     const previousMap = new Map<string, { cylinders: number; dryIce: number }>();
@@ -693,10 +646,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return result;
   };
 
-  const processCylinderSizeComparison = (
+  function processCylinderSizeComparison(
     currentData: { month: number; cylinder_size: string; total_cylinders: number }[],
     previousData: { month: number; cylinder_size: string; total_cylinders: number }[]
-  ): CylinderSizeComparison[] => {
+  ): CylinderSizeComparison[] {
     // Create maps for yearly totals
     const currentYearMap = new Map<string, number>();
     const previousYearMap = new Map<string, number>();
@@ -738,10 +691,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return result;
   };
 
-  const processGasTypeData = (
+  function processGasTypeData(
     currentData: { month: number; gas_type_id: string; gas_type_name: string; gas_type_color: string; total_cylinders: number }[],
     previousData: { month: number; gas_type_id: string; gas_type_name: string; gas_type_color: string; total_cylinders: number }[]
-  ) => {
+  ) {
     // Build gas type info map
     const typeInfo = new Map<string, { name: string; color: string }>();
 
@@ -885,10 +838,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     };
   };
 
-  const processMonthlyDataFromAggregated = (
+  function processMonthlyDataFromAggregated(
     currentData: { month: number; total_value: number }[],
     previousData: { month: number; total_value: number }[]
-  ): MonthlyData[] => {
+  ): MonthlyData[] {
     const monthlyData: MonthlyData[] = [];
 
     // Create lookup maps for quick access
@@ -914,7 +867,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return monthlyData;
   };
 
-  const calculateTotals = (monthlyData: MonthlyData[]): YearlyTotals => {
+  function calculateTotals(monthlyData: MonthlyData[]): YearlyTotals {
     const currentYear = monthlyData.reduce((sum, m) => sum + m.currentYear, 0);
     const previousYear = monthlyData.reduce((sum, m) => sum + m.previousYear, 0);
     const change = currentYear - previousYear;
@@ -980,7 +933,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             <div className="flex items-center gap-2">
               <ReportSlot name="controls">
               <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                <SelectTrigger className="w-32 h-9" aria-label="Jaar">
+                <SelectTrigger className="w-28 h-9" aria-label="Jaar">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -991,14 +944,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   ))}
                 </SelectContent>
               </Select>
-              <Button
-                variant={ytdMode ? "default" : "outline"}
-                size="sm"
-                className="h-9"
-                onClick={() => setYtdMode(!ytdMode)}
-              >
-                T/m vandaag
-              </Button>
+              <ReportYearScopeToggle ytd={ytdMode} onChange={setYtdMode} />
               </ReportSlot>
               <ReportSlot name="actions">
                 <ReportExcelButton
@@ -1026,59 +972,159 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             </div>
           </div>
 
-          {/* Filters */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Gas Type Filter */}
-            {gasTypes.length > 0 && (
-              <div className="space-y-2">
-                <Label className="text-sm text-muted-foreground flex items-center gap-2">
-                  <Filter className="h-4 w-4" />
-                  Filter op gastype
+          {/* Verduidelijkt filterpaneel */}
+          <div className="space-y-3 rounded-lg border bg-slate-100/65 p-3.5 dark:bg-muted/25">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <Filter className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                  Cilindervergelijking filteren
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Geldt tegelijk voor Totaal, Per product, Per maand en Per klant
+                </span>
+              </div>
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="h-7 gap-1.5 bg-background text-xs font-medium"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Alle filters wissen ({activeFilterGroupCount})
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Product / Gas Type Filter */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  1. Product / gastype
                 </Label>
                 <GasTypeMultiSelect
-                  gasTypes={gasTypes}
+                  gasTypes={gasTypeFilterOptions}
                   selectedGasTypes={selectedGasTypes}
                   onSelectionChange={setSelectedGasTypes}
-                  placeholder="Alle gastypes"
+                  placeholder="Alle producten / gastypes"
                   className="w-full"
                 />
               </div>
-            )}
 
-            {/* Cylinder Size Filter */}
-            {cylinderSizes.length > 0 && (
-              <div className="space-y-2">
-                <Label className="text-sm text-muted-foreground flex items-center gap-2">
-                  <Ruler className="h-4 w-4" />
-                  Filter op cilindergrootte
+              {/* Cylinder Size Filter */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  2. Inhoud / cilindergrootte
                 </Label>
                 <CylinderSizeMultiSelect
-                  cylinderSizes={cylinderSizes}
+                  cylinderSizes={cylinderSizeFilterOptions}
                   selectedCylinderSizes={selectedCylinderSizes}
                   onSelectionChange={setSelectedCylinderSizes}
-                  placeholder="Alle cilindergroottes"
+                  placeholder="Alle groottes (cilinders & bundels)"
                   className="w-full"
                 />
               </div>
-            )}
 
-            {/* Customer Filter */}
-            {customerComparison.length > 0 && (
-              <div className="space-y-2">
-                <Label className="text-sm text-muted-foreground flex items-center gap-2">
-                  <Building2 className="h-4 w-4" />
-                  Filter op klant
+              {/* Customer Filter */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  3. Klant
                 </Label>
                 <CustomerMultiSelect
-                  customers={customerComparison.map(c => ({
-                    id: c.customer_id,
-                    name: c.customer_name
-                  }))}
+                  customers={customerFilterOptions}
                   selectedCustomers={selectedCustomers}
                   onSelectionChange={setSelectedCustomers}
                   placeholder="Alle klanten"
                   className="w-full"
                 />
+              </div>
+            </div>
+
+            {/* Actieve filterchips + direct resultaat */}
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-muted-foreground">
+                    Actief:
+                  </span>
+                  {selectedGasTypes.map((gt) => (
+                    <span
+                      key={`chip-gt-${gt}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                    >
+                      Product: {gt}
+                      <button
+                        type="button"
+                        aria-label={`Verwijder productfilter ${gt}`}
+                        onClick={() =>
+                          setSelectedGasTypes((prev) =>
+                            prev.filter((x) => x !== gt),
+                          )
+                        }
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedCylinderSizes.map((sz) => (
+                    <span
+                      key={`chip-sz-${sz}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                    >
+                      Inhoud: {sz}
+                      <button
+                        type="button"
+                        aria-label={`Verwijder groottefilter ${sz}`}
+                        onClick={() =>
+                          setSelectedCylinderSizes((prev) =>
+                            prev.filter((x) => x !== sz),
+                          )
+                        }
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedCustomers.map((cust) => (
+                    <span
+                      key={`chip-cust-${cust}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                    >
+                      Klant: {cust}
+                      <button
+                        type="button"
+                        aria-label={`Verwijder klantfilter ${cust}`}
+                        onClick={() =>
+                          setSelectedCustomers((prev) =>
+                            prev.filter((x) => x !== cust),
+                          )
+                        }
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                {filteredCylinderTotalsByCustomer && (
+                  <span className="font-semibold tabular-nums text-foreground">
+                    Selectie {selectedYear}:{" "}
+                    {formatNumber(
+                      filteredCylinderTotalsByCustomer.currentYear,
+                      0,
+                    )}{" "}
+                    cil. (t.o.v.{" "}
+                    {formatNumber(
+                      filteredCylinderTotalsByCustomer.previousYear,
+                      0,
+                    )}{" "}
+                    in {selectedYear - 1})
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -1142,13 +1188,13 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">‘T/m vandaag’ vergelijkt beide jaren t/m dezelfde kalenderdag als vandaag; de lopende maand is nog onvolledig. Een verandering van meer dan 10% is een volumesignaal, geen statistische significantie. Klant-, gas- en grootteanalyses hebben hun eigen selectie.</p>
+      <p className="text-sm text-muted-foreground">‘T/m vandaag’ vergelijkt beide jaren t/m dezelfde kalenderdag als vandaag; met ‘Heel jaar’ vergelijk je de volledige kalenderjaren. Bovenstaande filters werken door in alle vier de onderdelen (Totaal, Per product, Per maand en Per klant).</p>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Cylinder Totals */}
         <Card className="border-primary/20">
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
+            <CardTitle className="text-lg flex flex-wrap items-center gap-2">
               Cilinders {ytdMode ? "totaal t/m vandaag" : "jaartotaal"}
               {hideDigital && hasDigitalTypes && (
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
@@ -1156,13 +1202,18 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                 </Badge>
               )}
               {selectedGasTypes.length > 0 && (
-                <Badge variant="secondary" className="ml-2">
-                  {selectedGasTypes.length} gastype(s) gefilterd
+                <Badge variant="secondary">
+                  {selectedGasTypes.length === 1 ? selectedGasTypes[0] : `${selectedGasTypes.length} producten`}
+                </Badge>
+              )}
+              {selectedCylinderSizes.length > 0 && (
+                <Badge variant="secondary">
+                  {selectedCylinderSizes.join(", ")}
                 </Badge>
               )}
               {selectedCustomers.length > 0 && (
-                <Badge variant="secondary" className="ml-2">
-                  {selectedCustomers.length} klant(en) gefilterd
+                <Badge variant="secondary">
+                  {selectedCustomers.length === 1 ? selectedCustomers[0] : `${selectedCustomers.length} klanten`}
                 </Badge>
               )}
             </CardTitle>
@@ -1253,7 +1304,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
             Grootste stijgers en dalers
-            {(selectedGasTypes.length > 0 || selectedCustomers.length > 0) && (
+            {hasActiveFilters && (
               <Badge variant="secondary" className="ml-2">
                 Gefilterd
               </Badge>
@@ -1994,7 +2045,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             Groeipercentage per maand
-            {(selectedGasTypes.length > 0 || selectedCustomers.length > 0) && (
+            {hasActiveFilters && (
               <Badge variant="secondary" className="ml-2">
                 Gefilterd
               </Badge>

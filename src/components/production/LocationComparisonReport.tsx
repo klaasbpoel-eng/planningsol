@@ -1,5 +1,5 @@
 import { REPORT_COLORS } from "@/lib/reportPresentation";
-import { ReportExcelButton, ReportSlot, useInsideReportHeader } from "./ReportHeader";
+import { ReportExcelButton, ReportSlot, ReportYearScopeToggle, useInsideReportHeader } from "./ReportHeader";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -457,14 +457,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
               ))}
             </SelectContent>
           </Select>
-          <Button
-            variant={ytdMode ? "default" : "outline"}
-            size="sm"
-            className="h-8 text-xs gap-1"
-            onClick={() => setYtdMode(!ytdMode)}
-          >
-            T/m vandaag
-          </Button>
+          <ReportYearScopeToggle ytd={ytdMode} onChange={setYtdMode} size="sm" />
           <Button
             variant={showComparison ? "default" : "outline"}
             size="sm"

@@ -8,6 +8,7 @@ import { getGasColor } from "@/constants/gasColors";
 import { cn } from "@/lib/utils";
 import type { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useInterchangeableSetting } from "@/hooks/useInterchangeableSetting";
 import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import type { DailyLocation } from "@/lib/dailyOverview";
@@ -111,12 +112,14 @@ export function DailyFillPlanning({
   const { config: italyConfig } = useItalyProductsSetting();
   const { minStockMap } = useMinStockSetting();
   const { leadTimeConfig } = useLeadTimeSetting();
+  const { interchangeableConfig } = useInterchangeableSetting();
   const basePlan = query.data?.fillPlanInputs?.length
     ? computeDailyFillPlan(
         query.data.fillPlanInputs,
         now,
         minStockMap,
         leadTimeConfig,
+        interchangeableConfig,
       )
     : plan;
   const visiblePlan = filterFillPlan(

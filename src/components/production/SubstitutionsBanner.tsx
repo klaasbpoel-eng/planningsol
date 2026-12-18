@@ -172,11 +172,11 @@ export function SubstitutionsBanner({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xs text-emerald-950/80 dark:text-emerald-200/80">
           <strong className="font-semibold text-emerald-950 dark:text-emerald-100">
-            Hogere kwaliteit als alternatief beschikbaar
+            Uitwisselbare voorraad als alternatief beschikbaar
           </strong>{" "}
-          — Voorraad van een hogere zuiverheid (bijv. 5.0) die niet nodig is
-          voor eigen klanten vangt het tekort van de lagere graad (bijv. 4.8)
-          op.
+          — Vrije voorraad van een uitwisselbaar koppel (zoals Stikstof 4.8 ↔
+          5.0) of hogere zuiverheid die niet nodig is voor eigen klanten vangt
+          het tekort op.
         </p>
       </div>
       {renderGroup(
