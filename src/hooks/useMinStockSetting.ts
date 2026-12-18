@@ -1,13 +1,27 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  DEFAULT_MIN_STOCK_CONFIG,
   MIN_STOCK_LOCAL_KEY,
   MIN_STOCK_SETTING_KEY,
+  parseMinStockConfig,
   parseMinStockMap,
-  serializeMinStockMap,
+  serializeMinStockConfig,
+  type MinStockConfig,
   type MinStockMap,
 } from "@/lib/fillPlanMinStock";
+
+export function readLocalMinStockConfig(): MinStockConfig {
+  try {
+    if (typeof window === "undefined") {
+      return { ...DEFAULT_MIN_STOCK_CONFIG, overrides: {} };
+    }
+    return parseMinStockConfig(window.localStorage.getItem(MIN_STOCK_LOCAL_KEY));
+  } catch {
+    return { ...DEFAULT_MIN_STOCK_CONFIG, overrides: {} };
+  }
+}
 
 export function readLocalMinStockMap(): MinStockMap {
   try {
@@ -18,10 +32,10 @@ export function readLocalMinStockMap(): MinStockMap {
   }
 }
 
-function writeLocalMinStockMap(map: MinStockMap) {
+function writeLocalMinStockSerialized(serialized: string) {
   try {
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(MIN_STOCK_LOCAL_KEY, serializeMinStockMap(map));
+      window.localStorage.setItem(MIN_STOCK_LOCAL_KEY, serialized);
     }
   } catch {
     // negeer opslagfout
@@ -30,23 +44,28 @@ function writeLocalMinStockMap(map: MinStockMap) {
 
 export function useMinStockSetting() {
   const queryClient = useContext(QueryClientContext);
-  const [minStockMap, setMinStockMap] = useState<MinStockMap>(() => {
-    const cached = queryClient?.getQueryData<MinStockMap>([
+  const [minStockConfig, setMinStockConfig] = useState<MinStockConfig>(() => {
+    const cached = queryClient?.getQueryData<MinStockConfig>([
       "app_settings",
       MIN_STOCK_SETTING_KEY,
     ]);
-    return cached ?? readLocalMinStockMap();
+    return cached ?? readLocalMinStockConfig();
   });
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => !queryClient);
   const [isSaving, setIsSaving] = useState(false);
+  const autoSyncAttemptedRef = useRef(false);
 
   useEffect(() => {
-    if (!queryClient) return;
+    if (!queryClient) {
+      setIsLoaded(true);
+      return;
+    }
     let active = true;
     queryClient
       .fetchQuery({
         queryKey: ["app_settings", MIN_STOCK_SETTING_KEY],
         staleTime: 1000 * 60 * 5,
-        queryFn: async (): Promise<MinStockMap> => {
+        queryFn: async (): Promise<MinStockConfig> => {
           try {
             const { data, error } = await supabase
               .from("app_settings")
@@ -55,55 +74,73 @@ export function useMinStockSetting() {
               .maybeSingle();
 
             if (!error && data?.value) {
-              return parseMinStockMap(data.value);
+              return parseMinStockConfig(data.value);
             }
           } catch {
             // val terug op lokale instelling
           }
-          return readLocalMinStockMap();
+          return readLocalMinStockConfig();
         },
       })
       .then((loaded) => {
-        if (active) setMinStockMap(loaded);
+        if (active) {
+          setMinStockConfig(loaded);
+          setIsLoaded(true);
+        }
       })
       .catch(() => {
-        // behoud huidige lokale instelling
+        if (active) setIsLoaded(true);
       });
     return () => {
       active = false;
     };
   }, [queryClient]);
 
-  const saveMinStockMap = useCallback(
+  const saveMinStockConfig = useCallback(
     async (
-      nextMap: MinStockMap,
-    ): Promise<{ savedRemotely: boolean; minStockMap: MinStockMap }> => {
-      const normalized = parseMinStockMap(serializeMinStockMap(nextMap));
-      const serialized = serializeMinStockMap(normalized);
+      nextConfig: MinStockConfig,
+      resolvedValues?: MinStockMap,
+    ): Promise<{ savedRemotely: boolean; minStockConfig: MinStockConfig }> => {
+      const withSynced: MinStockConfig = {
+        ...nextConfig,
+        autoSynced: true,
+      };
+      const serialized = serializeMinStockConfig(withSynced, resolvedValues);
+      const normalized = parseMinStockConfig(serialized);
+
       setIsSaving(true);
-      setMinStockMap(normalized);
-      writeLocalMinStockMap(normalized);
+      setMinStockConfig(normalized);
+      writeLocalMinStockSerialized(serialized);
       queryClient?.setQueryData(
         ["app_settings", MIN_STOCK_SETTING_KEY],
         normalized,
       );
 
       try {
-        const { error } = await supabase.from("app_settings").upsert(
+        const table = supabase.from("app_settings") as unknown as {
+          upsert?: (
+            values: Record<string, unknown>,
+            opts?: Record<string, unknown>,
+          ) => Promise<{ error: unknown }>;
+        };
+        if (typeof table?.upsert !== "function") {
+          return { savedRemotely: false, minStockConfig: normalized };
+        }
+        const { error } = await table.upsert(
           {
             key: MIN_STOCK_SETTING_KEY,
             value: serialized,
             description:
-              "Minimumvoorraad (bestelpunt) per product, vestiging en inhoud in de vulplanning.",
+              "Optimale minimumvoorraad (bestelpunt) op basis van Afname + eventuele handmatige aanpassingen per product, vestiging en inhoud.",
           },
           { onConflict: "key" },
         );
         if (error) {
-          return { savedRemotely: false, minStockMap: normalized };
+          return { savedRemotely: false, minStockConfig: normalized };
         }
-        return { savedRemotely: true, minStockMap: normalized };
+        return { savedRemotely: true, minStockConfig: normalized };
       } catch {
-        return { savedRemotely: false, minStockMap: normalized };
+        return { savedRemotely: false, minStockConfig: normalized };
       } finally {
         setIsSaving(false);
       }
@@ -111,9 +148,40 @@ export function useMinStockSetting() {
     [queryClient],
   );
 
+  const syncAutoOptimalIfNeeded = useCallback(
+    async (resolvedValues: MinStockMap) => {
+      if (
+        !isLoaded ||
+        minStockConfig.autoSynced ||
+        autoSyncAttemptedRef.current ||
+        Object.keys(resolvedValues).length === 0
+      ) {
+        return;
+      }
+      autoSyncAttemptedRef.current = true;
+      await saveMinStockConfig(
+        {
+          ...minStockConfig,
+          autoSynced: true,
+        },
+        resolvedValues,
+      );
+    },
+    [isLoaded, minStockConfig, saveMinStockConfig],
+  );
+
+  // Plat mapje van positieve overrides voor directe backwards-compatibiliteit
+  const minStockMap: MinStockMap = {};
+  for (const [k, v] of Object.entries(minStockConfig.overrides)) {
+    if (v > 0) minStockMap[k] = v;
+  }
+
   return {
+    minStockConfig,
     minStockMap,
+    isLoaded,
     isSaving,
-    saveMinStockMap,
+    saveMinStockConfig,
+    syncAutoOptimalIfNeeded,
   };
 }

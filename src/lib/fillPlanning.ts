@@ -14,7 +14,11 @@ import {
   maxConfiguredLeadTime,
   type LeadTimeConfig,
 } from "./fillPlanLeadTime";
-import { getMinStockForItem, type MinStockMap } from "./fillPlanMinStock";
+import {
+  buildSpecificMinStockKey,
+  getMinStockForItem,
+  type MinStockMap,
+} from "./fillPlanMinStock";
 import {
   canSubstituteProduct,
   parseSubstitutableGas,
@@ -398,13 +402,20 @@ export function buildWorkdays(
 type WorkdaySlot = { date: Date; key: string; weekdayIdx: number; dayLabel: string };
 
 function mergeProductInputs(a: FillPlanProductInput, b: FillPlanProductInput): FillPlanProductInput {
+  const aDemand = a.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
+  const bDemand = b.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
   const weekdayTotals12w = [0, 1, 2, 3, 4].map(
     (d) => (a.weekdayTotals12w[d] || 0) + (b.weekdayTotals12w[d] || 0),
   );
   let weekdayBuckets12w: number[][] | undefined;
   if (a.weekdayBuckets12w || b.weekdayBuckets12w) {
     weekdayBuckets12w = [0, 1, 2, 3, 4].map((d) =>
-      Array.from({ length: 12 }, (_, w) => (a.weekdayBuckets12w?.[d]?.[w] || 0) + (b.weekdayBuckets12w?.[d]?.[w] || 0)),
+      Array.from(
+        { length: 12 },
+        (_, w) =>
+          (a.weekdayBuckets12w?.[d]?.[w] ?? (a.weekdayTotals12w[d] || 0) / 12) +
+          (b.weekdayBuckets12w?.[d]?.[w] ?? (b.weekdayTotals12w[d] || 0) / 12),
+      ),
     );
   }
   let scheduledDemandByDate: Record<string, number> | undefined;
@@ -414,14 +425,24 @@ function mergeProductInputs(a: FillPlanProductInput, b: FillPlanProductInput): F
       scheduledDemandByDate[dt] = (scheduledDemandByDate[dt] || 0) + (qty || 0);
     }
   }
+  const seasonalFactor =
+    aDemand + bDemand > 0
+      ? ((a.seasonalFactor ?? 1) * aDemand + (b.seasonalFactor ?? 1) * bDemand) /
+        (aDemand + bDemand)
+      : (a.seasonalFactor ?? b.seasonalFactor ?? 1.0);
   return {
     ...a,
+    packageType:
+      (b.packageType || "").length > (a.packageType || "").length
+        ? b.packageType
+        : a.packageType,
     isBundle: a.isBundle || b.isBundle,
     packSize: Math.max(a.packSize || 1, b.packSize || 1),
     displayCapacityLiters: Math.max(a.displayCapacityLiters || 0, b.displayCapacityLiters || 0),
     startStock: (a.startStock || 0) + (b.startStock || 0),
     weekdayTotals12w,
     weekdayBuckets12w,
+    seasonalFactor,
     customerSchedules: [...a.customerSchedules, ...b.customerSchedules],
     ...(scheduledDemandByDate ? { scheduledDemandByDate } : {}),
   };
@@ -543,19 +564,48 @@ export function computeFillPlan(
   const planDays = extendedDays.slice(0, horizonDays);
   const serviceLevelZ = safetyBufferMode === "service_level" ? serviceLevelToZ(safetyBuffer) : 0;
 
-  // Splits reguliere producten (per eigen vestiging) en 300 bar producten (altijd vullen in Emmen, met wo/vr-rit voor Tilburg)
-  const regularInputs: FillPlanProductInput[] = [];
+  // Splits reguliere producten (per eigen vestiging, samengevoegd op canonieke verpakkingssleutel zodat
+  // kleine spellingverschillen tussen Afname en Voorraad nooit tot spookregels met 0 voorraad leiden)
+  // en 300 bar producten (altijd vullen in Emmen, met wo/vr-rit voor Tilburg).
+  const groupedRegular = new Map<string, FillPlanProductInput>();
   const grouped300Bar = new Map<
     string,
     { emmen?: FillPlanProductInput; tilburg?: FillPlanProductInput }
   >();
+  // Opzoekkaarten voor actuele voorraad in Tilburg (puur ter inzage op Emmen-regels; voorraden worden nooit gedeeld)
+  const tilburgStockByExactKey = new Map<string, number>();
+  const tilburgStockBySpecKey = new Map<string, number>();
+  const makeCrossLocExactKey = (input: FillPlanProductInput) => {
+    const prodNorm = input.product.trim().toLowerCase();
+    const pkgNorm = (input.packageType || "").trim().toLowerCase();
+    const capNorm = Math.round(input.capacityPerUnit || 0);
+    const bCapNorm = input.isBundle ? Math.round(input.displayCapacityLiters || 0) : 0;
+    return `${prodNorm}__${pkgNorm}__${capNorm}__${bCapNorm}`;
+  };
 
   for (const input of inputs) {
     if (!input.product || !input.location || input.product === "Onbekend") continue;
     if (isExcludedFillPlanProduct(input.product, input.packageType)) continue;
 
+    if (input.location.trim().toLowerCase() === "tilburg") {
+      const unitDiv = input.isBundle && input.packSize > 1 ? input.packSize : 1;
+      const stockUnits = Math.max(0, (input.startStock || 0) / unitDiv);
+      const exactKey = makeCrossLocExactKey(input);
+      tilburgStockByExactKey.set(
+        exactKey,
+        (tilburgStockByExactKey.get(exactKey) ?? 0) + stockUnits,
+      );
+      const specKey = buildSpecificMinStockKey({ ...input, location: "tilburg" });
+      tilburgStockBySpecKey.set(
+        specKey,
+        (tilburgStockBySpecKey.get(specKey) ?? 0) + stockUnits,
+      );
+    }
+
     if (!is300BarProduct(input)) {
-      regularInputs.push(input);
+      const regKey = buildSpecificMinStockKey(input);
+      const prev = groupedRegular.get(regKey);
+      groupedRegular.set(regKey, prev ? mergeProductInputs(prev, input) : input);
       continue;
     }
 
@@ -564,11 +614,7 @@ export function computeFillPlan(
     const isTilburg = locLower === "tilburg";
     if (!isEmmen && !isTilburg) continue;
 
-    const prodNorm = input.product.trim().toLowerCase();
-    const pkgNorm = (input.packageType || "").trim().toLowerCase();
-    const capNorm = Math.round(input.capacityPerUnit || 0);
-    const bCapNorm = input.isBundle ? Math.round(input.displayCapacityLiters || 0) : 0;
-    const gKey = `${prodNorm}__${pkgNorm}__${capNorm}__${bCapNorm}`;
+    const gKey = buildSpecificMinStockKey({ ...input, location: "emmen" });
 
     let group = grouped300Bar.get(gKey);
     if (!group) {
@@ -590,6 +636,7 @@ export function computeFillPlan(
     tilburgTransportPerDay: number[];
     tilburgRawHorizonDemand: number;
     tilburgStartStockUnits: number | undefined;
+    hasTilburgShuttle: boolean;
     unitDivisor: number;
     seasonalFactor: number;
     dailyStdDev: number;
@@ -652,6 +699,7 @@ export function computeFillPlan(
     tilburgTransportPerDay: number[],
     tilburgRawHorizonDemand: number,
     tilburgStartStockUnits: number | undefined,
+    hasTilburgShuttle: boolean,
     unitDivisor: number,
     seasonalFactor: number,
     dailyStdDev: number,
@@ -797,7 +845,7 @@ export function computeFillPlan(
       return {
         date: pd.key,
         expectedDemand,
-        ...(tilburgTransport > 0 || tilburgStartStockUnits !== undefined
+        ...(tilburgTransport > 0 || hasTilburgShuttle
           ? { localExpectedDemand, tilburgTransport }
           : {}),
         ...(itemLeadTime > 0
@@ -824,7 +872,7 @@ export function computeFillPlan(
           ? Math.max(0, Math.floor(ownStartStockUnits - itemMinStock))
           : Math.max(0, Math.floor(Math.min(ownStartStockUnits - itemMinStock, minHeadroom)));
 
-    if (totalRoundedDemand <= 0 && totalFill <= 0) {
+    if (totalRoundedDemand <= 0 && totalFill <= 0 && itemMinStock <= 0) {
       return {
         fillItem: null,
         freeStock,
@@ -858,7 +906,7 @@ export function computeFillPlan(
         seasonalFactor,
         dailyStdDev: Math.round(dailyStdDev * 10) / 10,
         totalExpectedDemand: totalRoundedDemand,
-        ...(totalDisplayedTilburgTransport > 0 || tilburgStartStockUnits !== undefined
+        ...(totalDisplayedTilburgTransport > 0 || hasTilburgShuttle
           ? { totalTilburgTransport: totalDisplayedTilburgTransport }
           : {}),
         totalSuggestedFill: totalFill,
@@ -877,6 +925,7 @@ export function computeFillPlan(
     tilburgTransportPerDay: number[],
     tilburgRawHorizonDemand: number,
     tilburgStartStockUnits: number | undefined,
+    hasTilburgShuttle: boolean,
     unitDivisor: number,
     seasonalFactor: number,
     dailyStdDev: number,
@@ -887,6 +936,7 @@ export function computeFillPlan(
       tilburgTransportPerDay,
       tilburgRawHorizonDemand,
       tilburgStartStockUnits,
+      hasTilburgShuttle,
       unitDivisor,
       seasonalFactor,
       dailyStdDev,
@@ -897,6 +947,7 @@ export function computeFillPlan(
       tilburgTransportPerDay,
       tilburgRawHorizonDemand,
       tilburgStartStockUnits,
+      hasTilburgShuttle,
       unitDivisor,
       seasonalFactor,
       dailyStdDev,
@@ -909,6 +960,21 @@ export function computeFillPlan(
     return sim.fillItem?.totalSuggestedFill ?? 0;
   };
 
+  const lookupTilburgStartStock = (input: FillPlanProductInput): number | undefined => {
+    if (input.location.trim().toLowerCase() === "tilburg") return undefined;
+    const exactKey = makeCrossLocExactKey(input);
+    if (tilburgStockByExactKey.has(exactKey)) {
+      return tilburgStockByExactKey.get(exactKey)!;
+    }
+    const specKey = buildSpecificMinStockKey({ ...input, location: "tilburg" });
+    if (tilburgStockBySpecKey.has(specKey)) {
+      return tilburgStockBySpecKey.get(specKey)!;
+    }
+    return 0;
+  };
+
+  const regularInputs = Array.from(groupedRegular.values());
+
   // 1. Reguliere (niet-300 bar) producten per eigen vestiging
   for (const input of regularInputs) {
     const { combinedDemand, unitDivisor, seasonalFactor, dailyStdDev } =
@@ -918,7 +984,8 @@ export function computeFillPlan(
       combinedDemand,
       new Array<number>(simDaysCount).fill(0),
       0,
-      undefined,
+      lookupTilburgStartStock(input),
+      false,
       unitDivisor,
       seasonalFactor,
       dailyStdDev,
@@ -954,7 +1021,8 @@ export function computeFillPlan(
 
     const tilburgTransportPerDay = new Array<number>(simDaysCount).fill(0);
     let tilburgRawHorizonDemand = 0;
-    let tilburgStartStockUnits: number | undefined;
+    let tilburgStartStockUnits: number | undefined = lookupTilburgStartStock(emmenBase) ?? 0;
+    const hasTilburgShuttle = Boolean(tilburg);
 
     if (tilburg) {
       const tilburgForecast = computeCombinedDailyDemand(
@@ -1034,32 +1102,29 @@ export function computeFillPlan(
       tilburgTransportPerDay,
       tilburgRawHorizonDemand,
       tilburgStartStockUnits,
+      hasTilburgShuttle,
       emmenForecast.unitDivisor,
       emmenForecast.seasonalFactor,
       emmenForecast.dailyStdDev,
     );
   }
 
-  // 3. Uitwisselbare vrije voorraad: ingestelde koppels (bijv. Stikstof 4.8 <-> 5.0 bundels) en hogere zuiverheid
+  // 3. Uitwisselbare vrije voorraad: uitsluitend voor expliciet ingestelde koppels (bijv. Stikstof 4.8 <-> 5.0 bundels)
   const substitutions: StockSubstitutionUsage[] = [];
-  if (allowSubstitutions) {
+  if (allowSubstitutions && options.interchangeableConfig) {
     const targets = simulatedEntries
       .filter(
         (entry) =>
           entry.fillItem &&
           entry.fillItem.totalSuggestedFill > 0 &&
           entry.maxNeededForZeroFill > 0 &&
-          (parseSubstitutableGas(
-            entry.baseInput.product,
-            entry.baseInput.packageType,
-          ) !== null ||
-            buildInterchangeablePoolKey(
-              {
-                ...entry.baseInput,
-                displayCapacityLiters: entry.fillItem.displayCapacityLiters,
-              },
-              options.interchangeableConfig,
-            ) !== null),
+          buildInterchangeablePoolKey(
+            {
+              ...entry.baseInput,
+              displayCapacityLiters: entry.fillItem.displayCapacityLiters,
+            },
+            options.interchangeableConfig,
+          ) !== null,
       )
       .sort((a, b) => {
         const aDay = a.fillItem!.perDay.findIndex((p) => p.suggestedFill > 0);
@@ -1122,6 +1187,7 @@ export function computeFillPlan(
         target.tilburgTransportPerDay,
         target.tilburgRawHorizonDemand,
         target.tilburgStartStockUnits,
+        target.hasTilburgShuttle,
         target.unitDivisor,
         target.seasonalFactor,
         target.dailyStdDev,
@@ -1280,10 +1346,14 @@ export function filterFillPlan(
 
   const matches = (item: { product: string; packageType: string; location: string; isBundle: boolean }) => {
     const matchLoc = filters.location === "Alle" || item.location === filters.location;
+    const combinedLower = `${item.product} ${item.packageType || ""}`.toLowerCase();
+    const hasOffshoreAlias =
+      /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/.test(combinedLower) &&
+      "offshore".includes(qLower);
     const matchQ =
       qLower === "" ||
-      item.product.toLowerCase().includes(qLower) ||
-      (item.packageType || "").toLowerCase().includes(qLower);
+      combinedLower.includes(qLower) ||
+      hasOffshoreAlias;
     const matchPkg =
       filters.packageFilter === "Alle" ||
       (filters.packageFilter === "Bundels" ? item.isBundle : !item.isBundle);

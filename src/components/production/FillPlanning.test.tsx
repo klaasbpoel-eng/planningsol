@@ -259,4 +259,22 @@ describe("FillPlanning plannerweergave", () => {
       within(dialog).getByText("Stikstof 4.8 ↔ Stikstof 5.0"),
     ).toBeTruthy();
   });
+  it("bepaalt en stelt automatisch de optimale minimumvoorraad per product in op basis van de afname", () => {
+    open();
+    const minBtn = screen.getByRole("button", {
+      name: /Minimumvoorraad \(Auto · 3\)/,
+    });
+    expect(minBtn).toBeTruthy();
+    fireEvent.click(minBtn);
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("Optimale minimumvoorraad per product"),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("switch", {
+        name: "Automatisch optimale minimumvoorraad uit afname",
+      }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(within(dialog).getAllByText("Snelloper").length).toBeGreaterThan(0);
+  });
 });

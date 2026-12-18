@@ -53,6 +53,7 @@ import {
   hasCustomLeadTime,
   type LeadTimeConfig,
 } from "@/lib/fillPlanLeadTime";
+import { resolveEffectiveMinStockMap } from "@/lib/fillPlanMinStock";
 import {
   DEFAULT_ITALY_PRODUCTS_CONFIG,
   getEffectiveItalyKeys,
@@ -70,6 +71,7 @@ import {
   computeFillPlan,
   fillRackSize,
   filterFillPlan,
+  is300BarProduct,
   type FillPlanDay,
   type FillPlanDayProductItem,
   type FillPlanItem,
@@ -278,9 +280,10 @@ export function FillPlanning() {
     saveConfig: saveItalyConfig,
   } = useItalyProductsSetting();
   const {
-    minStockMap,
+    minStockConfig,
     isSaving: isSavingMinStock,
-    saveMinStockMap,
+    saveMinStockConfig,
+    syncAutoOptimalIfNeeded,
   } = useMinStockSetting();
   const {
     leadTimeConfig,
@@ -292,6 +295,20 @@ export function FillPlanning() {
     isSaving: isSavingInterchangeable,
     saveInterchangeableConfig,
   } = useInterchangeableSetting();
+  const effectiveMinStockMap = useMemo(
+    () =>
+      resolveEffectiveMinStockMap(
+        data?.fillPlanInputs ?? [],
+        minStockConfig,
+        { leadTimeConfig, italyConfig },
+      ),
+    [data?.fillPlanInputs, minStockConfig, leadTimeConfig, italyConfig],
+  );
+  useEffect(() => {
+    if ((data?.fillPlanInputs?.length ?? 0) > 0) {
+      void syncAutoOptimalIfNeeded(effectiveMinStockMap);
+    }
+  }, [data?.fillPlanInputs?.length, effectiveMinStockMap, syncAutoOptimalIfNeeded]);
   const update = (
     values: Record<string, string | number | null>,
     replace = false,
@@ -326,7 +343,7 @@ export function FillPlanning() {
           safetyBuffer,
           safetyBufferMode,
           method,
-          minStockMap,
+          minStockMap: effectiveMinStockMap,
           leadTimeConfig,
           interchangeableConfig,
         })
@@ -341,7 +358,7 @@ export function FillPlanning() {
     safetyBuffer,
     safetyBufferMode,
     method,
-    minStockMap,
+    effectiveMinStockMap,
     leadTimeConfig,
     interchangeableConfig,
   ]);
@@ -390,9 +407,14 @@ export function FillPlanning() {
     }));
   }, [data?.fillPlanInputs, computed.fillPlan]);
   const minStockCount = useMemo(
-    () => Object.values(minStockMap).filter((v) => v > 0).length,
-    [minStockMap],
+    () => Object.values(effectiveMinStockMap).filter((v) => v > 0).length,
+    [effectiveMinStockMap],
   );
+  const minStockSummaryLabel = minStockConfig.autoOptimal
+    ? `Automatisch uit afname (${minStockConfig.serviceLevel}% · ${minStockCount} producten)`
+    : minStockCount > 0
+      ? `Handmatig (${minStockCount} producten)`
+      : "Geen";
   const leadTimeOverrideCount = useMemo(
     () => Object.keys(leadTimeConfig.overrides).length,
     [leadTimeConfig.overrides],
@@ -451,6 +473,49 @@ export function FillPlanning() {
     }
   }, [selectedDay, params, setParams]);
   const products = fillProductSelection(filtered.fillPlan, onlyFill);
+  // Wanneer de planner zoekt in Per product, toon dan ook voorraadproducten zonder recente 12-weken afname
+  // (bv. offshore bundels met voorraad maar weinig recente afname) zodat ze altijd vindbaar blijven.
+  const stockedWithoutRecentDemand = useMemo(() => {
+    const qLower = q.trim().toLowerCase();
+    if (!qLower || onlyFill) return [];
+    const shownKeys = new Set(
+      filtered.fillPlan.map((i) =>
+        `${i.location.toLowerCase()}__${cleanFillProductName(i.product).toLowerCase()}__${(i.packageType || "").toLowerCase()}__${i.displayCapacityLiters}`,
+      ),
+    );
+    return (data?.fillPlanInputs ?? [])
+      .filter((input) => {
+        if ((input.startStock || 0) <= 0) return false;
+        if (loc !== "Alle" && input.location !== loc) return false;
+        if (
+          packageFilter !== "Alle" &&
+          (packageFilter === "Bundels" ? !input.isBundle : input.isBundle)
+        ) {
+          return false;
+        }
+        if (italyFilter === "exclude" && isItalyOrderedProduct(input.product, italyConfig)) {
+          return false;
+        }
+        if (italyFilter === "only" && !isItalyOrderedProduct(input.product, italyConfig)) {
+          return false;
+        }
+        const combined = `${input.product} ${input.packageType || ""}`.toLowerCase();
+        const offshoreHit =
+          /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/.test(combined) &&
+          "offshore".includes(qLower);
+        if (!combined.includes(qLower) && !offshoreHit) return false;
+        const k = `${input.location.toLowerCase()}__${cleanFillProductName(input.product).toLowerCase()}__${(input.packageType || "").toLowerCase()}__${input.displayCapacityLiters}`;
+        return !shownKeys.has(k);
+      })
+      .map((input) => {
+        const div = input.isBundle && input.packSize > 1 ? input.packSize : 1;
+        return {
+          ...input,
+          stockUnits: Math.round((input.startStock || 0) / div),
+        };
+      })
+      .sort((a, b) => b.stockUnits - a.stockUnits);
+  }, [data?.fillPlanInputs, filtered.fillPlan, q, onlyFill, loc, packageFilter, italyFilter, italyConfig]);
   const activeDay = days.find((d) => d.date === selectedDay);
   const fillTotals = summarizeByUnit(
     filtered.fillPlan,
@@ -465,7 +530,7 @@ export function FillPlanning() {
   const tilburg300BarStocks = useMemo(() => {
     const qLower = q.trim().toLowerCase();
     return computed.fillPlan.filter((item) => {
-      if (item.tilburgStartStock === undefined) return false;
+      if (!is300BarProduct(item) || item.tilburgStartStock === undefined) return false;
       if (
         qLower !== "" &&
         !item.product.toLowerCase().includes(qLower) &&
@@ -510,6 +575,7 @@ export function FillPlanning() {
     "Externe bestellingen": italyFilterLabel[italyFilter],
     Berekening: METHODS[method].label,
     Buffer: bufferLabel,
+    Minimumvoorraad: minStockSummaryLabel,
     Doorlooptijd: leadTimeSummaryLabel,
     "Uitwisselbare koppels":
       activeInterchangeableGroups.length > 0
@@ -772,7 +838,11 @@ export function FillPlanning() {
                   }}
                 >
                   <ShieldAlert className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
-                  Minimumvoorraad ({minStockCount})
+                  Minimumvoorraad (
+                  {minStockConfig.autoOptimal
+                    ? `Auto · ${minStockCount}`
+                    : minStockCount}
+                  )
                 </Button>
                 <Button
                   type="button"
@@ -923,7 +993,10 @@ export function FillPlanning() {
                 <p>
                   <b className="text-foreground">Actuele voorraad:</b> de
                   huidige volle voorraad die op dit moment in het magazijn staat
-                  (bijgewerkt op het weergegeven voorraadmoment).
+                  (bijgewerkt op het weergegeven voorraadmoment). Bij
+                  Emmen-regels staat ter inzage ook de actuele voorraad in
+                  Tilburg vermeld; deze wordt niet meegerekend in het
+                  vuladvies van Emmen.
                 </p>
                 <p>
                   <b className="text-foreground">Verwachte beginvoorraad:</b> de
@@ -932,13 +1005,22 @@ export function FillPlanning() {
                   eerder geadviseerde vullingen.
                 </p>
                 <p>
+                  <b className="text-foreground">Optimale minimumvoorraad:</b>{" "}
+                  per actief eigen-vulproduct wordt op basis van 12 weken afname,
+                  dagvariatie, typische klantafname, doorlooptijd en vulrekgrootte
+                  (16 of 60) automatisch een minimale voorraad bepaald zodat ook
+                  periodieke en incidentele gassen niet op 0 voorraad vallen. Via{" "}
+                  <i>Minimumvoorraad</i> kun je het profiel (90/95/98%) of
+                  individuele producten bijstellen.
+                </p>
+                <p>
                   <b className="text-foreground">Uitwisselbare voorraad:</b>{" "}
-                  heeft een technisch gas met hogere zuiverheid (zoals{" "}
-                  <i>Stikstof 5.0</i> of <i>Argon 5.0</i>) op dezelfde vestiging,
-                  verpakking en druk vrije voorraad over, dan wordt dit automatisch
-                  ingezet om tekorten van een lagere graad (zoals{" "}
-                  <i>4.8</i>) op te vangen zodat er minder of niet gevuld hoeft te
-                  worden.
+                  alleen voor productkoppels die expliciet onder{" "}
+                  <i>Uitwisselbaar</i> zijn ingeschakeld (standaard alleen{" "}
+                  <i>Stikstof 4.8 ↔ Stikstof 5.0</i> bundels op dezelfde
+                  vestiging, verpakking en druk) vangt vrije overloopvoorraad
+                  het tekort op. Alle overige producten worden niet automatisch
+                  uitgewisseld.
                 </p>
                 <p>
                   <b className="text-foreground">Productiedoorlooptijd & laden:</b>{" "}
@@ -1375,6 +1457,38 @@ export function FillPlanning() {
                   onClear={hasFilters ? clearFilters : undefined}
                 />
               )}
+              {stockedWithoutRecentDemand.length > 0 && (
+                <div className="rounded-lg border border-dashed bg-muted/20 p-3.5 space-y-2">
+                  <p className="text-xs font-semibold text-foreground">
+                    Op voorraad zonder afname in de afgelopen 12 weken ({stockedWithoutRecentDemand.length})
+                  </p>
+                  <div className="divide-y rounded-md border bg-background text-xs">
+                    {stockedWithoutRecentDemand.map((item) => (
+                      <div
+                        key={`stocked-only-${item.key}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-medium text-foreground">
+                            {cleanFillProductName(item.product)}
+                          </span>{" "}
+                          <span className="rounded border bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground">
+                            {formatPackageBadge(item)}
+                          </span>{" "}
+                          <span className="text-muted-foreground">
+                            · {item.location}
+                            {item.packageType ? ` · ${item.packageType}` : ""}
+                          </span>
+                        </div>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          Voorraad: {nl(item.stockUnits)}{" "}
+                          {containerUnitWord(item, item.stockUnits)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -1471,22 +1585,24 @@ export function FillPlanning() {
       <MinStockDialog
         open={minStockDialogOpen}
         onOpenChange={setMinStockDialogOpen}
+        inputs={data?.fillPlanInputs}
         items={minStockSelectableItems}
-        minStockMap={minStockMap}
+        minStockConfig={minStockConfig}
+        leadTimeConfig={leadTimeConfig}
+        italyConfig={italyConfig}
         initialSearch={minStockInitialSearch}
         isSaving={isSavingMinStock}
-        onSave={async (nextMap) => {
-          const res = await saveMinStockMap(nextMap);
+        onSave={async (nextConfig, resolvedValues) => {
+          const res = await saveMinStockConfig(nextConfig, resolvedValues);
           setMinStockDialogOpen(false);
-          const count = Object.values(res.minStockMap).filter((v) => v > 0).length;
+          const count = Object.values(resolvedValues).filter((v) => v > 0).length;
+          const summary = res.minStockConfig.autoOptimal
+            ? `Automatische optimale minimumvoorraad (${res.minStockConfig.serviceLevel}% · ${count} ${count === 1 ? "product" : "producten"})`
+            : `${count} handmatige ${count === 1 ? "minimumvoorraad" : "minimumvoorraden"}`;
           if (res.savedRemotely) {
-            toast.success(
-              `${count} ${count === 1 ? "minimumvoorraad" : "minimumvoorraden"} opgeslagen voor het hele team`,
-            );
+            toast.success(`${summary} opgeslagen voor het hele team`);
           } else {
-            toast.info(
-              `${count} ${count === 1 ? "minimumvoorraad" : "minimumvoorraden"} opgeslagen in deze browser`,
-            );
+            toast.info(`${summary} opgeslagen in deze browser`);
           }
         }}
       />

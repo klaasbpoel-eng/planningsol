@@ -32,29 +32,34 @@ describe("parseSubstitutableGas & compatibiliteit", () => {
     expect(parseSubstitutableGas("Waterstofsulfide in Cylinders")).toBeNull();
   });
 
-  it("staat uitwisseling alleen toe bij hogere zuiverheid op dezelfde vestiging en verpakking", () => {
+  it("staat uitwisseling uitsluitend toe voor expliciet ingestelde koppels op dezelfde vestiging en verpakking", () => {
     const n2_50 = makeBundleInput({ product: "Stikstof 5.0 in Bundles" });
     const n2_48 = makeBundleInput({ product: "Stikstof 4.8 in Bundles" });
-    expect(canSubstituteProduct(n2_50, n2_48)).toBe(true);
+    // Zonder configuratie nooit automatisch uitwisselen
+    expect(canSubstituteProduct(n2_50, n2_48)).toBe(false);
     expect(canSubstituteProduct(n2_48, n2_50)).toBe(false);
-    expect(canSubstituteProduct({ ...n2_50, location: "Tilburg" }, n2_48)).toBe(false);
-    expect(canSubstituteProduct({ ...n2_50, displayCapacityLiters: 600 }, n2_48)).toBe(false);
-    expect(canSubstituteProduct({ ...n2_50, isBundle: false, displayCapacityLiters: 50 }, n2_48)).toBe(false);
+
+    // Met standaardkoppel Stikstof 4.8 <-> 5.0 bundels: wederzijds op identieke vestiging/verpakking
+    expect(canSubstituteProduct(n2_50, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(true);
+    expect(canSubstituteProduct(n2_48, n2_50, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(true);
+    expect(canSubstituteProduct({ ...n2_50, location: "Tilburg" }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
+    expect(canSubstituteProduct({ ...n2_50, displayCapacityLiters: 600 }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
+    expect(canSubstituteProduct({ ...n2_50, isBundle: false, displayCapacityLiters: 50 }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
   });
 });
 
 describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
-  it("dekt tekort van Stikstof 4.8 volledig uit vrije voorraad Stikstof 5.0 (geen vulling nodig)", () => {
+  it("dekt tekort van Stikstof 4.8 bundels volledig uit vrije voorraad Stikstof 5.0 bundels via ingesteld koppel", () => {
     const n2_48 = makeBundleInput({
       key: "48",
       product: "Stikstof 4.8 in Bundles",
       startStock: 0,
-      weekdayTotals12w: [192, 192, 192, 192, 192], // 12*16 = 192 cilinders/12w = 1 bundel/dag = 5 bundels over 5 dagen
+      weekdayTotals12w: [192, 192, 192, 192, 192], // 5 bundels over 5 dagen
     });
     const n2_50 = makeBundleInput({
       key: "50",
       product: "Stikstof 5.0 in Bundles",
-      startStock: 5 * 16, // 5 bundels = 80 cilinders vrije voorraad, 0 eigen vraag
+      startStock: 5 * 16, // 5 bundels vrije voorraad, 0 eigen vraag
       weekdayTotals12w: [0, 0, 0, 0, 0],
     });
 
@@ -64,6 +69,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
+      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
     });
 
     const target = plan.fillPlan.find((p) => p.product === "Stikstof 4.8 in Bundles")!;
@@ -98,7 +104,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
     ]);
   });
 
-  it("reserveert eerst de eigen vraag en buffer van het hogere product", () => {
+  it("reserveert eerst de eigen vraag en buffer van het gekoppelde product", () => {
     const n2_48 = makeBundleInput({
       key: "48",
       product: "Stikstof 4.8 in Bundles",
@@ -118,6 +124,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
+      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
     });
 
     const target = plan.fillPlan.find((p) => p.product === "Stikstof 4.8 in Bundles")!;
@@ -139,7 +146,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
     });
   });
 
-  it("kan bij vulrek-cilinders een vol vulrek van 16 voorkomen als vrije voorraad het werkelijke tekort dekt", () => {
+  it("wisselt Argon 4.8/5.0 en Zuurstof/Zuurstof 3.5 cilinders NIET automatisch uit", () => {
     const ar48: FillPlanProductInput = {
       key: "ar48",
       product: "Argon 4.8",
@@ -150,33 +157,47 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       isBundle: false,
       packSize: 1,
       startStock: 0,
-      weekdayTotals12w: [12, 12, 12, 0, 0], // 3 cilinders vraag -> zonder substitutie 1 rek (16)
+      weekdayTotals12w: [12, 12, 12, 0, 0], // 3 cilinders vraag -> 1 rek (16)
       customerSchedules: [],
     };
     const ar50: FillPlanProductInput = {
       ...ar48,
       key: "ar50",
       product: "Argon 5.0",
-      startStock: 4, // 4 vrije cilinders
+      startStock: 32,
+      weekdayTotals12w: [0, 0, 0, 0, 0],
+    };
+    const o2: FillPlanProductInput = {
+      ...ar48,
+      key: "o2",
+      product: "Zuurstof",
+      startStock: 0,
+      weekdayTotals12w: [12, 12, 12, 12, 0], // 4 cilinders vraag -> 1 rek (16)
+    };
+    const o2_35: FillPlanProductInput = {
+      ...o2,
+      key: "o2_35",
+      product: "Zuurstof 3.5",
+      startStock: 25,
       weekdayTotals12w: [0, 0, 0, 0, 0],
     };
 
-    const plan = computeFillPlan([ar48, ar50], {
+    const plan = computeFillPlan([ar48, ar50, o2, o2_35], {
       horizonDays: 5,
       safetyBuffer: 0,
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
+      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
     });
 
-    const target = plan.fillPlan.find((p) => p.product === "Argon 4.8")!;
-    expect(target.totalSuggestedFill).toBe(0);
-    expect(target.substitutedUnits).toBe(3);
-    expect(plan.substitutions?.[0].sources[0]).toMatchObject({
-      usedQuantity: 3,
-      currentStock: 4,
-      freeStock: 4,
-    });
+    const targetAr = plan.fillPlan.find((p) => p.product === "Argon 4.8")!;
+    const targetO2 = plan.fillPlan.find((p) => p.product === "Zuurstof")!;
+    expect(targetAr.totalSuggestedFill).toBe(16);
+    expect(targetAr.substitutedUnits).toBeUndefined();
+    expect(targetO2.totalSuggestedFill).toBe(16);
+    expect(targetO2.substitutedUnits).toBeUndefined();
+    expect(plan.substitutions).toBeUndefined();
   });
 
   it("ondersteunt wederzijdse uitwisseling (Stikstof 4.8 <-> 5.0 bundels) via interchangeableConfig", () => {

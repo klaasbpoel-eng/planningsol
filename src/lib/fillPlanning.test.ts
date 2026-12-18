@@ -493,6 +493,168 @@ describe("vulrekken van 16 cilinders", () => {
     expect(argonEmmen.totalSuggestedFill).toBe(48);
   });
 
+  it("toont bij alle niet-300 bar Emmen-producten ook de actuele voorraad in Tilburg zonder voorraden te delen", () => {
+    const o2Emmen5L = makeInput({
+      key: "o2-5l-emmen",
+      product: "Zuurstof Medicinaal Gasv. SOL",
+      packageType: "Cylinders Active Integrated 200 Bar",
+      location: "Emmen",
+      capacityPerUnit: 5,
+      displayCapacityLiters: 5,
+      startStock: 0,
+      weekdayTotals12w: [120, 0, 0, 0, 0], // 10 cilinders op ma
+    });
+    const o2Tilburg5L = makeInput({
+      key: "o2-5l-tilburg",
+      product: "Zuurstof Medicinaal Gasv. SOL",
+      packageType: "Cylinders Active Integrated 200 Bar",
+      location: "Tilburg",
+      capacityPerUnit: 5,
+      displayCapacityLiters: 5,
+      startStock: 42,
+      weekdayTotals12w: [0, 0, 0, 0, 0],
+    });
+    const argonEmmenOnly = makeInput({
+      key: "ar-emmen-only",
+      product: "Argon 5.0",
+      packageType: "Cilinders",
+      location: "Emmen",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 50,
+      startStock: 5,
+      weekdayTotals12w: [120, 0, 0, 0, 0],
+    });
+
+    const plan = computeFillPlan([o2Emmen5L, o2Tilburg5L, argonEmmenOnly], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: new Date("2026-12-14T12:00:00"),
+    });
+
+    const o2Row = plan.fillPlan.find((p) => p.product === "Zuurstof Medicinaal Gasv. SOL")!;
+    expect(o2Row.location).toBe("Emmen");
+    expect(o2Row.tilburgStartStock).toBe(42);
+    // Voorraad Tilburg (42) telt NIET mee in het vuladvies van Emmen (Emmen heeft 0 -> 1 rek van 16)
+    expect(o2Row.totalSuggestedFill).toBe(16);
+    expect(o2Row.totalTilburgTransport).toBeUndefined();
+
+    // Product zonder Tilburg-voorraad toont expliciet 0
+    const argonRow = plan.fillPlan.find((p) => p.product === "Argon 5.0")!;
+    expect(argonRow.tilburgStartStock).toBe(0);
+    expect(
+      plan.fillPlanByDay[0].items.find(
+        (i) => i.product === "Zuurstof Medicinaal Gasv. SOL",
+      )?.tilburgStartStock,
+    ).toBe(42);
+  });
+
+  it("voegt Afname en Voorraad met kleine spellingverschillen (bv. Act. Geïnt. vs Active Integrated) samen zodat er geen spookregel met 0 voorraad ontstaat", () => {
+    const afnameVariant = makeInput({
+      key: "o2-2l-afname",
+      product: "Zuurstof Medicinaal Gasv. SOL in Cylinders Active Integrated",
+      packageType: "Cylinders Act. Geïnt. Alu. 200 Bar",
+      location: "Emmen",
+      capacityPerUnit: 2,
+      displayCapacityLiters: 2,
+      startStock: 0,
+      weekdayTotals12w: [24, 24, 24, 24, 24], // 2 cil/dag
+    });
+    const voorraadVariant = makeInput({
+      key: "o2-2l-voorraad",
+      product: "Zuurstof Medicinaal Gasv. SOL",
+      packageType: "Cylinders Active Integrated Alu 200 Bar.",
+      location: "Emmen",
+      capacityPerUnit: 2,
+      displayCapacityLiters: 2,
+      startStock: 185,
+      weekdayTotals12w: [0, 0, 0, 0, 0],
+    });
+
+    const plan = computeFillPlan([afnameVariant, voorraadVariant], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: new Date("2026-12-14T12:00:00"),
+      minStockMap: {
+        [buildMinStockKey(afnameVariant)]: 50,
+      },
+    });
+
+    expect(plan.fillPlan).toHaveLength(1);
+    expect(plan.fillPlan[0].startStock).toBe(185);
+    expect(plan.fillPlan[0].totalSuggestedFill).toBe(0);
+  });
+
+  it("houdt offshore bundels stikstof strikt gescheiden van reguliere stikstofbundels", () => {
+    const onshoreBundle = makeInput({
+      key: "n2-onshore",
+      product: "Stikstof 4.8 in Bundles",
+      packageType: "Bundles 200 Bar",
+      location: "Emmen",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 5 * 16,
+      weekdayTotals12w: [192, 0, 0, 0, 0], // 1 bundel/wk op ma
+    });
+    const offshoreBundle = makeInput({
+      key: "n2-offshore",
+      product: "Stikstof 4.8 in Bundles",
+      packageType: "Bundles Offshore 200 Bar",
+      location: "Emmen",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 0,
+      weekdayTotals12w: [192, 0, 0, 0, 0], // 1 offshore bundel/wk op ma
+    });
+
+    const plan = computeFillPlan([onshoreBundle, offshoreBundle], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: new Date("2026-12-14T12:00:00"),
+    });
+
+    expect(plan.fillPlan).toHaveLength(2);
+    const offshore = plan.fillPlan.find((p) => /offshore/i.test(p.packageType))!;
+    const onshore = plan.fillPlan.find((p) => !/offshore/i.test(p.packageType))!;
+    expect(offshore.startStock).toBe(0);
+    expect(offshore.totalSuggestedFill).toBe(1);
+    expect(onshore.startStock).toBe(5);
+    expect(onshore.totalSuggestedFill).toBe(0);
+
+    // Ook wanneer de offshore bundel voldoende voorraad heeft en 0 vraag in de 5-daagse horizon,
+    // blijft hij met een ingesteld minimum zichtbaar in Per product (zonder vuladvies op de daglijst).
+    const offshoreStocked = makeInput({
+      ...offshoreBundle,
+      packageType: "Bundles Offsh. 200 Bar",
+      startStock: 6 * 16,
+      weekdayTotals12w: [16, 0, 0, 0, 0], // 1 bundel in 12w -> 0 afgeronde vraag over 5 dgn
+    });
+    const planWithMin = computeFillPlan([onshoreBundle, offshoreStocked], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "weekday_avg",
+      today: new Date("2026-12-14T12:00:00"),
+      minStockMap: {
+        [buildMinStockKey(offshoreStocked)]: 2,
+      },
+    });
+    expect(planWithMin.fillPlan).toHaveLength(2);
+    const offshRow = planWithMin.fillPlan.find((p) => /offsh/i.test(p.packageType))!;
+    expect(offshRow.startStock).toBe(6);
+    expect(offshRow.totalSuggestedFill).toBe(0);
+    expect(offshRow.minStock).toBe(2);
+  });
+
   it("negeert interne D00 - NTG Tilburg schema's bij 300 bar om dubbeltelling met de wo/vr-rit te voorkomen", () => {
     const plan = computeFillPlan(
       [

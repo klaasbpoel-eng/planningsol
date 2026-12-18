@@ -89,13 +89,15 @@ export interface SubstitutionPackageComparable {
 
 function valveTagsOf(combined: string): string {
   const tags: string[] = [];
-  if (/active\s+integrated|act\.\s*g[eë]int/i.test(combined)) {
+  if (/active\s+integrated|act(?:ief|\.)\s*g[eë][iï]nt/i.test(combined)) {
     tags.push("act_int");
-  } else if (/integrated|ge[iï]nt|g[eë]int/i.test(combined)) {
+  } else if (/integrated|g[eë][iï]nt/i.test(combined)) {
     tags.push("int");
   }
   if (/pin\s*index/i.test(combined)) tags.push("pin");
-  if (/stijgbuis/i.test(combined)) tags.push("stijgbuis");
+  if (/stijgbuis|dip\s*tube|diptube|siphon/i.test(combined)) tags.push("stijgbuis");
+  if (/\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/i.test(combined)) tags.push("offshore");
+  if (/\bquad\b/i.test(combined)) tags.push("quad");
   return tags.join(",");
 }
 
@@ -130,22 +132,19 @@ export function canSubstituteProduct(
   target: SubstitutionPackageComparable,
   interchangeableConfig?: InterchangeableConfig,
 ): boolean {
+  if (!interchangeableConfig) return false;
   if (substitutionPackageKey(donor) !== substitutionPackageKey(target)) {
     return false;
   }
   const donorPool = buildInterchangeablePoolKey(donor, interchangeableConfig);
   if (
-    donorPool &&
-    donorPool === buildInterchangeablePoolKey(target, interchangeableConfig)
+    !donorPool ||
+    donorPool !== buildInterchangeablePoolKey(target, interchangeableConfig)
   ) {
-    return (
-      normalizeInterchangeableProductKey(donor.product) !==
-      normalizeInterchangeableProductKey(target.product)
-    );
+    return false;
   }
-  const donorGas = parseSubstitutableGas(donor.product, donor.packageType);
-  const targetGas = parseSubstitutableGas(target.product, target.packageType);
-  if (!donorGas || !targetGas) return false;
-  if (donorGas.family !== targetGas.family) return false;
-  return donorGas.grade > targetGas.grade;
+  return (
+    normalizeInterchangeableProductKey(donor.product) !==
+    normalizeInterchangeableProductKey(target.product)
+  );
 }

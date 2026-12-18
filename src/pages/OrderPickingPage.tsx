@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, PackageCheck, Printer, RefreshCw } from "lucide-react";
@@ -12,11 +12,57 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { dayOf, latestImportOnly, groupByDriver, localDay, pickDefaultDay, totalsByArticle, type PlanningLine } from "@/lib/orderPicking";
+import {
+  buildStoredPickRecord,
+  dayOf,
+  latestImportOnly,
+  groupByDriver,
+  localDay,
+  pickDefaultDay,
+  resolvePickedLines,
+  stepOrderDay,
+  totalsByArticle,
+  type PlanningLine,
+  type StoredPickRecord,
+} from "@/lib/orderPicking";
 
 const PLANNING_TABLE = "PlanningRamses";
 const PICKS_TABLE = "PlanningRamsesPicks";
+const PICK_BACKUP_STORAGE_KEY = "sol_order_picking_backup_v1";
 const PICK_ROLES: AppRole[] = ["admin", "supervisor", "operator"];
+
+function readPickBackup(): StoredPickRecord[] {
+  try {
+    if (typeof window === "undefined") return [];
+    const raw = window.localStorage.getItem(PICK_BACKUP_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r): r is StoredPickRecord =>
+        Boolean(r) &&
+        typeof r === "object" &&
+        typeof (r as StoredPickRecord).planningId === "string" &&
+        typeof (r as StoredPickRecord).fingerprint === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writePickBackup(records: StoredPickRecord[]) {
+  try {
+    if (typeof window === "undefined") return;
+    // Bewaar maximaal de laatste 35 dagen zodat localStorage klein blijft
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 35);
+    const minDay = localDay(cutoff);
+    const pruned = records.filter((r) => !r.day || r.day >= minDay);
+    window.localStorage.setItem(PICK_BACKUP_STORAGE_KEY, JSON.stringify(pruned));
+  } catch {
+    // negeer opslagfout
+  }
+}
 
 const nlNumber = (n: number) => n.toLocaleString("nl-NL");
 const dayLabel = (day: string) =>
@@ -42,11 +88,30 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
     queryKey: ["planning-ramses"],
     refetchInterval: 60_000,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from(PLANNING_TABLE).select("id,Datum,Klant,Artikelnummer,Omschrijving,Aantal,Chauffeur,created_at").order("Datum").limit(5000);
-      if (error) throw error;
-      return latestImportOnly((data ?? []) as PlanningLine[]);
+      const rows: PlanningLine[] = [];
+      const batchSize = 1000;
+      const maxRows = 20_000;
+      for (let offset = 0; offset < maxRows; offset += batchSize) {
+        const { data, error } = await (supabase as any)
+          .from(PLANNING_TABLE)
+          .select("id,Datum,Klant,Artikelnummer,Omschrijving,Aantal,Chauffeur,created_at")
+          .order("Datum", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + batchSize - 1);
+        if (error) throw error;
+        const batch = (data ?? []) as PlanningLine[];
+        rows.push(...batch);
+        if (batch.length < batchSize) break;
+      }
+      return {
+        latest: latestImportOnly(rows),
+        all: rows,
+      };
     },
   });
+
+  const latestPlanningLines = planning.data?.latest ?? [];
+  const allPlanningLines = planning.data?.all ?? [];
 
   const picks = useQuery({
     queryKey: picksKey,
@@ -64,9 +129,73 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
       return ids;
     },
   });
-  const picked = picks.data ?? new Set<string>();
+  const rawPicked = picks.data ?? new Set<string>();
+  const [backupVersion, setBackupVersion] = useState(0);
+  const storedBackup = useMemo(
+    () => (picks.isSuccess && !picks.isError ? readPickBackup() : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [picks.isSuccess, picks.isError, backupVersion],
+  );
+  const resolvedPicks = useMemo(
+    () =>
+      picks.isSuccess && !picks.isError
+        ? resolvePickedLines(latestPlanningLines, allPlanningLines, rawPicked, storedBackup)
+        : { pickedIds: new Set<string>(), linkedDbIds: new Map<string, string[]>(), idsToMigrate: [] },
+    [picks.isSuccess, picks.isError, latestPlanningLines, allPlanningLines, rawPicked, storedBackup],
+  );
+  const picked = resolvedPicks.pickedIds;
 
-  const days = useMemo(() => [...new Set((planning.data ?? []).map((l) => dayOf(l.Datum)).filter(Boolean) as string[])].sort(), [planning.data]);
+  // Migreer gematchte picks na een Ramses-resync automatisch naar de nieuwe planning_id's in PlanningRamsesPicks,
+  // zodat alle operators/tablets direct dezelfde gepickte status zien en oude backup-records netjes worden bijgewerkt.
+  const migratedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!canPick || !picks.isSuccess || picks.isError || !planning.isSuccess) return;
+    const toMigrate = resolvedPicks.idsToMigrate.filter((id) => !migratedRef.current.has(id));
+    if (toMigrate.length === 0) return;
+
+    for (const id of toMigrate) migratedRef.current.add(id);
+    const table = (supabase as any).from(PICKS_TABLE);
+    let cancelled = false;
+    (async () => {
+      const succeeded: string[] = [];
+      for (const id of toMigrate) {
+        try {
+          const { error } = await table.upsert({ planning_id: id, picked_by: userId }, { onConflict: "planning_id" });
+          if (!error) succeeded.push(id);
+        } catch {
+          // probeer een volgende verversing opnieuw
+        }
+      }
+      if (cancelled || succeeded.length === 0) return;
+      queryClient.setQueryData<Set<string>>(picksKey, (prev) => {
+        const next = new Set(prev ?? []);
+        for (const id of succeeded) next.add(id);
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canPick, picks.isSuccess, picks.isError, planning.isSuccess, resolvedPicks.idsToMigrate, userId, queryClient, picksKey]);
+
+  // Houd lokale backup in sync met actuele database-picks (voorkomt dat een door een collega verwijderde pick terugkomt)
+  useEffect(() => {
+    if (!picks.isSuccess || picks.isError || !planning.isSuccess) return;
+    const latestIdSet = new Set(latestPlanningLines.map((l) => l.id));
+    const currentBackup = readPickBackup();
+    const keptOtherDays = currentBackup.filter((rec) => !latestIdSet.has(rec.planningId) && allPlanningLines.every((l) => l.id !== rec.planningId));
+    const currentRecords = latestPlanningLines
+      .filter((l) => resolvedPicks.pickedIds.has(l.id))
+      .map(buildStoredPickRecord);
+    const nextBackup = [...keptOtherDays, ...currentRecords];
+    const prevJson = JSON.stringify(currentBackup);
+    const nextJson = JSON.stringify(nextBackup);
+    if (prevJson !== nextJson) {
+      writePickBackup(nextBackup);
+    }
+  }, [picks.isSuccess, picks.isError, planning.isSuccess, latestPlanningLines, allPlanningLines, resolvedPicks.pickedIds]);
+
+  const days = useMemo(() => [...new Set(latestPlanningLines.map((l) => dayOf(l.Datum)).filter(Boolean) as string[])].sort(), [latestPlanningLines]);
   const day = params.get("dag") ?? pickDefaultDay(localDay(new Date()));
   const driver = params.get("chauffeur") ?? "alle";
   const viewParam = params.get("weergave");
@@ -81,7 +210,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
       return next;
     });
 
-  const dayLines = useMemo(() => (planning.data ?? []).filter((l) => dayOf(l.Datum) === day), [planning.data, day]);
+  const dayLines = useMemo(() => latestPlanningLines.filter((l) => dayOf(l.Datum) === day), [latestPlanningLines, day]);
   const drivers = useMemo(() => groupByDriver(dayLines, picked).map((g) => g.chauffeur), [dayLines, picked]);
   const lines = driver === "alle" ? dayLines : dayLines.filter((l) => (l.Chauffeur?.trim() || "Zonder chauffeur") === driver);
   const groups = groupByDriver(lines, picked);
@@ -95,33 +224,75 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   const pickedCount = lines.filter((l) => picked.has(l.id)).length;
   const pct = lines.length ? Math.round((pickedCount / lines.length) * 100) : 0;
 
-  const dayIndex = days.indexOf(day);
-  const goDay = (delta: number) => {
-    const target = dayIndex === -1 ? days.find((d) => (delta > 0 ? d > day : d < day)) : days[dayIndex + delta];
-    if (target) setParams((prev) => { const n = new URLSearchParams(prev); n.set("dag", target); n.delete("chauffeur"); n.delete("klant"); return n; });
+  const goToDay = (target: string) => {
+    if (!target) return;
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.set("dag", target);
+      n.delete("chauffeur");
+      n.delete("klant");
+      return n;
+    });
   };
+  const goDay = (delta: 1 | -1) => goToDay(stepOrderDay(day, delta, days));
 
   const toggle = useMutation({
     mutationFn: async ({ id, isPicked }: { id: string; isPicked: boolean }) => {
       const table = (supabase as any).from(PICKS_TABLE);
-      const { error } = isPicked
-        ? await table.delete().eq("planning_id", id)
-        : await table.upsert({ planning_id: id, picked_by: userId }, { onConflict: "planning_id" });
+      if (isPicked) {
+        const dbIds = Array.from(new Set([id, ...(resolvedPicks.linkedDbIds.get(id) ?? [])]));
+        for (const dbId of dbIds) {
+          const { error } = await table.delete().eq("planning_id", dbId);
+          if (error) throw error;
+        }
+        return dbIds;
+      }
+      const { error } = await table.upsert({ planning_id: id, picked_by: userId }, { onConflict: "planning_id" });
       if (error) throw error;
+      return [id];
     },
     onMutate: async () => {
       setSaveState("idle");
       await queryClient.cancelQueries({ queryKey: picksKey });
     },
-    onSuccess: (_data, { id, isPicked }) => {
+    onSuccess: (affectedIds, { id, isPicked }) => {
       const next = new Set(queryClient.getQueryData<Set<string>>(picksKey) ?? []);
-      if (isPicked) next.delete(id);
-      else next.add(id);
+      if (isPicked) {
+        for (const dbId of affectedIds) next.delete(dbId);
+      } else {
+        next.add(id);
+      }
       queryClient.setQueryData(picksKey, next);
+
+      // Werk ook lokale fingerprint-backup direct bij
+      const lineObj = latestPlanningLines.find((l) => l.id === id);
+      if (lineObj) {
+        const currentBackup = readPickBackup();
+        const fp = buildStoredPickRecord(lineObj).fingerprint;
+        if (isPicked) {
+          let removedOne = false;
+          const filtered = currentBackup.filter((rec) => {
+            if (affectedIds.includes(rec.planningId)) return false;
+            if (!removedOne && rec.fingerprint === fp) {
+              removedOne = true;
+              return false;
+            }
+            return true;
+          });
+          writePickBackup(filtered);
+        } else {
+          const withoutDup = currentBackup.filter((rec) => rec.planningId !== id);
+          writePickBackup([...withoutDup, buildStoredPickRecord(lineObj)]);
+        }
+        setBackupVersion((v) => v + 1);
+      }
+
       setSaveState("saved");
       if (!isPicked) {
+        const effectiveNext = new Set(picked);
+        effectiveNext.add(id);
         const line = lines.find((l) => l.id === id);
-        const g = groupByDriver(lines.filter((l) => (l.Chauffeur ?? "") === (line?.Chauffeur ?? "")), next)[0];
+        const g = groupByDriver(lines.filter((l) => (l.Chauffeur ?? "") === (line?.Chauffeur ?? "")), effectiveNext)[0];
         if (g && g.picked === g.total) toast({ title: `${g.chauffeur} compleet`, description: "Alle regels voor deze chauffeur zijn gepickt." });
       }
     },
@@ -173,12 +344,22 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
         <Card className="glass-card print:hidden">
           <CardContent className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="icon" aria-label="Vorige dag" onClick={() => goDay(-1)} disabled={!days.some((d) => d < day)}><ChevronLeft className="h-5 w-5" /></Button>
+              <Button variant="outline" size="icon" aria-label="Vorige dag" onClick={() => goDay(-1)}><ChevronLeft className="h-5 w-5" /></Button>
               <div className="min-w-0 flex-1 text-center sm:flex-none sm:min-w-[14rem]">
-                <span className="block text-sm text-muted-foreground">Uitleverdatum</span>
-                <span className="text-base sm:text-lg font-semibold capitalize">{dayLabel(day)}</span>
+                <label htmlFor="orderpick-datum" className="block text-sm text-muted-foreground">Uitleverdatum</label>
+                <div className="relative inline-flex items-center justify-center">
+                  <span className="text-base sm:text-lg font-semibold capitalize">{dayLabel(day)}</span>
+                  <input
+                    id="orderpick-datum"
+                    type="date"
+                    aria-label="Kies uitleverdatum"
+                    value={day}
+                    onChange={(e) => goToDay(e.target.value)}
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                  />
+                </div>
               </div>
-              <Button variant="outline" size="icon" aria-label="Volgende dag" onClick={() => goDay(1)} disabled={!days.some((d) => d > day)}><ChevronRight className="h-5 w-5" /></Button>
+              <Button variant="outline" size="icon" aria-label="Volgende dag" onClick={() => goDay(1)}><ChevronRight className="h-5 w-5" /></Button>
               <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
                 <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => { planning.refetch(); picks.refetch(); }}><RefreshCw className="mr-2 h-4 w-4" />Verversen</Button>
                 <Button variant="outline" className="hidden sm:inline-flex" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Printen</Button>

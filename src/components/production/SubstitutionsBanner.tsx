@@ -172,11 +172,12 @@ export function SubstitutionsBanner({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xs text-emerald-950/80 dark:text-emerald-200/80">
           <strong className="font-semibold text-emerald-950 dark:text-emerald-100">
-            Uitwisselbare voorraad als alternatief beschikbaar
+            Uitwisselbare voorraad (ingestelde koppels)
           </strong>{" "}
-          — Vrije voorraad van een uitwisselbaar koppel (zoals Stikstof 4.8 ↔
-          5.0) of hogere zuiverheid die niet nodig is voor eigen klanten vangt
-          het tekort op.
+          — Vrije voorraad van een expliciet onder{" "}
+          <i>Uitwisselbaar</i> ingesteld koppel (zoals Stikstof 4.8 ↔ 5.0
+          bundels) die niet nodig is voor eigen klanten vangt het tekort op.
+          Overige producten worden niet automatisch uitgewisseld.
         </p>
       </div>
       {renderGroup(

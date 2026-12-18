@@ -177,20 +177,29 @@ export function formatPackageBadge(item: {
   const cap = formatLiters(item.displayCapacityLiters);
   const combined = `${item.product} ${item.packageType}`;
   const is300 = /300\s*bar/i.test(combined);
-  if (item.isBundle) return is300 ? `${cap} bundel · 300 bar` : `${cap} bundel`;
+  const isOffshore = /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/i.test(combined);
+  const isQuad = /\bquad\b/i.test(combined);
+  if (item.isBundle) {
+    const bTags: string[] = [];
+    if (is300) bTags.push("300 bar");
+    if (isOffshore) bTags.push("Offshore");
+    if (isQuad) bTags.push("Quad");
+    return bTags.length ? `${cap} bundel · ${bTags.join(" · ")}` : `${cap} bundel`;
+  }
   if (/dewar|minibulk/i.test(combined)) return `${cap} dewar`;
   if (/pallet/i.test(combined)) return `${cap} pallet`;
   if (/tank/i.test(combined)) return `${cap} tank`;
 
   const tags: string[] = [];
   if (is300) tags.push("300 bar");
-  if (/active\s+integrated|act\.\s*g[eë]int/i.test(combined)) {
+  if (isOffshore) tags.push("Offshore");
+  if (/active\s+integrated|act(?:ief|\.)\s*g[eë][iï]nt/i.test(combined)) {
     tags.push(is300 ? "geïntegreerd" : "actief geïnt.");
-  } else if (/integrated|ge[iï]nt|g[eë]int/i.test(combined)) {
+  } else if (/integrated|g[eë][iï]nt/i.test(combined)) {
     tags.push("geïntegreerd");
   }
   if (/pin\s*index/i.test(combined)) tags.push("pin-index");
-  if (/stijgbuis/i.test(combined)) tags.push("stijgbuis");
+  if (/stijgbuis|dip\s*tube|siphon/i.test(combined)) tags.push("stijgbuis");
   return tags.length ? `${cap} · ${tags.join(" · ")}` : cap;
 }
 

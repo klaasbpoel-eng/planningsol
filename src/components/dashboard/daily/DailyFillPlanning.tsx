@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronUp, Clock, Factory, Layers, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import type { DailyLocation } from "@/lib/dailyOverview";
 import { isItalyOrderedProduct } from "@/lib/fillPlanItaly";
+import { resolveEffectiveMinStockMap } from "@/lib/fillPlanMinStock";
 import { filterFillPlan, type FillPlanDayProductItem, type FillPlanResult } from "@/lib/fillPlanning";
 import { SubstitutionsBanner } from "@/components/production/SubstitutionsBanner";
 import { computeDailyFillPlan, dailyFillLink, dailyFillLocations } from "@/lib/dailyFillPlan";
@@ -110,14 +111,23 @@ export function DailyFillPlanning({
   // Standaard open zodat de planner direct ziet wát er gevuld moet worden; per kaart in te klappen.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const { config: italyConfig } = useItalyProductsSetting();
-  const { minStockMap } = useMinStockSetting();
+  const { minStockConfig } = useMinStockSetting();
   const { leadTimeConfig } = useLeadTimeSetting();
   const { interchangeableConfig } = useInterchangeableSetting();
+  const effectiveMinStockMap = useMemo(
+    () =>
+      resolveEffectiveMinStockMap(
+        query.data?.fillPlanInputs ?? [],
+        minStockConfig,
+        { leadTimeConfig, italyConfig },
+      ),
+    [query.data?.fillPlanInputs, minStockConfig, leadTimeConfig, italyConfig],
+  );
   const basePlan = query.data?.fillPlanInputs?.length
     ? computeDailyFillPlan(
         query.data.fillPlanInputs,
         now,
-        minStockMap,
+        effectiveMinStockMap,
         leadTimeConfig,
         interchangeableConfig,
       )
@@ -486,7 +496,13 @@ export function DailyFillPlanning({
                                                     )}
                                                   >
                                                     actuele vrd {nl(item.currentStock)}
-                                                  </span>{" "}
+                                                  </span>
+                                                  {item.tilburgStartStock !== undefined && (
+                                                    <span>
+                                                      {" "}
+                                                      (Tilburg: {nl(item.tilburgStartStock)})
+                                                    </span>
+                                                  )}{" "}
                                                   · vraag {nl(item.expectedDemand)}
                                                   {tilburgNote ? ` (${tilburgNote})` : ""}
                                                   {leadNote ? ` · ${leadNote}` : ""}
@@ -505,7 +521,10 @@ export function DailyFillPlanning({
                                                       )}
                                                     >
                                                       act. vrd {nl(item.currentStock)}
-                                                    </span>{" "}
+                                                    </span>
+                                                    {item.tilburgStartStock !== undefined
+                                                      ? ` (Tilb. ${nl(item.tilburgStartStock)})`
+                                                      : ""}{" "}
                                                     · vrg {nl(item.expectedDemand)}
                                                     {leadNote ? ` (${leadNote})` : ""}
                                                     {tilburgQty > 0 ? ` (Tilburg ${nl(tilburgQty)})` : ""}

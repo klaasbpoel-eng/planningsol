@@ -6,12 +6,14 @@ import {
   computeFillPlan,
   computeMedian,
   is300BarProduct,
+  isExcludedFillPlanProduct,
   isInterBranchTransferCustomer,
   type CustomerScheduleInput,
   type FillPlanDay,
   type FillPlanItem,
   type FillPlanProductInput,
 } from '@/lib/fillPlanning';
+import { buildSpecificMinStockKey } from '@/lib/fillPlanMinStock';
 
 import { stockSignature, summarizeIntake, summarizeStock } from '@/lib/fillPlanFreshness';
 
@@ -262,8 +264,10 @@ export function useGasFlowPredictor(enabled = true) {
           typeStr.includes('bundel') ||
           typeStr.includes('bundle') ||
           typeStr.includes('pakket') ||
+          typeStr.includes('quad') ||
           prodLower.includes('bundle') ||
-          prodLower.includes('bundel');
+          prodLower.includes('bundel') ||
+          ((typeStr.includes('offshore') || typeStr.includes('off-shore') || prodLower.includes('offshore') || prodLower.includes('off-shore')) && rawCap >= 200);
         const packSize = pkg ? pkg.mult : 1;
         const displayCapacityLiters = isBundle ? (rawCap >= 200 ? rawCap : 800) : rawCap;
         return { isBundle, packSize, displayCapacityLiters };
@@ -603,8 +607,9 @@ export function useGasFlowPredictor(enabled = true) {
         const product = safeStr(row.ContentDescription || row.SubCodeDescription || row.Product, '').trim();
         if (!product || product === 'Onbekend' || product.toLowerCase().includes('leeg')) continue;
 
-        const rawLoc = safeStr(row.DS_ENTITY_DESCRIPTION || row.CenterDescription || row.DS_CENTER_DESCRIPTION || row.Locatie, '');
-        const locStr = rawLoc.toLowerCase();
+        const syncIdStr = safeStr(row.SyncID || '', '').toLowerCase();
+        const rawLoc = safeStr(row.DS_ENTITY_DESCRIPTION || row.CenterDescription || row.DS_CENTER_DESCRIPTION || row.Locatie, '').toLowerCase();
+        const locStr = `${syncIdStr} ${rawLoc}`;
         const location = locStr.includes('tilburg') ? 'Tilburg' : locStr.includes('emmen') ? 'Emmen' : 'Overig';
         const rawCapacity = Math.max(1, Number(row.Capacity || row.Capaciteit) || 1);
         const rawCount = Number(row.Aantal) || 0;
@@ -696,18 +701,21 @@ export function useGasFlowPredictor(enabled = true) {
       deadStock.sort((a, b) => b.currentStock - a.currentStock);
 
       // ── Bouw genormaliseerde FillPlanInputs (voor directe herberekening bij buffer/horizon/methode wijziging) ──
+      // Koppel Afname en Voorraad op canonieke productsleutel zodat kleine spellingverschillen in Product of
+      // TypeVerpakking (bv. punt, hoofdletters of "Act. Geïnt." vs. "Active Integrated") nooit tot 0-voorraad leiden.
       const allFillKeys = new Set<string>([
         ...Array.from(customerSchedulesPerPKey.keys()),
         ...Array.from(weekdayTotals12wMap.keys()),
         ...Array.from(scheduledDemandByDateMap.keys()),
         ...Array.from(fillStockMap.keys()),
       ]);
-      const fillPlanInputs: FillPlanProductInput[] = [];
+      const mergedByCanonicalKey = new Map<string, FillPlanProductInput>();
       for (const fKey of allFillKeys) {
         const parts = fKey.split('__');
         if (parts.length < 4) continue;
         const [product, packageType, location, capStr] = parts;
         if (!product || !location || product === 'Onbekend') continue;
+        if (isExcludedFillPlanProduct(product, packageType)) continue;
         const capacityPerUnit = Number(capStr) || 1;
         const exactStock = fillStockMap.get(fKey);
         const fallbackStock = stockMap.get(`${product}__${location}__${capacityPerUnit}`)?.current ?? 0;
@@ -719,7 +727,7 @@ export function useGasFlowPredictor(enabled = true) {
             ? Math.min(1.35, Math.max(0.75, (ly.target4w / 4) / (ly.base12w / 12)))
             : 1.0;
 
-        fillPlanInputs.push({
+        const candidate: FillPlanProductInput = {
           key: fKey,
           product,
           packageType,
@@ -736,8 +744,64 @@ export function useGasFlowPredictor(enabled = true) {
           ...(scheduledDemandByDateMap.has(fKey)
             ? { scheduledDemandByDate: scheduledDemandByDateMap.get(fKey) }
             : {}),
-        });
+        };
+
+        const canonicalKey = buildSpecificMinStockKey(candidate);
+        const existing = mergedByCanonicalKey.get(canonicalKey);
+        if (!existing) {
+          mergedByCanonicalKey.set(canonicalKey, candidate);
+        } else {
+          const prevDemand = existing.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
+          const nextDemand = candidate.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
+          const mergedTotals = [0, 1, 2, 3, 4].map(
+            (d) => (existing.weekdayTotals12w[d] || 0) + (candidate.weekdayTotals12w[d] || 0),
+          );
+          let mergedBuckets: number[][] | undefined;
+          if (existing.weekdayBuckets12w || candidate.weekdayBuckets12w) {
+            mergedBuckets = [0, 1, 2, 3, 4].map((d) =>
+              Array.from({ length: 12 }, (_, w) =>
+                (existing.weekdayBuckets12w?.[d]?.[w] ?? (existing.weekdayTotals12w[d] || 0) / 12) +
+                (candidate.weekdayBuckets12w?.[d]?.[w] ?? (candidate.weekdayTotals12w[d] || 0) / 12),
+              ),
+            );
+          }
+          let mergedScheduled = existing.scheduledDemandByDate
+            ? { ...existing.scheduledDemandByDate }
+            : undefined;
+          if (candidate.scheduledDemandByDate) {
+            mergedScheduled = mergedScheduled || {};
+            for (const [dt, qty] of Object.entries(candidate.scheduledDemandByDate)) {
+              mergedScheduled[dt] = (mergedScheduled[dt] || 0) + (qty || 0);
+            }
+          }
+          const mergedSeasonal =
+            prevDemand + nextDemand > 0
+              ? ((existing.seasonalFactor ?? 1) * prevDemand + (candidate.seasonalFactor ?? 1) * nextDemand) /
+                (prevDemand + nextDemand)
+              : existing.seasonalFactor ?? candidate.seasonalFactor ?? 1.0;
+
+          mergedByCanonicalKey.set(canonicalKey, {
+            ...existing,
+            packageType:
+              candidate.packageType.length > existing.packageType.length
+                ? candidate.packageType
+                : existing.packageType,
+            isBundle: existing.isBundle || candidate.isBundle,
+            packSize: Math.max(existing.packSize || 1, candidate.packSize || 1),
+            displayCapacityLiters: Math.max(
+              existing.displayCapacityLiters || 0,
+              candidate.displayCapacityLiters || 0,
+            ),
+            startStock: (existing.startStock || 0) + (candidate.startStock || 0),
+            weekdayTotals12w: mergedTotals,
+            weekdayBuckets12w: mergedBuckets,
+            seasonalFactor: mergedSeasonal,
+            customerSchedules: [...existing.customerSchedules, ...candidate.customerSchedules],
+            ...(mergedScheduled ? { scheduledDemandByDate: mergedScheduled } : {}),
+          });
+        }
       }
+      const fillPlanInputs: FillPlanProductInput[] = Array.from(mergedByCanonicalKey.values());
 
       const { fillPlan, fillPlanByDay } = computeFillPlan(fillPlanInputs, {
         horizonDays: 5,

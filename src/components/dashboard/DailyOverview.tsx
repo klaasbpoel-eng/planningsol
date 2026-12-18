@@ -45,10 +45,12 @@ import { DailyWeekGrid } from "./daily/DailyWeekGrid";
 import { DailyBacklog } from "./daily/DailyBacklog";
 import { DailyFillPlanning } from "./daily/DailyFillPlanning";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useInterchangeableSetting } from "@/hooks/useInterchangeableSetting";
 import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
 import { computeDailyFillPlan, dailyFillWorkDates } from "@/lib/dailyFillPlan";
+import { resolveEffectiveMinStockMap } from "@/lib/fillPlanMinStock";
 
 const COLLAPSED_KEY = "vandaag-ingeklapt";
 const LAST_VISIT_KEY = "vandaag-laatste-bezoek";
@@ -135,19 +137,29 @@ export function DailyOverview() {
   const isWeek = view.mode === "week";
   const canViewFill = !!permissions.canViewKPIDashboard;
   const fillQuery = useLiveFillPlanData(canViewFill);
-  const { minStockMap } = useMinStockSetting();
+  const { config: italyConfig } = useItalyProductsSetting();
+  const { minStockConfig } = useMinStockSetting();
   const { leadTimeConfig } = useLeadTimeSetting();
   const { interchangeableConfig } = useInterchangeableSetting();
+  const effectiveMinStockMap = useMemo(
+    () =>
+      resolveEffectiveMinStockMap(
+        fillQuery.data?.fillPlanInputs ?? [],
+        minStockConfig,
+        { leadTimeConfig, italyConfig },
+      ),
+    [fillQuery.data?.fillPlanInputs, minStockConfig, leadTimeConfig, italyConfig],
+  );
   const fillPlan = useMemo(
     () =>
       computeDailyFillPlan(
         fillQuery.data?.fillPlanInputs ?? [],
         parseDay(today),
-        minStockMap,
+        effectiveMinStockMap,
         leadTimeConfig,
         interchangeableConfig,
       ),
-    [fillQuery.data, today, minStockMap, leadTimeConfig, interchangeableConfig],
+    [fillQuery.data, today, effectiveMinStockMap, leadTimeConfig, interchangeableConfig],
   );
   const fillDates = useMemo(() => canViewFill ? dailyFillWorkDates(fillPlan, location) : [], [canViewFill, fillPlan, location]);
 

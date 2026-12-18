@@ -110,9 +110,9 @@ export function buildInterchangeablePoolKey(
 ): string | null {
   const group = findMatchingInterchangeableGroup(item, config);
   if (!group) return null;
-  const is300 = /300\s*bar/i.test(
-    `${item.product || ""} ${item.packageType || ""}`,
-  );
+  const combined = `${item.product || ""} ${item.packageType || ""}`;
+  const is300 = /300\s*bar/i.test(combined);
+  const isOffshore = /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/i.test(combined);
   const loc = (item.location || "").trim().toLowerCase();
   const liters = Math.round(
     item.isBundle
@@ -123,7 +123,7 @@ export function buildInterchangeablePoolKey(
   );
   const pkgKind = item.isBundle ? "bundle" : "cyl";
   const barTag = is300 ? "300bar" : "std";
-  return `${group.id}__${loc}__${pkgKind}__${barTag}__${liters}`;
+  return `${group.id}__${loc}__${pkgKind}__${barTag}__${liters}${isOffshore ? "__offshore" : ""}`;
 }
 
 export function parseInterchangeableConfig(raw: unknown): InterchangeableConfig {
