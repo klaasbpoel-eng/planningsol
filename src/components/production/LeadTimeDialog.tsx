@@ -165,7 +165,7 @@ export function LeadTimeDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+            <Clock className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
             Productiedoorlooptijd & laadmoment
           </DialogTitle>
           <DialogDescription>
@@ -206,7 +206,7 @@ export function LeadTimeDialog({
                     className={cn(
                       "h-8 px-2.5 text-xs",
                       defaultDays === preset &&
-                        "bg-[#004B86] text-white hover:bg-[#003B6D] dark:bg-[#62B5E5] dark:text-slate-950",
+                        "bg-sol-blue text-white hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950",
                     )}
                     onClick={() => setDefaultDays(preset)}
                   >
@@ -248,7 +248,7 @@ export function LeadTimeDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "all"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -260,7 +260,7 @@ export function LeadTimeDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "heavy"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -272,7 +272,7 @@ export function LeadTimeDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "mixtures"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -284,7 +284,7 @@ export function LeadTimeDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "configured"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -314,7 +314,7 @@ export function LeadTimeDialog({
                     key={row.key}
                     className={cn(
                       "flex items-center justify-between gap-3 px-3 py-2.5 text-sm",
-                      hasCustom && "bg-[#004B86]/[0.04]",
+                      hasCustom && "bg-sol-blue/[0.04]",
                     )}
                   >
                     <div className="min-w-0 flex-1">
@@ -346,8 +346,8 @@ export function LeadTimeDialog({
                           className={cn(
                             "rounded px-1.5 py-0.5 text-[11px] font-semibold",
                             isEmmen
-                              ? "bg-[#F26B43]/15 text-[#b5411f] dark:text-[#fdba74]"
-                              : "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+                              ? "bg-sol-coral/15 text-[#b5411f] dark:text-[#fdba74]"
+                              : "bg-sol-blue/12 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky",
                           )}
                         >
                           {row.location}

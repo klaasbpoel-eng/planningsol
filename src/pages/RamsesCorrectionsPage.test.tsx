@@ -487,7 +487,7 @@ describe("vaste kolomkoppen en kleurindeling", () => {
 
     const typeHeader = screen.getByRole("button", { name: "Sorteer op Type" }).closest("th") as HTMLElement;
     const klantHeader = screen.getByRole("button", { name: "Sorteer op Klant" }).closest("th") as HTMLElement;
-    expect(typeHeader.className).toContain("border-t-[#004B86]");
-    expect(klantHeader.className).toContain("border-t-[#F26B43]");
+    expect(typeHeader.className).toContain("border-t-sol-blue");
+    expect(klantHeader.className).toContain("border-t-sol-coral");
   });
 });

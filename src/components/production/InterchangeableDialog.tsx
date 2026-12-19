@@ -178,7 +178,7 @@ export function InterchangeableDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ArrowLeftRight className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+            <ArrowLeftRight className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
             Uitwisselbare producten (overloopvoorraad)
           </DialogTitle>
           <DialogDescription>
@@ -323,7 +323,7 @@ export function InterchangeableDialog({
                 Nieuw koppel toevoegen (vink 2 of meer producten aan)
               </span>
               {pickedKeys.length > 0 && (
-                <span className="text-xs font-medium text-[#004B86] dark:text-[#62B5E5]">
+                <span className="text-xs font-medium text-sol-blue dark:text-sol-sky">
                   {pickedKeys.length} geselecteerd
                 </span>
               )}
@@ -384,7 +384,7 @@ export function InterchangeableDialog({
                       key={prod.key}
                       className={cn(
                         "flex cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-muted/40",
-                        checked && "bg-[#004B86]/[0.06]",
+                        checked && "bg-sol-blue/[0.06]",
                       )}
                     >
                       <span className="flex items-center gap-2">
@@ -392,7 +392,7 @@ export function InterchangeableDialog({
                           type="checkbox"
                           checked={checked}
                           onChange={() => togglePick(prod.key)}
-                          className="h-3.5 w-3.5 accent-[#004B86]"
+                          className="h-3.5 w-3.5 accent-sol-blue"
                         />
                         <span
                           className="h-2 w-2 rounded-full ring-1 ring-black/10"

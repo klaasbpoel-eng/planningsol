@@ -161,7 +161,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
               return (
                 <div key={qIdx} className="space-y-3 p-4 sm:p-5 bg-muted/25 rounded-xl border border-border/80">
                   <p className="font-semibold text-sm sm:text-base leading-snug text-foreground">
-                    <span className="inline-block font-bold text-[#004B86] dark:text-[#62B5E5] mr-2">
+                    <span className="inline-block font-bold text-sol-blue dark:text-sol-sky mr-2">
                       V{qIdx + 1}.
                     </span>
                     {q.question}
@@ -189,17 +189,17 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
                           disabled={quizSubmitted}
                           className={cn(
                             "w-full min-w-0 flex items-start gap-3 text-left rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed whitespace-normal break-words transition-all",
-                            !quizSubmitted && !isSelected && "bg-card border-border hover:border-[#004B86]/50 hover:bg-[#004B86]/[0.03] text-foreground cursor-pointer",
-                            !quizSubmitted && isSelected && "bg-[#004B86] border-[#004B86] text-white font-medium shadow-sm cursor-pointer",
+                            !quizSubmitted && !isSelected && "bg-card border-border hover:border-sol-blue/50 hover:bg-sol-blue/[0.03] text-foreground cursor-pointer",
+                            !quizSubmitted && isSelected && "bg-sol-blue border-sol-blue text-white font-medium shadow-sm cursor-pointer",
                             quizSubmitted && isCorrect && "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium dark:bg-emerald-950/50 dark:text-emerald-100 dark:border-emerald-500 cursor-default",
-                            quizSubmitted && isWrong && "border-[#F26B43] bg-[#F26B43]/12 text-[#9e3312] font-medium dark:text-[#ffb49e] cursor-default",
+                            quizSubmitted && isWrong && "border-sol-coral bg-sol-coral/12 text-[#9e3312] font-medium dark:text-[#ffb49e] cursor-default",
                             quizSubmitted && !isCorrect && !isWrong && "bg-card/70 border-border/60 text-muted-foreground cursor-default"
                           )}
                         >
                           {quizSubmitted && isCorrect ? (
                             <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : quizSubmitted && isWrong ? (
-                            <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-[#F26B43]" />
+                            <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-sol-coral" />
                           ) : (
                             <span
                               className={cn(
@@ -239,7 +239,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
               return (
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-sm">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                    <Badge className={passed ? "bg-emerald-600 hover:bg-emerald-600 text-white border-none px-2.5 py-1" : "bg-[#F26B43] hover:bg-[#F26B43] text-white border-none px-2.5 py-1"}>
+                    <Badge className={passed ? "bg-emerald-600 hover:bg-emerald-600 text-white border-none px-2.5 py-1" : "bg-sol-coral hover:bg-sol-coral text-white border-none px-2.5 py-1"}>
                       Score: {correctCount} / {questions.length} ({pct}%)
                     </Badge>
                     <span className="text-sm font-medium text-foreground">
@@ -316,12 +316,12 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
   return (
     <div className="animate-fade-in-up" style={{ animationDelay: `${index * 40}ms` }}>
       {section.title && (
-        <div className="flex items-center gap-2.5 mb-3.5 border-l-4 border-[#004B86] pl-3.5 py-0.5">
-          <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5] text-xs font-bold tabular-nums">
+        <div className="flex items-center gap-2.5 mb-3.5 border-l-4 border-sol-blue pl-3.5 py-0.5">
+          <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-sol-blue/10 text-sol-blue dark:text-sol-sky text-xs font-bold tabular-nums">
             {String(index + 1).padStart(2, "0")}
           </span>
           {sectionIcons[section.section_type]}
-          <h3 className="text-lg font-bold text-[#004B86] dark:text-[#62B5E5]">{section.title}</h3>
+          <h3 className="text-lg font-bold text-sol-blue dark:text-sol-sky">{section.title}</h3>
         </div>
       )}
       {renderContent()}

@@ -359,26 +359,26 @@ export function SiteMap({ location }: SiteMapProps) {
                 </div>
                 <div className="flex gap-2">
                     <div className="flex items-center gap-1 mr-4 bg-muted/20 p-1 rounded-md">
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setMapRotation(r => r - 90)} title="Draai Links">
-                            <RotateCcw className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setMapRotation(r => r - 90)} title="Draai links" aria-label="Kaart linksom draaien">
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setMapRotation(r => r + 90)} title="Draai Rechts">
-                            <RotateCw className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setMapRotation(r => r + 90)} title="Draai rechts" aria-label="Kaart rechtsom draaien">
+                            <RotateCw className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <div className="w-px h-4 bg-border mx-1"></div>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))}>
-                            <ZoomOut className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))} title="Uitzoomen" aria-label="Uitzoomen">
+                            <ZoomOut className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <div className="w-12 text-center text-xs font-mono">{Math.round(zoom * 100)}%</div>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))}>
-                            <ZoomIn className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))} title="Inzoomen" aria-label="Inzoomen">
+                            <ZoomIn className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <div className="w-px h-4 bg-border mx-1"></div>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); setMapRotation(0); }} title="Reset View">
-                            <Move className="h-3 w-3" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); setMapRotation(0); }} title="Weergave herstellen" aria-label="Weergave herstellen">
+                            <Move className="h-3 w-3" aria-hidden="true" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(!isFullscreen)} title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}>
-                            {isFullscreen ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(!isFullscreen)} title={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm"} aria-label={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm openen"}>
+                            {isFullscreen ? <Minimize2 className="h-3 w-3" aria-hidden="true" /> : <Maximize2 className="h-3 w-3" aria-hidden="true" />}
                         </Button>
                     </div>
 
@@ -604,8 +604,8 @@ export function SiteMap({ location }: SiteMapProps) {
                                                 >
                                                     <Popover>
                                                         <PopoverTrigger asChild>
-                                                            <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-muted" title={zone.variant === 'text' ? "Tekst wijzigen" : "Naam wijzigen"} onMouseDown={(e) => e.stopPropagation()}>
-                                                                <Pencil className="h-2.5 w-2.5" />
+                                                            <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-muted" title={zone.variant === 'text' ? "Tekst wijzigen" : "Naam wijzigen"} aria-label={zone.variant === 'text' ? "Tekst wijzigen" : "Naam wijzigen"} onMouseDown={(e) => e.stopPropagation()}>
+                                                                <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
                                                             </Button>
                                                         </PopoverTrigger>
                                                         <PopoverContent className="w-60 p-3" side="top">
@@ -634,13 +634,14 @@ export function SiteMap({ location }: SiteMapProps) {
                                                         variant="ghost"
                                                         className="h-4 w-4 rounded-full hover:bg-muted"
                                                         title="-90° Draaien"
+                                                        aria-label="Zone 90 graden linksom draaien"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setZones(prev => prev.map(z => z.id === zone.id ? { ...z, rotation: (z.rotation || 0) - 90 } : z));
                                                         }}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                     >
-                                                        <RotateCcw className="h-2.5 w-2.5" />
+                                                        <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
                                                     </Button>
 
                                                     <Button
@@ -648,13 +649,14 @@ export function SiteMap({ location }: SiteMapProps) {
                                                         variant="ghost"
                                                         className="h-4 w-4 rounded-full hover:bg-muted"
                                                         title="+90° Draaien"
+                                                        aria-label="Zone 90 graden rechtsom draaien"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setZones(prev => prev.map(z => z.id === zone.id ? { ...z, rotation: (z.rotation || 0) + 90 } : z));
                                                         }}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                     >
-                                                        <RotateCw className="h-2.5 w-2.5" />
+                                                        <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
                                                     </Button>
 
                                                     <Button
@@ -662,13 +664,14 @@ export function SiteMap({ location }: SiteMapProps) {
                                                         variant="ghost"
                                                         className="h-4 w-4 rounded-full hover:bg-muted"
                                                         title="-10% Schalen"
+                                                        aria-label="Zone verkleinen"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setZones(prev => prev.map(z => z.id === zone.id ? { ...z, scale: Math.max(0.2, (z.scale || 1) - 0.1) } : z));
                                                         }}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                     >
-                                                        <ZoomOut className="h-2.5 w-2.5" />
+                                                        <ZoomOut className="h-2.5 w-2.5" aria-hidden="true" />
                                                     </Button>
 
                                                     <Button
@@ -676,13 +679,14 @@ export function SiteMap({ location }: SiteMapProps) {
                                                         variant="ghost"
                                                         className="h-4 w-4 rounded-full hover:bg-muted"
                                                         title="+10% Schalen"
+                                                        aria-label="Zone vergroten"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setZones(prev => prev.map(z => z.id === zone.id ? { ...z, scale: Math.min(5, (z.scale || 1) + 0.1) } : z));
                                                         }}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                     >
-                                                        <ZoomIn className="h-2.5 w-2.5" />
+                                                        <ZoomIn className="h-2.5 w-2.5" aria-hidden="true" />
                                                     </Button>
 
                                                     <div className="w-px h-3 bg-border my-auto"></div>
@@ -697,8 +701,9 @@ export function SiteMap({ location }: SiteMapProps) {
                                                         }}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                         title="Verwijderen"
+                                                        aria-label={`Zone ${zone.label} verwijderen`}
                                                     >
-                                                        <Trash2 className="h-2.5 w-2.5" />
+                                                        <Trash2 className="h-2.5 w-2.5" aria-hidden="true" />
                                                     </Button>
                                                 </div>
                                             </>

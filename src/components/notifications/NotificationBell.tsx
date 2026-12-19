@@ -225,13 +225,15 @@ export function NotificationBell() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label="Markeer melding als gelezen"
+                        title="Markeer als gelezen"
                         className="h-6 w-6 p-0 shrink-0"
                         onClick={(e) => {
                           e.stopPropagation();
                           markAsRead(notification.id);
                         }}
                       >
-                        <Check className="h-3 w-3" />
+                        <Check className="h-3 w-3" aria-hidden="true" />
                       </Button>
                     )}
                   </div>

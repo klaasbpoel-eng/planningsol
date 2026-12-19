@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { LogOut, User, Users, KeyRound, Menu, Search, ChevronDown, Maximize2, Minimize2 } from "lucide-react";
+import { LogOut, User, Users, KeyRound, Menu, Search, ChevronDown, Maximize2, Minimize2, HelpCircle } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -27,8 +28,8 @@ import { useCurrentCustomRole } from "@/hooks/useCustomRole";
 import { effectivePermissions, filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "bg-[#F26B43]/12 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/30",
-  supervisor: "bg-[#62B5E5]/15 text-[#004B86] dark:text-[#62B5E5] border-[#62B5E5]/35",
+  admin: "bg-sol-coral/12 text-[#C94822] dark:text-sol-coral border-sol-coral/30",
+  supervisor: "bg-sol-sky/15 text-sol-blue dark:text-sol-sky border-sol-sky/35",
   operator: "bg-primary/10 text-primary border-primary/30",
   user: "bg-muted text-muted-foreground border-border",
 };
@@ -74,6 +75,9 @@ export function Header({
     customRole
   );
   const isActive = (item: NavigationItem) => isNavigationItemActive(item, location.pathname, location.search);
+  const directShortcuts = navigationGroups
+    .find((g) => g.id === "planning")
+    ?.items.filter((i) => i.id === "productie" || i.id === "kalender") ?? [];
 
 
   const MobileNav = () => (
@@ -150,19 +154,19 @@ export function Header({
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-card/95 backdrop-blur-xl shadow-sm border-b border-primary/15">
+    <header className="sticky top-0 z-50 w-full bg-card border-b border-border/80">
       {/* SOL Group signature top accent stripe */}
       <div className="h-1 w-full sol-accent-bar" aria-hidden="true" />
-      <div className={cn("container h-16", layoutWidth === "full" && "max-w-none", " flex items-center justify-between overflow-x-hidden")}>
+      <div className={cn("container h-14 sm:h-16", layoutWidth === "full" && "max-w-none", "flex items-center justify-between gap-2 overflow-x-hidden")}>
         {/* Left side - Logo */}
         <div className="flex items-center gap-3 shrink-0">
           <Link to="/" className="flex items-center gap-3">
             <img src={siteLogo} alt="SOL Group Logo" className="h-10 w-auto" />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-primary tracking-tight">
+                <span className="text-lg font-bold font-display text-primary tracking-tight">
                   Planner
-                </h1>
+                </span>
                 <Badge
                   variant="outline"
                   className={`text-xs hidden md:inline-flex ${ROLE_COLORS[role] || ROLE_COLORS.user}`}
@@ -175,15 +179,15 @@ export function Header({
         </div>
 
 
-        {/* Desktop navigation: Vandaag + one menu per group */}
+        {/* Desktop navigation: Vandaag + 1-click operational shortcuts + group dropdowns */}
         {!isMobile && (
-          <nav className="hidden md:flex items-center gap-1" aria-label="Hoofdmenu">
+          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1" aria-label="Hoofdmenu">
             <Link to={HOME_ITEM.path} aria-current={isActive(HOME_ITEM) ? "page" : undefined}>
               <Button
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "h-9 gap-1.5 px-3 text-sm font-medium",
+                  "h-9 gap-1.5 px-2.5 lg:px-3 text-sm font-medium",
                   isActive(HOME_ITEM) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -191,6 +195,29 @@ export function Header({
                 <span>{HOME_ITEM.label}</span>
               </Button>
             </Link>
+            {directShortcuts.map((shortcut) => (
+              <Link
+                key={`direct-${shortcut.id}`}
+                to={shortcut.path}
+                aria-current={isActive(shortcut) ? "page" : undefined}
+                className="hidden xl:inline-flex"
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "h-9 gap-1.5 px-2.5 text-sm font-medium",
+                    isActive(shortcut) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <shortcut.icon className="h-4 w-4" />
+                  <span>{shortcut.label}</span>
+                </Button>
+              </Link>
+            ))}
+            {directShortcuts.length > 0 && (
+              <span className="hidden xl:inline-block h-4 w-px bg-border mx-1" aria-hidden="true" />
+            )}
             {navigationGroups.map((group) => {
               const groupActive = group.items.some(isActive);
               return (
@@ -255,15 +282,47 @@ export function Header({
           )}
 
           {!isMobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleLayoutWidth}
-              aria-label={layoutWidth === "full" ? "Normale breedte" : "Volledige breedte"}
-              title={layoutWidth === "full" ? "Normale breedte" : "Volledige breedte"}
-            >
-              {layoutWidth === "full" ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  aria-label="Hulp, sneltoetsen en begrippen"
+                  title="Hulp & sneltoetsen"
+                >
+                  <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 space-y-3 text-xs">
+                <div>
+                  <p className="font-semibold text-foreground text-sm">Sneltoetsen</p>
+                  <dl className="mt-1.5 space-y-1 text-muted-foreground">
+                    <div className="flex justify-between">
+                      <dt>Snel zoeken / navigeren</dt>
+                      <dd className="font-mono text-foreground">{isMacPlatform() ? "⌘K" : "Ctrl K"}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Vorige / volgende dag (Vandaag)</dt>
+                      <dd className="font-mono text-foreground">← / →</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Naar vandaag · Dag / Week · Scherm</dt>
+                      <dd className="font-mono text-foreground">T · D / W · F</dd>
+                    </div>
+                  </dl>
+                </div>
+                <div className="border-t border-border pt-2.5">
+                  <p className="font-semibold text-foreground text-sm">Begrippen</p>
+                  <ul className="mt-1.5 space-y-1 text-muted-foreground">
+                    <li><strong className="text-foreground">wd:</strong> werkdag (doorlooptijd vóór levering)</li>
+                    <li><strong className="text-foreground">act. vrd:</strong> actuele vrije voorraad per vestiging</li>
+                    <li><strong className="text-foreground">Vulrek ×16 / ×60:</strong> vaste vulbatch (50L/10L/5L per 16, 2L 300 bar per 60)</li>
+                    <li><strong className="text-foreground">Rit Tilburg:</strong> vaste 300-bar levering op woensdag en vrijdag</li>
+                  </ul>
+                </div>
+              </PopoverContent>
+            </Popover>
           )}
           <ThemeToggle variant="header" />
           <NotificationBell />
@@ -300,6 +359,15 @@ export function Header({
                       </Badge>
                     </div>
                   </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={toggleLayoutWidth} className="cursor-pointer">
+                    {layoutWidth === "full" ? (
+                      <Minimize2 className="h-4 w-4 mr-2" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4 mr-2" />
+                    )}
+                    {layoutWidth === "full" ? "Normale paginabreedte" : "Volledige paginabreedte"}
+                  </DropdownMenuItem>
                   {adminAccess && (
                     <>
                       <DropdownMenuSeparator />

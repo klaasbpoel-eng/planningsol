@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { writeFileSync, mkdirSync } from "node:fs";
 
 vi.mock("@/assets/site_logo.png", () => ({ default: "" }));
+vi.mock("@/assets/sol_group_white.png", () => ({ default: "" }));
 
 const saved: { name: string; buf: ArrayBuffer }[] = [];
 vi.mock("jspdf", async () => {
@@ -19,7 +20,14 @@ vi.mock("jspdf", async () => {
   return { ...actual, default: TestPDF, jsPDF: TestPDF };
 });
 
-import { generateMonthlyReportPDF, generateYearlyReportPDF, type ProdLocationKPI } from "./productionReportPdf";
+import {
+  computeDailyLocationStats,
+  computeQuarterlySeries,
+  generateMonthlyReportPDF,
+  generateOverviewReportPDF,
+  generateYearlyReportPDF,
+  type ProdLocationKPI,
+} from "./productionReportPdf";
 import { exportToPDF } from "@/lib/export-utils";
 
 const GAS = ["Zuurstof Medicinaal Gasv. SOL", "Argon 4.8", "Zuurstof", "Weldmix 15", "Stikstof 4.8", "Stikstof 5.0", "Air Medical", "Kooldioxide Industrieel", "Weldmix 18", "Alisol 028", "Helium 5.0", "Acetyleen", "Propaan", "Weldmix 98C2", "Stikstof 6.0", "Waterstof 5.0", "Lachgas Medicinaal"];
@@ -108,6 +116,77 @@ describe("productierapportages PDF", () => {
     dump();
   });
 
+  it("directierapportage overzicht", async () => {
+    await generateOverviewReportPDF({
+      location: "all",
+      locationLabel: "Alle locaties",
+      fromDate: "2026-01-01",
+      toDate: "2026-12-17",
+      prevFromDate: "2025-01-01",
+      prevToDate: "2025-12-17",
+      comparisonLabel: "dezelfde periode vorig jaar",
+      isYtd: true,
+      hideDigital: false,
+      hideExternal: true,
+      cylinders: 300256,
+      prevCylinders: 285143,
+      cylinderOrders: 16703,
+      prevCylinderOrders: 15980,
+      emmenCylinders: 104776,
+      tilburgCylinders: 195480,
+      prevEmmenCylinders: 98500,
+      prevTilburgCylinders: 186643,
+      dryIceKg: 75364,
+      prevDryIceKg: 0,
+      dryIceOrders: 317,
+      dryIceCompleted: 45,
+      dryIcePlanned: 272,
+      activeCustomers: 95,
+      avgPerWorkday: 1236,
+      prevAvgPerWorkday: 1185,
+      workdaysCount: 243,
+      monthlySeries: Array.from({ length: 12 }, (_, i) => ({
+        month: i + 1,
+        label: ["Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"][i],
+        emmen: i === 11 ? 5600 : 8600 + ((i * 317) % 1400),
+        tilburg: i === 11 ? 9800 : 16200 + ((i * 541) % 2100),
+        total: i === 11 ? 15400 : 24800 + ((i * 858) % 3200),
+        prevTotal: i === 11 ? 14200 : 23500 + ((i * 719) % 2900),
+      })),
+      dailyLocationSeries: [
+        { date: "2026-12-14", emmen: 520, tilburg: 980, emmenOrders: 28, tilburgOrders: 44 },
+        { date: "2026-12-15", emmen: 480, tilburg: 910, emmenOrders: 25, tilburgOrders: 41 },
+        { date: "2026-12-16", emmen: 610, tilburg: 1120, emmenOrders: 31, tilburgOrders: 52 },
+        { date: "2026-12-17", emmen: 430, tilburg: 840, emmenOrders: 21, tilburgOrders: 39 },
+        { date: "2026-12-18", emmen: 390, tilburg: 760, emmenOrders: 19, tilburgOrders: 35 },
+      ],
+      gasTypes: GAS.map((name, i) => ({
+        name,
+        emmenCount: Math.round(35000 / (i + 1.4)),
+        tilburgCount: Math.round(65000 / (i + 1.4)),
+        count: Math.round(100000 / (i + 1.4)),
+        prevCount: Math.round(95000 / (i + 1.4)),
+      })),
+      sizes: [
+        { size: "50L", count: 142000 },
+        { size: "10L", count: 78000 },
+        { size: "2L", count: 46000 },
+        { size: "800L", count: 18500 },
+        { size: "20L", count: 15756 },
+      ],
+      topCustomers: CUST.map((name, i) => ({
+        name,
+        cylinders: Math.round(45000 / (i + 1.3)),
+      })),
+      digitalCount: 12000,
+      physicalCount: 288256,
+      generatedAt: new Date(2026, 11, 17, 17, 5),
+    });
+    expect(saved.at(-1)!.name).toBe("SOL_Directierapportage_Productie_2026-01-01_tm_2026-12-17.pdf");
+    expect(Buffer.from(saved.at(-1)!.buf).toString("latin1", 0, 8)).toContain("%PDF-");
+    dump();
+  });
+
   it("algemene tabelexport", async () => {
     await exportToPDF({
       title: "Productie per klant",
@@ -121,5 +200,29 @@ describe("productierapportages PDF", () => {
     }, "SOL_tabel_voorbeeld.pdf");
     expect(saved.at(-1)!.name).toBe("SOL_tabel_voorbeeld.pdf");
     dump();
+  });
+
+  it("berekent dagdrukte per vestiging en kwartaalcijfers correct", () => {
+    const stats = computeDailyLocationStats([
+      { date: "2026-12-14", emmen: 400, tilburg: 800, emmenOrders: 20, tilburgOrders: 30 }, // ma
+      { date: "2026-12-16", emmen: 600, tilburg: 1100, emmenOrders: 30, tilburgOrders: 45 }, // wo (piek)
+      { date: "2026-12-18", emmen: 300, tilburg: 700, emmenOrders: 15, tilburgOrders: 25 }, // vr
+    ]);
+
+    expect(stats.emmen.activeDays).toBe(3);
+    expect(stats.emmen.avgPerActiveDay).toBe(433);
+    expect(stats.tilburg.peakDate).toBe("2026-12-16");
+    expect(stats.tilburg.peakCount).toBe(1100);
+    expect(stats.busiestWeekday?.fullLabel).toBe("Woensdag");
+    expect(stats.topPeakDays[0]).toMatchObject({ date: "2026-12-16", total: 1700, totalOrders: 75 });
+
+    const quarters = computeQuarterlySeries([
+      { month: 1, emmen: 100, tilburg: 200, total: 300, prevTotal: 250 },
+      { month: 2, emmen: 150, tilburg: 250, total: 400, prevTotal: 350 },
+      { month: 4, emmen: 200, tilburg: 300, total: 500, prevTotal: 450 },
+    ]);
+    expect(quarters).toHaveLength(2);
+    expect(quarters[0]).toMatchObject({ label: "Q1", total: 700, prevTotal: 600 });
+    expect(quarters[1]).toMatchObject({ label: "Q2", total: 500, prevTotal: 450 });
   });
 });

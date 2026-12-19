@@ -315,7 +315,7 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
                             "text-xs px-2 py-0.5",
                             isAdmin && "cursor-pointer",
                             customer.locations?.includes("sol_emmen") 
-                              ? "bg-[#004B86] text-white hover:bg-[#003B6D] dark:bg-[#62B5E5] dark:text-slate-950" 
+                              ? "bg-sol-blue text-white hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950" 
                               : "opacity-50 hover:opacity-80"
                           )}
                           onClick={() => isAdmin && handleToggleLocation(customer, "sol_emmen")}
@@ -328,7 +328,7 @@ export function CustomerManagement({ isAdmin = false }: CustomerManagementProps)
                             "text-xs px-2 py-0.5",
                             isAdmin && "cursor-pointer",
                             customer.locations?.includes("sol_tilburg") 
-                              ? "bg-[#004B86] text-white hover:bg-[#003B6D] dark:bg-[#62B5E5] dark:text-slate-950" 
+                              ? "bg-sol-blue text-white hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950" 
                               : "opacity-50 hover:opacity-80"
                           )}
                           onClick={() => isAdmin && handleToggleLocation(customer, "sol_tilburg")}

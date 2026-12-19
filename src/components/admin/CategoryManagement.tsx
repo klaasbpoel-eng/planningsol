@@ -336,16 +336,18 @@ export function CategoryManagement() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Categorie ${mainCat.name} bewerken`}
                       onClick={() => openEditDialog(mainCat)}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Categorie ${mainCat.name} verwijderen`}
                       onClick={() => openDeleteDialog(mainCat)}
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -381,16 +383,18 @@ export function CategoryManagement() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`Subcategorie ${subCat.name} bewerken`}
                             onClick={() => openEditDialog(subCat)}
                           >
-                            <Pencil className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`Subcategorie ${subCat.name} verwijderen`}
                             onClick={() => openDeleteDialog(subCat)}
                           >
-                            <Trash2 className="h-4 w-4 text-destructive" />
+                            <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>

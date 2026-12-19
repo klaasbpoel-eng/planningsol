@@ -76,7 +76,7 @@ const REGIME_BADGES: Record<
   periodiek: {
     label: "Periodiek",
     className:
-      "border-[#004B86]/25 bg-[#004B86]/10 text-[#004B86] dark:border-[#62B5E5]/30 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+      "border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky",
   },
   incidenteel: {
     label: "Incidenteel",
@@ -331,7 +331,7 @@ export function MinStockDialog({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+            <ShieldAlert className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
             Optimale minimumvoorraad per product
           </DialogTitle>
           <DialogDescription>
@@ -344,7 +344,7 @@ export function MinStockDialog({
 
         <div className="space-y-3">
           {/* Automatische modus + servicegraad */}
-          <div className="rounded-lg border border-[#004B86]/25 bg-[#004B86]/[0.04] p-3 space-y-2.5 dark:border-[#62B5E5]/30 dark:bg-[#62B5E5]/[0.06]">
+          <div className="rounded-lg border border-sol-blue/25 bg-sol-blue/[0.04] p-3 space-y-2.5 dark:border-sol-sky/30 dark:bg-sol-sky/[0.06]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <Switch
@@ -359,7 +359,7 @@ export function MinStockDialog({
                   htmlFor="auto-optimal-min-stock"
                   className="cursor-pointer text-sm font-semibold text-foreground flex items-center gap-1.5"
                 >
-                  <Sparkles className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                  <Sparkles className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
                   Automatisch uit afname bepalen
                 </label>
               </div>
@@ -378,7 +378,7 @@ export function MinStockDialog({
             </div>
 
             {draft.autoOptimal && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#004B86]/15 dark:border-[#62B5E5]/20">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-sol-blue/15 dark:border-sol-sky/20">
                 <span className="text-xs font-medium text-muted-foreground">
                   Veiligheidsprofiel (servicegraad):
                 </span>
@@ -404,7 +404,7 @@ export function MinStockDialog({
                         className={cn(
                           "rounded px-2.5 py-1 font-medium transition-colors",
                           active
-                            ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                            ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
@@ -435,7 +435,7 @@ export function MinStockDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "all"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -447,7 +447,7 @@ export function MinStockDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "below"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -459,7 +459,7 @@ export function MinStockDialog({
                 className={cn(
                   "inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "zero"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -472,7 +472,7 @@ export function MinStockDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "configured"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -485,7 +485,7 @@ export function MinStockDialog({
                   className={cn(
                     "rounded px-2.5 py-1 font-medium transition-colors",
                     filter === "manual"
-                      ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                      ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -515,7 +515,7 @@ export function MinStockDialog({
                     key={row.key}
                     className={cn(
                       "flex items-center justify-between gap-3 px-3 py-2.5 text-sm",
-                      val > 0 && "bg-[#004B86]/[0.03]",
+                      val > 0 && "bg-sol-blue/[0.03]",
                     )}
                   >
                     <div className="min-w-0 flex-1">
@@ -540,8 +540,8 @@ export function MinStockDialog({
                           className={cn(
                             "rounded px-1.5 py-0.5 text-[11px] font-semibold",
                             isEmmen
-                              ? "bg-[#F26B43]/15 text-[#b5411f] dark:text-[#fdba74]"
-                              : "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+                              ? "bg-sol-coral/15 text-[#b5411f] dark:text-[#fdba74]"
+                              : "bg-sol-blue/12 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky",
                           )}
                         >
                           {row.location}

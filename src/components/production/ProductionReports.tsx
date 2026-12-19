@@ -75,6 +75,8 @@ import {
   Globe,
   TrendingDown,
   Minus,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
@@ -106,7 +108,6 @@ import { nl } from "date-fns/locale";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ReportExportButtons } from "./ReportExportButtons";
 import {
   XAxis,
   YAxis,
@@ -173,6 +174,7 @@ import { ReportExcelButton, ReportHeader, ReportKpiTile } from "./ReportHeader";
 import { KPIDashboard } from "./KPIDashboard";
 import { useSearchParams } from "react-router-dom";
 import { calendarYearProgress, reportChange, REPORT_TABS, reportUsesSharedPeriod, resolveReportTab, type ReportTabValue } from "@/lib/reportPresentation";
+import { MONTHS_SHORT } from "@/lib/pdf/solPdfTheme";
 import { calculatePercentageChange, getComparisonRange, isYearToDateRange, mapProductionLocation } from "@/lib/productionMetrics";
 
 export function ProductionReports({
@@ -193,6 +195,9 @@ export function ProductionReports({
 
   // Server-side aggregated data
   const [dailyProduction, setDailyProduction] = useState<DailyProductionData[]>([]);
+  const [dailyLocationSeries, setDailyLocationSeries] = useState<
+    { date: string; emmen: number; tilburg: number; emmenOrders: number; tilburgOrders: number }[]
+  >([]);
   const [gasTypeDistributionData, setGasTypeDistributionData] = useState<GasTypeDistributionData[]>([]);
   const [previousGasTypeDistributionData, setPreviousGasTypeDistributionData] = useState<GasTypeDistributionData[]>([]);
   const [gasCategoryDistributionData, setGasCategoryDistributionData] = useState<GasCategoryDistributionData[]>([]);
@@ -425,14 +430,34 @@ export function ProductionReports({
 
       // Daily production grouped by date
       const dailyMap = new Map<string, number>();
+      const dailyLocMap = new Map<string, { emmen: number; tilburg: number; emmenOrders: number; tilburgOrders: number }>();
       for (const row of currentRows) {
         const iso = normalizeDatum((row.Datum || "").toString());
-        if (iso) dailyMap.set(iso, (dailyMap.get(iso) || 0) + (row.Aantal || 0));
+        if (!iso) continue;
+        const qty = Number(row.Aantal) || 0;
+        const orders = Number(row.order_count) || 1;
+        dailyMap.set(iso, (dailyMap.get(iso) || 0) + qty);
+
+        const locEntry = dailyLocMap.get(iso) ?? { emmen: 0, tilburg: 0, emmenOrders: 0, tilburgOrders: 0 };
+        const locKey = mapProductionLocation(row.Locatie);
+        if (locKey === "sol_emmen") {
+          locEntry.emmen += qty;
+          locEntry.emmenOrders += orders;
+        } else if (locKey === "sol_tilburg") {
+          locEntry.tilburg += qty;
+          locEntry.tilburgOrders += orders;
+        }
+        dailyLocMap.set(iso, locEntry);
       }
       setDailyProduction(
         Array.from(dailyMap.entries())
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([date, count]) => ({ production_date: date, cylinder_count: count, dry_ice_kg: 0 }))
+      );
+      setDailyLocationSeries(
+        Array.from(dailyLocMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, counts]) => ({ date, ...counts }))
       );
 
       // Prev year daily data keyed by day-offset from prevFromDate
@@ -459,6 +484,61 @@ export function ProductionReports({
         .filter(r => mapProductionLocation(r.Locatie) === "sol_tilburg")
         .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
       setLocationSplit({ emmen: emmenCyl, tilburg: tilburgCyl });
+
+      const prevEmmenCyl = prevRows
+        .filter(r => mapProductionLocation(r.Locatie) === "sol_emmen")
+        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+      const prevTilburgCyl = prevRows
+        .filter(r => mapProductionLocation(r.Locatie) === "sol_tilburg")
+        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+      setPrevLocationSplit({ emmen: prevEmmenCyl, tilburg: prevTilburgCyl });
+
+      // Monthly breakdown for executive overview PDF
+      const monthBuckets = new Map<number, { emmen: number; tilburg: number; total: number; prevTotal: number }>();
+      for (const row of currentRows) {
+        const iso = normalizeDatum((row.Datum || "").toString());
+        if (!iso || iso.length < 7) continue;
+        const m = parseInt(iso.slice(5, 7), 10);
+        if (!m || m < 1 || m > 12) continue;
+        const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
+        const qty = Number(row.Aantal) || 0;
+        b.total += qty;
+        const locKey = mapProductionLocation(row.Locatie);
+        if (locKey === "sol_emmen") b.emmen += qty;
+        else if (locKey === "sol_tilburg") b.tilburg += qty;
+        monthBuckets.set(m, b);
+      }
+      for (const row of prevRows) {
+        const iso = normalizeDatum((row.Datum || "").toString());
+        if (!iso || iso.length < 7) continue;
+        const m = parseInt(iso.slice(5, 7), 10);
+        if (!m || m < 1 || m > 12) continue;
+        const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
+        b.prevTotal += Number(row.Aantal) || 0;
+        monthBuckets.set(m, b);
+      }
+      setMonthlyOverviewSeries(
+        Array.from(monthBuckets.entries())
+          .sort(([a], [b]) => a - b)
+          .map(([month, b]) => ({
+            month,
+            label: MONTHS_SHORT[month - 1],
+            ...b,
+          })),
+      );
+
+      // Per-gas Emmen vs Tilburg counts for overview PDF
+      const locByGas: Record<string, { emmen: number; tilburg: number }> = {};
+      for (const row of currentRows) {
+        const name = row.Product || "Onbekend";
+        const entry = locByGas[name] ?? { emmen: 0, tilburg: 0 };
+        const qty = Number(row.Aantal) || 0;
+        const locKey = mapProductionLocation(row.Locatie);
+        if (locKey === "sol_emmen") entry.emmen += qty;
+        else if (locKey === "sol_tilburg") entry.tilburg += qty;
+        locByGas[name] = entry;
+      }
+      setGasTypeLocCounts(locByGas);
 
       // Gas type distribution grouped by Product
       const buildTypeDistribution = (rows: any[]): GasTypeDistributionData[] => {
@@ -612,6 +692,12 @@ export function ProductionReports({
   const [prevDailyByOffset, setPrevDailyByOffset] = useState<number[]>([]);
   // Location split for KPI (emmen/tilburg cylinders)
   const [locationSplit, setLocationSplit] = useState<{ emmen: number; tilburg: number }>({ emmen: 0, tilburg: 0 });
+  const [prevLocationSplit, setPrevLocationSplit] = useState<{ emmen: number; tilburg: number }>({ emmen: 0, tilburg: 0 });
+  const [monthlyOverviewSeries, setMonthlyOverviewSeries] = useState<
+    { month: number; label: string; emmen: number; tilburg: number; total: number; prevTotal: number }[]
+  >([]);
+  const [gasTypeLocCounts, setGasTypeLocCounts] = useState<Record<string, { emmen: number; tilburg: number }>>({});
+  const [exportingOverviewPdf, setExportingOverviewPdf] = useState(false);
   // Chart toggles
   const [showPrevYear, setShowPrevYear] = useState(false);
   const [cumulativeChart, setCumulativeChart] = useState(false);
@@ -938,7 +1024,7 @@ export function ProductionReports({
       className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
       onClick={() => setItalyDialogOpen(true)}
     >
-      <Globe className="h-3.5 w-3.5 text-[#004B86] dark:text-[#62B5E5]" />
+      <Globe className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" />
       <span>Extern besteld ({selectedItalyCount}) beheren</span>
     </Button>
   );
@@ -951,7 +1037,7 @@ export function ProductionReports({
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="shrink-0 rounded-md px-3.5 py-2 text-sm font-medium text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:font-semibold data-[state=active]:text-[#004B86] data-[state=active]:shadow-sm dark:data-[state=active]:text-[#62B5E5]"
+              className="shrink-0 rounded-md px-3.5 py-2 text-sm font-medium text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:font-semibold data-[state=active]:text-sol-blue data-[state=active]:shadow-sm dark:data-[state=active]:text-sol-sky"
             >
               {tab.label}
             </TabsTrigger>
@@ -972,13 +1058,97 @@ export function ProductionReports({
                 filename={`overzicht-${format(dateRange.from, "yyyy-MM-dd")}-tm-${format(dateRange.to, "yyyy-MM-dd")}.xlsx`}
                 getData={() => activeExportData ?? { title: "Overzicht", columns: [], rows: [] }}
               />
-              <ReportExportButtons
-                pdfOnly
-                tableData={activeExportData}
-                chartElementId="production-chart"
-                chartTitle="Productie per dag"
-                chartOptions={{ dateRange: { from: dateRange.from, to: dateRange.to }, location: locationLabel }}
-              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 bg-background"
+                disabled={exportingOverviewPdf}
+                title="Directierapportage als zakelijke PDF in SOL-huisstijl"
+                onClick={async () => {
+                  setExportingOverviewPdf(true);
+                  try {
+                    const countWorkdays = (start: Date, end: Date) => {
+                      let count = 0;
+                      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+                      const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+                      while (d.getTime() <= last.getTime()) {
+                        const day = d.getDay();
+                        if (day !== 0 && day !== 6) count++;
+                        d.setDate(d.getDate() + 1);
+                      }
+                      return Math.max(1, count);
+                    };
+                    const now = new Date();
+                    const effectiveTo = dateRange.to.getTime() > now.getTime() ? now : dateRange.to;
+                    const wd = countWorkdays(dateRange.from, effectiveTo);
+                    const effPrevTo = new Date(effectiveTo);
+                    effPrevTo.setFullYear(dateRange.from.getFullYear() - 1);
+                    const wdPrev = countWorkdays(comparisonRange.from, comparisonRange.to.getTime() > effPrevTo.getTime() ? effPrevTo : comparisonRange.to);
+
+                    const prevGasMap = new Map(
+                      previousGasTypeDistributionData.filter(includeType).map((g) => [g.gas_type_name, Number(g.total_cylinders) || 0]),
+                    );
+                    const { generateOverviewReportPDF } = await import("@/lib/pdf/productionReportPdf");
+                    await generateOverviewReportPDF({
+                      location,
+                      locationLabel,
+                      fromDate: format(dateRange.from, "yyyy-MM-dd"),
+                      toDate: format(dateRange.to, "yyyy-MM-dd"),
+                      prevFromDate: format(comparisonRange.from, "yyyy-MM-dd"),
+                      prevToDate: format(comparisonRange.to, "yyyy-MM-dd"),
+                      comparisonLabel: comparisonRange.label,
+                      isYtd: isYtdMode,
+                      hideDigital,
+                      hideExternal,
+                      cylinders: cylinderValue,
+                      prevCylinders: previousCylinderValue,
+                      cylinderOrders: cylinderStats.total,
+                      prevCylinderOrders: previousPeriodStats.cylinderOrders,
+                      emmenCylinders: locationSplit.emmen,
+                      tilburgCylinders: locationSplit.tilburg,
+                      prevEmmenCylinders: prevLocationSplit.emmen,
+                      prevTilburgCylinders: prevLocationSplit.tilburg,
+                      dryIceKg: dryIceStats.totalKg,
+                      prevDryIceKg: previousPeriodStats.totalDryIce,
+                      dryIceOrders: dryIceStats.total,
+                      dryIceCompleted: dryIceStats.completed,
+                      dryIcePlanned: dryIceStats.pending,
+                      activeCustomers: customerTotals.length,
+                      avgPerWorkday: Math.round(cylinderValue / wd),
+                      prevAvgPerWorkday: Math.round(previousCylinderValue / wdPrev),
+                      workdaysCount: wd,
+                      monthlySeries: monthlyOverviewSeries,
+                      dailyLocationSeries,
+                      gasTypes: gasTypeDistributionData.filter(includeType).map((g) => ({
+                        name: g.gas_type_name,
+                        emmenCount: gasTypeLocCounts[g.gas_type_name]?.emmen ?? 0,
+                        tilburgCount: gasTypeLocCounts[g.gas_type_name]?.tilburg ?? 0,
+                        count: Number(g.total_cylinders) || 0,
+                        prevCount: prevGasMap.get(g.gas_type_name) ?? 0,
+                      })),
+                      sizes: gasCategoryDistributionData.map((s) => ({
+                        size: s.category_name,
+                        count: Number(s.total_cylinders) || 0,
+                      })),
+                      topCustomers: customerTotals.map((c) => ({
+                        name: c.customer_name,
+                        cylinders: Number(c.total_cylinders) || 0,
+                      })),
+                      digitalCount: digitalPhysicalSplit.digital,
+                      physicalCount: digitalPhysicalSplit.physical,
+                    });
+                    toast.success("Directie-PDF gedownload");
+                  } catch (err) {
+                    console.error("Overview PDF error:", err);
+                    toast.error("PDF maken is niet gelukt");
+                  } finally {
+                    setExportingOverviewPdf(false);
+                  }
+                }}
+              >
+                {exportingOverviewPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                PDF
+              </Button>
               </>
             ) : undefined}
           >

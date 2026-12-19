@@ -53,6 +53,16 @@ export default {
           DEFAULT: "hsl(var(--sol-coral))",
           foreground: "#ffffff",
         },
+        sol: {
+          blue: "hsl(var(--sol-blue))",
+          sky: "hsl(var(--sol-sky))",
+          coral: "hsl(var(--sol-coral))",
+          teal: "hsl(var(--dryice))",
+        },
+        plant: {
+          emmen: "hsl(var(--plant-emmen))",
+          tilburg: "hsl(var(--plant-tilburg))",
+        },
         success: {
           DEFAULT: "hsl(var(--success))",
           foreground: "hsl(var(--success-foreground))",

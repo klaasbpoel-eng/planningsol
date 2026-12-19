@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { api } from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Snowflake, Calendar, Package, Trash2, Box, Repeat, Edit2, AlertTriangle, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, FileSpreadsheet } from "lucide-react";
+import { Plus, Snowflake, Calendar, Package, Trash2, Box, Repeat, Edit2, AlertTriangle, Filter, X, ArrowUp, ArrowDown, ArrowUpDown, FileSpreadsheet, CheckCircle2 } from "lucide-react";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { FadeIn } from "@/components/ui/fade-in";
 import { TableSkeleton } from "@/components/ui/skeletons";
@@ -27,14 +27,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { toast } from "sonner";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 import { DryIceOrderDialog } from "@/components/calendar/DryIceOrderDialog";
 import { DryIceExcelImportDialog } from "./DryIceExcelImportDialog";
 import { CreateDryIceOrderDialog } from "./CreateDryIceOrderDialog";
+import { DryIceQuickEntryBar } from "./DryIceQuickEntryBar";
+import { InlineDryIceKgEditor } from "./InlineDryIceKgEditor";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
+import { extractQuickCustomers } from "@/lib/dryIceQuickEntry";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { MobileOrderCard, OrderDetail } from "./MobileOrderCard";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,6 +121,11 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
   const { permissions, isAdmin } = useUserPermissions(userId);
+  const { isOnline } = useOnlineStatus();
+  const canEditOrders = isAdmin || permissions.canEditOrders;
+  const canDeleteOrders = isAdmin || permissions.canDeleteOrders;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleteSeriesScope, setDeleteSeriesScope] = useState<"single" | "series">("single");
 
   // Unique customers from orders for filtering
   const uniqueCustomers = [...new Set(orders.map(o => o.customer_name))].sort();
@@ -190,6 +201,7 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
 
   const fetchOrders = async () => {
     setLoading(true);
+    setLoadError(null);
     const startDate = `${yearFilter}-01-01`;
     const endDate = `${yearFilter}-12-31`;
 
@@ -198,6 +210,7 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
       setOrders((data as DryIceOrder[]) || []);
     } catch (error) {
       console.error("Error fetching orders:", error);
+      setLoadError("De droogijsorders konden niet worden opgehaald. Controleer je verbinding en probeer het opnieuw.");
       toast.error("Fout bij ophalen orders");
     }
     setLoading(false);
@@ -227,26 +240,42 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
 
   const handleDeleteClick = (order: DryIceOrder) => {
     setOrderToDelete(order);
+    setDeleteSeriesScope("single");
     setDeleteDialogOpen(true);
   };
 
   const handleConfirmDelete = async () => {
     if (!orderToDelete) return;
+    if (!isOnline) {
+      toast.error("Geen internetverbinding — order kan nu niet worden verwijderd.");
+      return;
+    }
 
+    const isRecurringTarget = Boolean(orderToDelete.is_recurring || orderToDelete.parent_order_id);
     try {
-      await api.dryIceOrders.delete(orderToDelete.id);
-      toast.success("Order verwijderd");
+      if (isRecurringTarget && deleteSeriesScope === "series") {
+        const seriesId = orderToDelete.parent_order_id || orderToDelete.id;
+        await api.dryIceOrders.deleteSeries(seriesId);
+        toast.success(`Volledige reeks voor ${orderToDelete.customer_name} verwijderd`);
+      } else {
+        await api.dryIceOrders.delete(orderToDelete.id);
+        toast.success(`Order voor ${orderToDelete.customer_name} (${formatNumber(orderToDelete.quantity_kg, 0)} kg) verwijderd`);
+      }
       fetchOrders();
       onDataChanged?.();
     } catch (error) {
       console.error("Error deleting order:", error);
-      toast.error("Fout bij verwijderen order");
+      toast.error("Verwijderen is mislukt. Probeer het opnieuw.");
     }
     setDeleteDialogOpen(false);
     setOrderToDelete(null);
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
+    if (!isOnline) {
+      toast.error("Geen internetverbinding — statuswijziging niet opgeslagen.");
+      return;
+    }
     // Optimistic update
     setOrders(prev => prev.map(order =>
       order.id === id ? { ...order, status: newStatus } : order
@@ -255,10 +284,31 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
     try {
       await api.dryIceOrders.update(id, { status: newStatus });
       toast.success("Status bijgewerkt");
+      onDataChanged?.();
     } catch (error) {
       console.error("Error updating status:", error);
-      toast.error("Fout bij bijwerken status");
+      toast.error("Status bijwerken mislukt. Wijziging is teruggedraaid.");
       fetchOrders(); // Revert on error
+    }
+  };
+
+  const handleQuantityChange = async (id: string, nextKg: number) => {
+    if (!isOnline) {
+      toast.error("Geen internetverbinding — volume niet opgeslagen.");
+      return;
+    }
+    setOrders(prev => prev.map(order =>
+      order.id === id ? { ...order, quantity_kg: nextKg } : order
+    ));
+
+    try {
+      await api.dryIceOrders.update(id, { quantity_kg: nextKg });
+      toast.success(`Volume bijgewerkt naar ${formatNumber(nextKg, 0)} kg`);
+      onDataChanged?.();
+    } catch (error) {
+      console.error("Error updating dry ice quantity:", error);
+      toast.error("Volume bijwerken mislukt. Oorspronkelijke waarde hersteld.");
+      fetchOrders();
     }
   };
 
@@ -269,15 +319,34 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
     cancelled: "Geannuleerd",
   };
 
+  const statusStyles: Record<string, { trigger: string; dot: string }> = {
+    pending: {
+      trigger: "bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/60",
+      dot: "bg-sky-500",
+    },
+    in_progress: {
+      trigger: "bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/60",
+      dot: "bg-amber-500",
+    },
+    completed: {
+      trigger: "bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60",
+      dot: "bg-emerald-500",
+    },
+    cancelled: {
+      trigger: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800/60",
+      dot: "bg-rose-500",
+    },
+  };
+
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; label: string }> = {
-      pending: { variant: "secondary", label: "Gepland" },
-      in_progress: { variant: "default", label: "Bezig" },
-      completed: { variant: "outline", label: "Voltooid" },
-      cancelled: { variant: "destructive", label: "Geannuleerd" },
-    };
-    const config = variants[status] || { variant: "secondary", label: status };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    const label = statusLabels[status] || status;
+    const style = statusStyles[status];
+    return (
+      <Badge variant="outline" className={cn("font-medium gap-1.5", style?.trigger)}>
+        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", style?.dot || "bg-muted-foreground")} />
+        {label}
+      </Badge>
+    );
   };
 
   const getProductTypeLabel = (order: DryIceOrder) => {
@@ -331,6 +400,8 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
+  const quickCustomers = useMemo(() => extractQuickCustomers(orders, 5), [orders]);
+
   const todayTotal = filteredOrders
     .filter(o => o.scheduled_date === format(new Date(), "yyyy-MM-dd") && o.status !== "cancelled")
     .reduce((sum, o) => sum + Number(o.quantity_kg), 0);
@@ -349,7 +420,7 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2">
-            <Snowflake className="h-5 w-5 text-cyan-500" />
+            <Snowflake className="h-5 w-5 text-dryice" aria-hidden="true" />
             Droogijs Productie
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -373,48 +444,104 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
         </div>
       </div>
 
+      {permissions.canCreateOrders && (
+        <DryIceQuickEntryBar
+          productTypes={productTypes}
+          packagingOptions={packagingOptions}
+          orders={orders}
+          selectedLocationFilter={location}
+          onCreated={() => {
+            fetchOrders();
+            onDataChanged?.();
+          }}
+          onOpenFullDialog={() => setCreateDialogOpen(true)}
+        />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Production queue */}
         <div className="lg:col-span-2">
           <Card className="glass-card">
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <CardHeader className="space-y-3 pb-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Calendar className="h-5 w-5" />
+                    <Calendar className="h-5 w-5 text-primary" />
                     Productiewachtrij
                   </CardTitle>
                   <CardDescription>
-                    Geplande productieorders voor droogijs
+                    Geplande en uitgevoerde productieorders voor droogijs
                   </CardDescription>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Filter className="h-4 w-4 text-muted-foreground" />
-                  <Select value={yearFilter.toString()} onValueChange={(v) => setYearFilter(parseInt(v))}>
-                    <SelectTrigger className="w-[100px] bg-background">
-                      <SelectValue placeholder="Jaar" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-background border shadow-lg z-50">
-                      {availableYears.map((year) => (
-                        <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {hasActiveFilters && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9"
-                      onClick={clearFilters}
-                    >
-                      <X className="h-4 w-4 mr-1" />
-                      Wis filters
-                    </Button>
-                  )}
-                </div>
+                <span className="sol-telemetry rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-muted-foreground">
+                  {sortedOrders.length} {sortedOrders.length === 1 ? "order" : "orders"} · {formatNumber(sortedOrders.reduce((s, o) => s + Number(o.quantity_kg), 0), 0)} kg
+                </span>
               </div>
+
+              <FilterToolbar
+                hasActiveFilters={hasActiveFilters}
+                onClear={clearFilters}
+              >
+                <Select value={customerFilter} onValueChange={(v) => setCustomerFilter(v)}>
+                  <SelectTrigger className="h-8 w-[170px] text-xs bg-background">
+                    <SelectValue placeholder="Alle klanten" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-background border shadow-lg z-50 max-h-[300px]">
+                    <SelectItem value="all">Alle klanten</SelectItem>
+                    {uniqueCustomers.map((customer) => (
+                      <SelectItem key={customer} value={customer}>{customer}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={productTypeFilter} onValueChange={(v) => setProductTypeFilter(v)}>
+                  <SelectTrigger className="h-8 w-[140px] text-xs bg-background">
+                    <SelectValue placeholder="Alle types" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-background border shadow-lg z-50">
+                    <SelectItem value="all">Alle types</SelectItem>
+                    {productTypes.map((pt) => (
+                      <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+                  <SelectTrigger className="h-8 w-[130px] text-xs bg-background">
+                    <SelectValue placeholder="Alle statussen" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-background border shadow-lg z-50">
+                    <SelectItem value="all">Alle statussen</SelectItem>
+                    {Object.entries(statusLabels).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={yearFilter.toString()} onValueChange={(v) => setYearFilter(parseInt(v))}>
+                  <SelectTrigger className="h-8 w-[92px] text-xs bg-background">
+                    <SelectValue placeholder="Jaar" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-background border shadow-lg z-50">
+                    {availableYears.map((year) => (
+                      <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterToolbar>
             </CardHeader>
             <CardContent>
+              {loadError && (
+                <Alert variant="destructive" className="mb-4">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{loadError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchOrders}>
+                      Opnieuw proberen
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
               {loading ? (
                 <div className="rounded-md border">
                   <div className="border-b bg-muted/30 p-3">
@@ -452,12 +579,24 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                         customerName={order.customer_name}
                         scheduledDate={order.scheduled_date}
                         status={order.status}
-                        onStatusChange={isAdmin ? handleStatusChange : undefined}
+                        onStatusChange={canEditOrders ? handleStatusChange : undefined}
+                        onQuickComplete={canEditOrders ? () => handleStatusChange(order.id, "completed") : undefined}
                         onEdit={() => handleEditOrder(order)}
                         onDelete={() => handleDeleteClick(order)}
-                        canEdit={isAdmin}
-                        canDelete={isAdmin}
+                        canEdit={canEditOrders}
+                        canDelete={canDeleteOrders}
                         isRecurring={order.is_recurring ?? false}
+                        quickActions={
+                          canEditOrders ? (
+                            <InlineDryIceKgEditor
+                              orderId={order.id}
+                              quantityKg={order.quantity_kg}
+                              canEdit={canEditOrders}
+                              onSaveQuantity={handleQuantityChange}
+                              compact={false}
+                            />
+                          ) : undefined
+                        }
                       >
                         <OrderDetail label="Type" value={getProductTypeLabel(order)} />
                         <OrderDetail label="Hoeveelheid" value={`${formatNumber(order.quantity_kg, 0)} kg`} />
@@ -470,99 +609,84 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                   </div>
 
                   {/* Desktop Table Layout */}
-                  <div className="hidden md:block">
+                  <div className="hidden md:block rounded-lg border border-border/80 overflow-hidden">
                     <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>
-                            <div className="space-y-1">
-                              <div className="flex items-center cursor-pointer select-none" onClick={() => handleSort("customer_name")}>
-                                Klant<SortIcon column="customer_name" />
-                              </div>
-                              <Select value={customerFilter} onValueChange={(v) => setCustomerFilter(v)}>
-                                <SelectTrigger className="h-7 text-xs bg-background w-full">
-                                  <SelectValue placeholder="Alle" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-background border shadow-lg z-50 max-h-[300px]">
-                                  <SelectItem value="all">Alle klanten</SelectItem>
-                                  {uniqueCustomers.map((customer) => (
-                                    <SelectItem key={customer} value={customer}>{customer}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                      <TableHeader className="bg-muted/45">
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead aria-sort={sortColumn === "customer_name" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                            <button type="button" className="flex items-center hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" onClick={() => handleSort("customer_name")}>
+                              Klant<SortIcon column="customer_name" />
+                            </button>
                           </TableHead>
-                          <TableHead>
-                            <div className="space-y-1">
-                              <div className="flex items-center cursor-pointer select-none" onClick={() => handleSort("product_type")}>
-                                Type<SortIcon column="product_type" />
-                              </div>
-                              <Select value={productTypeFilter} onValueChange={(v) => setProductTypeFilter(v)}>
-                                <SelectTrigger className="h-7 text-xs bg-background w-full">
-                                  <SelectValue placeholder="Alle" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-background border shadow-lg z-50">
-                                  <SelectItem value="all">Alle types</SelectItem>
-                                  {productTypes.map((pt) => (
-                                    <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          <TableHead aria-sort={sortColumn === "product_type" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                            <button type="button" className="flex items-center hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" onClick={() => handleSort("product_type")}>
+                              Type<SortIcon column="product_type" />
+                            </button>
                           </TableHead>
-                          <TableHead className="cursor-pointer hover:bg-muted/50 select-none" onClick={() => handleSort("quantity_kg")}>
-                            <div className="flex items-center">Hoeveelheid<SortIcon column="quantity_kg" /></div>
+                          <TableHead className="text-right" aria-sort={sortColumn === "quantity_kg" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                            <button type="button" className="inline-flex items-center justify-end hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" onClick={() => handleSort("quantity_kg")}>
+                              Hoeveelheid<SortIcon column="quantity_kg" />
+                            </button>
                           </TableHead>
-                          <TableHead className="cursor-pointer hover:bg-muted/50 select-none" onClick={() => handleSort("scheduled_date")}>
-                            <div className="flex items-center">Datum<SortIcon column="scheduled_date" /></div>
+                          <TableHead aria-sort={sortColumn === "scheduled_date" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                            <button type="button" className="flex items-center hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" onClick={() => handleSort("scheduled_date")}>
+                              Datum<SortIcon column="scheduled_date" />
+                            </button>
                           </TableHead>
-                          <TableHead>
-                            <div className="space-y-1">
-                              <div className="flex items-center cursor-pointer select-none" onClick={() => handleSort("status")}>
-                                Status<SortIcon column="status" />
-                              </div>
-                              <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-                                <SelectTrigger className="h-7 text-xs bg-background w-full">
-                                  <SelectValue placeholder="Alle" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-background border shadow-lg z-50">
-                                  <SelectItem value="all">Alle</SelectItem>
-                                  {Object.entries(statusLabels).map(([value, label]) => (
-                                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          <TableHead aria-sort={sortColumn === "status" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                            <button type="button" className="flex items-center hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" onClick={() => handleSort("status")}>
+                              Status<SortIcon column="status" />
+                            </button>
                           </TableHead>
-                          {isAdmin && <TableHead className="w-[80px]"></TableHead>}
+                          {(canEditOrders || canDeleteOrders) && <TableHead className="w-[108px] text-right">Acties</TableHead>}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {sortedOrders.map((order) => (
-                          <TableRow key={order.id}>
-                            <TableCell>
+                          <TableRow key={order.id} className="table-row-hover">
+                            <TableCell className="font-medium">
                               <div className="flex items-center gap-2">
                                 {order.customer_name}
                                 {order.is_recurring && (
-                                  <span title="Onderdeel van herhalende reeks" className="text-cyan-500">
-                                    <Repeat className="h-3.5 w-3.5" />
+                                  <span title="Onderdeel van herhalende reeks" className="text-dryice">
+                                    <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
                                   </span>
                                 )}
                               </div>
                             </TableCell>
-                            <TableCell>{getProductTypeLabel(order)}</TableCell>
-                            <TableCell>{formatNumber(order.quantity_kg, 0)} kg</TableCell>
                             <TableCell>
+                              <span className="sol-telemetry rounded bg-muted/60 px-2 py-0.5 text-foreground/90">
+                                {getProductTypeLabel(order)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              <InlineDryIceKgEditor
+                                orderId={order.id}
+                                quantityKg={order.quantity_kg}
+                                canEdit={canEditOrders}
+                                onSaveQuantity={handleQuantityChange}
+                              />
+                            </TableCell>
+                            <TableCell className="tabular-nums text-muted-foreground">
                               {format(new Date(order.scheduled_date), "d MMM yyyy", { locale: nl })}
                             </TableCell>
                             <TableCell>
-                              {isAdmin ? (
+                              {canEditOrders ? (
                                 <Select
                                   value={order.status}
                                   onValueChange={(newStatus) => handleStatusChange(order.id, newStatus)}
                                 >
-                                  <SelectTrigger className="h-8 w-[130px] bg-background">
-                                    <SelectValue />
+                                  <SelectTrigger
+                                    aria-label={`Status voor ${order.customer_name}`}
+                                    className={cn(
+                                      "h-8 w-[132px] text-xs font-medium",
+                                      statusStyles[order.status]?.trigger || "bg-background"
+                                    )}
+                                  >
+                                    <span className="inline-flex items-center gap-1.5 truncate">
+                                      <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", statusStyles[order.status]?.dot || "bg-muted-foreground")} />
+                                      <SelectValue />
+                                    </span>
                                   </SelectTrigger>
                                   <SelectContent className="bg-background border shadow-lg z-50">
                                     {Object.entries(statusLabels).map(([value, label]) => (
@@ -574,25 +698,45 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                                 getStatusBadge(order.status)
                               )}
                             </TableCell>
-                            {isAdmin && (
+                            {(canEditOrders || canDeleteOrders) && (
                               <TableCell>
-                                <div className="flex items-center gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => handleEditOrder(order)}
-                                  >
-                                    <Edit2 className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive hover:text-destructive"
-                                    onClick={() => handleDeleteClick(order)}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                <div className="flex items-center justify-end gap-1">
+                                  {canEditOrders && order.status !== "completed" && order.status !== "cancelled" && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                      onClick={() => handleStatusChange(order.id, "completed")}
+                                      title={`Markeer ${order.customer_name} als voltooid`}
+                                      aria-label={`Markeer order voor ${order.customer_name} als voltooid`}
+                                    >
+                                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                  )}
+                                  {canEditOrders && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => handleEditOrder(order)}
+                                      title="Order bewerken"
+                                      aria-label={`Order voor ${order.customer_name} bewerken`}
+                                    >
+                                      <Edit2 className="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                  )}
+                                  {canDeleteOrders && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:text-destructive"
+                                      onClick={() => handleDeleteClick(order)}
+                                      title="Order verwijderen"
+                                      aria-label={`Order voor ${order.customer_name} verwijderen`}
+                                    >
+                                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                  )}
                                 </div>
                               </TableCell>
                             )}
@@ -609,25 +753,56 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
 
         {/* Quick info */}
         <div className="space-y-4">
-
           <Card className="glass-card">
-            <CardHeader className="pb-2">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base">Productiecapaciteit</CardTitle>
+              <span
+                className={cn(
+                  "sol-telemetry rounded-full px-2 py-0.5 font-semibold",
+                  dailyCapacity > 0 && todayTotal / dailyCapacity > 1
+                    ? "bg-destructive/15 text-destructive"
+                    : dailyCapacity > 0 && todayTotal / dailyCapacity >= 0.85
+                      ? "bg-sol-coral/15 text-[#C94822] dark:text-sol-coral"
+                      : "bg-primary/10 text-primary"
+                )}
+              >
+                {dailyCapacity > 0 ? Math.round((todayTotal / dailyCapacity) * 100) : 0}% benut
+              </span>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
+            <CardContent className="space-y-3">
+              {/* Live capacity telemetry bar */}
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-300",
+                    dailyCapacity > 0 && todayTotal / dailyCapacity > 1
+                      ? "bg-destructive"
+                      : dailyCapacity > 0 && todayTotal / dailyCapacity >= 0.85
+                        ? "bg-sol-coral"
+                        : "bg-sol-blue dark:bg-sol-sky"
+                  )}
+                  style={{ width: `${Math.min(100, dailyCapacity > 0 ? Math.round((todayTotal / dailyCapacity) * 100) : 0)}%` }}
+                />
+              </div>
+
+              <div className="space-y-2 pt-1">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Dagcapaciteit</span>
-                  <span className="font-medium">{dailyCapacity} kg</span>
+                  <span className="font-medium sol-telemetry">{formatNumber(dailyCapacity, 0)} kg</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Vandaag gepland</span>
-                  <span className="font-medium">{todayTotal} kg</span>
+                  <span className="font-medium sol-telemetry">{formatNumber(todayTotal, 0)} kg</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Beschikbaar</span>
-                  <span className={`font-medium ${dailyCapacity - todayTotal >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {dailyCapacity - todayTotal} kg
+                <div className="flex justify-between text-sm border-t border-border/60 pt-2">
+                  <span className="text-muted-foreground font-medium">Beschikbaar</span>
+                  <span
+                    className={cn(
+                      "font-semibold sol-telemetry",
+                      dailyCapacity - todayTotal >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                    )}
+                  >
+                    {formatNumber(dailyCapacity - todayTotal, 0)} kg
                   </span>
                 </div>
               </div>
@@ -665,7 +840,8 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
         open={editDialogOpen}
         onOpenChange={handleEditDialogClose}
         onUpdate={handleOrderUpdated}
-        canEdit={isAdmin}
+        isAdmin={isAdmin}
+        canEdit={canEditOrders}
         productTypes={productTypes.map(pt => ({ ...pt, description: null, is_active: true, sort_order: 0, created_at: "", updated_at: "" }))}
         packagingOptions={packagingOptions.map(pkg => ({ ...pkg, description: null, is_active: true, sort_order: 0, created_at: "", updated_at: "", capacity_kg: null }))}
       />
@@ -673,6 +849,7 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
       <CreateDryIceOrderDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
+        recentCustomers={quickCustomers}
         onCreated={() => {
           fetchOrders();
           onDataChanged?.();
@@ -683,9 +860,49 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Order verwijderen</AlertDialogTitle>
-            <AlertDialogDescription>
-              Weet je zeker dat je order {orderToDelete?.order_number} wilt verwijderen?
-              Deze actie kan niet ongedaan worden gemaakt.
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  Weet je zeker dat je deze droogijsorder wilt verwijderen?
+                </p>
+                {orderToDelete && (
+                  <div className="rounded-md border border-border bg-muted/40 p-3 text-foreground space-y-0.5">
+                    <p className="font-semibold">{orderToDelete.customer_name}</p>
+                    <p className="text-xs text-muted-foreground sol-telemetry">
+                      {formatNumber(orderToDelete.quantity_kg, 0)} kg · {getProductTypeLabel(orderToDelete)} · {format(new Date(orderToDelete.scheduled_date), "d MMM yyyy", { locale: nl })}
+                    </p>
+                  </div>
+                )}
+                {(orderToDelete?.is_recurring || orderToDelete?.parent_order_id) && (
+                  <div className="flex rounded-lg border border-border overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteSeriesScope("single")}
+                      className={cn(
+                        "flex-1 py-2 text-xs font-medium transition-colors",
+                        deleteSeriesScope === "single"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-background text-foreground hover:bg-accent"
+                      )}
+                    >
+                      Alleen deze dag
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteSeriesScope("series")}
+                      className={cn(
+                        "flex-1 py-2 text-xs font-medium border-l border-border transition-colors",
+                        deleteSeriesScope === "series"
+                          ? "bg-destructive text-destructive-foreground"
+                          : "bg-background text-foreground hover:bg-accent"
+                      )}
+                    >
+                      Hele herhalende reeks
+                    </button>
+                  </div>
+                )}
+                <p className="text-xs">Deze actie kan niet ongedaan worden gemaakt.</p>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -694,7 +911,9 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Verwijderen
+              {(orderToDelete?.is_recurring || orderToDelete?.parent_order_id) && deleteSeriesScope === "series"
+                ? "Hele reeks verwijderen"
+                : "Verwijderen"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -709,7 +928,13 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
         }}
       />
 
-
+      {permissions.canCreateOrders && (
+        <FloatingActionButton
+          variant="dryice"
+          onClick={() => setCreateDialogOpen(true)}
+          label="Nieuwe droogijs order"
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { haptic } from "@/lib/haptic";
 import {
+  DRY_ICE_QUICK_QUANTITIES,
+  buildDryIceOrderPayload,
+  formatDryIceKgInput,
+  generateDryIceOrderNumber,
+  parseDryIceKgInput,
+  resolveDefaultProductTypeId,
+  saveDryIceEntryPreferences,
+  type QuickCustomerPreset,
+} from "@/lib/dryIceQuickEntry";
+import {
   ResponsiveDialog,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
@@ -30,21 +40,23 @@ interface CreateDryIceOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
+  recentCustomers?: QuickCustomerPreset[];
 }
 
 export function CreateDryIceOrderDialog({
   open,
   onOpenChange,
   onCreated,
+  recentCustomers = [],
 }: CreateDryIceOrderDialogProps) {
   const isMobile = useIsMobile();
   const [saving, setSaving] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [quantityKg, setQuantityKg] = useState(10);
+  const [quantityInput, setQuantityInput] = useState("10");
   const [productTypeId, setProductTypeId] = useState("");
   const [packagingId, setPackagingId] = useState("");
-  const [boxCount, setBoxCount] = useState(1);
+  const [boxCountInput, setBoxCountInput] = useState("1");
   const [containerHasWheels, setContainerHasWheels] = useState<boolean | null>(null);
   const [scheduledDate, setScheduledDate] = useState<Date | undefined>(new Date());
   const [isRecurring, setIsRecurring] = useState(false);
@@ -101,12 +113,7 @@ export function CreateDryIceOrderDialog({
 
     if (data && data.length > 0) {
       setProductTypes(data);
-      if (defaultSetting?.value && data.find(pt => pt.id === defaultSetting.value)) {
-        setProductTypeId(defaultSetting.value);
-      } else {
-        const defaultType = data.find(pt => pt.name.toLowerCase().includes("9mm"));
-        setProductTypeId(defaultType?.id || data[0].id);
-      }
+      setProductTypeId(resolveDefaultProductTypeId(data, defaultSetting?.value));
     }
   };
 
@@ -120,19 +127,14 @@ export function CreateDryIceOrderDialog({
   const resetForm = async () => {
     setCustomerId("");
     setCustomerName("");
-    setQuantityKg(10);
+    setQuantityInput("10");
 
     const defaultSetting = await api.appSettings.getByKey("dry_ice_default_product_type_id");
     if (productTypes.length > 0) {
-      if (defaultSetting?.value && productTypes.find(pt => pt.id === defaultSetting.value)) {
-        setProductTypeId(defaultSetting.value);
-      } else {
-        const defaultType = productTypes.find(pt => pt.name.toLowerCase().includes("9mm"));
-        setProductTypeId(defaultType?.id || productTypes[0].id);
-      }
+      setProductTypeId(resolveDefaultProductTypeId(productTypes, defaultSetting?.value));
     }
     setPackagingId("");
-    setBoxCount(1);
+    setBoxCountInput("1");
     setContainerHasWheels(null);
     setScheduledDate(new Date());
     setIsRecurring(false);
@@ -152,13 +154,11 @@ export function CreateDryIceOrderDialog({
     onOpenChange(false);
   };
 
-  const generateOrderNumber = () => {
-    const date = format(new Date(), "yyyyMMdd");
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, "0");
-    return `DI-${date}-${random}`;
-  };
+  const parsedQuantityKg = parseDryIceKgInput(quantityInput);
+  const quantityKg = parsedQuantityKg ?? 0;
+  const parsedBoxCount = Math.max(1, parseInt(boxCountInput, 10) || 1);
 
-  const handleCreate = async () => {
+  const handleCreate = async (keepOpen = false) => {
     if (!currentProfileId) {
       toast.error("Kon je gebruikersprofiel niet vinden. Probeer opnieuw in te loggen.");
       return;
@@ -167,7 +167,7 @@ export function CreateDryIceOrderDialog({
       toast.error("Selecteer een klant");
       return;
     }
-    if (!quantityKg || quantityKg <= 0) {
+    if (!parsedQuantityKg || parsedQuantityKg <= 0) {
       toast.error("Vul een geldige hoeveelheid in");
       return;
     }
@@ -203,50 +203,71 @@ export function CreateDryIceOrderDialog({
         }
       }
 
-      const baseOrderData = {
-        customer_name: customerName.trim(),
-        customer_id: customerId || null,
-        quantity_kg: quantityKg,
-        product_type: "blocks" as "blocks" | "pellets" | "sticks",
-        product_type_id: productTypeId,
-        packaging_id: packagingId || null,
-        box_count: isEpsPackaging ? boxCount : null,
-        container_has_wheels: isKunststofContainer ? containerHasWheels : null,
-        notes: notes.trim() || null,
-        created_by: currentProfileId,
-        is_recurring: isRecurring,
-        recurrence_end_date: isRecurring && !isInfiniteRecurrence && recurrenceEndDate
-          ? format(recurrenceEndDate, "yyyy-MM-dd")
-          : null,
-        status: alreadyCompleted ? "completed" as const : "pending" as const,
-        location: location,
-      };
+      const parentOrderNumber = generateDryIceOrderNumber();
+      const endDateForPayload =
+        isRecurring && !isInfiniteRecurrence && recurrenceEndDate
+          ? recurrenceEndDate
+          : null;
 
-      const parentDate = orderDates[0];
-      const parentOrderNumber = generateOrderNumber();
-
-      const parentOrderData = {
-        ...baseOrderData,
-        order_number: parentOrderNumber,
-        scheduled_date: format(parentDate, "yyyy-MM-dd"),
-        parent_order_id: null
-      };
+      const parentOrderData = buildDryIceOrderPayload({
+        orderNumber: parentOrderNumber,
+        customerId: customerId || null,
+        customerName,
+        quantityKg: parsedQuantityKg,
+        productTypeId,
+        packagingId: packagingId || null,
+        packagingName: selectedPackaging?.name,
+        boxCount: parsedBoxCount,
+        containerHasWheels,
+        notes,
+        scheduledDate: orderDates[0],
+        createdBy: currentProfileId,
+        alreadyCompleted,
+        location,
+        isRecurring,
+        recurrenceEndDate: endDateForPayload,
+        parentOrderId: null,
+      });
 
       const parentOrder = await api.dryIceOrders.create(parentOrderData);
       if (!parentOrder) throw new Error("Failed to create parent order");
 
       if (orderDates.length > 1) {
-        const childOrders = orderDates.slice(1).map((date, index) => ({
-          ...baseOrderData,
-          order_number: `${parentOrderNumber}-${index + 1}`,
-          scheduled_date: format(date, "yyyy-MM-dd"),
-          parent_order_id: parentOrder.id
-        }));
+        const childOrders = orderDates.slice(1).map((date, index) =>
+          buildDryIceOrderPayload({
+            orderNumber: `${parentOrderNumber}-${index + 1}`,
+            customerId: customerId || null,
+            customerName,
+            quantityKg: parsedQuantityKg,
+            productTypeId,
+            packagingId: packagingId || null,
+            packagingName: selectedPackaging?.name,
+            boxCount: parsedBoxCount,
+            containerHasWheels,
+            notes,
+            scheduledDate: date,
+            createdBy: currentProfileId,
+            alreadyCompleted,
+            location,
+            isRecurring,
+            recurrenceEndDate: endDateForPayload,
+            parentOrderId: parentOrder.id,
+          })
+        );
 
         for (const child of childOrders) {
           await api.dryIceOrders.create(child);
         }
       }
+
+      saveDryIceEntryPreferences({
+        customerId,
+        customerName,
+        quantityKg: parsedQuantityKg,
+        productTypeId,
+        packagingId,
+        alreadyCompleted,
+      });
 
       const orderCount = orderDates.length;
       toast.success(
@@ -254,9 +275,13 @@ export function CreateDryIceOrderDialog({
           ? `${orderCount} productieorders aangemaakt`
           : "Productieorder aangemaakt"
       );
-      resetForm();
       onCreated();
-      onOpenChange(false);
+      if (keepOpen) {
+        setNotes("");
+      } else {
+        resetForm();
+        onOpenChange(false);
+      }
     } catch (error) {
       console.error("Error creating order:", error);
       toast.error("Fout bij aanmaken order");
@@ -265,7 +290,7 @@ export function CreateDryIceOrderDialog({
     }
   };
 
-  const quickQuantities = [5, 10, 15, 20, 25, 30, 50, 100];
+  const quickQuantities = DRY_ICE_QUICK_QUANTITIES;
   const selectedProductType = productTypes.find(pt => pt.id === productTypeId);
 
   return (
@@ -282,6 +307,35 @@ export function CreateDryIceOrderDialog({
           {/* === KLANT === */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Klant</Label>
+            {recentCustomers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pb-1">
+                {recentCustomers.map((preset) => (
+                  <button
+                    key={preset.customerId}
+                    type="button"
+                    onClick={() => {
+                      haptic("light");
+                      setCustomerId(preset.customerId);
+                      setCustomerName(preset.customerName);
+                      if (preset.lastQuantityKg > 0) {
+                        setQuantityInput(formatDryIceKgInput(preset.lastQuantityKg));
+                      }
+                      if (preset.lastProductTypeId && productTypes.some((pt) => pt.id === preset.lastProductTypeId)) {
+                        setProductTypeId(preset.lastProductTypeId);
+                      }
+                    }}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-xs font-medium border transition-all active:scale-95",
+                      customerId === preset.customerId
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground border-border hover:bg-accent"
+                    )}
+                  >
+                    {preset.customerName}
+                  </button>
+                ))}
+              </div>
+            )}
             <CustomerSelect
               value={customerId}
               onValueChange={(id, name) => {
@@ -301,22 +355,23 @@ export function CreateDryIceOrderDialog({
                 variant="outline"
                 size="icon"
                 className="h-11 w-11 shrink-0 rounded-full"
-                onClick={() => { haptic("light"); setQuantityKg(Math.max(1, quantityKg - 5)); }}
+                aria-label="5 kg minder"
+                onClick={() => {
+                  haptic("light");
+                  setQuantityInput(formatDryIceKgInput(Math.max(1, quantityKg - 5)));
+                }}
                 disabled={quantityKg <= 1}
               >
                 <Minus className="h-4 w-4" />
               </Button>
               <div className="relative flex-1">
                 <Input
-                  type="number"
-                  min="0.1"
-                  step="0.1"
-                  value={quantityKg}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    if (!isNaN(val) && val > 0) setQuantityKg(val);
-                  }}
-                  className="h-11 text-center text-lg font-semibold bg-background pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  type="text"
+                  inputMode="decimal"
+                  value={quantityInput}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setQuantityInput(e.target.value)}
+                  className="h-11 text-center text-lg font-semibold bg-background pr-8"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">kg</span>
               </div>
@@ -325,7 +380,11 @@ export function CreateDryIceOrderDialog({
                 variant="outline"
                 size="icon"
                 className="h-11 w-11 shrink-0 rounded-full"
-                onClick={() => { haptic("light"); setQuantityKg(quantityKg + 5); }}
+                aria-label="5 kg meer"
+                onClick={() => {
+                  haptic("light");
+                  setQuantityInput(formatDryIceKgInput(quantityKg + 5));
+                }}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -335,10 +394,10 @@ export function CreateDryIceOrderDialog({
                 <button
                   key={n}
                   type="button"
-                  onClick={() => { haptic("light"); setQuantityKg(n); }}
+                  onClick={() => { haptic("light"); setQuantityInput(String(n)); }}
                   className={cn(
                     "h-8 min-w-[2.75rem] rounded-md px-2 text-sm font-medium transition-all shrink-0",
-                    "border focus:outline-none active:scale-95",
+                    "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                     quantityKg === n
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-foreground border-border hover:bg-accent"
@@ -361,7 +420,7 @@ export function CreateDryIceOrderDialog({
                   onClick={() => { haptic("light"); setProductTypeId(type.id); }}
                   className={cn(
                     "rounded-md px-3 py-2 text-sm font-medium transition-all",
-                    "border focus:outline-none active:scale-95",
+                    "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                     productTypeId === type.id
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-foreground border-border hover:bg-accent"
@@ -382,12 +441,12 @@ export function CreateDryIceOrderDialog({
                 onClick={() => {
                   haptic("light");
                   setPackagingId("");
-                  setBoxCount(1);
+                  setBoxCountInput("1");
                   setContainerHasWheels(null);
                 }}
                 className={cn(
                   "rounded-md px-3 py-2 text-sm font-medium transition-all",
-                  "border focus:outline-none active:scale-95",
+                  "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                   !packagingId
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-foreground border-border hover:bg-accent"
@@ -402,12 +461,12 @@ export function CreateDryIceOrderDialog({
                   onClick={() => {
                     haptic("light");
                     setPackagingId(pkg.id);
-                    if (!pkg.name.toLowerCase().includes("eps")) setBoxCount(1);
+                    if (!pkg.name.toLowerCase().includes("eps")) setBoxCountInput("1");
                     if (!pkg.name.toLowerCase().includes("kunststof")) setContainerHasWheels(null);
                   }}
                   className={cn(
                     "rounded-md px-3 py-2 text-sm font-medium transition-all",
-                    "border focus:outline-none active:scale-95",
+                    "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                     packagingId === pkg.id
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-foreground border-border hover:bg-accent"
@@ -429,27 +488,33 @@ export function CreateDryIceOrderDialog({
                   variant="outline"
                   size="icon"
                   className="h-11 w-11 shrink-0 rounded-full"
-                  onClick={() => { haptic("light"); setBoxCount(Math.max(1, boxCount - 1)); }}
-                  disabled={boxCount <= 1}
+                  aria-label="1 doos minder"
+                  onClick={() => {
+                    haptic("light");
+                    setBoxCountInput(String(Math.max(1, parsedBoxCount - 1)));
+                  }}
+                  disabled={parsedBoxCount <= 1}
                 >
                   <Minus className="h-4 w-4" />
                 </Button>
                 <Input
-                  type="number"
-                  min="1"
-                  value={boxCount}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value);
-                    if (!isNaN(val) && val > 0) setBoxCount(val);
-                  }}
-                  className="h-11 text-center text-lg font-semibold bg-background [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  type="text"
+                  inputMode="numeric"
+                  value={boxCountInput}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setBoxCountInput(e.target.value)}
+                  className="h-11 text-center text-lg font-semibold bg-background"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   className="h-11 w-11 shrink-0 rounded-full"
-                  onClick={() => { haptic("light"); setBoxCount(boxCount + 1); }}
+                  aria-label="1 doos meer"
+                  onClick={() => {
+                    haptic("light");
+                    setBoxCountInput(String(parsedBoxCount + 1));
+                  }}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>
@@ -733,7 +798,7 @@ export function CreateDryIceOrderDialog({
         </div>
 
         {/* === FOOTER === */}
-        <div className="flex gap-2 pt-3 px-4 sm:px-0 pb-4">
+        <div className="flex flex-wrap gap-2 pt-3 px-4 sm:px-0 pb-4">
           <Button
             variant="outline"
             onClick={handleClose}
@@ -743,12 +808,21 @@ export function CreateDryIceOrderDialog({
             Annuleren
           </Button>
           <Button
-            onClick={handleCreate}
-            disabled={saving || !customerId || !quantityKg || !scheduledDate || !productTypeId || (isEpsPackaging && !boxCount) || (isKunststofContainer && containerHasWheels === null) || (isRecurring && !isInfiniteRecurrence && !recurrenceEndDate)}
+            type="button"
+            variant="secondary"
+            onClick={() => handleCreate(true)}
+            disabled={saving || !customerId || !parsedQuantityKg || !scheduledDate || !productTypeId || (isEpsPackaging && !parsedBoxCount) || (isKunststofContainer && containerHasWheels === null) || (isRecurring && !isInfiniteRecurrence && !recurrenceEndDate)}
+            className="h-12 sm:h-10 flex-1 sm:flex-none"
+          >
+            Opslaan & nog één
+          </Button>
+          <Button
+            onClick={() => handleCreate(false)}
+            disabled={saving || !customerId || !parsedQuantityKg || !scheduledDate || !productTypeId || (isEpsPackaging && !parsedBoxCount) || (isKunststofContainer && containerHasWheels === null) || (isRecurring && !isInfiniteRecurrence && !recurrenceEndDate)}
             variant="dryice"
             className="h-12 sm:h-10 flex-[2] sm:flex-none font-semibold"
           >
-            {saving ? "Aanmaken..." : `${quantityKg} kg ${selectedProductType?.name || "droogijs"} aanmaken`}
+            {saving ? "Aanmaken..." : `${quantityKg > 0 ? quantityKg : "?"} kg ${selectedProductType?.name || "droogijs"} aanmaken`}
           </Button>
         </div>
       </ResponsiveDialogContent>

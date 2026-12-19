@@ -696,7 +696,7 @@ export function VoorraadBeheer({ selectedLocation = "all", refreshKey }: Voorraa
                                     orderAdvice <= 0 ? "text-red-400 font-semibold" : "text-muted-foreground"
                                   )}>
                                     {orderAdvice <= 0
-                                      ? "⚠ Bestel nu (leverancier lead time overschreden)"
+                                      ? "Bestel nu (leverancier lead time overschreden)"
                                       : `Bestel binnen ${orderAdvice} dgn (op basis van gem. interval)`}
                                   </p>
                                 )}

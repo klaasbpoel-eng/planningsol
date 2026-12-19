@@ -137,7 +137,7 @@ export function SubstitutionsBanner({
                 {/* 3. Resterend vuladvies */}
                 <div className="shrink-0 lg:text-right">
                   {isPartial ? (
-                    <span className="inline-flex items-center rounded-md border border-[#004B86]/25 bg-[#004B86]/10 px-2.5 py-1 text-xs font-semibold text-[#004B86] tabular-nums dark:border-[#62B5E5]/30 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]">
+                    <span className="inline-flex items-center rounded-md border border-sol-blue/25 bg-sol-blue/10 px-2.5 py-1 text-xs font-semibold text-sol-blue tabular-nums dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky">
                       Nog {nl(sub.remainingFill)} {targetUnit(sub.remainingFill)}{" "}
                       vullen
                       {sub.originalFillBefore > sub.remainingFill

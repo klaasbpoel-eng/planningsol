@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { MotionConfig } from "framer-motion";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -42,39 +43,41 @@ const queryClient = new QueryClient({
 
 const App = () => (
   <ErrorBoundary>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <CommandPalette />
-            <Suspense fallback={<BrandedLoader />}>
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/verlof" element={<DashboardPage />} />
-                <Route path="/kalender" element={<CalendarPage />} />
-                <Route path="/productie" element={<ProductionPlanningPage />} />
-                <Route path="/interne-bestellingen" element={<InternalOrdersPage />} />
-                <Route path="/toolbox" element={<ToolboxPage />} />
-                <Route path="/barcode" element={<BarcodeGenerator />} />
-                <Route path="/vrijgaves" element={<VrijgavesPage />} />
-                <Route path="/dagoverzicht" element={<Navigate to="/" replace />} />
-                <Route path="/pgs-register" element={<SafetyStoragePage />} />
-                <Route path="/sync-instellingen" element={<SqlSyncTasksPage />} />
-                <Route path="/ramses-correcties" element={<RamsesCorrectionsPage />} />
-                <Route path="/orderpicken" element={<OrderPickingPage />} />
-                <Route path="/rollen" element={<RolesPage />} />
-                <Route path="/technisch-beheer" element={<TechnicalAdminPage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        </TooltipProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <TooltipProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <CommandPalette />
+              <Suspense fallback={<BrandedLoader />}>
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/verlof" element={<DashboardPage />} />
+                  <Route path="/kalender" element={<CalendarPage />} />
+                  <Route path="/productie" element={<ProductionPlanningPage />} />
+                  <Route path="/interne-bestellingen" element={<InternalOrdersPage />} />
+                  <Route path="/toolbox" element={<ToolboxPage />} />
+                  <Route path="/barcode" element={<BarcodeGenerator />} />
+                  <Route path="/vrijgaves" element={<VrijgavesPage />} />
+                  <Route path="/dagoverzicht" element={<Navigate to="/" replace />} />
+                  <Route path="/pgs-register" element={<SafetyStoragePage />} />
+                  <Route path="/sync-instellingen" element={<SqlSyncTasksPage />} />
+                  <Route path="/ramses-correcties" element={<RamsesCorrectionsPage />} />
+                  <Route path="/orderpicken" element={<OrderPickingPage />} />
+                  <Route path="/rollen" element={<RolesPage />} />
+                  <Route path="/technisch-beheer" element={<TechnicalAdminPage />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </TooltipProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   </ErrorBoundary>
 );
 

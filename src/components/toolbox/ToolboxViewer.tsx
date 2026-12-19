@@ -84,7 +84,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
 
       if (error) throw error;
       setIsCompleted(true);
-      toast.success("Toolbox als voltooid gemarkeerd! 🎉");
+      toast.success("Toolbox als voltooid gemarkeerd.");
     } catch (error: any) {
       toast.error("Fout: " + error.message);
     }
@@ -124,9 +124,9 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
 
         {/* SOL Corporate Tri-Color Top Bar */}
         <div className="h-1.5 w-full flex shrink-0">
-          <div className="w-3/5 bg-[#004B86]" />
-          <div className="w-1/4 bg-[#62B5E5]" />
-          <div className="w-[15%] bg-[#F26B43]" />
+          <div className="w-3/5 bg-sol-blue" />
+          <div className="w-1/4 bg-sol-sky" />
+          <div className="w-[15%] bg-sol-coral" />
         </div>
 
         {/* Branding Header */}
@@ -135,7 +135,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
             <img src={siteLogo} alt="SOL Group Logo" className="h-9 w-auto" />
             <div className="h-8 w-px bg-border mx-2" />
             <div>
-              <h2 className="font-bold text-[#004B86] dark:text-[#62B5E5] text-base md:text-lg leading-tight">
+              <h2 className="font-bold text-sol-blue dark:text-sol-sky text-base md:text-lg leading-tight">
                 SOL Nederland — Toolbox & Werkinstructie
               </h2>
               <p className="text-xs text-muted-foreground">{format(new Date(), "d MMMM yyyy", { locale: nl })}</p>
@@ -178,7 +178,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
                   <div className="absolute inset-0 bg-gradient-to-t from-[#002240]/95 via-[#003B6D]/60 to-black/20" />
                   <div className="relative z-10 p-5 sm:p-7 md:p-8 pt-14">
                     <div className="flex flex-wrap items-center gap-2 mb-2.5">
-                      <Badge className="bg-[#62B5E5] text-[#00284A] hover:bg-[#62B5E5] font-semibold border-none">
+                      <Badge className="bg-sol-sky text-[#00284A] hover:bg-sol-sky font-semibold border-none">
                         {toolbox.category}
                       </Badge>
                       {visualMeta.docCode && (
@@ -188,7 +188,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
                       )}
                       {visualMeta.locationBadge && (
                         <Badge variant="outline" className="bg-white/15 text-white border-white/25 gap-1">
-                          <MapPin className="h-3 w-3 text-[#62B5E5]" /> {visualMeta.locationBadge}
+                          <MapPin className="h-3 w-3 text-sol-sky" /> {visualMeta.locationBadge}
                         </Badge>
                       )}
                     </div>
@@ -198,13 +198,13 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
                   </div>
                 </div>
               ) : (
-                <div className="relative overflow-hidden p-5 sm:p-7 md:p-9 bg-gradient-to-br from-[#004B86] via-[#003E70] to-[#00284A] text-white">
-                  <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#62B5E5]/15" />
-                  <div className="absolute right-20 -bottom-16 h-40 w-40 rounded-full bg-[#F26B43]/15" />
+                <div className="relative overflow-hidden p-5 sm:p-7 md:p-9 bg-gradient-to-br from-sol-blue via-[#003E70] to-[#00284A] text-white">
+                  <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-sol-sky/15" />
+                  <div className="absolute right-20 -bottom-16 h-40 w-40 rounded-full bg-sol-coral/15" />
                   <div className="relative z-10 flex items-start justify-between gap-6">
                     <div className="space-y-3 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge className="bg-[#62B5E5] text-[#00284A] hover:bg-[#62B5E5] font-semibold border-none">
+                        <Badge className="bg-sol-sky text-[#00284A] hover:bg-sol-sky font-semibold border-none">
                           {toolbox.category}
                         </Badge>
                         {visualMeta.docCode && (
@@ -214,7 +214,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
                         )}
                         {visualMeta.locationBadge && (
                           <Badge variant="outline" className="bg-white/10 text-white border-white/25 gap-1">
-                            <MapPin className="h-3 w-3 text-[#62B5E5]" /> {visualMeta.locationBadge}
+                            <MapPin className="h-3 w-3 text-sol-sky" /> {visualMeta.locationBadge}
                           </Badge>
                         )}
                       </div>
@@ -223,33 +223,33 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
                       </h1>
                     </div>
                     <div className="hidden sm:flex p-4 rounded-2xl bg-white/10 border border-white/15 shrink-0">
-                      <TopicIcon className="h-12 w-12 text-[#62B5E5]" />
+                      <TopicIcon className="h-12 w-12 text-sol-sky" />
                     </div>
                   </div>
                 </div>
               )}
               <div className="h-1 w-full flex">
-                <div className="w-3/5 bg-[#004B86]" />
-                <div className="w-1/4 bg-[#62B5E5]" />
-                <div className="w-[15%] bg-[#F26B43]" />
+                <div className="w-3/5 bg-sol-blue" />
+                <div className="w-1/4 bg-sol-sky" />
+                <div className="w-[15%] bg-sol-coral" />
               </div>
             </div>
 
             {/* Meta Info Bar */}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 sm:px-7 md:px-9 py-3.5 bg-muted/30 border-b text-sm text-muted-foreground">
               {toolbox.is_mandatory && (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#c84720] dark:text-[#F26B43]">
-                  <AlertTriangle className="h-4 w-4 text-[#F26B43]" /> Verplichte training
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#c84720] dark:text-sol-coral">
+                  <AlertTriangle className="h-4 w-4 text-sol-coral" /> Verplichte training
                 </span>
               )}
               {toolbox.estimated_duration_minutes && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" /> {toolbox.estimated_duration_minutes} minuten
+                  <Clock className="h-4 w-4 text-sol-blue dark:text-sol-sky" /> {toolbox.estimated_duration_minutes} minuten
                 </span>
               )}
               {toolbox.validity_months && (
                 <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" /> Geldigheid: {toolbox.validity_months} maanden
+                  <ShieldCheck className="h-4 w-4 text-sol-blue dark:text-sol-sky" /> Geldigheid: {toolbox.validity_months} maanden
                 </span>
               )}
               {isCompleted && (
@@ -261,7 +261,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
 
             <div className="p-5 sm:p-7 md:p-9 space-y-8">
               {toolbox.description && (
-                <div className="text-base text-foreground/85 leading-relaxed border-l-4 border-[#62B5E5] bg-[#004B86]/[0.03] rounded-r-lg px-5 py-3.5">
+                <div className="text-base text-foreground/85 leading-relaxed border border-sol-sky/40 bg-sol-blue/[0.04] rounded-lg px-5 py-3.5">
                   {toolbox.description}
                 </div>
               )}
@@ -313,7 +313,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
           </div>
 
           <div className="text-center py-6 text-muted-foreground text-xs">
-            <p className="font-semibold text-[#004B86] dark:text-[#62B5E5] mb-0.5">SOL Nederland B.V. — SOL Group</p>
+            <p className="font-semibold text-sol-blue dark:text-sol-sky mb-0.5">SOL Nederland B.V. — SOL Group</p>
             <p>&copy; {new Date().getFullYear()} SOL Group · Kwaliteit, Veiligheid &amp; Compliance</p>
           </div>
         </ScrollArea>

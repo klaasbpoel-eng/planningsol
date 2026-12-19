@@ -495,7 +495,7 @@ export function CreateGasCylinderOrderDialog({
                   onClick={() => { haptic("light"); setCylinderCount(n); }}
                   className={cn(
                     "h-8 min-w-[2.25rem] rounded-md px-2 text-sm font-medium transition-all shrink-0",
-                    "border focus:outline-none active:scale-95",
+                    "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                     cylinderCount === n
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-foreground border-border hover:bg-accent"
@@ -518,7 +518,7 @@ export function CreateGasCylinderOrderDialog({
                   onClick={() => { haptic("light"); setCylinderSize(size.name); }}
                   className={cn(
                     "rounded-md px-3 py-2 text-sm font-medium transition-all",
-                    "border focus:outline-none active:scale-95",
+                    "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
                     cylinderSize === size.name
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-foreground border-border hover:bg-accent"

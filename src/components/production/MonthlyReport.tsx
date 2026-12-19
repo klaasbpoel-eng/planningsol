@@ -525,15 +525,15 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
     const isEmmenCol = data.location === "sol_emmen";
     const isTilburgCol = data.location === "sol_tilburg";
     const cardAccent = isEmmenCol
-      ? "border-t-[3px] border-t-[#F26B43] bg-card"
+      ? "border-t-[3px] border-t-sol-coral bg-card"
       : isTilburgCol
-        ? "border-t-[3px] border-t-[#004B86] bg-card dark:border-t-[#62B5E5]"
-        : "border-t-[3px] border-t-[#289AAB] bg-slate-50/75 dark:bg-muted/20";
+        ? "border-t-[3px] border-t-sol-blue bg-card dark:border-t-sol-sky"
+        : "border-t-[3px] border-t-sol-teal bg-slate-50/75 dark:bg-muted/20";
     const dotClass = isEmmenCol
-      ? "bg-[#F26B43]"
+      ? "bg-sol-coral"
       : isTilburgCol
-        ? "bg-[#004B86] dark:bg-[#62B5E5]"
-        : "bg-[#289AAB]";
+        ? "bg-sol-blue dark:bg-sol-sky"
+        : "bg-sol-teal";
 
     return (
       <div className={`space-y-4 rounded-xl border p-4 shadow-sm ${cardAccent}`}>
@@ -544,7 +544,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
             <h3 className="font-semibold text-sm">{data.label}</h3>
           </div>
           {data.label === "Totaal" && (
-            <Badge className="h-5 border border-[#289AAB]/30 bg-[#289AAB]/12 text-[10px] font-semibold text-[#176874] hover:bg-[#289AAB]/15 dark:text-[#7dd3fc]">
+            <Badge className="h-5 border border-sol-teal/30 bg-sol-teal/12 text-[10px] font-semibold text-[#176874] hover:bg-sol-teal/15 dark:text-[#7dd3fc]">
               Gecombineerd
             </Badge>
           )}
@@ -829,13 +829,13 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="min-w-0">
-                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-[#F26B43]" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-sol-coral" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0">
-                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-[#004B86] dark:text-[#62B5E5]" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sol-blue dark:text-sol-sky" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0">
-                <LocationColumn data={totalData} prevData={prevTotalData} color="text-[#289AAB]" />
+                <LocationColumn data={totalData} prevData={prevTotalData} color="text-sol-teal" />
               </div>
             </div>
 

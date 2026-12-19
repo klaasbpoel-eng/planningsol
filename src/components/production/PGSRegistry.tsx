@@ -1202,8 +1202,13 @@ const stats = useMemo(() => {
                           Huidig (kg)
                           <Popover>
                             <PopoverTrigger asChild>
-                              <button className="opacity-40 hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                                <Info className="h-3.5 w-3.5" />
+                              <button
+                                type="button"
+                                aria-label="Uitleg over live gewichtsberekening"
+                                className="opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                                onClick={e => e.stopPropagation()}
+                              >
+                                <Info className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </PopoverTrigger>
                             <PopoverContent side="left" align="start" className="w-80 text-sm p-0 overflow-hidden">
@@ -1368,11 +1373,11 @@ const stats = useMemo(() => {
                               </div>
                             </div>
                             <div className="flex gap-1 justify-end">
-                              <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => saveBulkEdit(tank.id)}>
-                                <Check className="h-3 w-3 text-emerald-500" />
+                              <Button variant="ghost" size="icon" className="h-5 w-5" aria-label="Tankniveau opslaan" onClick={() => saveBulkEdit(tank.id)}>
+                                <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setEditingBulkId(null)}>
-                                <X className="h-3 w-3" />
+                              <Button variant="ghost" size="icon" className="h-5 w-5" aria-label="Bewerken annuleren" onClick={() => setEditingBulkId(null)}>
+                                <X className="h-3 w-3" aria-hidden="true" />
                               </Button>
                             </div>
                           </div>
@@ -1382,8 +1387,8 @@ const stats = useMemo(() => {
                             <div className="flex items-center gap-1">
                               <span>/ {formatNumber(tank.capacity_kg, 0)} kg</span>
                               {isAdmin && (
-                                <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => startBulkEdit(tank)}>
-                                  <Pencil className="h-2.5 w-2.5 text-muted-foreground" />
+                                <Button variant="ghost" size="icon" className="h-5 w-5" aria-label="Tankniveau bewerken" onClick={() => startBulkEdit(tank)}>
+                                  <Pencil className="h-2.5 w-2.5 text-muted-foreground" aria-hidden="true" />
                                 </Button>
                               )}
                             </div>
@@ -1825,9 +1830,9 @@ function SubstanceRow({
         onClick={onToggle}
       >
         <TableCell className="p-2" onClick={e => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onToggle}>
+          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={isExpanded ? `Details van ${substance.gas_type_name} inklappen` : `Details van ${substance.gas_type_name} uitklappen`} aria-expanded={isExpanded} onClick={onToggle}>
             <motion.div animate={{ rotate: isExpanded ? 90 : 0 }} transition={{ duration: 0.15 }}>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </motion.div>
           </Button>
         </TableCell>
@@ -1865,9 +1870,10 @@ function SubstanceRow({
                     variant="ghost"
                     size="icon"
                     className="h-5 w-5 text-primary hover:text-primary"
+                    aria-label={isUnknown ? `Koppel ${substance.gas_type_name} aan gastype` : `${substance.gas_type_name} opnieuw koppelen`}
                     onClick={(e) => { e.stopPropagation(); onLinkGasType(substance); }}
                   >
-                    <Link2 className="h-3 w-3" />
+                    <Link2 className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-xs">{isUnknown ? "Koppel aan gastype" : "Gastype opnieuw koppelen"}</TooltipContent>
@@ -2068,9 +2074,10 @@ function SubstanceRow({
                       variant={showCalc ? "secondary" : "ghost"}
                       size="icon"
                       className="h-7 w-7 shrink-0"
+                      aria-label="Voorraad berekenen via cilinders"
                       onClick={() => setShowCalc(v => !v)}
                     >
-                      <Calculator className="h-3.5 w-3.5" />
+                      <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" className="text-xs">Bereken via cilinders</TooltipContent>
@@ -2106,16 +2113,16 @@ function SubstanceRow({
           <TableCell onClick={e => e.stopPropagation()}>
             {isEditing ? (
               <div className="flex gap-1">
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onSaveEdit}>
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Stofgegevens opslaan" onClick={onSaveEdit}>
+                  <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onCancelEdit}>
-                  <X className="h-3.5 w-3.5 text-muted-foreground" />
+                <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Bewerken annuleren" onClick={onCancelEdit}>
+                  <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 </Button>
               </div>
             ) : (
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onStartEdit}>
-                <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+              <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`${substance.gas_type_name} bewerken`} onClick={onStartEdit}>
+                <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               </Button>
             )}
           </TableCell>

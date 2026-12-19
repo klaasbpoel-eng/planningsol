@@ -107,7 +107,7 @@ function getStatusBadgeClasses(status: PermitComplianceStatus): string {
     case "exceeded":
       return "bg-destructive/15 text-destructive border-destructive/35 font-semibold";
     case "critical":
-      return "bg-[#F26B43]/15 text-[#C94822] dark:text-[#F26B43] border-[#F26B43]/40 font-semibold";
+      return "bg-sol-coral/15 text-[#C94822] dark:text-sol-coral border-sol-coral/40 font-semibold";
     case "warning":
       return "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/35 font-medium";
     case "exempt":
@@ -122,11 +122,11 @@ function getProgressBarColor(status: PermitComplianceStatus): string {
     case "exceeded":
       return "bg-destructive";
     case "critical":
-      return "bg-[#F26B43]";
+      return "bg-sol-coral";
     case "warning":
       return "bg-amber-500";
     default:
-      return "bg-[#004B86] dark:bg-[#62B5E5]";
+      return "bg-sol-blue dark:bg-sol-sky";
   }
 }
 
@@ -652,7 +652,7 @@ export function OmgevingsvergunningView({
     return (
       <Card>
         <CardContent className="py-14 flex items-center justify-center gap-2.5 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-[#004B86] dark:text-[#62B5E5]" />
+          <Loader2 className="h-5 w-5 animate-spin text-sol-blue dark:text-sol-sky" />
           Omgevingsvergunning en actuele voorraad laden...
         </CardContent>
       </Card>
@@ -694,10 +694,10 @@ export function OmgevingsvergunningView({
                 model.overallStatus === "exceeded"
                   ? "bg-destructive/15 text-destructive"
                   : model.overallStatus === "critical"
-                  ? "bg-[#F26B43]/15 text-[#F26B43]"
+                  ? "bg-sol-coral/15 text-sol-coral"
                   : model.overallStatus === "warning"
                   ? "bg-amber-500/15 text-amber-600"
-                  : "bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                  : "bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky"
               )}
             >
               {model.overallStatus === "ok" ? (
@@ -714,7 +714,7 @@ export function OmgevingsvergunningView({
                 </h2>
                 <Badge
                   variant="outline"
-                  className="font-mono text-xs border-[#004B86]/30 text-[#004B86] dark:text-[#62B5E5]"
+                  className="font-mono text-xs border-sol-blue/30 text-sol-blue dark:text-sol-sky"
                 >
                   Zaaknr. {EMMEN_PERMIT_METADATA.caseNumber} · {EMMEN_PERMIT_METADATA.decisionDate}
                 </Badge>
@@ -765,7 +765,7 @@ export function OmgevingsvergunningView({
                 <Button
                   size="sm"
                   disabled={model.substances.length === 0}
-                  className="gap-1.5 bg-[#004B86] hover:bg-[#003B6B] text-white"
+                  className="gap-1.5 bg-sol-blue hover:bg-[#003B6B] text-white"
                 >
                   <Download className="h-4 w-4" />
                   Inspectierapport
@@ -778,7 +778,7 @@ export function OmgevingsvergunningView({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void exportToPDF()}>
-                  <FileText className="h-4 w-4 mr-2 text-[#004B86] dark:text-[#62B5E5]" />
+                  <FileText className="h-4 w-4 mr-2 text-sol-blue dark:text-sol-sky" />
                   PDF-inspectierapport (Zaaknr. 97809)
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void exportToExcel()}>
@@ -793,7 +793,7 @@ export function OmgevingsvergunningView({
         {/* Oxygen Bulk Toggle Bar (per page 3 of Besluit 97809) */}
         <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="text-muted-foreground flex items-center gap-2">
-            <Container className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5] shrink-0" />
+            <Container className="h-4 w-4 text-sol-blue dark:text-sol-sky shrink-0" />
             <span>
               <strong>Zuurstof-toetswijze (p. 3 besluit):</strong> Vergund totaal{" "}
               <strong>37.350 kg</strong> = <strong>6.000 kg</strong> bulktank +{" "}
@@ -809,7 +809,7 @@ export function OmgevingsvergunningView({
               className={cn(
                 "px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
                 oxygenMode === "cylinders_only"
-                  ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                  ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -821,7 +821,7 @@ export function OmgevingsvergunningView({
               className={cn(
                 "px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
                 oxygenMode === "including_bulk"
-                  ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                  ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -854,10 +854,10 @@ export function OmgevingsvergunningView({
 
       {/* Empty Sync State Notice */}
       {!hasSyncedData && (
-        <Card className="border border-[#62B5E5]/40 bg-[#62B5E5]/5">
+        <Card className="border border-sol-sky/40 bg-sol-sky/5">
           <CardContent className="py-5 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="p-2.5 rounded-xl bg-[#004B86]/10 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5] shrink-0">
+              <div className="p-2.5 rounded-xl bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky shrink-0">
                 <Database className="h-5 w-5" />
               </div>
               <div className="space-y-1">
@@ -887,13 +887,13 @@ export function OmgevingsvergunningView({
       {model.permitCategories.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* KPI 1: Officiële Vergunningscategorieën */}
-          <Card className="border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+          <Card className="border border-border/80 border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Vergunningscategorieën
                 </span>
-                <FileCheck2 className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                <FileCheck2 className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-extrabold tabular-nums">
@@ -917,13 +917,13 @@ export function OmgevingsvergunningView({
           </Card>
 
           {/* KPI 2: BEVI / PGS 15 Grens Verpakte Gevaarlijke Stoffen (10.000 kg) */}
-          <Card className="border border-border/80 border-t-[3px] border-t-[#F26B43]">
+          <Card className="border border-border/80 border-t-[3px] border-t-sol-coral">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Verpakte gevaarlijke stoffen
                 </span>
-                <Scale className="h-4 w-4 text-[#F26B43]" />
+                <Scale className="h-4 w-4 text-sol-coral" />
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-2xl font-extrabold tabular-nums">
@@ -932,7 +932,7 @@ export function OmgevingsvergunningView({
                     / {formatNumber(model.totals.beviLimitKg, 0)} kg
                   </span>
                 </span>
-                <span className="text-sm font-bold tabular-nums text-[#004B86] dark:text-[#62B5E5]">
+                <span className="text-sm font-bold tabular-nums text-sol-blue dark:text-sol-sky">
                   {formatNumber(model.totals.beviUtilizationPct, 1)}%
                 </span>
               </div>
@@ -945,7 +945,7 @@ export function OmgevingsvergunningView({
                         ? "bg-destructive"
                         : model.totals.beviUtilizationPct >= 80
                         ? "bg-amber-500"
-                        : "bg-[#004B86] dark:bg-[#62B5E5]"
+                        : "bg-sol-blue dark:bg-sol-sky"
                     )}
                     style={{ width: `${Math.min(100, model.totals.beviUtilizationPct)}%` }}
                   />
@@ -958,13 +958,13 @@ export function OmgevingsvergunningView({
           </Card>
 
           {/* KPI 3: Zuurstof Cilinders vs. Bulk (37.350 kg) */}
-          <Card className="border border-border/80 border-t-[3px] border-t-[#62B5E5]">
+          <Card className="border border-border/80 border-t-[3px] border-t-sol-sky">
             <CardContent className="pt-4 pb-4 px-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Zuurstof (UN 1072)
                 </span>
-                <Cylinder className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                <Cylinder className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-2xl font-extrabold tabular-nums">
@@ -973,7 +973,7 @@ export function OmgevingsvergunningView({
                     / {formatNumber(EMMEN_PERMIT_METADATA.oxygenCylinderPermittedKg, 0)} kg
                   </span>
                 </span>
-                <span className="text-xs font-bold tabular-nums text-[#004B86] dark:text-[#62B5E5]">
+                <span className="text-xs font-bold tabular-nums text-sol-blue dark:text-sol-sky">
                   {formatNumber(
                     ((oxygenRow?.cylinderActueelKg ?? 0) /
                       EMMEN_PERMIT_METADATA.oxygenCylinderPermittedKg) *
@@ -986,7 +986,7 @@ export function OmgevingsvergunningView({
               <div className="space-y-1">
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#62B5E5] transition-all"
+                    className="h-full rounded-full bg-sol-sky transition-all"
                     style={{
                       width: `${Math.min(
                         100,
@@ -1031,7 +1031,7 @@ export function OmgevingsvergunningView({
                 </span>
               </div>
               <div className="space-y-1">
-                <div className="h-2 w-full rounded-full bg-[#004B86]/20 overflow-hidden flex">
+                <div className="h-2 w-full rounded-full bg-sol-blue/20 overflow-hidden flex">
                   <div
                     className="h-full bg-emerald-500 transition-all"
                     style={{ width: `${Math.min(100, model.totals.medicalCylinderSharePct)}%` }}
@@ -1059,10 +1059,10 @@ export function OmgevingsvergunningView({
 
       {/* Official Permit Table (Pages 2 & 3 of Besluit Gemeente Emmen d.d. 28 maart 2014) */}
       {model.permitCategories.length > 0 && (
-        <Card className="border border-border/80 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+        <Card className="border border-border/80 border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
           <CardHeader className="pb-3">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-              <Scale className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+              <Scale className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
               Wettelijke Vergunningstoets per Categorie (Besluit Gemeente Emmen d.d. 28 maart 2014)
             </CardTitle>
             <CardDescription>
@@ -1211,7 +1211,7 @@ export function OmgevingsvergunningView({
                   className={cn(
                     "px-3 py-1.5 rounded-md text-xs font-semibold transition-colors",
                     viewMode === "substances"
-                      ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                      ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950 shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -1223,7 +1223,7 @@ export function OmgevingsvergunningView({
                   className={cn(
                     "px-3 py-1.5 rounded-md text-xs font-semibold transition-colors",
                     viewMode === "cylinders"
-                      ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950 shadow-sm"
+                      ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950 shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -1414,7 +1414,7 @@ export function OmgevingsvergunningView({
                               <TableCell className="pr-0">
                                 {hasBreakdown ? (
                                   isExpanded ? (
-                                    <ChevronDown className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                                    <ChevronDown className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
                                   ) : (
                                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                   )
@@ -1538,7 +1538,7 @@ export function OmgevingsvergunningView({
                                     {s.hasCustomOverride && (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] px-1 py-0 border-[#62B5E5]/50 text-[#004B86] dark:text-[#62B5E5]"
+                                        className="text-[9px] px-1 py-0 border-sol-sky/50 text-sol-blue dark:text-sol-sky"
                                       >
                                         Richtwaarde
                                       </Badge>
@@ -1644,10 +1644,10 @@ export function OmgevingsvergunningView({
                             {isExpanded && hasBreakdown && (
                               <TableRow className="bg-muted/20 hover:bg-muted/20">
                                 <TableCell colSpan={9} className="p-0">
-                                  <div className="px-4 sm:px-8 py-4 border-l-4 border-l-[#004B86] dark:border-l-[#62B5E5] space-y-2.5">
+                                  <div className="px-4 sm:px-8 py-4 border-l-4 border-l-sol-blue dark:border-l-sol-sky space-y-2.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <span className="font-semibold text-foreground flex items-center gap-1.5">
-                                        <Cylinder className="h-3.5 w-3.5 text-[#004B86] dark:text-[#62B5E5]" />
+                                        <Cylinder className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" />
                                         Cilinderonderbouwing voor {s.displayName} ({s.unNummer})
                                       </span>
                                       <span className="text-muted-foreground tabular-nums">
@@ -1805,7 +1805,7 @@ export function OmgevingsvergunningView({
 
             {/* Legal & Calculation Footnote */}
             <div className="mt-4 flex items-start gap-2 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3.5 py-2.5 border border-border/50">
-              <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#004B86] dark:text-[#62B5E5]" />
+              <Info className="h-4 w-4 shrink-0 mt-0.5 text-sol-blue dark:text-sol-sky" />
               <span>
                 <strong>Grondslag Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809, 28-03-2014):</strong>{" "}
                 Acetyleen max. <strong>2.000 kg</strong> · Waterstof max. <strong>175 kg</strong> ·

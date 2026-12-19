@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Header } from "@/components/layout/Header";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { PageTransition } from "@/components/ui/page-transition";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useLocation, Link } from "react-router-dom";
@@ -95,14 +96,22 @@ export function PageLayout({
 
         {/* Offline / Reconnected banner */}
         {!isOnline && (
-          <div className="bg-destructive text-destructive-foreground text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-in slide-in-from-top">
-            <WifiOff className="h-4 w-4" />
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="bg-destructive text-destructive-foreground text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-in slide-in-from-top"
+          >
+            <WifiOff className="h-4 w-4" aria-hidden="true" />
             Geen internetverbinding — wijzigingen worden niet opgeslagen
           </div>
         )}
         {isOnline && wasOffline && (
-          <div className="bg-green-600 text-white text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-in slide-in-from-top">
-            <Wifi className="h-4 w-4" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-success text-success-foreground text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-in slide-in-from-top"
+          >
+            <Wifi className="h-4 w-4" aria-hidden="true" />
             Verbinding hersteld
           </div>
         )}
@@ -113,8 +122,8 @@ export function PageLayout({
           id="main-content"
           className={
             adminArea
-              ? `flex-1 min-w-0 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 ${wide ? "" : "max-w-[1500px] mx-auto"} ${className}`
-              : `flex-1 w-full container py-4 sm:py-6 lg:py-8 ${wide ? "max-w-none" : ""} ${className}`
+              ? `flex-1 min-w-0 w-full px-4 sm:px-6 lg:px-8 pt-4 pb-20 md:py-6 ${wide ? "" : "max-w-[1500px] mx-auto"} ${className}`
+              : `flex-1 w-full container pt-3 pb-20 sm:py-5 lg:py-6 ${wide ? "max-w-none" : ""} ${className}`
           }
         >
           {autoBreadcrumbs.length >= 2 && (
@@ -147,25 +156,26 @@ export function PageLayout({
             </div>
           )}
           {title && !adminArea && (
-            <div className="mb-6 sm:mb-8 pb-3.5 sm:pb-4 border-b border-primary/15 relative">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-4 sm:mb-5 pb-3 border-b border-border/80 relative">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
-                  <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gradient flex items-center gap-2.5 sm:gap-3 leading-tight">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gradient flex items-center gap-2.5 leading-tight">
                     {titleIcon}
                     {title}
                   </h1>
                   {description && (
-                    <p className="text-muted-foreground mt-1.5 text-[0.9375rem] max-w-3xl leading-relaxed">{description}</p>
+                    <p className="text-muted-foreground mt-1 text-sm max-w-3xl leading-relaxed">{description}</p>
                   )}
                 </div>
                 {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
               </div>
-              <div className="absolute bottom-0 left-0 h-0.5 w-24 rounded-full bg-gradient-to-r from-[#004B86] via-[#62B5E5] to-transparent dark:from-[#62B5E5]" aria-hidden="true" />
+              <div className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-sol-blue via-sol-sky to-transparent dark:from-sol-sky" aria-hidden="true" />
             </div>
           )}
           {children}
         </main>
         </div>
+        <MobileBottomNav />
       </div>
     </PageTransition>
   );

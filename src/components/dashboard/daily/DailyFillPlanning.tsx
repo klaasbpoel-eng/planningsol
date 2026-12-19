@@ -51,18 +51,18 @@ function Units({ value, compact = false }: { value: UnitTotals; compact?: boolea
 const GROUP_STYLES: Record<FillWorkGroupKey, { header: string; pill: string }> = {
   racks: {
     header:
-      "border-l-4 border-l-[#004B86] bg-[#004B86]/[0.08] text-[#004B86] dark:border-l-[#62B5E5] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
-    pill: "rounded-full bg-[#004B86] px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-[#62B5E5] dark:text-slate-950",
+      "border-l-4 border-l-sol-blue bg-sol-blue/[0.08] text-sol-blue dark:border-l-sol-sky dark:bg-sol-sky/15 dark:text-sol-sky",
+    pill: "rounded-full bg-sol-blue px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-sol-sky dark:text-slate-950",
   },
   loose: {
     header:
-      "border-l-4 border-l-[#289AAB] bg-[#289AAB]/[0.09] text-[#176874] dark:bg-[#289AAB]/15 dark:text-[#7dd3fc]",
-    pill: "rounded-full bg-[#289AAB]/15 px-2 py-0.5 text-[11px] font-semibold text-[#176874] dark:bg-[#289AAB]/25 dark:text-[#7dd3fc]",
+      "border-l-4 border-l-sol-teal bg-sol-teal/[0.09] text-[#176874] dark:bg-sol-teal/15 dark:text-[#7dd3fc]",
+    pill: "rounded-full bg-sol-teal/15 px-2 py-0.5 text-[11px] font-semibold text-[#176874] dark:bg-sol-teal/25 dark:text-[#7dd3fc]",
   },
   bundles: {
     header:
-      "border-l-4 border-l-[#F26B43] bg-[#F26B43]/[0.09] text-[#b5411f] dark:bg-[#F26B43]/15 dark:text-[#fdba74]",
-    pill: "rounded-full bg-[#F26B43]/15 px-2 py-0.5 text-[11px] font-semibold text-[#b5411f] dark:bg-[#F26B43]/25 dark:text-[#fdba74]",
+      "border-l-4 border-l-sol-coral bg-sol-coral/[0.09] text-[#b5411f] dark:bg-sol-coral/15 dark:text-[#fdba74]",
+    pill: "rounded-full bg-sol-coral/15 px-2 py-0.5 text-[11px] font-semibold text-[#b5411f] dark:bg-sol-coral/25 dark:text-[#fdba74]",
   },
 };
 
@@ -71,7 +71,7 @@ function FillAmount({ item, groupKey }: { item: FillPlanDayProductItem; groupKey
   if (racks > 0) {
     return (
       <span className="inline-flex items-center gap-1.5 tabular-nums">
-        <span className="rounded bg-[#004B86] px-1.5 py-0.5 text-xs font-semibold text-white dark:bg-[#62B5E5] dark:text-slate-950">
+        <span className="rounded bg-sol-blue px-1.5 py-0.5 text-xs font-semibold text-white dark:bg-sol-sky dark:text-slate-950">
           {nl(racks)} {rackWord(racks)}
         </span>
         <span className="text-xs font-medium text-muted-foreground">({nl(item.suggestedFill)})</span>
@@ -85,8 +85,8 @@ function FillAmount({ item, groupKey }: { item: FillPlanDayProductItem; groupKey
       className={cn(
         "inline-block rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
         groupKey === "bundles"
-          ? "bg-[#F26B43]/15 text-[#b5411f] dark:bg-[#F26B43]/25 dark:text-[#fdba74]"
-          : "bg-[#289AAB]/15 text-[#176874] dark:bg-[#289AAB]/25 dark:text-[#7dd3fc]",
+          ? "bg-sol-coral/15 text-[#b5411f] dark:bg-sol-coral/25 dark:text-[#fdba74]"
+          : "bg-sol-teal/15 text-[#176874] dark:bg-sol-teal/25 dark:text-[#7dd3fc]",
       )}
     >
       {nl(item.suggestedFill)} {shortUnit}
@@ -152,7 +152,7 @@ export function DailyFillPlanning({
   return (
     <section
       aria-label="Vuladvies"
-      className="space-y-3 rounded-lg border border-t-[3px] border-t-[#004B86] bg-slate-100/55 p-3 sm:p-4 dark:border-t-[#62B5E5] dark:bg-muted/20"
+      className="space-y-3 rounded-lg border border-t-[3px] border-t-sol-blue bg-slate-100/55 p-3 sm:p-4 dark:border-t-sol-sky dark:bg-muted/20"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -313,8 +313,8 @@ export function DailyFillPlanning({
                             className={cn(
                               "min-w-0 space-y-2.5 rounded-lg border border-l-4 bg-card p-3.5 shadow-sm",
                               isEmmen
-                                ? "border-l-[#F26B43]"
-                                : "border-l-[#004B86] dark:border-l-[#62B5E5]",
+                                ? "border-l-plant-emmen"
+                                : "border-l-plant-tilburg",
                             )}
                           >
                             {/* Kop van de vestigingskaart */}
@@ -323,8 +323,9 @@ export function DailyFillPlanning({
                                 <span
                                   className={cn(
                                     "h-2.5 w-2.5 rounded-full",
-                                    isEmmen ? "bg-[#F26B43]" : "bg-[#004B86] dark:bg-[#62B5E5]",
+                                    isEmmen ? "bg-plant-emmen" : "bg-plant-tilburg",
                                   )}
+                                  aria-hidden="true"
                                 />
                                 <h4 className="text-base font-semibold">{summary.location}</h4>
                                 <span className="text-xs text-muted-foreground">
@@ -386,15 +387,15 @@ export function DailyFillPlanning({
                                   <Units value={summary.demand} compact />
                                   {(summary.tilburgTransport.cylinders > 0 ||
                                     summary.tilburgTransport.bundles > 0) && (
-                                    <span className="mt-0.5 block text-[11px] font-medium text-[#004B86] dark:text-[#62B5E5]">
+                                    <span className="mt-0.5 block text-[11px] font-medium text-sol-blue dark:text-sol-sky">
                                       incl. <Units value={summary.tilburgTransport} compact /> rit Tilburg
                                     </span>
                                   )}
                                 </dd>
                               </div>
-                              <div className="rounded-md border border-[#004B86]/25 bg-[#004B86]/[0.08] px-2.5 py-2 dark:border-[#62B5E5]/30 dark:bg-[#62B5E5]/15">
-                                <dt className="font-medium text-[#004B86] dark:text-[#62B5E5]">Te vullen</dt>
-                                <dd className="mt-0.5 font-bold text-[#004B86] dark:text-[#62B5E5]">
+                              <div className="rounded-md border border-sol-blue/25 bg-sol-blue/[0.08] px-2.5 py-2 dark:border-sol-sky/30 dark:bg-sol-sky/15">
+                                <dt className="font-medium text-sol-blue dark:text-sol-sky">Te vullen</dt>
+                                <dd className="mt-0.5 font-bold text-sol-blue dark:text-sol-sky">
                                   {workParts.length ? workParts.join(" · ") : <Units value={summary.fill} compact />}
                                 </dd>
                               </div>
@@ -474,12 +475,12 @@ export function DailyFillPlanning({
                                                     {formatPackageBadge(item)}
                                                   </span>
                                                   {tilburgQty > 0 && (
-                                                    <span className="inline-flex shrink-0 items-center rounded border border-[#004B86]/30 bg-[#004B86]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#004B86] dark:border-[#62B5E5]/35 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]">
+                                                    <span className="inline-flex shrink-0 items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 text-[11px] font-semibold text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
                                                       Rit Tilburg: {nl(tilburgQty)}
                                                     </span>
                                                   )}
                                                   {(item.leadTimeDays ?? 0) > 1 && (
-                                                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#F26B43]/35 bg-[#F26B43]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#b5411f] dark:text-[#fdba74]">
+                                                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-sol-coral/35 bg-sol-coral/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#b5411f] dark:text-[#fdba74]">
                                                       <Clock className="h-2.5 w-2.5" />
                                                       {nl(item.leadTimeDays!)} wd
                                                     </span>

@@ -108,10 +108,10 @@ function InternalOrdersContent({
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1 space-y-6">
-          <Card className="glass-card sticky top-24 border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+          <Card className="glass-card sticky top-24 border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Truck className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+                <Truck className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
                 Nieuwe Bestelling
               </CardTitle>
               <CardDescription>Maak een nieuwe verplaatsingsorder aan</CardDescription>

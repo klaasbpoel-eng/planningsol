@@ -120,7 +120,7 @@ function BarcodeGeneratorContent() {
 
   return (
     <div className="max-w-xl">
-      <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+      <Card className="border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
         <CardHeader>
           <CardTitle>Code-128 Barcode</CardTitle>
           <CardDescription>
@@ -172,7 +172,7 @@ function BarcodeGeneratorContent() {
               >
                 <svg ref={svgRef} className="w-full max-w-[280px] h-auto" />
                 {!isValid && (
-                  <p className="text-[#F26B43] font-medium text-xs mt-2 print:hidden">
+                  <p className="text-sol-coral font-medium text-xs mt-2 print:hidden">
                     Nog {6 - input.length} teken{6 - input.length === 1 ? "" : "s"} voor een volledige 6-tekencode
                   </p>
                 )}

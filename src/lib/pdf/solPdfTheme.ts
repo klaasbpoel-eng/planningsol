@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import type { UserOptions } from "jspdf-autotable";
 import logoUrl from "@/assets/site_logo.png";
+import whiteLogoUrl from "@/assets/sol_group_white.png";
 
 /**
  * Gedeelde SOL-huisstijl voor alle PDF-rapportages.
@@ -14,7 +15,7 @@ export const SOL = {
   blue: [0, 75, 134] as RGB,
   navy: [0, 40, 74] as RGB,
   accent: [240, 110, 60] as RGB,
-  lightBlue: [86, 160, 214] as RGB,
+  lightBlue: [98, 181, 229] as RGB,
   blueTint: [160, 186, 210] as RGB,
   lightBlueTint: [196, 222, 241] as RGB,
   text: [30, 41, 59] as RGB,
@@ -79,12 +80,12 @@ export const signColor = (raw: unknown): RGB => {
   return SOL.muted;
 };
 
-export async function loadSolLogo(): Promise<{ data: string; ratio: number } | null> {
-  if (!logoUrl || typeof Image === "undefined") return null;
+async function loadPngAsset(url: string | undefined): Promise<{ data: string; ratio: number } | null> {
+  if (!url || typeof Image === "undefined") return null;
   try {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.src = logoUrl;
+    img.src = url;
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error("logo"));
@@ -100,6 +101,14 @@ export async function loadSolLogo(): Promise<{ data: string; ratio: number } | n
   }
 }
 
+export async function loadSolLogo(): Promise<{ data: string; ratio: number } | null> {
+  return loadPngAsset(logoUrl);
+}
+
+export async function loadSolWhiteLogo(): Promise<{ data: string; ratio: number } | null> {
+  return loadPngAsset(whiteLogoUrl);
+}
+
 // ── Rapportobject ───────────────────────────────────────────────────────────
 export interface SolReportOptions {
   orientation?: "portrait" | "landscape";
@@ -108,6 +117,8 @@ export interface SolReportOptions {
   /** Tekst rechts in de kop op vervolgpagina's. */
   runningRight?: string;
   generatedAt?: Date;
+  logoOverride?: { data: string; ratio: number } | null;
+  whiteLogoOverride?: { data: string; ratio: number } | null;
 }
 
 export interface KpiCard {
@@ -131,6 +142,7 @@ export class SolReport {
   readonly contentW: number;
   readonly generatedAt: Date;
   private logo: { data: string; ratio: number } | null = null;
+  private whiteLogo: { data: string; ratio: number } | null = null;
   private sectionNo = 0;
   y = MARGIN;
 
@@ -143,7 +155,12 @@ export class SolReport {
   }
 
   async init() {
-    this.logo = await loadSolLogo();
+    const [logo, whiteLogo] = await Promise.all([
+      this.opts.logoOverride !== undefined ? Promise.resolve(this.opts.logoOverride) : loadSolLogo(),
+      this.opts.whiteLogoOverride !== undefined ? Promise.resolve(this.opts.whiteLogoOverride) : loadSolWhiteLogo(),
+    ]);
+    this.logo = logo;
+    this.whiteLogo = whiteLogo;
     return this;
   }
 
@@ -172,8 +189,88 @@ export class SolReport {
   private brandBar(h: number) {
     this.fill(SOL.blue);
     this.doc.rect(0, 0, this.pageW, h, "F");
+    this.fill(SOL.lightBlue);
+    this.doc.rect(this.pageW * 0.62, 0, this.pageW * 0.22, h, "F");
     this.fill(SOL.accent);
-    this.doc.rect(this.pageW * 0.78, 0, this.pageW * 0.22, h, "F");
+    this.doc.rect(this.pageW * 0.84, 0, this.pageW * 0.16, h, "F");
+  }
+
+  /** Huisstijlbanner voor directierapportage (gebaseerd op SOL PowerPoint-template). */
+  corporateBanner(title: string, subtitle: string, meta: [string, string][] = []) {
+    const { doc } = this;
+    const bannerH = 24;
+    this.fill(SOL.blue);
+    doc.rect(0, 0, this.pageW, bannerH, "F");
+    this.fill(SOL.navy);
+    doc.rect(0, 0, 5.5, bannerH, "F");
+    this.fill(SOL.lightBlue);
+    doc.rect(0, bannerH, this.pageW * 0.84, 1.4, "F");
+    this.fill(SOL.accent);
+    doc.rect(this.pageW * 0.84, bannerH, this.pageW * 0.16, 1.4, "F");
+
+    let textX = MARGIN;
+    if (this.logo) {
+      const imgH = 12;
+      const imgW = imgH * this.logo.ratio;
+      const padX = 2.6;
+      const padY = 2;
+      this.fill(SOL.white);
+      doc.roundedRect(MARGIN, 4, imgW + padX * 2, imgH + padY * 2, 1.6, 1.6, "F");
+      doc.addImage(this.logo.data, "PNG", MARGIN + padX, 4 + padY, imgW, imgH);
+      textX = MARGIN + imgW + padX * 2 + 7;
+    }
+
+    let rightReserve = MARGIN;
+    if (this.whiteLogo) {
+      const wh = 10.5;
+      const ww = wh * this.whiteLogo.ratio;
+      doc.addImage(this.whiteLogo.data, "PNG", this.pageW - MARGIN - ww, 6.8, ww, wh);
+      rightReserve = MARGIN + ww + 8;
+    }
+
+    const maxTitleW = Math.max(80, this.pageW - rightReserve - textX);
+    this.font("bold", 16.5);
+    let size = 16.5;
+    while (size > 11.5 && doc.getTextWidth(safe(title)) > maxTitleW) {
+      size -= 0.5;
+      doc.setFontSize(size);
+    }
+    this.text(SOL.white);
+    doc.text(safe(title), textX, 11.5);
+    this.font("normal", 9);
+    this.text([214, 234, 248]);
+    const subLines = doc.splitTextToSize(safe(subtitle), maxTitleW) as string[];
+    doc.text(subLines.slice(0, 2), textX, 17);
+
+    let afterY = bannerH + 1.4;
+    if (meta.length > 0) {
+      const stripY = afterY + 3.2;
+      const stripH = 8.5;
+      this.fill(SOL.panel);
+      this.draw(SOL.border);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(MARGIN, stripY, this.contentW, stripH, 1.2, 1.2, "FD");
+      const slotW = this.contentW / meta.length;
+      meta.forEach(([k, v], i) => {
+        const sx = MARGIN + i * slotW + 3.5;
+        this.font("normal", 7.4);
+        this.text(SOL.muted);
+        doc.text(safe(`${k}: `), sx, stripY + 5.5);
+        const kw = doc.getTextWidth(safe(`${k}: `));
+        this.font("bold", 7.6);
+        this.text(SOL.navy);
+        const maxValW = Math.max(15, slotW - kw - 6);
+        const clipped = doc.splitTextToSize(safe(v), maxValW)[0] as string;
+        doc.text(clipped, sx + kw, stripY + 5.5);
+        if (i > 0) {
+          this.draw(SOL.border);
+          doc.line(MARGIN + i * slotW, stripY + 1.8, MARGIN + i * slotW, stripY + stripH - 1.8);
+        }
+      });
+      afterY = stripY + stripH;
+    }
+
+    this.y = afterY + 5.5;
   }
 
   /** Titelblok op pagina 1. */
@@ -498,21 +595,28 @@ export class SolReport {
     return y + items.length * rowH;
   }
 
-  /** Kop- en voetteksten op alle pagina's en opslaan. */
-  save(filename: string) {
+  /** Voegt kop- en voetteksten toe aan alle pagina's (aangeroepen vóór save/output). */
+  finalize() {
     const { doc } = this;
     const pageCount = doc.getNumberOfPages();
     for (let p = 1; p <= pageCount; p++) {
       doc.setPage(p);
       if (p > 1) {
         this.brandBar(2.2);
+        let titleX = MARGIN;
+        if (this.logo) {
+          const lh = 5.4;
+          const lw = lh * this.logo.ratio;
+          doc.addImage(this.logo.data, "PNG", MARGIN, 5.2, lw, lh);
+          titleX = MARGIN + lw + 3;
+        }
         this.font("bold", 9);
         this.text(SOL.blue);
-        doc.text(safe(this.opts.runningTitle), MARGIN, 10);
+        doc.text(safe(this.opts.runningTitle), titleX, 9.6);
         if (this.opts.runningRight) {
           this.font("normal", 9);
           this.text(SOL.muted);
-          doc.text(safe(this.opts.runningRight), this.pageW - MARGIN, 10, { align: "right" });
+          doc.text(safe(this.opts.runningRight), this.pageW - MARGIN, 9.6, { align: "right" });
         }
         this.draw(SOL.border);
         doc.setLineWidth(0.2);
@@ -523,11 +627,21 @@ export class SolReport {
       doc.line(MARGIN, this.pageH - 10, this.pageW - MARGIN, this.pageH - 10);
       this.font("normal", 7.5);
       this.text(SOL.muted);
-      doc.text("SOL Nederland B.V.  |  Intern gebruik", MARGIN, this.pageH - 6);
+      doc.text("SOL Nederland B.V.  |  SOL Group - a breath of life  |  Intern gebruik", MARGIN, this.pageH - 6);
       doc.text(`Gegenereerd op ${fmtDateTime(this.generatedAt)} via SOL Planner`, this.pageW / 2, this.pageH - 6, { align: "center" });
       doc.text(`Pagina ${p} van ${pageCount}`, this.pageW - MARGIN, this.pageH - 6, { align: "right" });
     }
-    doc.save(filename);
+  }
+
+  /** Kop- en voetteksten op alle pagina's en opslaan. */
+  save(filename: string) {
+    this.finalize();
+    this.doc.save(filename);
+  }
+
+  toArrayBuffer(): ArrayBuffer {
+    this.finalize();
+    return this.doc.output("arraybuffer");
   }
 }
 

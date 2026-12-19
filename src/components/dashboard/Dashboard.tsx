@@ -133,16 +133,16 @@ export function Dashboard({ userEmail, isAdmin, onSwitchToAdmin, permissions, ro
               value={stats.pending}
               label="In behandeling"
               accentColor="coral"
-              icon={<Clock className="h-5 w-5 text-[#F26B43]" />}
-              iconBgColor="bg-[#F26B43]/10"
+              icon={<Clock className="h-5 w-5 text-sol-coral" />}
+              iconBgColor="bg-sol-coral/10"
             />
 
             <StatCard
               value={stats.approved}
               label="Goedgekeurd"
               accentColor="blue"
-              icon={<CalendarCheck className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />}
-              iconBgColor="bg-[#004B86]/10 dark:bg-[#62B5E5]/15"
+              icon={<CalendarCheck className="h-5 w-5 text-sol-blue dark:text-sol-sky" />}
+              iconBgColor="bg-sol-blue/10 dark:bg-sol-sky/15"
               trend={stats.approved > 0 ? { value: trends.approved, label: "vs vorige maand" } : undefined}
             />
 
@@ -150,8 +150,8 @@ export function Dashboard({ userEmail, isAdmin, onSwitchToAdmin, permissions, ro
               value={stats.rejected}
               label="Afgewezen"
               accentColor="sky"
-              icon={<XCircle className="h-5 w-5 text-[#62B5E5]" />}
-              iconBgColor="bg-[#62B5E5]/15"
+              icon={<XCircle className="h-5 w-5 text-sol-sky" />}
+              iconBgColor="bg-sol-sky/15"
               trend={stats.rejected > 0 ? { value: trends.rejected, label: "vs vorige maand" } : undefined}
             />
           </div>

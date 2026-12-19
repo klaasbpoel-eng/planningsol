@@ -496,14 +496,14 @@ export default function RoutePlanning({ selectedLocation }: RoutePlanningProps) 
         
         {/* Smart Suggestions Alert */}
         {depotSuggestions.length > 0 && viewTab === "klanten" && (
-          <div className="flex items-center justify-between p-3 rounded-lg bg-violet-50 border border-violet-200 text-sm text-violet-800 animate-in fade-in">
+          <div className="flex items-center justify-between p-3 rounded-lg bg-primary/10 border border-primary/25 text-sm text-foreground animate-in fade-in">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-600" />
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
               <span>
                 <strong>Slimme Suggestie:</strong> {depotSuggestions.length} klanten kunnen efficiënter bediend worden vanuit een ander depot.
               </span>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setViewTab("strategie")} className="h-8 border-violet-300 bg-white">
+            <Button variant="outline" size="sm" onClick={() => setViewTab("strategie")} className="h-8 bg-background">
               Bekijk suggesties <ChevronRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </div>

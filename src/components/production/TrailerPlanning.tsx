@@ -131,19 +131,19 @@ export function TrailerPlanning({ location }: TrailerPlanningProps) {
                 </div>
                 <div className="flex gap-2">
                     <div className="flex items-center gap-1 mr-4 bg-muted/20 p-1 rounded-md">
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))}>
-                            <ZoomOut className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))} title="Uitzoomen" aria-label="Uitzoomen">
+                            <ZoomOut className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <div className="w-12 text-center text-xs font-mono">{Math.round(zoom * 100)}%</div>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))}>
-                            <ZoomIn className="h-4 w-4" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))} title="Inzoomen" aria-label="Inzoomen">
+                            <ZoomIn className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <div className="w-px h-4 bg-border mx-1"></div>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); }} title="Reset View">
-                            <Move className="h-3 w-3" />
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); }} title="Weergave herstellen" aria-label="Weergave herstellen">
+                            <Move className="h-3 w-3" aria-hidden="true" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(!isFullscreen)} title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}>
-                            {isFullscreen ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(!isFullscreen)} title={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm"} aria-label={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm openen"}>
+                            {isFullscreen ? <Minimize2 className="h-3 w-3" aria-hidden="true" /> : <Maximize2 className="h-3 w-3" aria-hidden="true" />}
                         </Button>
                     </div>
 

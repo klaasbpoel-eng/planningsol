@@ -178,18 +178,22 @@ export const OrdersTable = ({ orders, type, productionLocation, onUpdateStatus, 
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                aria-label={`Bestelling ${order.order_number} bewerken`}
+                                                title="Bewerken"
                                                 onClick={(e) => handleEdit(order, e)}
                                                 className="h-8 w-8 p-0"
                                             >
-                                                <Pencil className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                                                <Pencil className="h-4 w-4 text-muted-foreground hover:text-foreground" aria-hidden="true" />
                                             </Button>
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                aria-label={`Bestelling ${order.order_number} verwijderen`}
+                                                title="Verwijderen"
                                                 onClick={(e) => handleDeleteClick(order, e)}
                                                 className="h-8 w-8 p-0"
                                             >
-                                                <Trash2 className="h-4 w-4 text-destructive hover:text-red-700" />
+                                                <Trash2 className="h-4 w-4 text-destructive hover:text-red-700" aria-hidden="true" />
                                             </Button>
                                         </>
                                     )}
@@ -222,8 +226,9 @@ export const OrdersTable = ({ orders, type, productionLocation, onUpdateStatus, 
                                         size="sm"
                                         onClick={() => handleDownloadPDF(order)}
                                         title="Download PDF"
+                                        aria-label={`Download PDF voor bestelling ${order.order_number}`}
                                     >
-                                        <FileDown className="h-4 w-4" />
+                                        <FileDown className="h-4 w-4" aria-hidden="true" />
                                     </Button>
                                 </div>
                             </TableCell>

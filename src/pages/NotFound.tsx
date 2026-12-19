@@ -16,7 +16,7 @@ const NotFound = () => {
   return (
     <PageTransition>
       <div className="flex min-h-screen items-center justify-center gradient-mesh px-4">
-        <Card className="w-full max-w-md border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5] text-center">
+        <Card className="w-full max-w-md border-t-[3px] border-t-sol-blue dark:border-t-sol-sky text-center">
           <CardContent className="pt-8 pb-8 px-6 space-y-5">
             <img src={siteLogo} alt="SOL Group Logo" className="h-12 w-auto mx-auto" />
             <div>

@@ -639,15 +639,16 @@ export function CreateLeaveRequestDialog({
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Van</Label>
                       <div className={cn(
-                        "flex items-center gap-2 border rounded-md px-3 py-2 bg-background transition-colors",
+                        "flex items-center gap-2 border rounded-md px-3 py-2 bg-background transition-colors focus-within:ring-2 focus-within:ring-ring",
                         isTimeInvalid && "border-destructive"
                       )}>
-                        <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Clock className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
                         <input
                           type="time"
+                          aria-label="Begintijd"
                           value={startTime}
                           onChange={(e) => setStartTime(e.target.value)}
-                          className="flex-1 bg-transparent text-sm outline-none"
+                          className="flex-1 bg-transparent text-sm focus:outline-none"
                         />
                       </div>
                     </div>
@@ -655,15 +656,16 @@ export function CreateLeaveRequestDialog({
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Tot</Label>
                       <div className={cn(
-                        "flex items-center gap-2 border rounded-md px-3 py-2 bg-background transition-colors",
+                        "flex items-center gap-2 border rounded-md px-3 py-2 bg-background transition-colors focus-within:ring-2 focus-within:ring-ring",
                         isTimeInvalid && "border-destructive"
                       )}>
-                        <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Clock className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
                         <input
                           type="time"
+                          aria-label="Eindtijd"
                           value={endTime}
                           onChange={(e) => setEndTime(e.target.value)}
-                          className="flex-1 bg-transparent text-sm outline-none"
+                          className="flex-1 bg-transparent text-sm focus:outline-none"
                         />
                       </div>
                     </div>

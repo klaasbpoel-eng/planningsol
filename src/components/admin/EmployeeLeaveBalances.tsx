@@ -412,8 +412,9 @@ export function EmployeeLeaveBalances({
                                   onClick={() => handleUpdateBalance(balance.id)}
                                   disabled={saving}
                                   title="Opslaan"
+                                  aria-label="Verlofsaldo opslaan"
                                 >
-                                  <Check className="h-4 w-4 text-emerald-600" />
+                                  <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -421,8 +422,9 @@ export function EmployeeLeaveBalances({
                                   className="h-8 w-8"
                                   onClick={() => setEditingId(null)}
                                   title="Annuleren"
+                                  aria-label="Bewerken annuleren"
                                 >
-                                  <X className="h-4 w-4" />
+                                  <X className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                               </div>
                             ) : (
@@ -433,8 +435,9 @@ export function EmployeeLeaveBalances({
                                   className="h-8 w-8"
                                   onClick={() => startEdit(balance)}
                                   title="Saldo bewerken"
+                                  aria-label="Verlofsaldo bewerken"
                                 >
-                                  <Edit2 className="h-4 w-4" />
+                                  <Edit2 className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -442,8 +445,9 @@ export function EmployeeLeaveBalances({
                                   className="h-8 w-8 text-destructive hover:text-destructive"
                                   onClick={() => setBalanceToDelete(balance)}
                                   title="Saldo verwijderen"
+                                  aria-label="Verlofsaldo verwijderen"
                                 >
-                                  <Trash2 className="h-4 w-4" />
+                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                               </div>
                             )}

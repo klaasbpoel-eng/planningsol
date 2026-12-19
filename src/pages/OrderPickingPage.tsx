@@ -415,7 +415,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
             </div>
             <div className="sticky top-0 z-10 -mx-4 space-y-1.5 bg-card/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
               <div className="flex justify-between text-sm"><span className="text-muted-foreground font-medium">Voortgang</span><span className="font-semibold tabular-nums">{pickedCount} van {lines.length} gepickt ({pct}%)</span></div>
-              <Progress value={pct} aria-label="Voortgang picken" className="h-2.5 [&>div]:bg-[#004B86] dark:[&>div]:bg-[#62B5E5]" />
+              <Progress value={pct} aria-label="Voortgang picken" className="h-2.5 [&>div]:bg-sol-blue dark:[&>div]:bg-sol-sky" />
             </div>
             <p role="status" className={cn("text-sm", saveState === "error" || picks.isError ? "text-destructive" : "text-muted-foreground")}>
               {toggle.isPending ? "Pickstatus opslaan…" : picks.isError ? "Pickstatus kon niet worden geladen. Kies Verversen; afvinken is tijdelijk geblokkeerd." : picks.isLoading ? "Opgeslagen pickstatus laden…" : saveState === "error" ? "Niet opgeslagen. Probeer de order opnieuw af te vinken." : saveState === "saved" ? "Pickstatus opgeslagen." : "Opgeslagen pickstatus geladen."}
@@ -446,7 +446,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                   <span className="w-16 sm:w-20 text-2xl font-bold tabular-nums">{nlNumber(t.aantal)}×</span>
                   <span className="min-w-0 flex-1 break-words font-medium">{t.omschrijving}</span>
                   <span className="font-mono text-sm text-muted-foreground">{t.artikelnummer}</span>
-                  <span className={cn("w-full pl-20 text-sm font-medium tabular-nums sm:w-28 sm:pl-0 sm:text-right", t.pickedAantal >= t.aantal ? "text-[#004B86] dark:text-[#62B5E5]" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
+                  <span className={cn("w-full pl-20 text-sm font-medium tabular-nums sm:w-28 sm:pl-0 sm:text-right", t.pickedAantal >= t.aantal ? "text-sol-blue dark:text-sol-sky" : "text-muted-foreground")}>{nlNumber(t.pickedAantal)} gepickt</span>
                 </div>
               ))}
             </CardContent>
@@ -458,20 +458,20 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
               {!currentCustomer ? (
                 <Card>
                   <CardContent className="py-10 text-center space-y-2">
-                    <CheckCircle2 className="h-10 w-10 mx-auto text-[#004B86] dark:text-[#62B5E5]" />
+                    <CheckCircle2 className="h-10 w-10 mx-auto text-sol-blue dark:text-sol-sky" />
                     <p className="font-semibold text-foreground">Alle klanten zijn gepickt</p>
                     <p className="text-sm text-muted-foreground">Alle openstaande regels voor deze selectie zijn afgevinkt.</p>
                   </CardContent>
                 </Card>
               ) : (
-                <Card className="glass-card border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+                <Card className="glass-card border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
                   <CardContent className="space-y-3 p-3 sm:p-6">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm text-muted-foreground">Klant {customerIndex + 1} van {visibleCustomers.length} · {currentCustomer.chauffeur}</p>
                         <h3 className="break-words text-xl font-bold">{currentCustomer.klant}</h3>
                       </div>
-                      <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-semibold tabular-nums", currentCustomer.picked === currentCustomer.total ? "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]" : "bg-muted text-foreground")}>{currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}</span>
+                      <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-semibold tabular-nums", currentCustomer.picked === currentCustomer.total ? "bg-sol-blue/12 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky" : "bg-muted text-foreground")}>{currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}</span>
                     </div>
                     {sortLines(currentCustomer.lines).map((l) => <LineRow key={l.id} line={l} />)}
                   </CardContent>
@@ -496,7 +496,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
               <CardContent className="space-y-4 p-3 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="min-w-0 break-words text-xl font-bold">{g.chauffeur}</h3>
-                  <span className={cn("rounded-full px-3 py-1 text-sm font-semibold tabular-nums", g.picked === g.total ? "bg-[#004B86]/12 text-[#004B86] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]" : "bg-muted")}>{g.picked === g.total ? "Compleet" : `${g.picked}/${g.total}`}</span>
+                  <span className={cn("rounded-full px-3 py-1 text-sm font-semibold tabular-nums", g.picked === g.total ? "bg-sol-blue/12 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky" : "bg-muted")}>{g.picked === g.total ? "Compleet" : `${g.picked}/${g.total}`}</span>
                 </div>
                 {g.customers.map((c) => {
                   const shown = sortLines(c.lines);

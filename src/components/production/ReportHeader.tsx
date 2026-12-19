@@ -92,7 +92,7 @@ export function ReportYearScopeToggle({
           "rounded-[5px] font-medium transition-colors",
           btnHeight,
           ytd
-            ? "bg-[#004B86] text-white shadow-xs dark:bg-[#62B5E5] dark:text-slate-950"
+            ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
@@ -106,7 +106,7 @@ export function ReportYearScopeToggle({
           "rounded-[5px] font-medium transition-colors",
           btnHeight,
           !ytd
-            ? "bg-[#004B86] text-white shadow-xs dark:bg-[#62B5E5] dark:text-slate-950"
+            ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
@@ -172,7 +172,7 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
     <ExcelSourcesContext.Provider value={excelSources}>
     <ExportAllContext.Provider value={exportAllValue}>
     <SlotContext.Provider value={slots}>
-      <header className="report-header space-y-3 rounded-xl border border-t-[3px] border-t-[#004B86] bg-card p-4 shadow-sm dark:border-t-[#62B5E5] print:hidden">
+      <header className="report-header space-y-3 rounded-xl border border-t-[3px] border-t-sol-blue bg-card p-4 shadow-sm dark:border-t-sol-sky print:hidden">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-xl font-semibold leading-tight text-foreground">{title}</h2>
@@ -198,7 +198,7 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
                   className={cn(
                     "inline-flex items-center gap-2 rounded-md border px-2.5 py-1 transition-colors",
                     toggle.checked
-                      ? "border-[#004B86]/35 bg-[#004B86]/[0.08] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15"
+                      ? "border-sol-blue/35 bg-sol-blue/[0.08] dark:border-sol-sky/40 dark:bg-sol-sky/15"
                       : "border-border/80 bg-background/85",
                   )}
                 >
@@ -210,7 +210,7 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
                     className={cn(
                       "rounded px-1.5 py-0.5 text-[11px] font-semibold",
                       toggle.checked
-                        ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                        ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                         : "bg-slate-200/80 text-slate-600 dark:bg-muted dark:text-muted-foreground",
                     )}
                   >

@@ -19,44 +19,43 @@ interface StatCardProps {
 }
 
 const ACCENT_TOP_BAR: Record<"blue" | "sky" | "coral", string> = {
-  blue: "border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]",
-  sky: "border-t-[3px] border-t-[#62B5E5]",
-  coral: "border-t-[3px] border-t-[#F26B43]",
+  blue: "border-t-[3px] border-t-sol-blue dark:border-t-sol-sky",
+  sky: "border-t-[3px] border-t-sol-sky",
+  coral: "border-t-[3px] border-t-sol-coral",
 };
 
 export function StatCard({
   value,
   label,
   icon,
-  iconBgColor = "bg-[#004B86]/10 dark:bg-[#62B5E5]/15",
+  iconBgColor = "bg-sol-blue/10 dark:bg-sol-sky/15",
   cardBgColor = "",
   accentColor = "blue",
   trend,
   className,
 }: StatCardProps) {
   const trendValue = trend?.value;
+  const hasBaseline = trendValue !== null && trendValue !== undefined;
   // A change is only visually emphasised when it's >=5% — smaller deltas are noise.
-  const isMeaningful =
-    trendValue !== null && trendValue !== undefined && Math.abs(trendValue) >= 5;
+  const isMeaningful = hasBaseline && Math.abs(trendValue) >= 5;
 
   const getTrendIcon = () => {
-    if (!trend) return null;
-    if (trendValue === null || !isMeaningful) return <Minus className="h-3 w-3" />;
-    if (trendValue! > 0) return <TrendingUp className="h-3 w-3" />;
+    if (!trend || !hasBaseline) return null;
+    if (!isMeaningful) return <Minus className="h-3 w-3" />;
+    if (trendValue > 0) return <TrendingUp className="h-3 w-3" />;
     return <TrendingDown className="h-3 w-3" />;
   };
 
   const getTrendColor = () => {
-    if (!trend) return "";
-    if (trendValue === null || !isMeaningful) return "text-muted-foreground";
-    if (trendValue! > 0) return "text-success";
+    if (!trend || !hasBaseline) return "text-muted-foreground";
+    if (!isMeaningful) return "text-muted-foreground";
+    if (trendValue > 0) return "text-success";
     return "text-destructive";
   };
 
   const formatTrendValue = () => {
-    if (!trend) return "";
-    if (trendValue === null) return "—";
-    const capped = Math.max(-500, Math.min(500, trendValue!));
+    if (!hasBaseline) return "";
+    const capped = Math.max(-500, Math.min(500, trendValue));
     const prefix = capped > 0 ? "+" : "";
     if (capped >= 500) return "+500%+";
     if (capped <= -500) return "−500%+";
@@ -64,30 +63,31 @@ export function StatCard({
   };
 
   return (
-    <Card className={cn("bg-card border border-border/80 hover-lift overflow-hidden", ACCENT_TOP_BAR[accentColor], cardBgColor, className)}>
-      <CardContent className="pt-5 pb-4 px-5 flex items-start justify-between gap-3">
+    <Card className={cn("bg-card border border-border/90 shadow-sm transition-colors hover:border-primary/35 overflow-hidden", ACCENT_TOP_BAR[accentColor], cardBgColor, className)}>
+      <CardContent className="pt-4 pb-3.5 px-4 sm:px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
           <div className="flex items-baseline gap-2 flex-wrap mt-1.5">
-            <p className="text-[1.75rem] sm:text-3xl font-bold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
-            {trend && (
+            <p className="text-2xl sm:text-[1.75rem] font-bold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
+            {trend && hasBaseline && (
               <div
                 className={cn(
                   "flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
                   getTrendColor()
                 )}
-                title={trendValue === null ? "Geen vergelijkbare basis in vorige periode" : undefined}
               >
                 {getTrendIcon()}
                 <span>{formatTrendValue()}</span>
               </div>
             )}
           </div>
-          {trend?.label && (
-            <p className="text-xs text-muted-foreground/80 mt-1">{trend.label}</p>
+          {trend && (
+            <p className="text-xs text-muted-foreground/85 mt-1.5">
+              {hasBaseline ? trend.label : "Geen vergelijkingsbasis"}
+            </p>
           )}
         </div>
-        <div className={cn("p-2.5 rounded-lg shrink-0", iconBgColor)}>
+        <div className={cn("p-2 rounded-lg shrink-0", iconBgColor)}>
           {icon}
         </div>
       </CardContent>

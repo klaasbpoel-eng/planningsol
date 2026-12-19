@@ -63,7 +63,7 @@ export function StatusControl({ status, onSelect }: { status: string; onSelect: 
           onClick={(e) => e.stopPropagation()}
           className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:pointer-events-none"
         >
-          <Badge variant={variant} className="min-h-7 px-2.5 text-xs font-medium md:min-h-6">{label}</Badge>
+          <Badge variant={variant} className="min-h-11 px-3 text-xs font-medium md:min-h-6 md:px-2.5">{label}</Badge>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
@@ -142,7 +142,7 @@ function WorkCard({ table, id, status, date, label, item, handlers, accent, chil
               aria-pressed={done}
               onClick={(e) => { e.stopPropagation(); select(done ? "pending" : "completed"); }}
               className={cn(
-                "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors print:hidden md:h-6 md:w-6",
+                "mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors print:hidden md:h-6 md:w-6",
                 done ? "border-success bg-success text-success-foreground" : "border-muted-foreground/40 hover:border-primary",
               )}
             >

@@ -149,7 +149,7 @@ export function ItalyProductsDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Globe className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+            <Globe className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
             Extern bestelde producten
           </DialogTitle>
           <DialogDescription>
@@ -179,7 +179,7 @@ export function ItalyProductsDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "all"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -191,7 +191,7 @@ export function ItalyProductsDialog({
                 className={cn(
                   "inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "mixtures"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -204,7 +204,7 @@ export function ItalyProductsDialog({
                 className={cn(
                   "rounded px-2.5 py-1 font-medium transition-colors",
                   filter === "selected"
-                    ? "bg-[#004B86] text-white dark:bg-[#62B5E5] dark:text-slate-950"
+                    ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

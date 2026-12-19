@@ -430,16 +430,16 @@ export function DailyOverview() {
         <CardHeader className="pb-3 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1">
-              <Button variant="ghost" size="icon" className="hidden h-9 w-9 shrink-0 md:inline-flex" onClick={() => go(-1)} aria-label={isWeek ? "Vorige week" : "Vorige dag"}>
+              <Button variant="ghost" size="icon" className="h-11 w-11 md:h-9 md:w-9 shrink-0" onClick={() => go(-1)} aria-label={isWeek ? "Vorige week" : "Vorige dag"}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <h2 className="truncate px-1 text-base font-semibold md:text-lg" aria-live="polite">{headerLabel}</h2>
-              <Button variant="ghost" size="icon" className="hidden h-9 w-9 shrink-0 md:inline-flex" onClick={() => go(1)} aria-label={isWeek ? "Volgende week" : "Volgende dag"}>
+              <Button variant="ghost" size="icon" className="h-11 w-11 md:h-9 md:w-9 shrink-0" onClick={() => go(1)} aria-label={isWeek ? "Volgende week" : "Volgende dag"}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
               <Popover open={dateOpen} onOpenChange={setDateOpen}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" className="ml-1 h-9 shrink-0 gap-1.5">
+                  <Button variant="outline" size="sm" className="ml-1 h-11 md:h-9 shrink-0 gap-1.5">
                     <CalendarDays className="h-4 w-4" /> <span className="hidden sm:inline">Kies datum</span><span className="sr-only sm:hidden">Kies datum</span>
                   </Button>
                 </PopoverTrigger>
@@ -455,7 +455,7 @@ export function DailyOverview() {
                   />
                 </PopoverContent>
               </Popover>
-              {!atToday && <Button variant="outline" size="sm" className="hidden h-9 shrink-0 md:inline-flex" onClick={goToday}>Vandaag</Button>}
+              {!atToday && <Button variant="outline" size="sm" className="h-11 md:h-9 shrink-0" onClick={goToday}>Vandaag</Button>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {realtimeFlash && <span className="inline-flex items-center gap-1 text-xs text-primary"><RefreshCw className="h-3 w-3" /> Bijgewerkt</span>}
@@ -574,7 +574,7 @@ export function DailyOverview() {
                   <Progress
                     value={progress.percentage}
                     aria-label={progressLabel}
-                    className={cn("h-2 bg-muted", progress.percentage >= 75 ? "[&>div]:bg-success" : progress.percentage >= 40 ? "[&>div]:bg-warning" : "[&>div]:bg-destructive")}
+                    className={cn("h-2 bg-muted", progress.percentage >= 100 ? "[&>div]:bg-success" : "[&>div]:bg-primary")}
                   />
                 </div>
               )}
@@ -677,14 +677,9 @@ export function DailyOverview() {
         </CardContent>
       </Card>
 
-      {/* Telefoon: bladeren en toevoegen binnen duimbereik */}
-      <nav aria-label="Bladeren" className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t bg-card/95 p-3 pb-safe backdrop-blur print:hidden md:hidden">
-        <Button variant="outline" className="h-11 flex-1" onClick={() => go(-1)}><ChevronLeft className="mr-1 h-4 w-4" /> {isWeek ? "Vorige week" : "Vorige dag"}</Button>
-        <Button variant={atToday ? "secondary" : "default"} className="h-11" onClick={goToday} disabled={atToday && !isWeek && view.day === null}>Vandaag</Button>
-        <Button variant="outline" className="h-11 flex-1" onClick={() => go(1)}>{isWeek ? "Volgende week" : "Volgende dag"} <ChevronRight className="ml-1 h-4 w-4" /></Button>
-      </nav>
+      {/* Telefoon: zwevende + knop ruim boven de mobiele navigatiebalk */}
       {(canAdd || canAddLeave) && (
-        <div className="fixed bottom-24 right-4 z-30 print:hidden md:hidden">
+        <div className="fixed bottom-[4.75rem] right-4 z-30 print:hidden md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button className="h-14 w-14 rounded-full p-0 shadow-lg" aria-label="Nieuw toevoegen"><Plus className="h-6 w-6" /></Button>

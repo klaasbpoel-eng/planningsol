@@ -127,7 +127,7 @@ export function CylinderSizeMultiSelect({
           className={cn(
             "h-10 justify-between bg-background px-3 font-normal",
             isActive &&
-              "border-[#004B86] bg-[#004B86]/[0.07] font-semibold text-[#004B86] hover:bg-[#004B86]/[0.11] dark:border-[#62B5E5] dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]",
+              "border-sol-blue bg-sol-blue/[0.07] font-semibold text-sol-blue hover:bg-sol-blue/[0.11] dark:border-sol-sky dark:bg-sol-sky/15 dark:text-sol-sky",
             className,
           )}
         >
@@ -136,7 +136,7 @@ export function CylinderSizeMultiSelect({
               className={cn(
                 "h-4 w-4 shrink-0",
                 isActive
-                  ? "text-[#004B86] dark:text-[#62B5E5]"
+                  ? "text-sol-blue dark:text-sol-sky"
                   : "text-muted-foreground",
               )}
             />
@@ -156,7 +156,7 @@ export function CylinderSizeMultiSelect({
                     clearAll();
                   }
                 }}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#004B86]/15 text-[#004B86] hover:bg-destructive hover:text-destructive-foreground dark:bg-[#62B5E5]/25 dark:text-[#62B5E5]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sol-blue/15 text-sol-blue hover:bg-destructive hover:text-destructive-foreground dark:bg-sol-sky/25 dark:text-sol-sky"
               >
                 <X className="h-3 w-3" />
               </span>
@@ -177,7 +177,7 @@ export function CylinderSizeMultiSelect({
           <CommandInput placeholder="Zoek inhoud (bv. 2L, 10L, 50L)…" />
           {isActive && (
             <div className="flex items-center justify-between border-b bg-muted/30 px-3 py-1.5 text-xs">
-              <span className="font-medium text-[#004B86] dark:text-[#62B5E5]">
+              <span className="font-medium text-sol-blue dark:text-sol-sky">
                 {selectedCylinderSizes.length} geselecteerd
               </span>
               <button

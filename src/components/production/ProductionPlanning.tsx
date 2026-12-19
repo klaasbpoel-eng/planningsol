@@ -36,6 +36,7 @@ import { format, subWeeks, startOfMonth, endOfMonth, startOfYear, endOfYear, sta
 import { nl } from "date-fns/locale";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import type { Database } from "@/integrations/supabase/types";
@@ -84,7 +85,12 @@ export function ProductionPlanning({
   const [hideDigital, setHideDigital] = useState(false);
   const [hideExternal, setHideExternal] = useState(true);
   const [statsCollapsed, setStatsCollapsed] = useState(() => {
-    try { return localStorage.getItem("production-stats-collapsed") === "true"; } catch { return false; }
+    try {
+      const saved = localStorage.getItem("production-stats-collapsed");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
   });
 
   // Date range state for dashboard sync with reports
@@ -363,144 +369,227 @@ export function ProductionPlanning({
   }, [urlTab, showAdvancedTabs, showFillPlanning, showRecipemaker]);
 
   return (
-    <div className="space-y-6">
-      {/* Toolbar: locatie + periode — sticky, hoger in de visuele hiërarchie */}
-      {activeTab !== "vulplanning" && <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg bg-muted/30 border border-border/50">
-        <div className="flex items-center gap-2 flex-wrap">
-          <MapPin className="h-4 w-4 text-muted-foreground" />
-          <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mr-1">
-            Locatie
-          </span>
-          <TooltipProvider>
-            <div className="flex gap-1">
-            {/* "Alle locaties" - only clickable for admins */}
-            {canViewAllLocations ? (
-              <Badge
-                variant={selectedLocation === "all" ? "default" : "outline"}
-                className="cursor-pointer hover:bg-primary/80"
-                onClick={() => setSelectedLocation("all")}
-              >
-                Alle locaties
-              </Badge>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge
-                    variant="outline"
-                    className="cursor-not-allowed opacity-50 flex items-center gap-1"
-                  >
-                    <Lock className="h-3 w-3" />
-                    Alle locaties
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Je hebt alleen toegang tot je toegewezen locatie</p>
-                </TooltipContent>
-              </Tooltip>
-            )}
-
-            {/* SOL Emmen */}
-            {canViewAllLocations || userProductionLocation === "sol_emmen" ? (
-              <Badge
-                variant={selectedLocation === "sol_emmen" ? "default" : "outline"}
-                className={cn(
-                  "cursor-pointer",
-                  selectedLocation === "sol_emmen"
-                    ? "bg-[#004B86] hover:bg-[#004B86]/90 text-white"
-                    : "hover:bg-accent"
-                )}
-                onClick={() => setSelectedLocation("sol_emmen")}
-              >
-                SOL Emmen
-              </Badge>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge
-                    variant="outline"
-                    className="cursor-not-allowed opacity-50 flex items-center gap-1"
-                  >
-                    <Lock className="h-3 w-3" />
-                    SOL Emmen
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Je hebt geen toegang tot deze locatie</p>
-                </TooltipContent>
-              </Tooltip>
-            )}
-
-            {/* SOL Tilburg */}
-            {canViewAllLocations || userProductionLocation === "sol_tilburg" ? (
-              <Badge
-                variant={selectedLocation === "sol_tilburg" ? "default" : "outline"}
-                className={cn(
-                  "cursor-pointer",
-                  selectedLocation === "sol_tilburg"
-                    ? "bg-[#62B5E5] hover:bg-[#62B5E5]/90 text-[#002B4D] border-transparent"
-                    : "hover:bg-accent"
-                )}
-                onClick={() => setSelectedLocation("sol_tilburg")}
-              >
-                SOL Tilburg
-              </Badge>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge
-                    variant="outline"
-                    className="cursor-not-allowed opacity-50 flex items-center gap-1"
-                  >
-                    <Lock className="h-3 w-3" />
-                    SOL Tilburg
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Je hebt geen toegang tot deze locatie</p>
-                </TooltipContent>
-              </Tooltip>
-            )}
-            </div>
-          </TooltipProvider>
-
-          {!canViewAllLocations && userProductionLocation && (
-            <span className="text-xs text-muted-foreground ml-1 flex items-center gap-1">
-              <Lock className="h-3 w-3" />
-              Beperkt tot jouw locatie
-            </span>
-          )}
-        </div>
-
-        {/* Periodekeuze (alleen buiten Rapportage, omdat Rapportage zijn eigen periodekeuze in de kop heeft) */}
-        {activeTab !== "rapportage" && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-              Periode
-            </span>
-            <Select
-              value={getActivePeriodPreset(dateRange)}
-              onValueChange={(val) => val !== "custom" && applyPeriodPreset(val)}
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+      {/* Unified top control bar: module tabs (1-tap on desktop & mobile) + location & period */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 p-2 rounded-xl bg-card border border-border/90 shadow-sm">
+        <TabsList className="inline-flex w-full xl:w-auto justify-start overflow-x-auto scrollbar-hide h-auto bg-muted/50 p-1 rounded-lg gap-1">
+          <TabsTrigger
+            value="gascilinders"
+            className="flex items-center gap-1.5 rounded-md text-sm font-medium px-3 py-1.5 shrink-0 data-[state=active]:bg-sol-blue data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-sol-sky dark:data-[state=active]:text-slate-950"
+          >
+            <Cylinder className="h-4 w-4 flex-shrink-0" />
+            <span>Gascilinders</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="droogijs"
+            className="flex items-center gap-1.5 rounded-md text-sm font-medium px-3 py-1.5 shrink-0 data-[state=active]:bg-sol-blue data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-sol-sky dark:data-[state=active]:text-slate-950"
+          >
+            <Snowflake className="h-4 w-4 flex-shrink-0" />
+            <span>Droogijs</span>
+          </TabsTrigger>
+          {showFillPlanning && (
+            <TabsTrigger
+              value="vulplanning"
+              className="flex items-center gap-1.5 rounded-md text-sm font-medium px-3 py-1.5 shrink-0 data-[state=active]:bg-sol-blue data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-sol-sky dark:data-[state=active]:text-slate-950"
             >
-              <SelectTrigger className="h-8 w-44 bg-background text-sm" aria-label="Periode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="week">Deze week</SelectItem>
-                <SelectItem value="mtd">Maand t/m vandaag</SelectItem>
-                <SelectItem value="month">Deze maand</SelectItem>
-                <SelectItem value="last-month">Vorige maand</SelectItem>
-                <SelectItem value="quarter">Laatste 3 maanden</SelectItem>
-                <SelectItem value="last-year">Vorig jaar</SelectItem>
-                <SelectItem value="this-year">Jaar t/m vandaag</SelectItem>
-                <SelectItem value="full-year">Heel jaar</SelectItem>
-                {getActivePeriodPreset(dateRange) === "custom" && (
-                  <SelectItem value="custom">{getDateRangeLabel(dateRange)}</SelectItem>
+              <CalendarClock className="h-4 w-4 flex-shrink-0" />
+              <span>Vulplanning</span>
+            </TabsTrigger>
+          )}
+          {showAdvancedTabs && (
+            <TabsTrigger
+              value="rapportage"
+              className="flex items-center gap-1.5 rounded-md text-sm font-medium px-3 py-1.5 shrink-0 data-[state=active]:bg-sol-blue data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-sol-sky dark:data-[state=active]:text-slate-950"
+            >
+              <BarChart3 className="h-4 w-4 flex-shrink-0" />
+              <span>Rapportage</span>
+            </TabsTrigger>
+          )}
+          {showRecipemaker && (
+            <TabsTrigger
+              value="recepten"
+              className="flex items-center gap-1.5 rounded-md text-sm font-medium px-3 py-1.5 shrink-0 data-[state=active]:bg-sol-blue data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-sol-sky dark:data-[state=active]:text-slate-950"
+            >
+              <FlaskConical className="h-4 w-4 flex-shrink-0" />
+              <span>Recepten</span>
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        {activeTab !== "vulplanning" && (
+          <div className="flex flex-wrap items-center justify-between xl:justify-end gap-2.5 px-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <TooltipProvider>
+                <div className="inline-flex items-center gap-1" role="group" aria-label="Vestiging">
+                  {/* "Alle locaties" - only clickable for admins */}
+                  {canViewAllLocations ? (
+                    <button
+                      type="button"
+                      aria-pressed={selectedLocation === "all"}
+                      className={cn(
+                        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selectedLocation === "all"
+                          ? "border-transparent bg-primary text-primary-foreground hover:bg-primary/90"
+                          : "border-border bg-background text-foreground hover:bg-accent"
+                      )}
+                      onClick={() => setSelectedLocation("all")}
+                    >
+                      Alle vestigingen
+                    </button>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold opacity-50 cursor-not-allowed"
+                        >
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          Alle vestigingen
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Je hebt alleen toegang tot je toegewezen locatie</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+
+                  {/* SOL Emmen */}
+                  {canViewAllLocations || userProductionLocation === "sol_emmen" ? (
+                    <button
+                      type="button"
+                      aria-pressed={selectedLocation === "sol_emmen"}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selectedLocation === "sol_emmen"
+                          ? "border-transparent bg-sol-blue text-white hover:bg-sol-blue/90"
+                          : "border-border bg-background text-foreground hover:bg-accent"
+                      )}
+                      onClick={() => setSelectedLocation("sol_emmen")}
+                    >
+                      <span className={cn("h-2 w-2 rounded-full", selectedLocation === "sol_emmen" ? "bg-white/90" : "bg-sol-blue")} aria-hidden="true" />
+                      SOL Emmen
+                    </button>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold opacity-50 cursor-not-allowed"
+                        >
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          SOL Emmen
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Je hebt geen toegang tot deze locatie</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+
+                  {/* SOL Tilburg */}
+                  {canViewAllLocations || userProductionLocation === "sol_tilburg" ? (
+                    <button
+                      type="button"
+                      aria-pressed={selectedLocation === "sol_tilburg"}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selectedLocation === "sol_tilburg"
+                          ? "border-transparent bg-sol-sky text-[#002B4D] hover:bg-sol-sky/90"
+                          : "border-border bg-background text-foreground hover:bg-accent"
+                      )}
+                      onClick={() => setSelectedLocation("sol_tilburg")}
+                    >
+                      <span className={cn("h-2 w-2 rounded-full", selectedLocation === "sol_tilburg" ? "bg-[#002B4D]" : "bg-sol-sky")} aria-hidden="true" />
+                      SOL Tilburg
+                    </button>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold opacity-50 cursor-not-allowed"
+                        >
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          SOL Tilburg
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Je hebt geen toegang tot deze locatie</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
+              </TooltipProvider>
+
+              {!canViewAllLocations && userProductionLocation && (
+                <span className="text-xs text-muted-foreground ml-1 hidden sm:inline-flex items-center gap-1">
+                  <Lock className="h-3 w-3" />
+                  Beperkt tot jouw locatie
+                </span>
+              )}
+            </div>
+
+            {/* KPI-periodekeuze alleen zichtbaar wanneer KPI-paneel open is (voorkomt verwarring met tabeljaarfilter) */}
+            {activeTab !== "rapportage" && (
+              <div className="flex items-center gap-2">
+                {!statsCollapsed && (
+                  <Select
+                    value={getActivePeriodPreset(dateRange)}
+                    onValueChange={(val) => val !== "custom" && applyPeriodPreset(val)}
+                  >
+                    <SelectTrigger className="h-8 w-40 sm:w-44 bg-background text-xs sm:text-sm" aria-label="KPI-periode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="week">Deze week</SelectItem>
+                      <SelectItem value="mtd">Maand t/m vandaag</SelectItem>
+                      <SelectItem value="month">Deze maand</SelectItem>
+                      <SelectItem value="last-month">Vorige maand</SelectItem>
+                      <SelectItem value="quarter">Laatste 3 maanden</SelectItem>
+                      <SelectItem value="last-year">Vorig jaar</SelectItem>
+                      <SelectItem value="this-year">Jaar t/m vandaag</SelectItem>
+                      <SelectItem value="full-year">Heel jaar</SelectItem>
+                      {getActivePeriodPreset(dateRange) === "custom" && (
+                        <SelectItem value="custom">{getDateRangeLabel(dateRange)}</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
                 )}
-              </SelectContent>
-            </Select>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStatsCollapsed(prev => {
+                      const next = !prev;
+                      localStorage.setItem("production-stats-collapsed", String(next));
+                      return next;
+                    });
+                  }}
+                  className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  {statsCollapsed ? (
+                    <>
+                      <ChevronDown className="h-3.5 w-3.5 mr-1" />
+                      <span>Toon KPI&apos;s</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp className="h-3.5 w-3.5 mr-1" />
+                      <span>Verberg KPI&apos;s</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         )}
-      </div>}
+      </div>
 
       {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
       {showKPIDashboard && activeTab !== "rapportage" && activeTab !== "vulplanning" && (
@@ -517,249 +606,149 @@ export function ProductionPlanning({
         />
       )}
 
-      {/* Quick stats - Only show for planning tabs, hide for reporting to give more space */}
-      {activeTab !== 'rapportage' && activeTab !== 'vulplanning' && (
-        <div className="space-y-2">
-          {/* Collapse toggle (period now lives in the toolbar above) */}
-          <div className="flex items-center justify-end">
-            <button
-              onClick={() => {
-                setStatsCollapsed(prev => {
-                  const next = !prev;
-                  localStorage.setItem("production-stats-collapsed", String(next));
-                  return next;
-                });
-              }}
-              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-muted/50"
-            >
-              {statsCollapsed ? (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Toon KPI's</span>
-                </>
-              ) : (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Verberg KPI's</span>
-                </>
+      {/* Quick stats bento - properly aligned so compact KPI cards never stretch to match Top 5 klanten */}
+      {activeTab !== "rapportage" && activeTab !== "vulplanning" && !statsCollapsed && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start animate-in fade-in-0 slide-in-from-top-2 duration-200">
+          <div
+            className={cn(
+              "grid gap-3",
+              showAdvancedWidgets ? "lg:col-span-8" : "lg:col-span-12",
+              selectedLocation === "sol_tilburg"
+                ? "grid-cols-1 sm:grid-cols-2"
+                : "grid-cols-1 sm:grid-cols-3"
+            )}
+          >
+            {selectedLocation !== "sol_tilburg" && (
+              <StatCard
+                value={`${formatNumber(dryIceToday, 0)} kg`}
+                label="Droogijs gepland"
+                accentColor="sky"
+                icon={<Snowflake className="h-5 w-5 text-sol-blue dark:text-sol-sky" />}
+                iconBgColor="bg-sol-sky/15"
+                trend={{
+                  value: calculateTrend(dryIceToday, previousDryIceToday),
+                  label: `vs. ${comparisonLabel}`
+                }}
+                className={cn(
+                  "transition-all duration-300",
+                  isRefreshing && "animate-pulse ring-2 ring-primary/30"
+                )}
+              />
+            )}
+
+            <div className="relative">
+              <StatCard
+                value={formatNumber(cylindersToday, 0)}
+                label="Cilinders gepland"
+                accentColor="blue"
+                icon={<Cylinder className="h-5 w-5 text-sol-blue dark:text-sol-sky" />}
+                iconBgColor="bg-sol-blue/10 dark:bg-sol-sky/15"
+                trend={{
+                  value: calculateTrend(cylindersToday, previousCylindersToday),
+                  label: `vs. ${comparisonLabel}`
+                }}
+                className={cn(
+                  "transition-all duration-300",
+                  isRefreshing && "animate-pulse ring-2 ring-primary/30"
+                )}
+              />
+              {selectedLocation !== "all" && (
+                <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
+                  {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
+                </Badge>
               )}
-            </button>
+            </div>
+
+            <div className="relative">
+              <StatCard
+                value={formatNumber(weekOrders, 0)}
+                label="Totaal orders"
+                accentColor="coral"
+                icon={<Package className="h-5 w-5 text-sol-coral" />}
+                iconBgColor="bg-sol-coral/10"
+                trend={{
+                  value: calculateTrend(weekOrders, previousWeekOrders),
+                  label: `vs. ${comparisonLabel}`
+                }}
+                className={cn(
+                  "transition-all duration-300",
+                  isRefreshing && "animate-pulse ring-2 ring-primary/30"
+                )}
+              />
+              {selectedLocation !== "all" && (
+                <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
+                  {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
+                </Badge>
+              )}
+            </div>
           </div>
 
-          {!statsCollapsed && (
-            <div className={cn(
-              "grid gap-4 animate-in fade-in-0 slide-in-from-top-2 duration-200",
-              showAdvancedWidgets
-                ? selectedLocation === "sol_tilburg"
-                  ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-                  : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
-                : selectedLocation === "sol_tilburg"
-                  ? "grid-cols-1 sm:grid-cols-2"
-                  : "grid-cols-1 sm:grid-cols-3"
-            )}>
-              {selectedLocation !== "sol_tilburg" && (
-                <StatCard
-                  value={`${formatNumber(dryIceToday, 0)} kg`}
-                  label="Droogijs gepland"
-                  accentColor="sky"
-                  icon={<Snowflake className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />}
-                  iconBgColor="bg-[#62B5E5]/15"
-                  trend={{
-                    value: calculateTrend(dryIceToday, previousDryIceToday),
-                    label: `vs. ${comparisonLabel}`
-                  }}
-                  className={cn(
-                    "transition-all duration-300",
-                    isRefreshing && "animate-pulse ring-2 ring-primary/30"
-                  )}
-                />
-              )}
-
-              <div className="relative">
-                <StatCard
-                  value={formatNumber(cylindersToday, 0)}
-                  label="Cilinders gepland"
-                  accentColor="blue"
-                  icon={<Cylinder className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />}
-                  iconBgColor="bg-[#004B86]/10 dark:bg-[#62B5E5]/15"
-                  trend={{
-                    value: calculateTrend(cylindersToday, previousCylindersToday),
-                    label: `vs. ${comparisonLabel}`
-                  }}
-                  className={cn(
-                    "transition-all duration-300",
-                    isRefreshing && "animate-pulse ring-2 ring-primary/30"
-                  )}
-                />
-                {selectedLocation !== "all" && (
-                  <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
-                    {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
-                  </Badge>
-                )}
-              </div>
-
-              <div className="relative">
-                <StatCard
-                  value={formatNumber(weekOrders, 0)}
-                  label="Totaal orders"
-                  accentColor="coral"
-                  icon={<Package className="h-5 w-5 text-[#F26B43]" />}
-                  iconBgColor="bg-[#F26B43]/10"
-                  trend={{
-                    value: calculateTrend(weekOrders, previousWeekOrders),
-                    label: `vs. ${comparisonLabel}`
-                  }}
-                  className={cn(
-                    "transition-all duration-300",
-                    isRefreshing && "animate-pulse ring-2 ring-primary/30"
-                  )}
-                />
-                {selectedLocation !== "all" && (
-                  <Badge variant="outline" className="absolute top-2 right-2 text-[11px] py-0">
-                    {selectedLocation === "sol_emmen" ? "Emmen" : "Tilburg"}
-                  </Badge>
-                )}
-              </div>
-
-              {/* Advanced widgets - only for non-operators */}
-              {showAdvancedWidgets && (
-                <>
-                  <TopCustomersWidget
-                    refreshKey={refreshKey}
-                    isRefreshing={isRefreshing}
-                    location={selectedLocation}
-                    dateRange={dateRange}
-                    hideDigital={hideDigital}
-                  />
-                </>
-              )}
+          {showAdvancedWidgets && (
+            <div className="lg:col-span-4">
+              <TopCustomersWidget
+                refreshKey={refreshKey}
+                isRefreshing={isRefreshing}
+                location={selectedLocation}
+                dateRange={dateRange}
+                hideDigital={hideDigital}
+              />
             </div>
           )}
         </div>
       )}
 
-      {/* Main content tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="md:hidden">
-          <label className="mb-1.5 block text-xs font-semibold uppercase text-muted-foreground" htmlFor="production-section">
-            Onderdeel
-          </label>
-          <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger id="production-section" className="w-full bg-card" aria-label="Kies productieonderdeel">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {productionSections.map(section => (
-                <SelectItem key={section.value} value={section.value}>{section.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <TabsList className={cn(
-          "hidden md:inline-flex w-auto max-w-full overflow-x-auto h-auto rounded-xl border bg-card p-1.5 gap-1 shadow-sm",
-        )}>
-          <TabsTrigger
-            value="gascilinders"
-            className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
-          >
-            <Cylinder className="h-4 w-4 flex-shrink-0" />
-            <span>Gascilinders</span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="droogijs"
-            className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
-          >
-            <Snowflake className="h-4 w-4 flex-shrink-0" />
-            <span>Droogijs</span>
-          </TabsTrigger>
-          {showFillPlanning && (
-            <TabsTrigger
-              value="vulplanning"
-              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
-            >
-              <CalendarClock className="h-4 w-4 flex-shrink-0" />
-              <span>Vulplanning</span>
-            </TabsTrigger>
-          )}
-          {showAdvancedTabs && (
-            <TabsTrigger
-              value="rapportage"
-              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
-            >
-              <BarChart3 className="h-4 w-4 flex-shrink-0" />
-              <span>Rapportage</span>
-            </TabsTrigger>
-          )}
-          {showRecipemaker && (
-            <TabsTrigger
-              value="recepten"
-              className="flex items-center gap-2 rounded-lg text-sm font-medium px-3.5 py-2 data-[state=active]:bg-[#004B86] data-[state=active]:text-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#62B5E5] dark:data-[state=active]:text-slate-950"
-            >
-              <FlaskConical className="h-4 w-4 flex-shrink-0" />
-              <span>Recepten</span>
-            </TabsTrigger>
-          )}
-        </TabsList>
+      <TabsContent value="droogijs" className="mt-0">
+        <Suspense fallback={<TabLoadingFallback />}>
+          <DryIcePlanning
+            onDataChanged={handleDataChanged}
+            location={selectedLocation}
+          />
+        </Suspense>
+      </TabsContent>
 
+      <TabsContent value="gascilinders" className="mt-0">
+        <Suspense fallback={<TabLoadingFallback />}>
+          <GasCylinderPlanning
+            onDataChanged={handleDataChanged}
+            location={selectedLocation}
+          />
+        </Suspense>
+      </TabsContent>
 
-
-        <TabsContent value="droogijs" className="mt-6">
+      {showFillPlanning && (
+        <TabsContent value="vulplanning" className="mt-0">
           <Suspense fallback={<TabLoadingFallback />}>
-            <DryIcePlanning
+            <FillPlanning />
+          </Suspense>
+        </TabsContent>
+      )}
+
+      {showAdvancedTabs && (
+        <TabsContent value="rapportage" className="mt-0">
+          <Suspense fallback={<ReportLoadingFallback />}>
+            <ProductionReports
+              showKpis={showKPIDashboard}
+              refreshKey={refreshKey}
               onDataChanged={handleDataChanged}
               location={selectedLocation}
+              dateRange={dateRange}
+              onDateRangeChange={handleDateRangeChange}
+              hideDigital={hideDigital}
+              onHideDigitalChange={setHideDigital}
+              hideExternal={hideExternal}
+              onHideExternalChange={setHideExternal}
             />
           </Suspense>
         </TabsContent>
+      )}
 
-        <TabsContent value="gascilinders" className="mt-6">
+      {showRecipemaker && (
+        <TabsContent value="recepten" className="mt-0">
           <Suspense fallback={<TabLoadingFallback />}>
-            <GasCylinderPlanning
-              onDataChanged={handleDataChanged}
-              location={selectedLocation}
-            />
+            <GasMixtureRecipemaker />
           </Suspense>
         </TabsContent>
-
-        {showFillPlanning && (
-          <TabsContent value="vulplanning" className="mt-6">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <FillPlanning />
-            </Suspense>
-          </TabsContent>
-        )}
-
-        {showAdvancedTabs && (
-          <>
-            <TabsContent value="rapportage" className="mt-6">
-              <Suspense fallback={<ReportLoadingFallback />}>
-                <ProductionReports
-                  showKpis={showKPIDashboard}
-                  refreshKey={refreshKey}
-                  onDataChanged={handleDataChanged}
-                  location={selectedLocation}
-                  dateRange={dateRange}
-                  onDateRangeChange={handleDateRangeChange}
-                  hideDigital={hideDigital}
-                  onHideDigitalChange={setHideDigital}
-                  hideExternal={hideExternal}
-                  onHideExternalChange={setHideExternal}
-                />
-              </Suspense>
-            </TabsContent>
-
-          </>
-        )}
-
-        {showRecipemaker && (
-          <TabsContent value="recepten" className="mt-6">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <GasMixtureRecipemaker />
-            </Suspense>
-          </TabsContent>
-        )}
-
-      </Tabs>
-    </div >
+      )}
+    </Tabs>
   );
 }

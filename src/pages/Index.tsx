@@ -70,21 +70,19 @@ const Index = () => {
     );
   }
 
-  // Show Daily Overview as the home page
+  // Show Daily Overview as the home page (PageLayout already wraps in PageTransition)
   return (
-    <PageTransition>
-      <PageLayout
-        userEmail={user.email}
-        role={role}
-        isAdmin={isAdmin}
-        onSwitchView={() => navigate("/admin")}
-        title="Vandaag"
-        description="Taken, orders, vuladvies en verlof per dag of week."
-        titleIcon={<CalendarDays className="h-8 w-8" />}
-      >
-        <DailyOverview />
-      </PageLayout>
-    </PageTransition>
+    <PageLayout
+      userEmail={user.email}
+      role={role}
+      isAdmin={isAdmin}
+      onSwitchView={() => navigate("/admin")}
+      title="Vandaag"
+      description="Taken, orders, vuladvies en verlof per dag of week."
+      titleIcon={<CalendarDays className="h-8 w-8" />}
+    >
+      <DailyOverview />
+    </PageLayout>
   );
 };
 

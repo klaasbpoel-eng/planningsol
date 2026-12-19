@@ -181,7 +181,7 @@ function EditableText({ value, onSave, className, placeholder }: {
     return (
       <input
         autoFocus
-        className={cn("bg-transparent border-b border-primary outline-none w-full", className)}
+        className={cn("bg-transparent border-b border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-full", className)}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => { onSave(text.trim()); setEditing(false); }}
@@ -1148,19 +1148,19 @@ export function InteractiveFloorPlan({ className }: InteractiveFloorPlanProps) {
 
             {/* Zoom controls */}
             <div className="flex items-center gap-1 bg-muted/30 p-1 rounded-md">
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))}>
-                <ZoomOut className="h-3.5 w-3.5" />
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.max(z - 0.2, 0.5))} title="Uitzoomen" aria-label="Uitzoomen">
+                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
               <span className="w-10 text-center text-xs font-mono">{Math.round(zoom * 100)}%</span>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))}>
-                <ZoomIn className="h-3.5 w-3.5" />
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setZoom(z => Math.min(z + 0.2, 3))} title="Inzoomen" aria-label="Inzoomen">
+                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
               <div className="w-px h-4 bg-border mx-0.5" />
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); }} title="Reset weergave">
-                <Move className="h-3.5 w-3.5" />
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); }} title="Reset weergave" aria-label="Weergave herstellen">
+                <Move className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(f => !f)}>
-                {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsFullscreen(f => !f)} title={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm"} aria-label={isFullscreen ? "Volledig scherm sluiten" : "Volledig scherm openen"}>
+                {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
               </Button>
             </div>
           </div>

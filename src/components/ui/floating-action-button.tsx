@@ -31,7 +31,7 @@ export function FloatingActionButton({
       <Button
         onClick={onClick}
         className={cn(
-          "fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full shadow-lg md:hidden pb-safe",
+          "fixed bottom-[4.75rem] right-5 z-50 h-14 w-14 rounded-full shadow-lg md:hidden",
           "flex items-center justify-center p-0",
           "transition-transform hover:scale-105 active:scale-95",
           "shadow-primary/25 hover:shadow-xl",

@@ -206,7 +206,7 @@ function VrijgavesContent() {
 
   return (
     <div className="max-w-2xl">
-      <Card className="border-t-[3px] border-t-[#004B86] dark:border-t-[#62B5E5]">
+      <Card className="border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
         <CardHeader>
           <CardTitle>PDF Uploaden (Visuele Scan)</CardTitle>
           <CardDescription>
@@ -242,8 +242,8 @@ function VrijgavesContent() {
                   : "border-border hover:border-primary/50 hover:bg-muted/40"
               )}
             >
-              <div className="p-3 rounded-full bg-[#004B86]/10 dark:bg-[#62B5E5]/15">
-                <UploadCloud className="h-6 w-6 text-[#004B86] dark:text-[#62B5E5]" />
+              <div className="p-3 rounded-full bg-sol-blue/10 dark:bg-sol-sky/15">
+                <UploadCloud className="h-6 w-6 text-sol-blue dark:text-sol-sky" />
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">Klik om een PDF te kiezen of sleep het bestand hierheen</p>
@@ -253,8 +253,8 @@ function VrijgavesContent() {
           ) : (
             <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-md bg-[#004B86]/10 dark:bg-[#62B5E5]/15 shrink-0">
-                  <FileText className="h-5 w-5 text-[#004B86] dark:text-[#62B5E5]" />
+                <div className="p-2 rounded-md bg-sol-blue/10 dark:bg-sol-sky/15 shrink-0">
+                  <FileText className="h-5 w-5 text-sol-blue dark:text-sol-sky" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium truncate">{file.name}</p>
@@ -306,7 +306,7 @@ function VrijgavesContent() {
               </div>
               <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-[#004B86] dark:bg-[#62B5E5] h-full transition-all duration-200"
+                  className="bg-sol-blue dark:bg-sol-sky h-full transition-all duration-200"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -322,8 +322,8 @@ function VrijgavesContent() {
           )}
 
           {stats && !error && (
-            <div className="rounded-lg border border-[#004B86]/20 bg-[#004B86]/5 dark:bg-[#62B5E5]/10 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-[#004B86] dark:text-[#62B5E5] font-semibold text-sm">
+            <div className="rounded-lg border border-sol-blue/20 bg-sol-blue/5 dark:bg-sol-sky/10 p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-sol-blue dark:text-sol-sky font-semibold text-sm">
                 <CheckCircle className="h-4 w-4" />
                 Scan voltooid
               </div>

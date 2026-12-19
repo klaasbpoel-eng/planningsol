@@ -193,41 +193,41 @@ function ToolboxPageContent({
       {/* SOL Corporate Summary Strip */}
       {!loading && publishedToolboxes.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <Card className="border-t-[3px] border-t-[#004B86] shadow-sm">
+          <Card className="border-t-[3px] border-t-sol-blue shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Beschikbare Toolboxen</p>
-                <p className="text-2xl font-bold text-[#004B86] dark:text-[#62B5E5] tabular-nums mt-0.5">
+                <p className="text-2xl font-bold text-sol-blue dark:text-sol-sky tabular-nums mt-0.5">
                   {publishedToolboxes.length}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Verdeeld over {Math.max(1, categories.length - 1)} categorieën
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#004B86]/10 text-[#004B86] dark:text-[#62B5E5]">
+              <div className="p-2.5 rounded-xl bg-sol-blue/10 text-sol-blue dark:text-sol-sky">
                 <BookOpen className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-[#F26B43] shadow-sm">
+          <Card className="border-t-[3px] border-t-sol-coral shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verplichte Modules</p>
-                <p className="text-2xl font-bold text-[#F26B43] tabular-nums mt-0.5">
+                <p className="text-2xl font-bold text-sol-coral tabular-nums mt-0.5">
                   {mandatoryCount}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Veiligheid, GMP & kritische processen
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#F26B43]/10 text-[#F26B43]">
+              <div className="p-2.5 rounded-xl bg-sol-coral/10 text-sol-coral">
                 <ShieldCheck className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-[#62B5E5] shadow-sm">
+          <Card className="border-t-[3px] border-t-sol-sky shadow-sm">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -236,13 +236,13 @@ function ToolboxPageContent({
                     {completedPublishedCount} <span className="text-sm font-normal text-muted-foreground">/ {publishedToolboxes.length}</span>
                   </p>
                 </div>
-                <span className="text-sm font-bold text-[#004B86] dark:text-[#62B5E5] tabular-nums">
+                <span className="text-sm font-bold text-sol-blue dark:text-sol-sky tabular-nums">
                   {completionPct}%
                 </span>
               </div>
               <div className="mt-2.5 h-2 w-full rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#004B86] to-[#62B5E5] transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-sol-blue to-sol-sky transition-all duration-500"
                   style={{ width: `${completionPct}%` }}
                 />
               </div>
@@ -337,7 +337,7 @@ function ToolboxPageContent({
 
             return (
               <Card key={toolbox.id} className="overflow-hidden flex flex-col h-full border border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 group cursor-pointer" onClick={() => openViewer(toolbox)}>
-                <div className="relative h-44 w-full overflow-hidden bg-[#004B86]">
+                <div className="relative h-44 w-full overflow-hidden bg-sol-blue">
                   {(toolbox.cover_image_url || toolbox.thumbnail_url) ? (
                     <>
                       <img
@@ -350,20 +350,20 @@ function ToolboxPageContent({
                       <div className="absolute inset-0 bg-gradient-to-t from-[#00284A]/75 via-transparent to-black/35" />
                     </>
                   ) : (
-                    <div className="h-full w-full relative overflow-hidden bg-gradient-to-br from-[#004B86] via-[#003E70] to-[#00284A] flex items-center justify-center p-5">
-                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#62B5E5]/15 blur-sm" />
-                      <div className="absolute right-12 -bottom-12 h-32 w-32 rounded-full bg-[#F26B43]/15" />
+                    <div className="h-full w-full relative overflow-hidden bg-gradient-to-br from-sol-blue via-[#003E70] to-[#00284A] flex items-center justify-center p-5">
+                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sol-sky/15 blur-sm" />
+                      <div className="absolute right-12 -bottom-12 h-32 w-32 rounded-full bg-sol-coral/15" />
                       <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-white">
-                        <TopicIcon className="h-8 w-8 text-[#62B5E5]" />
+                        <TopicIcon className="h-8 w-8 text-sol-sky" />
                       </div>
                     </div>
                   )}
 
                   {/* SOL 3-Color Corporate Accent Bar */}
                   <div className="absolute bottom-0 left-0 right-0 h-1 flex z-20">
-                    <div className="w-3/5 bg-[#004B86]" />
-                    <div className="w-1/4 bg-[#62B5E5]" />
-                    <div className="w-[15%] bg-[#F26B43]" />
+                    <div className="w-3/5 bg-sol-blue" />
+                    <div className="w-1/4 bg-sol-sky" />
+                    <div className="w-[15%] bg-sol-coral" />
                   </div>
 
                   {/* Top row: Category left, Verplicht right (never collides on narrow cards) */}
@@ -372,7 +372,7 @@ function ToolboxPageContent({
                       {toolbox.category}
                     </Badge>
                     {toolbox.is_mandatory && (
-                      <Badge className="bg-[#F26B43] hover:bg-[#e05d35] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
+                      <Badge className="bg-sol-coral hover:bg-[#e05d35] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
                         <AlertTriangle className="h-3 w-3 mr-1" /> Verplicht
                       </Badge>
                     )}
@@ -388,7 +388,7 @@ function ToolboxPageContent({
                       )}
                       {visualMeta.locationBadge && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#00284A]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
-                          <MapPin className="h-3 w-3 text-[#62B5E5]" />
+                          <MapPin className="h-3 w-3 text-sol-sky" />
                           {visualMeta.locationBadge}
                         </span>
                       )}

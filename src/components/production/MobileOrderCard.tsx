@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Edit2, Trash2, Repeat, Calendar, Package } from "lucide-react";
+import { Edit2, Trash2, Repeat, Calendar, Package, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,8 @@ interface BaseOrderCardProps {
   children: React.ReactNode;
   statusLabels?: Record<string, string>;
   isRecurring?: boolean;
+  onQuickComplete?: () => void;
+  quickActions?: React.ReactNode;
 }
 
 const defaultStatusLabels: Record<string, string> = {
@@ -33,6 +35,25 @@ const defaultStatusLabels: Record<string, string> = {
   in_progress: "Bezig",
   completed: "Voltooid",
   cancelled: "Geannuleerd",
+};
+
+const STATUS_STYLES: Record<string, { trigger: string; dot: string }> = {
+  pending: {
+    trigger: "bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/60",
+    dot: "bg-sky-500",
+  },
+  in_progress: {
+    trigger: "bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/60",
+    dot: "bg-amber-500",
+  },
+  completed: {
+    trigger: "bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60",
+    dot: "bg-emerald-500",
+  },
+  cancelled: {
+    trigger: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800/60",
+    dot: "bg-rose-500",
+  },
 };
 
 export function MobileOrderCard({
@@ -48,6 +69,8 @@ export function MobileOrderCard({
   children,
   statusLabels = defaultStatusLabels,
   isRecurring = false,
+  onQuickComplete,
+  quickActions,
 }: BaseOrderCardProps) {
   const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
     const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -83,8 +106,17 @@ export function MobileOrderCard({
               value={status} 
               onValueChange={(v) => onStatusChange(id, v)}
             >
-              <SelectTrigger className="h-8 w-[110px] text-xs">
-                <SelectValue />
+              <SelectTrigger
+                aria-label={`Status voor ${customerName}`}
+                className={cn(
+                  "h-11 md:h-8 w-[124px] text-xs font-medium",
+                  STATUS_STYLES[status]?.trigger
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", STATUS_STYLES[status]?.dot || "bg-muted-foreground")} />
+                  <SelectValue />
+                </span>
               </SelectTrigger>
               <SelectContent className="bg-background border shadow-lg z-50">
                 {Object.entries(statusLabels).map(([value, label]) => (
@@ -93,7 +125,11 @@ export function MobileOrderCard({
               </SelectContent>
             </Select>
           ) : (
-            <Badge variant={getStatusVariant(status)}>
+            <Badge
+              variant={getStatusVariant(status)}
+              className={cn("font-medium gap-1.5", STATUS_STYLES[status]?.trigger)}
+            >
+              <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", STATUS_STYLES[status]?.dot || "bg-muted-foreground")} />
               {statusLabels[status] || status}
             </Badge>
           )}
@@ -104,14 +140,31 @@ export function MobileOrderCard({
           {children}
         </div>
 
+        {quickActions && (
+          <div className="pt-1">
+            {quickActions}
+          </div>
+        )}
+
         {/* Actions */}
-        {(canEdit || canDelete) && (
-          <div className="flex justify-end gap-2 pt-2 border-t border-border/50">
+        {(canEdit || canDelete || onQuickComplete) && (
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/50">
+            {canEdit && onQuickComplete && status !== "completed" && status !== "cancelled" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-11 md:h-9 mr-auto border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                onClick={onQuickComplete}
+              >
+                <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                Voltooid
+              </Button>
+            )}
             {canEdit && onEdit && (
               <Button 
                 variant="ghost" 
                 size="sm"
-                className="h-9"
+                className="h-11 md:h-9"
                 onClick={onEdit}
               >
                 <Edit2 className="h-4 w-4 mr-1" />
@@ -122,7 +175,7 @@ export function MobileOrderCard({
               <Button 
                 variant="ghost" 
                 size="sm"
-                className="h-9 text-destructive hover:text-destructive"
+                className="h-11 md:h-9 text-destructive hover:text-destructive"
                 onClick={onDelete}
               >
                 <Trash2 className="h-4 w-4 mr-1" />

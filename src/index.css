@@ -89,19 +89,21 @@ All colors MUST be HSL.
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 60%;
+    --plant-emmen: 206 100% 26%;
+    --plant-tilburg: 202 72% 58%;
     --report-current: 206 100% 26%;
     --report-previous: 205 22% 68%;
     --report-emmen: 206 100% 26%;
     --report-tilburg: 202 72% 58%;
 
-    --background: 204 25% 98%;
-    --foreground: 0 0% 26%;
+    --background: 207 33% 97%;
+    --foreground: 210 24% 16%;
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 26%;
+    --card-foreground: 210 24% 16%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 26%;
+    --popover-foreground: 210 24% 16%;
 
     --primary: 206 100% 26%;
     --primary-foreground: 0 0% 100%;
@@ -148,6 +150,8 @@ All colors MUST be HSL.
     --sol-blue: 206 100% 26%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 62%;
+    --plant-emmen: 202 72% 64%;
+    --plant-tilburg: 188 55% 48%;
     --report-current: 202 72% 64%;
     --report-previous: 205 14% 52%;
     --report-emmen: 202 72% 64%;
@@ -294,14 +298,16 @@ All colors MUST be HSL.
     }
   }
 
-  /* Smooth theme transition */
-  html.transitioning,
-  html.transitioning * {
-    transition: background-color 0.4s ease-out,
-      color 0.3s ease-out,
-      border-color 0.3s ease-out,
-      box-shadow 0.3s ease-out,
-      opacity 0.3s ease-out !important;
+  /* Smooth theme transition (only when user allows motion) */
+  @media (prefers-reduced-motion: no-preference) {
+    html.transitioning,
+    html.transitioning * {
+      transition: background-color 0.4s ease-out,
+        color 0.3s ease-out,
+        border-color 0.3s ease-out,
+        box-shadow 0.3s ease-out,
+        opacity 0.3s ease-out !important;
+    }
   }
 
   /* Safe area padding for notched devices */
@@ -336,83 +342,32 @@ All colors MUST be HSL.
   }
 
   .glass-card {
-    @apply bg-card/80 backdrop-blur-xl border border-border/50 shadow-xl;
+    @apply bg-card border border-border/90 shadow-sm;
   }
 
-  /* PREMIUM UTILITIES START */
-  .glass-card-premium {
-    @apply bg-white/95 dark:bg-white/10 backdrop-blur-2xl border border-white/30 dark:border-white/10 shadow-2xl;
-    box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  .sol-telemetry {
+    @apply font-mono tabular-nums text-xs tracking-tight;
   }
-
-  .text-gradient-primary {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent;
-  }
-
-  .bg-mesh-animate {
-    background-color: hsla(208, 52%, 11%, 1);
-    background-image:
-      radial-gradient(at 15% 85%, hsla(206, 100%, 26%, 0.9) 0px, transparent 52%),
-      radial-gradient(at 85% 15%, hsla(202, 72%, 64%, 0.45) 0px, transparent 48%),
-      radial-gradient(at 50% 50%, hsla(208, 48%, 14%, 1) 0px, transparent 70%),
-      radial-gradient(at 0% 0%, hsla(206, 100%, 26%, 0.65) 0px, transparent 58%),
-      radial-gradient(at 100% 100%, hsla(14, 87%, 60%, 0.16) 0px, transparent 48%);
-    background-size: 150% 150%;
-    animation: mesh-move 20s ease infinite alternate;
-  }
-
-  /* Dark mode mesh adjustment */
-  .dark .bg-mesh-animate {
-    background-color: hsla(208, 52%, 9%, 1);
-    background-image:
-      radial-gradient(at 0% 0%, hsla(206, 100%, 26%, 0.55) 0px, transparent 50%),
-      radial-gradient(at 50% 0%, hsla(202, 72%, 64%, 0.22) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, hsla(206, 100%, 26%, 0.45) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsla(208, 48%, 10%, 1) 0px, transparent 50%),
-      radial-gradient(at 100% 50%, hsla(208, 42%, 13%, 1) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsla(206, 100%, 26%, 0.45) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, hsla(14, 87%, 60%, 0.18) 0px, transparent 50%);
-  }
-
-  @keyframes mesh-move {
-    0% {
-      background-position: 0% 0%;
-    }
-
-    100% {
-      background-position: 100% 100%;
-    }
-  }
-
-  /* PREMIUM UTILITIES END */
 
   .glass-card-subtle {
-    @apply bg-card/60 backdrop-blur-md border border-border/30;
-  }
-
-  .glass-calendar {
-    @apply bg-gradient-to-br from-card/95 via-card/90 to-card/85 backdrop-blur-2xl border border-white/20 shadow-2xl;
+    @apply bg-card/85 border border-border/60;
   }
 
   .glass-day-cell {
-    @apply bg-gradient-to-br from-white/5 to-transparent backdrop-blur-sm border border-white/10 transition-all duration-300;
+    @apply bg-card/60 border border-border/50 transition-colors duration-200;
   }
 
   .glass-day-cell:hover {
-    @apply bg-white/10 border-white/20 shadow-lg;
+    @apply bg-accent/40 border-border;
   }
 
   /* Hover animations for interactive elements */
   .hover-lift {
-    @apply transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-lg;
+    @apply transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md;
   }
 
   .hover-scale {
     @apply transition-transform duration-150 ease-out hover:scale-[1.02] active:scale-[0.98];
-  }
-
-  .hover-glow {
-    @apply transition-all duration-300 ease-out hover:shadow-[0_0_30px_-5px_hsl(var(--primary)/0.3)];
   }
 
   .hover-border {
@@ -452,22 +407,16 @@ All colors MUST be HSL.
 
   .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image:
-      radial-gradient(at 12% 0%, hsl(202 72% 64% / 0.14) 0px, transparent 48%),
-      radial-gradient(at 88% 4%, hsl(206 100% 26% / 0.08) 0px, transparent 45%),
-      radial-gradient(at 96% 96%, hsl(202 72% 64% / 0.09) 0px, transparent 45%);
+    background-image: linear-gradient(180deg, hsl(206 50% 95% / 0.55) 0%, hsl(var(--background)) 220px);
   }
 
   .dark .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image:
-      radial-gradient(at 15% 0%, hsl(206 100% 26% / 0.32) 0px, transparent 50%),
-      radial-gradient(at 88% 8%, hsl(202 72% 64% / 0.14) 0px, transparent 45%),
-      radial-gradient(at 0% 100%, hsl(206 100% 26% / 0.18) 0px, transparent 50%);
+    background-image: linear-gradient(180deg, hsl(208 48% 12% / 0.8) 0%, hsl(var(--background)) 240px);
   }
 
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-[#004B86] via-[#005B9F] to-[#289AAB] dark:from-white dark:via-[#9DD4F3] dark:to-[#62B5E5];
+    @apply text-[#00284A] dark:text-slate-100;
   }
 
   .sol-accent-bar {

@@ -977,7 +977,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <Filter className="h-4 w-4 text-[#004B86] dark:text-[#62B5E5]" />
+                  <Filter className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
                   Cilindervergelijking filteren
                 </span>
                 <span className="text-xs text-muted-foreground">
@@ -1052,7 +1052,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   {selectedGasTypes.map((gt) => (
                     <span
                       key={`chip-gt-${gt}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                      className="inline-flex items-center gap-1 rounded-full border border-sol-blue/35 bg-sol-blue/10 px-2.5 py-0.5 font-medium text-sol-blue dark:border-sol-sky/40 dark:bg-sol-sky/15 dark:text-sol-sky"
                     >
                       Product: {gt}
                       <button
@@ -1063,7 +1063,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                             prev.filter((x) => x !== gt),
                           )
                         }
-                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-sol-blue/20"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1072,7 +1072,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   {selectedCylinderSizes.map((sz) => (
                     <span
                       key={`chip-sz-${sz}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                      className="inline-flex items-center gap-1 rounded-full border border-sol-blue/35 bg-sol-blue/10 px-2.5 py-0.5 font-medium text-sol-blue dark:border-sol-sky/40 dark:bg-sol-sky/15 dark:text-sol-sky"
                     >
                       Inhoud: {sz}
                       <button
@@ -1083,7 +1083,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                             prev.filter((x) => x !== sz),
                           )
                         }
-                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-sol-blue/20"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1092,7 +1092,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                   {selectedCustomers.map((cust) => (
                     <span
                       key={`chip-cust-${cust}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#004B86]/35 bg-[#004B86]/10 px-2.5 py-0.5 font-medium text-[#004B86] dark:border-[#62B5E5]/40 dark:bg-[#62B5E5]/15 dark:text-[#62B5E5]"
+                      className="inline-flex items-center gap-1 rounded-full border border-sol-blue/35 bg-sol-blue/10 px-2.5 py-0.5 font-medium text-sol-blue dark:border-sol-sky/40 dark:bg-sol-sky/15 dark:text-sol-sky"
                     >
                       Klant: {cust}
                       <button
@@ -1103,7 +1103,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
                             prev.filter((x) => x !== cust),
                           )
                         }
-                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#004B86]/20"
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-sol-blue/20"
                       >
                         <X className="h-3 w-3" />
                       </button>

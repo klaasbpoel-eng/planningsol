@@ -8,8 +8,8 @@ export const dayPartLabels: Record<string, string> = {
 };
 
 export const dayPartShortLabels: Record<string, string> = {
-  morning: "☀️",
-  afternoon: "🌅",
+  morning: "Ocht.",
+  afternoon: "Midd.",
   full_day: "",
 };
 

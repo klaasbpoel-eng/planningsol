@@ -38,8 +38,8 @@ export function DateQuickPick({ value, onChange }: DateQuickPickProps) {
             onChange(opt.date);
           }}
           className={cn(
-            "rounded-md px-3 py-1.5 text-xs font-medium transition-all",
-            "border focus:outline-none active:scale-95",
+            "min-h-11 md:min-h-0 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+            "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
             isSelected(opt.date)
               ? "bg-primary text-primary-foreground border-primary"
               : "bg-background text-foreground border-border hover:bg-accent"
