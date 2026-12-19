@@ -2338,7 +2338,7 @@ function FragmentGroup({
       {group.items.map((item, idx) => {
         const racks = fillRackCount(item, item.suggestedFill);
         const shortage = shortageAfterDemand(item);
-        const reason = formatFillReason(item);
+        const reason = formatFillReason(item, dayDate);
         const outflowTotal = totalExpectedOutflow(item);
         const outflowNote = formatOutflowBreakdown(item, dayDate);
         const calcTooltip = formatFillCalculationTooltip(item, dayDate);
@@ -2505,7 +2505,7 @@ function DayList({
               </div>
               {group.items.map((item) => {
                 const racks = fillRackCount(item, item.suggestedFill);
-                const reason = formatFillReason(item);
+                const reason = formatFillReason(item, dayDate);
                 const outflowTotal = totalExpectedOutflow(item);
                 const outflowNote = formatOutflowBreakdown(item, dayDate);
                 return (

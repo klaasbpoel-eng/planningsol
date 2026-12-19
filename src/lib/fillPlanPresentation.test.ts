@@ -84,12 +84,15 @@ describe("fillPlanPresentation", () => {
     };
     expect(totalExpectedOutflow(oxygen10)).toBe(12);
     expect(formatOutflowBreakdown(oxygen10, "2026-12-21")).toBe("10 ma · 2 laden di 22 dec");
-    expect(formatFillReason(oxygen10)).toEqual({ label: "Uitgifte + laden di 22 dec", tone: "neutral" });
+    expect(formatFillReason(oxygen10, "2026-12-21")).toEqual({
+      label: "~12 uit (ma + laden di 22 dec)",
+      tone: "neutral",
+    });
     expect(formatFillCalculationTooltip(oxygen10, "2026-12-21")).toBe(
       "Prognose (geen vaste orders): 10 ma + 2 laden di 22 dec + min. 9 − voorraad 0 = 21 tekort",
     );
 
-    // 0 op maandag + 1 voor laden dinsdag => totaal 1, reden "Voor laden di 22 dec"
+    // 0 op maandag + 1 voor laden dinsdag => totaal 1, reden "~1 voor laden di 22 dec"
     const airMed = {
       currentStock: 0,
       projectedStockBefore: 0,
@@ -102,28 +105,37 @@ describe("fillPlanPresentation", () => {
     };
     expect(totalExpectedOutflow(airMed)).toBe(1);
     expect(formatOutflowBreakdown(airMed, "2026-12-21")).toBe("Laden di 22 dec");
-    expect(formatFillReason(airMed)).toEqual({ label: "Voor laden di 22 dec", tone: "blue" });
+    expect(formatFillReason(airMed, "2026-12-21")).toEqual({
+      label: "~1 voor laden di 22 dec",
+      tone: "blue",
+    });
 
-    // Voorraad 19, uitgifte 1, min 20 => onder minimumvoorraad
+    // Voorraad 19, uitgifte 1, min 20 => ~1 uit · onder min. 20
     expect(
-      formatFillReason({
-        currentStock: 19,
-        projectedStockBefore: 19,
-        expectedDemand: 1,
-        safetyTarget: 20,
-      }),
-    ).toEqual({ label: "Onder min. voorraad", tone: "amber" });
+      formatFillReason(
+        {
+          currentStock: 19,
+          projectedStockBefore: 19,
+          expectedDemand: 1,
+          safetyTarget: 20,
+        },
+        "2026-12-21",
+      ),
+    ).toEqual({ label: "~1 uit · onder min. 20", tone: "amber" });
 
-    // Rit Tilburg heeft prioriteit als duidelijke reden
+    // Rit Tilburg heeft prioriteit als duidelijke reden met aantal
     expect(
-      formatFillReason({
-        currentStock: 10,
-        projectedStockBefore: 10,
-        expectedDemand: 26,
-        tilburgTransport: 26,
-        safetyTarget: 0,
-      }),
-    ).toEqual({ label: "Incl. rit Tilburg", tone: "blue" });
+      formatFillReason(
+        {
+          currentStock: 10,
+          projectedStockBefore: 10,
+          expectedDemand: 26,
+          tilburgTransport: 26,
+          safetyTarget: 0,
+        },
+        "2026-12-21",
+      ),
+    ).toEqual({ label: "~26 uit (rit Tilburg)", tone: "blue" });
   });
 
   it("verdeelt vulwerk in vulrekken (×16 / ×60), losse cilinders en bundels/vloeibaar", () => {
