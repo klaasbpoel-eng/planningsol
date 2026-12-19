@@ -58,6 +58,9 @@ export function shortageAfterDemand(
 const fmtDay = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
 
+const fmtWeekday = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "short" });
+
 /** Bijv. "ma 30 nov t/m vr 4 dec". */
 export function dayRangeLabel(days: Pick<FillPlanDay, "date">[]): string {
   if (days.length === 0) return "";
@@ -165,6 +168,181 @@ export function formatLeadTimeDemandNote(item: {
 export function formatWorkdayLeadLabel(days: number): string {
   if (days <= 0) return "Zelfde dag (0 wd)";
   return days === 1 ? "1 werkdag" : `${days.toLocaleString("nl-NL")} werkdagen`;
+}
+
+/**
+ * Totale verwachte uitgifte waarvoor op deze dag voorraad nodig is:
+ * uitgifte van de dag zelf + vooruitvraag tijdens de doorlooptijd (bv. laden volgende werkdag).
+ */
+export function totalExpectedOutflow(item: {
+  expectedDemand: number;
+  leadTimeDemand?: number;
+}): number {
+  return item.expectedDemand + (item.leadTimeDemand ?? 0);
+}
+
+/**
+ * Korte vloertaal-uitsplitsing onder het totaalgetal van verwachte uitgifte.
+ * Voorbeelden:
+ * - "10 ma · 2 laden di 22 dec"
+ * - "Laden di 22 dec" (wanneer vandaag 0 en alleen voor morgen geladen wordt)
+ * - "20 Emmen + 40 rit Tilburg"
+ * - null wanneer alleen eigen uitgifte vandaag (geen opsplitsing nodig)
+ */
+export function formatOutflowBreakdown(
+  item: {
+    expectedDemand: number;
+    localExpectedDemand?: number;
+    tilburgTransport?: number;
+    leadTimeDays?: number;
+    leadTimeDemand?: number;
+    leadTimeTargetDate?: string;
+  },
+  dayDate?: string,
+): string | null {
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const today = item.expectedDemand;
+  const lead = item.leadTimeDemand ?? 0;
+  const days = item.leadTimeDays ?? 0;
+  const tilburg = item.tilburgTransport ?? 0;
+  const dayLabel = dayDate ? fmtWeekday(dayDate) : "dag";
+  const target = item.leadTimeTargetDate ? fmtDay(item.leadTimeTargetDate) : null;
+
+  if (days > 0 && lead > 0) {
+    if (today <= 0) {
+      if (days === 1) {
+        return target ? `Laden ${target}` : "Laden volgende werkdag";
+      }
+      return target
+        ? `Vooruit t/m ${target} (${nl(days)} wd)`
+        : `Komende ${nl(days)} werkdagen`;
+    }
+    const todayPart =
+      tilburg > 0
+        ? `${nl(today)} ${dayLabel} (incl. ${nl(tilburg)} Tilburg)`
+        : `${nl(today)} ${dayLabel}`;
+    const leadPart =
+      days === 1
+        ? target
+          ? `${nl(lead)} laden ${target}`
+          : `${nl(lead)} volgende werkdag`
+        : target
+          ? `${nl(lead)} t/m ${target} (${nl(days)} wd)`
+          : `${nl(lead)} komende ${nl(days)} wd`;
+    return `${todayPart} · ${leadPart}`;
+  }
+
+  return formatTilburgDemandNote(item);
+}
+
+export interface FillReasonBadge {
+  label: string;
+  tone: "neutral" | "amber" | "blue";
+}
+
+/**
+ * Korte, direct begrijpelijke reden voor de werkvloer waarom dit product op de vullijst staat.
+ */
+export function formatFillReason(item: {
+  currentStock: number;
+  projectedStockBefore: number;
+  expectedDemand: number;
+  tilburgTransport?: number;
+  leadTimeDays?: number;
+  leadTimeDemand?: number;
+  leadTimeTargetDate?: string;
+  safetyTarget: number;
+}): FillReasonBadge {
+  const lead = item.leadTimeDemand ?? 0;
+  const days = item.leadTimeDays ?? 0;
+  const target = item.leadTimeTargetDate ? fmtDay(item.leadTimeTargetDate) : null;
+
+  if ((item.tilburgTransport ?? 0) > 0) {
+    return { label: "Incl. rit Tilburg", tone: "blue" };
+  }
+  if (item.expectedDemand <= 0 && lead > 0) {
+    if (days === 1) {
+      return {
+        label: target ? `Voor laden ${target}` : "Voor laden morgen",
+        tone: "blue",
+      };
+    }
+    return {
+      label: target ? `Vooruit t/m ${target}` : `Vooruit (${days} wd)`,
+      tone: "blue",
+    };
+  }
+  if (item.expectedDemand <= 0 && lead <= 0 && item.safetyTarget > 0) {
+    return { label: "Aanvullen tot min.", tone: "amber" };
+  }
+  if (item.expectedDemand > 0 && lead > 0) {
+    if (days === 1) {
+      return {
+        label: target ? `Uitgifte + laden ${target}` : "Uitgifte + laden morgen",
+        tone: "neutral",
+      };
+    }
+    return {
+      label: `Uitgifte + ${days} wd vooruit`,
+      tone: "neutral",
+    };
+  }
+  if (
+    item.safetyTarget > 0 &&
+    item.projectedStockBefore >= item.expectedDemand &&
+    item.projectedStockBefore - item.expectedDemand < item.safetyTarget
+  ) {
+    return { label: "Onder min. voorraad", tone: "amber" };
+  }
+  if (item.currentStock <= 0) {
+    return { label: "Geen voorraad", tone: "amber" };
+  }
+  return { label: "Verwachte uitgifte", tone: "neutral" };
+}
+
+/**
+ * Korte tooltip-uitleg voor de berekening achter "Te vullen".
+ */
+export function formatFillCalculationTooltip(
+  item: Pick<
+    FillPlanDayProductItem,
+    | "projectedStockBefore"
+    | "expectedDemand"
+    | "leadTimeDays"
+    | "leadTimeDemand"
+    | "leadTimeTargetDate"
+    | "inProductionBefore"
+    | "safetyTarget"
+    | "shortage"
+  >,
+  dayDate?: string,
+): string {
+  const nl = (n: number) => n.toLocaleString("nl-NL");
+  const dayLabel = dayDate ? fmtWeekday(dayDate) : "dag";
+  const parts: string[] = [];
+  if (item.expectedDemand > 0) {
+    parts.push(`${nl(item.expectedDemand)} ${dayLabel}`);
+  }
+  const lead = item.leadTimeDemand ?? 0;
+  if (lead > 0) {
+    const target = item.leadTimeTargetDate ? fmtDay(item.leadTimeTargetDate) : null;
+    parts.push(
+      (item.leadTimeDays ?? 0) === 1
+        ? target
+          ? `${nl(lead)} laden ${target}`
+          : `${nl(lead)} volgende werkdag`
+        : target
+          ? `${nl(lead)} t/m ${target}`
+          : `${nl(lead)} vooruit`,
+    );
+  }
+  if (item.safetyTarget > 0) {
+    parts.push(`min. ${nl(item.safetyTarget)}`);
+  }
+  const available = item.projectedStockBefore + (item.inProductionBefore ?? 0);
+  const shortage = shortageAfterDemand(item);
+  const demandExpr = parts.length ? parts.join(" + ") : "0";
+  return `Prognose (geen vaste orders): ${demandExpr} − voorraad ${nl(available)} = ${nl(shortage)} tekort`;
 }
 
 /** Compacte maat- en verpakkingsbadge, bv. "50 L", "2 L · 300 bar · geïntegreerd", "5 L · pin-index", "800 L bundel". */

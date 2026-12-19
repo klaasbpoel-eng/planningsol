@@ -91,13 +91,16 @@ beforeEach(() => {
   mocks.refetch.mockClear();
 });
 describe("FillPlanning plannerweergave", () => {
-  it("houdt voorraad, vraag en vuladvies naast elkaar en splitst eenheden", () => {
+  it("toont standaard de rustige werkvloerweergave zonder prognosekolommen en splitst eenheden", () => {
     open();
     const table = screen.getAllByRole("table")[0];
     expect(
       within(table).getByRole("columnheader", {
-        name: "Actuele voorraad",
+        name: "Voorraad nu",
       }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Reden" }),
     ).toBeTruthy();
     expect(
       within(table).queryByRole("columnheader", {
@@ -105,8 +108,8 @@ describe("FillPlanning plannerweergave", () => {
       }),
     ).toBeNull();
     expect(
-      within(table).getByRole("columnheader", { name: "Verwachte vraag" }),
-    ).toBeTruthy();
+      within(table).queryByRole("columnheader", { name: /Verwachte uitgifte/ }),
+    ).toBeNull();
     expect(
       within(table).queryByRole("columnheader", { name: "Tekort" }),
     ).toBeNull();
@@ -122,10 +125,14 @@ describe("FillPlanning plannerweergave", () => {
         .textContent,
     ).toContain("bundel");
   });
-  it("kan de onderbouwing zichtbaar maken", () => {
+  it("kan wisselen tussen Werkvloer en Onderbouwing (met gecombineerde verwachte uitgifte)", () => {
     open();
+    const modeGroup = screen.getByRole("group", { name: "Weergavemodus" });
+    expect(
+      within(modeGroup).getByRole("button", { name: "Werkvloer" }),
+    ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Toon onderbouwing" }),
+      within(modeGroup).getByRole("button", { name: "Onderbouwing" }),
     );
     const table = screen.getAllByRole("table")[0];
     expect(
@@ -135,9 +142,31 @@ describe("FillPlanning plannerweergave", () => {
     ).toBeTruthy();
     expect(
       within(table).getByRole("columnheader", {
+        name: /Verwachte uitgifte/,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", {
         name: "Tekort",
       }),
     ).toBeTruthy();
+    expect(
+      within(table).queryByRole("columnheader", { name: "Reden" }),
+    ).toBeNull();
+
+    // Terug naar Werkvloer verbergt onderbouwing weer
+    fireEvent.click(
+      within(modeGroup).getByRole("button", { name: "Werkvloer" }),
+    );
+    const tableAfter = screen.getAllByRole("table")[0];
+    expect(
+      within(tableAfter).getByRole("columnheader", { name: "Reden" }),
+    ).toBeTruthy();
+    expect(
+      within(tableAfter).queryByRole("columnheader", {
+        name: /Verwachte uitgifte/,
+      }),
+    ).toBeNull();
   });
   it("bewart filters in het adres zonder tabblad of instellingen te verliezen", () => {
     open("&vul_buffer=15");

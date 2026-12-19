@@ -26,6 +26,7 @@ import {
   Download,
   Factory,
   Globe,
+  Info,
   Layers,
   Package,
   Printer,
@@ -86,11 +87,12 @@ import {
   dayRangeLabel,
   fillRackCount,
   type FillWorkGroupKey,
+  formatFillCalculationTooltip,
+  formatFillReason,
   formatFillWorkParts,
-  formatLeadTimeDemandNote,
   formatLiters,
+  formatOutflowBreakdown,
   formatPackageBadge,
-  formatTilburgDemandNote,
   formatWorkdayLeadLabel,
   groupByLocation,
   groupFillItemsByWork,
@@ -99,6 +101,7 @@ import {
   summarizeByUnit,
   summarizeFillWork,
   summarizeLocations,
+  totalExpectedOutflow,
   type LocationSummary,
   unitWord,
   type UnitTotals,
@@ -517,6 +520,7 @@ export function FillPlanning() {
       .sort((a, b) => b.stockUnits - a.stockUnits);
   }, [data?.fillPlanInputs, filtered.fillPlan, q, onlyFill, loc, packageFilter, italyFilter, italyConfig]);
   const activeDay = days.find((d) => d.date === selectedDay);
+  const isFirstPlanningDay = days.length > 0 && activeDay?.date === days[0].date;
   const fillTotals = summarizeByUnit(
     filtered.fillPlan,
     (i) => i.totalSuggestedFill,
@@ -991,18 +995,35 @@ export function FillPlanning() {
               </summary>
               <div className="rounded-md border p-3 mt-2 space-y-2 text-sm text-muted-foreground">
                 <p>
-                  <b className="text-foreground">Actuele voorraad:</b> de
-                  huidige volle voorraad die op dit moment in het magazijn staat
+                  <b className="text-foreground">Werkvloer vs. Onderbouwing:</b>{" "}
+                  de standaard <i>Werkvloer</i>-weergave toont alleen wat je bij
+                  de vulstraat nodig hebt: product, <i>Voorraad nu</i>, een
+                  korte reden en <i>Te vullen</i>. Kies <i>Onderbouwing</i> om
+                  de volledige prognose (<i>Verwachte uitgifte</i>, verwachte
+                  beginvoorraad, bufferdoel en tekort) te bekijken.
+                </p>
+                <p>
+                  <b className="text-foreground">Voorraad nu:</b> de huidige
+                  volle voorraad die op dit moment in het magazijn staat
                   (bijgewerkt op het weergegeven voorraadmoment). Bij
-                  Emmen-regels staat ter inzage ook de actuele voorraad in
-                  Tilburg vermeld; deze wordt niet meegerekend in het
-                  vuladvies van Emmen.
+                  Emmen-regels staat ter inzage ook de voorraad in Tilburg
+                  vermeld; deze wordt niet meegerekend in het vuladvies van
+                  Emmen.
+                </p>
+                <p>
+                  <b className="text-foreground">Verwachte uitgifte (prognose):</b>{" "}
+                  een inschatting van hoeveel er naar verwachting de deur
+                  uitgaat op basis van de afnamehistorie van de afgelopen 12
+                  weken op die weekdag — dit zijn <i>geen vaste klantorders</i>.
+                  Het getal telt de verwachte uitgifte van de dag zelf en het
+                  laden voor de volgende werkdag(en) bij elkaar op, met de
+                  uitsplitsing direct eronder.
                 </p>
                 <p>
                   <b className="text-foreground">Verwachte beginvoorraad:</b> de
                   volle voorraad vóór de afname van die dag. Op de eerste dag is
-                  dit de actuele voorraad; latere dagen zijn berekend, inclusief
-                  eerder geadviseerde vullingen.
+                  dit gelijk aan <i>Voorraad nu</i>; latere dagen zijn berekend,
+                  inclusief eerder geadviseerde vullingen.
                 </p>
                 <p>
                   <b className="text-foreground">Optimale minimumvoorraad:</b>{" "}
@@ -1116,13 +1137,13 @@ export function FillPlanning() {
           <CardContent className="p-4 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Verwachte vraag · {period}
+                Verwachte uitgifte · {period}
               </p>
               <strong className="mt-1.5 block text-xl font-bold text-foreground">
                 <UnitText totals={demandTotals} />
               </strong>
               <p className="mt-1 text-xs text-muted-foreground">
-                Historisch afnamepatroon ({horizonDays} werkdagen)
+                Prognose o.b.v. eerdere leveringen ({horizonDays} wd · geen vaste orders)
               </p>
             </div>
             <div className="rounded-lg bg-sol-sky/20 p-2.5 text-sol-blue shrink-0 dark:text-sol-sky">
@@ -1335,17 +1356,42 @@ export function FillPlanning() {
                     })()}
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={details}
-                        onChange={(e) =>
-                          update({ details: e.target.checked ? "1" : null })
-                        }
-                        className="h-4 w-4 accent-primary"
-                      />
-                      Toon onderbouwing
-                    </label>
+                    <div
+                      role="group"
+                      aria-label="Weergavemodus"
+                      className="inline-flex rounded-md border bg-slate-100/80 p-0.5 dark:bg-muted/50"
+                    >
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!details ? "default" : "ghost"}
+                        aria-pressed={!details}
+                        className={cn(
+                          "h-8 px-3 text-xs font-semibold",
+                          !details
+                            ? "bg-sol-blue text-white shadow-xs hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() => update({ details: null })}
+                      >
+                        Werkvloer
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={details ? "default" : "ghost"}
+                        aria-pressed={details}
+                        className={cn(
+                          "h-8 px-3 text-xs font-semibold",
+                          details
+                            ? "bg-sol-blue text-white shadow-xs hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() => update({ details: "1" })}
+                      >
+                        Onderbouwing
+                      </Button>
+                    </div>
                     <Label className="sr-only" htmlFor="fill-sort">
                       Sortering
                     </Label>
@@ -1381,11 +1427,19 @@ export function FillPlanning() {
                         aria-label={row.location}
                         className="space-y-3"
                       >
-                        <LocationDayHeading row={row} />
+                        <LocationDayHeading
+                          row={row}
+                          stockLabel={
+                            isFirstPlanningDay
+                              ? "Voorraad nu"
+                              : "Verwachte voorraad"
+                          }
+                        />
                         {own.length ? (
                           <DayList
                             items={sortFillItems(own, sort)}
                             details={details}
+                            dayDate={activeDay?.date}
                             grouped
                           />
                         ) : (
@@ -1405,6 +1459,7 @@ export function FillPlanning() {
                   <DayList
                     items={sortFillItems(activeDay.items, sort)}
                     details={details}
+                    dayDate={activeDay?.date}
                   />
                 )}
               </CardContent>
@@ -1431,7 +1486,7 @@ export function FillPlanning() {
               </div>
               <p className="text-sm text-muted-foreground">
                 Gesorteerd op eerste vuldag. Open ‘Dagverdeling’ voor voorraad
-                en vraag per dag.
+                en verwachte uitgifte per dag.
               </p>
               {products.length && splitLocations ? (
                 groupByLocation(products).map((group) => {
@@ -1541,8 +1596,8 @@ export function FillPlanning() {
               return (
                 <div key={row.location}>
                   <h3>
-                    {row.location} — beginvoorraad{" "}
-                    <UnitText totals={row.stock} />, verwachte vraag{" "}
+                    {row.location} — voorraad{" "}
+                    <UnitText totals={row.stock} />, verwachte uitgifte{" "}
                     <UnitText totals={row.demand} />, te vullen{" "}
                     <UnitText totals={row.fill} />
                   </h3>
@@ -1550,6 +1605,7 @@ export function FillPlanning() {
                     <DayTable
                       items={sortFillItems(own, sort)}
                       details={true}
+                      dayDate={day.date}
                       print
                       grouped
                     />
@@ -1666,8 +1722,14 @@ function LocationFigures({
           <UnitText totals={row.stock} compact />
         </dd>
       </div>
-      <div className="rounded-md border bg-slate-100/75 px-3 py-2 dark:bg-muted/30">
-        <dt className="text-xs text-muted-foreground">Verwachte vraag</dt>
+      <div
+        className="rounded-md border bg-slate-100/75 px-3 py-2 dark:bg-muted/30"
+        title="Prognose op basis van eerdere leveringen — geen vaste orders"
+      >
+        <dt className="text-xs text-muted-foreground">
+          Verwachte uitgifte{" "}
+          <span className="font-normal opacity-75">(prognose)</span>
+        </dt>
         <dd className="mt-0.5 font-semibold text-foreground">
           <UnitText totals={row.demand} compact />
           {(row.tilburgTransport.cylinders > 0 ||
@@ -1769,7 +1831,7 @@ function LocationCard({
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
             Afname loopt {missed} {missed === 1 ? "werkdag" : "werkdagen"}{" "}
-            achter — de verwachte vraag kan te laag uitvallen.
+            achter — de verwachte uitgifte kan te laag uitvallen.
           </span>
         </p>
       )}
@@ -1783,7 +1845,7 @@ function LocationCard({
 }
 function LocationDayHeading({
   row,
-  stockLabel = "Beginvoorraad",
+  stockLabel = "Voorraad nu",
 }: {
   row: LocationSummary;
   stockLabel?: string;
@@ -2136,14 +2198,25 @@ function ProductName({
     </div>
   );
 }
+const REASON_TONE_STYLES = {
+  neutral:
+    "border-slate-200 bg-slate-100/80 text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground",
+  amber:
+    "border-amber-500/35 bg-amber-500/12 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200",
+  blue:
+    "border-sol-blue/30 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky",
+} as const;
+
 function DayTable({
   items,
   details,
+  dayDate,
   print = false,
   grouped = false,
 }: {
   items: FillPlanDayProductItem[];
   details: boolean;
+  dayDate?: string;
   print?: boolean;
   grouped?: boolean;
 }) {
@@ -2169,18 +2242,30 @@ function DayTable({
               Capaciteit
             </TableHead>
             <TableHead className="text-right font-semibold text-foreground">
-              Actuele voorraad
+              Voorraad nu
             </TableHead>
-            {details && (
+            {!details && (
               <TableHead className="text-right font-semibold text-foreground">
-                Verwachte beginvoorraad
+                Reden
               </TableHead>
             )}
-            <TableHead className="text-right font-semibold text-foreground">
-              Verwachte vraag
-            </TableHead>
             {details && (
               <>
+                <TableHead className="text-right font-semibold text-foreground">
+                  Verwachte beginvoorraad
+                </TableHead>
+                <TableHead
+                  className="text-right font-semibold text-foreground"
+                  title="Prognose op basis van eerdere leveringen — geen vaste orders"
+                >
+                  <span className="inline-flex items-center justify-end gap-1">
+                    Verwachte uitgifte
+                    <Info
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </TableHead>
                 <TableHead className="text-right font-semibold text-foreground">
                   Bufferdoel
                 </TableHead>
@@ -2204,6 +2289,7 @@ function DayTable({
               showLocation={showLocation}
               grouped={grouped}
               details={details}
+              dayDate={dayDate}
             />
           ))}
         </TableBody>
@@ -2219,6 +2305,7 @@ function FragmentGroup({
   showLocation,
   grouped,
   details,
+  dayDate,
 }: {
   group: ReturnType<typeof groupFillItemsByWork<FillPlanDayProductItem>>[number];
   colCount: number;
@@ -2226,6 +2313,7 @@ function FragmentGroup({
   showLocation: boolean;
   grouped: boolean;
   details: boolean;
+  dayDate?: string;
 }) {
   const style = WORK_GROUP_STYLES[group.key];
   return (
@@ -2250,6 +2338,10 @@ function FragmentGroup({
       {group.items.map((item, idx) => {
         const racks = fillRackCount(item, item.suggestedFill);
         const shortage = shortageAfterDemand(item);
+        const reason = formatFillReason(item);
+        const outflowTotal = totalExpectedOutflow(item);
+        const outflowNote = formatOutflowBreakdown(item, dayDate);
+        const calcTooltip = formatFillCalculationTooltip(item, dayDate);
         return (
           <TableRow
             key={keyFor(item)}
@@ -2290,36 +2382,45 @@ function FragmentGroup({
                 </span>
               )}
             </TableCell>
-            {details && (
-              <TableCell className="text-right tabular-nums text-muted-foreground">
-                {nl(item.projectedStockBefore)}
-                {(item.inProductionBefore ?? 0) > 0 && (
-                  <span className="mt-0.5 block text-xs text-sol-blue dark:text-sol-sky">
-                    + {nl(item.inProductionBefore!)} in prod.
-                  </span>
-                )}
-                {(item.substitutedUnits ?? 0) > 0 && (
-                  <span className="mt-0.5 block text-xs text-emerald-700 dark:text-emerald-300">
-                    incl. {nl(item.substitutedUnits!)} alternatief
-                  </span>
-                )}
+            {!details && (
+              <TableCell className="text-right whitespace-nowrap">
+                <span
+                  title={calcTooltip}
+                  className={cn(
+                    "inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
+                    REASON_TONE_STYLES[reason.tone],
+                  )}
+                >
+                  {reason.label}
+                </span>
               </TableCell>
             )}
-            <TableCell className="text-right tabular-nums font-medium">
-              {nl(item.expectedDemand)}
-              {formatTilburgDemandNote(item) && (
-                <span className="mt-0.5 block text-xs font-normal text-sol-blue dark:text-sol-sky">
-                  {formatTilburgDemandNote(item)}
-                </span>
-              )}
-              {formatLeadTimeDemandNote(item) && (
-                <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                  {formatLeadTimeDemandNote(item)}
-                </span>
-              )}
-            </TableCell>
             {details && (
               <>
+                <TableCell className="text-right tabular-nums text-muted-foreground">
+                  {nl(item.projectedStockBefore)}
+                  {(item.inProductionBefore ?? 0) > 0 && (
+                    <span className="mt-0.5 block text-xs text-sol-blue dark:text-sol-sky">
+                      + {nl(item.inProductionBefore!)} in prod.
+                    </span>
+                  )}
+                  {(item.substitutedUnits ?? 0) > 0 && (
+                    <span className="mt-0.5 block text-xs text-emerald-700 dark:text-emerald-300">
+                      incl. {nl(item.substitutedUnits!)} alternatief
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell
+                  className="text-right tabular-nums font-medium"
+                  title="Prognose op basis van eerdere leveringen — geen vaste orders"
+                >
+                  {nl(outflowTotal)}
+                  {outflowNote && (
+                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {outflowNote}
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {nl(item.safetyTarget)}
                 </TableCell>
@@ -2328,7 +2429,10 @@ function FragmentGroup({
                 </TableCell>
               </>
             )}
-            <TableCell className="text-right whitespace-nowrap bg-sol-blue/[0.035] font-semibold">
+            <TableCell
+              className="text-right whitespace-nowrap bg-sol-blue/[0.035] font-semibold"
+              title={calcTooltip}
+            >
               {racks > 0 ? (
                 <>
                   <span className={style.pill}>
@@ -2359,17 +2463,24 @@ function FragmentGroup({
 function DayList({
   items,
   details,
+  dayDate,
   grouped = false,
 }: {
   items: FillPlanDayProductItem[];
   details: boolean;
+  dayDate?: string;
   grouped?: boolean;
 }) {
   const workGroups = groupFillItemsByWork(items, (i) => i.suggestedFill);
   return (
     <>
       <div className="hidden lg:block">
-        <DayTable items={items} details={details} grouped={grouped} />
+        <DayTable
+          items={items}
+          details={details}
+          dayDate={dayDate}
+          grouped={grouped}
+        />
       </div>
       <div className="lg:hidden space-y-4">
         {workGroups.map((group) => {
@@ -2394,82 +2505,105 @@ function DayList({
               </div>
               {group.items.map((item) => {
                 const racks = fillRackCount(item, item.suggestedFill);
+                const reason = formatFillReason(item);
+                const outflowTotal = totalExpectedOutflow(item);
+                const outflowNote = formatOutflowBreakdown(item, dayDate);
                 return (
                   <div
                     key={keyFor(item)}
                     className="rounded-lg border bg-card p-4 shadow-xs space-y-3"
                   >
                     <ProductName item={item} />
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="text-muted-foreground">
-                      {item.location} ·{" "}
-                      {formatLiters(item.displayCapacityLiters)}
-                    </span>
-                    <span className="font-semibold text-primary text-right">
-                      {racks > 0
-                        ? `${nl(racks)} ${rackWord(racks)} (${nl(item.suggestedFill)} cil.)`
-                        : `${nl(item.suggestedFill)} ${containerUnitWord(item, item.suggestedFill)} te vullen`}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 bg-muted/30 rounded p-3 text-sm">
-                    <div>
+                    <div className="flex justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">
-                        Actuele voorraad
+                        {item.location} ·{" "}
+                        {formatLiters(item.displayCapacityLiters)}
                       </span>
-                      <strong
-                        className={cn(
-                          "block",
-                          item.currentStock <= 0 &&
-                            "text-amber-700 dark:text-amber-300",
+                      <span className="font-semibold text-primary text-right">
+                        {racks > 0
+                          ? `${nl(racks)} ${rackWord(racks)} (${nl(item.suggestedFill)} cil.)`
+                          : `${nl(item.suggestedFill)} ${containerUnitWord(item, item.suggestedFill)} te vullen`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 bg-muted/30 rounded p-3 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">
+                          Voorraad nu
+                        </span>
+                        <strong
+                          className={cn(
+                            "block",
+                            item.currentStock <= 0 &&
+                              "text-amber-700 dark:text-amber-300",
+                          )}
+                        >
+                          {nl(item.currentStock)}
+                        </strong>
+                        {item.tilburgStartStock !== undefined && (
+                          <span className="block text-[11px] text-muted-foreground">
+                            Tilburg: {nl(item.tilburgStartStock)}
+                          </span>
                         )}
-                      >
-                        {nl(item.currentStock)}
-                      </strong>
-                      {item.tilburgStartStock !== undefined && (
-                        <span className="block text-[11px] text-muted-foreground">
-                          Tilburg: {nl(item.tilburgStartStock)}
-                        </span>
-                      )}
-                      {(item.inProductionBefore ?? 0) > 0 && (
-                        <span className="block text-xs font-medium text-sol-blue dark:text-sol-sky">
-                          + {nl(item.inProductionBefore!)} in productie
-                        </span>
+                        {(item.inProductionBefore ?? 0) > 0 && (
+                          <span className="block text-xs font-medium text-sol-blue dark:text-sol-sky">
+                            + {nl(item.inProductionBefore!)} in productie
+                          </span>
+                        )}
+                      </div>
+                      {details ? (
+                        <div>
+                          <span className="text-muted-foreground">
+                            Verwachte uitgifte
+                          </span>
+                          <strong className="block tabular-nums">
+                            {nl(outflowTotal)}
+                          </strong>
+                          {outflowNote && (
+                            <span className="block text-xs text-muted-foreground">
+                              {outflowNote}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="text-muted-foreground">Reden</span>
+                          <span
+                            className={cn(
+                              "mt-1 inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
+                              REASON_TONE_STYLES[reason.tone],
+                            )}
+                          >
+                            {reason.label}
+                          </span>
+                        </div>
                       )}
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">
-                        Verwachte vraag
-                      </span>
-                      <strong className="block">
-                        {nl(item.expectedDemand)}
-                      </strong>
-                      {formatTilburgDemandNote(item) && (
-                        <span className="block text-xs font-medium text-sol-blue dark:text-sol-sky">
-                          {formatTilburgDemandNote(item)}
-                        </span>
-                      )}
-                      {formatLeadTimeDemandNote(item) && (
-                        <span className="block text-xs text-muted-foreground">
-                          {formatLeadTimeDemandNote(item)}
-                        </span>
-                      )}
-                    </div>
+                    <details open={details || undefined}>
+                      <summary className="cursor-pointer text-sm font-medium py-1">
+                        Onderbouwing & prognose
+                      </summary>
+                      <div className="text-sm mt-2 space-y-1 text-muted-foreground">
+                        {!details && (
+                          <p>
+                            Verwachte uitgifte (prognose):{" "}
+                            <span className="font-medium text-foreground tabular-nums">
+                              {nl(outflowTotal)}
+                            </span>
+                            {outflowNote ? ` (${outflowNote})` : ""}
+                          </p>
+                        )}
+                        <p>
+                          Berekende dagvoorraad: {nl(item.projectedStockBefore)}{" "}
+                          · Bufferdoel: {nl(item.safetyTarget)} · Tekort:{" "}
+                          {nl(shortageAfterDemand(item))}{" "}
+                          {containerUnitWord(item, shortageAfterDemand(item))}
+                        </p>
+                      </div>
+                    </details>
                   </div>
-                  <details open={details || undefined}>
-                    <summary className="cursor-pointer text-sm font-medium py-1">
-                      Onderbouwing
-                    </summary>
-                    <div className="text-sm mt-2 text-muted-foreground">
-                      Berekende dagvoorraad: {nl(item.projectedStockBefore)} · Bufferdoel:{" "}
-                      {nl(item.safetyTarget)} · Tekort:{" "}
-                      {nl(shortageAfterDemand(item))}{" "}
-                      {containerUnitWord(item, shortageAfterDemand(item))}
-                    </div>
-                  </details>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
           );
         })}
       </div>
@@ -2490,35 +2624,34 @@ function ProductDetails({
       </summary>
       <div className="space-y-2 mt-1">
         <p className="text-xs font-medium text-foreground">
-          Actuele voorraad nu: {nl(item.startStock)}{" "}
+          Voorraad nu: {nl(item.startStock)}{" "}
           {containerUnitWord(item, item.startStock)}
           {item.tilburgStartStock !== undefined
             ? ` · Tilburg: ${nl(item.tilburgStartStock)}`
             : ""}
         </p>
-        {item.perDay.map((day) => (
-          <div key={day.date} className="border-t pt-2 text-sm">
-            <p className="font-medium capitalize">
-              {days.find((d) => d.date === day.date)?.dayLabel ?? day.date} ·{" "}
-              {nl(day.suggestedFill)}{" "}
-              {unitWord(item.isBundle, day.suggestedFill)} te vullen
-            </p>
-            <p className="text-muted-foreground">
-              Beginvoorraad {nl(day.projectedStockBefore)}
-              {(day.inProductionBefore ?? 0) > 0
-                ? ` (+${nl(day.inProductionBefore!)} in prod.)`
-                : ""}{" "}
-              · Vraag {nl(day.expectedDemand)}
-              {formatTilburgDemandNote(day)
-                ? ` (${formatTilburgDemandNote(day)})`
-                : ""}
-              {formatLeadTimeDemandNote(day)
-                ? ` · ${formatLeadTimeDemandNote(day)}`
-                : ""}{" "}
-              · Buffer {nl(day.safetyTarget)} · Eindvoorraad {nl(day.endStock)}
-            </p>
-          </div>
-        ))}
+        {item.perDay.map((day) => {
+          const outflowTotal = totalExpectedOutflow(day);
+          const outflowNote = formatOutflowBreakdown(day, day.date);
+          return (
+            <div key={day.date} className="border-t pt-2 text-sm">
+              <p className="font-medium capitalize">
+                {days.find((d) => d.date === day.date)?.dayLabel ?? day.date} ·{" "}
+                {nl(day.suggestedFill)}{" "}
+                {unitWord(item.isBundle, day.suggestedFill)} te vullen
+              </p>
+              <p className="text-muted-foreground">
+                Startvoorraad {nl(day.projectedStockBefore)}
+                {(day.inProductionBefore ?? 0) > 0
+                  ? ` (+${nl(day.inProductionBefore!)} in prod.)`
+                  : ""}{" "}
+                · Verwachte uitgifte {nl(outflowTotal)}
+                {outflowNote ? ` (${outflowNote})` : ""} · Buffer{" "}
+                {nl(day.safetyTarget)} · Eindvoorraad {nl(day.endStock)}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </details>
   );
@@ -2552,7 +2685,7 @@ function ProductList({
                 Capaciteit
               </TableHead>
               <TableHead className="text-right font-semibold text-foreground">
-                Actuele voorraad
+                Voorraad nu
               </TableHead>
               {days.map((day) => (
                 <TableHead
@@ -2635,7 +2768,7 @@ function ProductList({
                             : "—"}
                       </span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        vraag {nl(day.expectedDemand)}
+                        uitgifte ~{nl(day.expectedDemand)}
                       </span>
                       {(day.tilburgTransport ?? 0) > 0 && (
                         <span className="block text-[11px] font-medium text-sol-blue dark:text-sol-sky">
@@ -2685,7 +2818,7 @@ function ProductList({
             <ProductName item={item} />
             <p className="text-sm text-muted-foreground">
               {item.location} · {formatLiters(item.displayCapacityLiters)} ·
-              Actuele voorraad {nl(item.startStock)}
+              Voorraad nu {nl(item.startStock)}
               {item.tilburgStartStock !== undefined
                 ? ` · Tilburg: ${nl(item.tilburgStartStock)}`
                 : ""}
@@ -2696,7 +2829,7 @@ function ProductList({
               periode
             </p>
             <p className="text-sm">
-              Verwachte vraag: {nl(item.totalExpectedDemand)}{" "}
+              Verwachte uitgifte (prognose): {nl(item.totalExpectedDemand)}{" "}
               {unitWord(item.isBundle, item.totalExpectedDemand)}
               {(item.totalTilburgTransport ?? 0) > 0
                 ? ` (waarvan ${nl(item.totalTilburgTransport!)} rit Tilburg)`

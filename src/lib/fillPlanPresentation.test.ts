@@ -4,8 +4,11 @@ import {
   cleanFillProductName,
   coveredByStock,
   dayRangeLabel,
+  formatFillCalculationTooltip,
+  formatFillReason,
   formatFillWorkParts,
   formatLiters,
+  formatOutflowBreakdown,
   formatPackageBadge,
   formatTilburgDemandNote,
   groupByLocation,
@@ -14,6 +17,7 @@ import {
   summarizeByUnit,
   summarizeFillWork,
   summarizeLocations,
+  totalExpectedOutflow,
   unitWord,
 } from "./fillPlanPresentation";
 
@@ -64,6 +68,62 @@ describe("fillPlanPresentation", () => {
       "rit Tilburg",
     );
     expect(formatTilburgDemandNote({ expectedDemand: 15 })).toBeNull();
+  });
+
+  it("combineert verwachte uitgifte met vooruitvraag en geeft een duidelijke vloertaal-uitsplitsing en reden", () => {
+    // 10 op maandag + 2 voor laden dinsdag => totaal 12 met korte uitsplitsing
+    const oxygen10 = {
+      currentStock: 0,
+      projectedStockBefore: 0,
+      expectedDemand: 10,
+      leadTimeDays: 1,
+      leadTimeDemand: 2,
+      leadTimeTargetDate: "2026-12-22",
+      safetyTarget: 9,
+      shortage: 21,
+    };
+    expect(totalExpectedOutflow(oxygen10)).toBe(12);
+    expect(formatOutflowBreakdown(oxygen10, "2026-12-21")).toBe("10 ma · 2 laden di 22 dec");
+    expect(formatFillReason(oxygen10)).toEqual({ label: "Uitgifte + laden di 22 dec", tone: "neutral" });
+    expect(formatFillCalculationTooltip(oxygen10, "2026-12-21")).toBe(
+      "Prognose (geen vaste orders): 10 ma + 2 laden di 22 dec + min. 9 − voorraad 0 = 21 tekort",
+    );
+
+    // 0 op maandag + 1 voor laden dinsdag => totaal 1, reden "Voor laden di 22 dec"
+    const airMed = {
+      currentStock: 0,
+      projectedStockBefore: 0,
+      expectedDemand: 0,
+      leadTimeDays: 1,
+      leadTimeDemand: 1,
+      leadTimeTargetDate: "2026-12-22",
+      safetyTarget: 1,
+      shortage: 2,
+    };
+    expect(totalExpectedOutflow(airMed)).toBe(1);
+    expect(formatOutflowBreakdown(airMed, "2026-12-21")).toBe("Laden di 22 dec");
+    expect(formatFillReason(airMed)).toEqual({ label: "Voor laden di 22 dec", tone: "blue" });
+
+    // Voorraad 19, uitgifte 1, min 20 => onder minimumvoorraad
+    expect(
+      formatFillReason({
+        currentStock: 19,
+        projectedStockBefore: 19,
+        expectedDemand: 1,
+        safetyTarget: 20,
+      }),
+    ).toEqual({ label: "Onder min. voorraad", tone: "amber" });
+
+    // Rit Tilburg heeft prioriteit als duidelijke reden
+    expect(
+      formatFillReason({
+        currentStock: 10,
+        projectedStockBefore: 10,
+        expectedDemand: 26,
+        tilburgTransport: 26,
+        safetyTarget: 0,
+      }),
+    ).toEqual({ label: "Incl. rit Tilburg", tone: "blue" });
   });
 
   it("verdeelt vulwerk in vulrekken (×16 / ×60), losse cilinders en bundels/vloeibaar", () => {
