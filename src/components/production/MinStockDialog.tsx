@@ -335,10 +335,10 @@ export function MinStockDialog({
             Optimale minimumvoorraad per product
           </DialogTitle>
           <DialogDescription>
-            Berekent per product, verpakking en vestiging automatisch de optimale
-            minimumvoorraad uit de 12-weken afnamehistorie, dagvariatie,
-            vulrekgrootte (16/60) en doorlooptijd. Je kunt elk product hieronder
-            ook handmatig bijstellen.
+            Berekent per product een slanke optimale minimumvoorraad op basis
+            van alleen de eigen 12-weken afname — zonder rekening te houden met
+            andere zuiverheden of voorraden in Tilburg/Emmen. Incidentele
+            producten (≤2× in 12 weken) blijven op 0 (op bestelling vullen).
           </DialogDescription>
         </DialogHeader>
 

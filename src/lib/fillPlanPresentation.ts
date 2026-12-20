@@ -263,40 +263,40 @@ export function formatFillReason(
   const days = item.leadTimeDays ?? 0;
   const tilburg = item.tilburgTransport ?? 0;
   const dayLabel = dayDate ? fmtWeekday(dayDate) : "dag";
-  const target = item.leadTimeTargetDate ? fmtDay(item.leadTimeTargetDate) : null;
+  const targetShort = item.leadTimeTargetDate
+    ? fmtWeekday(item.leadTimeTargetDate)
+    : null;
 
   if (tilburg > 0) {
     return {
       label:
         total > tilburg
-          ? `~${nl(total)} uit · incl. ${nl(tilburg)} Tilburg`
-          : `~${nl(total)} uit (rit Tilburg)`,
+          ? `~${nl(total)} uit (incl. Tilburg)`
+          : `~${nl(total)} (rit Tilburg)`,
       tone: "blue",
     };
   }
   if (item.expectedDemand <= 0 && lead > 0) {
     if (days === 1) {
       return {
-        label: target ? `~${nl(lead)} voor laden ${target}` : `~${nl(lead)} voor laden morgen`,
+        label: targetShort ? `~${nl(lead)} laden ${targetShort}` : `~${nl(lead)} laden morgen`,
         tone: "blue",
       };
     }
     return {
-      label: target
-        ? `~${nl(lead)} vooruit t/m ${target}`
-        : `~${nl(lead)} vooruit (${nl(days)} wd)`,
+      label: `~${nl(lead)} vooruit (${nl(days)} wd)`,
       tone: "blue",
     };
   }
   if (item.expectedDemand <= 0 && lead <= 0 && item.safetyTarget > 0) {
-    return { label: `Aanvullen tot min. ${nl(item.safetyTarget)}`, tone: "amber" };
+    return { label: `Min. ${nl(item.safetyTarget)} aanvullen`, tone: "amber" };
   }
   if (item.expectedDemand > 0 && lead > 0) {
     if (days === 1) {
       return {
-        label: target
-          ? `~${nl(total)} uit (${dayLabel} + laden ${target})`
-          : `~${nl(total)} uit (${dayLabel} + laden morgen)`,
+        label: targetShort
+          ? `~${nl(total)} uit (${dayLabel} + ${targetShort})`
+          : `~${nl(total)} uit (${dayLabel} + morgen)`,
         tone: "neutral",
       };
     }
@@ -311,20 +311,17 @@ export function formatFillReason(
     item.projectedStockBefore - item.expectedDemand < item.safetyTarget
   ) {
     return {
-      label:
-        total > 0
-          ? `~${nl(total)} uit · onder min. ${nl(item.safetyTarget)}`
-          : `Onder min. ${nl(item.safetyTarget)}`,
+      label: `Onder min. ${nl(item.safetyTarget)}`,
       tone: "amber",
     };
   }
   if (item.currentStock <= 0) {
     return {
-      label: total > 0 ? `Geen voorraad · ~${nl(total)} uit` : "Geen voorraad",
+      label: "Geen voorraad",
       tone: "amber",
     };
   }
-  return { label: `~${nl(total)} verwachte uitgifte`, tone: "neutral" };
+  return { label: `~${nl(total)} uit`, tone: "neutral" };
 }
 
 /**

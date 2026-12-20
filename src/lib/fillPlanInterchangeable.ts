@@ -39,7 +39,7 @@ export const DEFAULT_STIKSTOF_BUNDLE_GROUP: InterchangeableGroup = {
   label: "Stikstof 4.8 ↔ Stikstof 5.0",
   products: ["stikstof 4.8", "stikstof 5.0"],
   scope: "bundles",
-  enabled: true,
+  enabled: false,
 };
 
 export const DEFAULT_INTERCHANGEABLE_CONFIG: InterchangeableConfig = {

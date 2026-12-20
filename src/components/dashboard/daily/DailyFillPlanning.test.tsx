@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { DailyFillPlanning } from "./DailyFillPlanning";
 import { computeDailyFillPlan } from "@/lib/dailyFillPlan";
+import { DEFAULT_STIKSTOF_BUNDLE_GROUP } from "@/lib/fillPlanInterchangeable";
 import type { FillPlanProductInput } from "@/lib/fillPlanning";
 
 const now = new Date("2026-12-14T12:00:00");
@@ -24,6 +25,12 @@ describe("Dagblok vuladvies", () => {
         input("Tilburg", 1000),
       ],
       now,
+      undefined,
+      undefined,
+      {
+        initialized: true,
+        groups: [{ ...DEFAULT_STIKSTOF_BUNDLE_GROUP, enabled: true }],
+      },
     );
     open({ plan: mixedPlan });
     const emmen = screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" });
@@ -96,6 +103,12 @@ describe("Dagblok vuladvies", () => {
         },
       ],
       now,
+      undefined,
+      undefined,
+      {
+        initialized: true,
+        groups: [{ ...DEFAULT_STIKSTOF_BUNDLE_GROUP, enabled: true }],
+      },
     );
     open({ plan: subPlan });
     const emmen = screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" });

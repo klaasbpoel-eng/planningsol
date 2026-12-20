@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { computeFillPlan, type FillPlanProductInput } from "./fillPlanning";
-import { DEFAULT_INTERCHANGEABLE_CONFIG } from "./fillPlanInterchangeable";
+import {
+  DEFAULT_INTERCHANGEABLE_CONFIG,
+  DEFAULT_STIKSTOF_BUNDLE_GROUP,
+  type InterchangeableConfig,
+} from "./fillPlanInterchangeable";
 import { canSubstituteProduct, parseSubstitutableGas } from "./fillPlanSubstitution";
+
+const ENABLED_STIKSTOF_CONFIG: InterchangeableConfig = {
+  initialized: true,
+  groups: [{ ...DEFAULT_STIKSTOF_BUNDLE_GROUP, enabled: true }],
+};
 
 const today = new Date("2026-12-14T12:00:00");
 
@@ -35,16 +44,18 @@ describe("parseSubstitutableGas & compatibiliteit", () => {
   it("staat uitwisseling uitsluitend toe voor expliciet ingestelde koppels op dezelfde vestiging en verpakking", () => {
     const n2_50 = makeBundleInput({ product: "Stikstof 5.0 in Bundles" });
     const n2_48 = makeBundleInput({ product: "Stikstof 4.8 in Bundles" });
-    // Zonder configuratie nooit automatisch uitwisselen
+    // Standaard (zonder expliciet ingeschakelde koppels) worden zuiverheden NIET uitgewisseld
     expect(canSubstituteProduct(n2_50, n2_48)).toBe(false);
     expect(canSubstituteProduct(n2_48, n2_50)).toBe(false);
+    expect(canSubstituteProduct(n2_50, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
+    expect(canSubstituteProduct(n2_48, n2_50, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
 
-    // Met standaardkoppel Stikstof 4.8 <-> 5.0 bundels: wederzijds op identieke vestiging/verpakking
-    expect(canSubstituteProduct(n2_50, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(true);
-    expect(canSubstituteProduct(n2_48, n2_50, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(true);
-    expect(canSubstituteProduct({ ...n2_50, location: "Tilburg" }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
-    expect(canSubstituteProduct({ ...n2_50, displayCapacityLiters: 600 }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
-    expect(canSubstituteProduct({ ...n2_50, isBundle: false, displayCapacityLiters: 50 }, n2_48, DEFAULT_INTERCHANGEABLE_CONFIG)).toBe(false);
+    // Met expliciet ingeschakeld koppel Stikstof 4.8 <-> 5.0 bundels: wederzijds op identieke vestiging/verpakking
+    expect(canSubstituteProduct(n2_50, n2_48, ENABLED_STIKSTOF_CONFIG)).toBe(true);
+    expect(canSubstituteProduct(n2_48, n2_50, ENABLED_STIKSTOF_CONFIG)).toBe(true);
+    expect(canSubstituteProduct({ ...n2_50, location: "Tilburg" }, n2_48, ENABLED_STIKSTOF_CONFIG)).toBe(false);
+    expect(canSubstituteProduct({ ...n2_50, displayCapacityLiters: 600 }, n2_48, ENABLED_STIKSTOF_CONFIG)).toBe(false);
+    expect(canSubstituteProduct({ ...n2_50, isBundle: false, displayCapacityLiters: 50 }, n2_48, ENABLED_STIKSTOF_CONFIG)).toBe(false);
   });
 });
 
@@ -69,7 +80,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
-      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
+      interchangeableConfig: ENABLED_STIKSTOF_CONFIG,
     });
 
     const target = plan.fillPlan.find((p) => p.product === "Stikstof 4.8 in Bundles")!;
@@ -124,7 +135,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
-      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
+      interchangeableConfig: ENABLED_STIKSTOF_CONFIG,
     });
 
     const target = plan.fillPlan.find((p) => p.product === "Stikstof 4.8 in Bundles")!;
@@ -220,7 +231,7 @@ describe("uitwisselbare vrije voorraad in computeFillPlan", () => {
       safetyBufferMode: "units",
       method: "weekday_avg",
       today,
-      interchangeableConfig: DEFAULT_INTERCHANGEABLE_CONFIG,
+      interchangeableConfig: ENABLED_STIKSTOF_CONFIG,
     });
 
     const target50 = plan.fillPlan.find((p) => p.product === "Stikstof 5.0 in Bundles")!;

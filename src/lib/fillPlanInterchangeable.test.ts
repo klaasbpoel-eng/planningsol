@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   buildInterchangeablePoolKey,
   DEFAULT_INTERCHANGEABLE_CONFIG,
+  DEFAULT_STIKSTOF_BUNDLE_GROUP,
   parseInterchangeableConfig,
   serializeInterchangeableConfig,
 } from "./fillPlanInterchangeable";
 
+const ENABLED_STIKSTOF_CONFIG = {
+  initialized: true,
+  groups: [{ ...DEFAULT_STIKSTOF_BUNDLE_GROUP, enabled: true }],
+};
+
 describe("fillPlanInterchangeable", () => {
-  it("koppelt standaard Stikstof 4.8 en Stikstof 5.0 bundels binnen dezelfde vestiging, druk en inhoud", () => {
-    const n48Emmen = buildInterchangeablePoolKey(
+  it("koppelt standaard geen zuiverheden zonder expliciet inschakelen", () => {
+    const n48Default = buildInterchangeablePoolKey(
       {
         product: "Stikstof 4.8 in Bundles",
         packageType: "Bundles",
@@ -18,6 +24,20 @@ describe("fillPlanInterchangeable", () => {
       },
       DEFAULT_INTERCHANGEABLE_CONFIG,
     );
+    expect(n48Default).toBeNull();
+  });
+
+  it("koppelt Stikstof 4.8 en Stikstof 5.0 bundels binnen dezelfde vestiging, druk en inhoud wanneer ingeschakeld", () => {
+    const n48Emmen = buildInterchangeablePoolKey(
+      {
+        product: "Stikstof 4.8 in Bundles",
+        packageType: "Bundles",
+        location: "Emmen",
+        displayCapacityLiters: 800,
+        isBundle: true,
+      },
+      ENABLED_STIKSTOF_CONFIG,
+    );
     const n50Emmen = buildInterchangeablePoolKey(
       {
         product: "Stikstof 5.0 in Bundles",
@@ -26,7 +46,7 @@ describe("fillPlanInterchangeable", () => {
         displayCapacityLiters: 800,
         isBundle: true,
       },
-      DEFAULT_INTERCHANGEABLE_CONFIG,
+      ENABLED_STIKSTOF_CONFIG,
     );
     const n50Tilburg = buildInterchangeablePoolKey(
       {
@@ -36,7 +56,7 @@ describe("fillPlanInterchangeable", () => {
         displayCapacityLiters: 800,
         isBundle: true,
       },
-      DEFAULT_INTERCHANGEABLE_CONFIG,
+      ENABLED_STIKSTOF_CONFIG,
     );
     const n50Emmen300Bar = buildInterchangeablePoolKey(
       {
@@ -46,7 +66,7 @@ describe("fillPlanInterchangeable", () => {
         displayCapacityLiters: 800,
         isBundle: true,
       },
-      DEFAULT_INTERCHANGEABLE_CONFIG,
+      ENABLED_STIKSTOF_CONFIG,
     );
     const n50Cilinder = buildInterchangeablePoolKey(
       {
@@ -56,7 +76,7 @@ describe("fillPlanInterchangeable", () => {
         capacityPerUnit: 50,
         isBundle: false,
       },
-      DEFAULT_INTERCHANGEABLE_CONFIG,
+      ENABLED_STIKSTOF_CONFIG,
     );
 
     expect(n48Emmen).toBeTruthy();

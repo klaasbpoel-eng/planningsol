@@ -85,14 +85,14 @@ describe("fillPlanPresentation", () => {
     expect(totalExpectedOutflow(oxygen10)).toBe(12);
     expect(formatOutflowBreakdown(oxygen10, "2026-12-21")).toBe("10 ma · 2 laden di 22 dec");
     expect(formatFillReason(oxygen10, "2026-12-21")).toEqual({
-      label: "~12 uit (ma + laden di 22 dec)",
+      label: "~12 uit (ma + di)",
       tone: "neutral",
     });
     expect(formatFillCalculationTooltip(oxygen10, "2026-12-21")).toBe(
       "Prognose (geen vaste orders): 10 ma + 2 laden di 22 dec + min. 9 − voorraad 0 = 21 tekort",
     );
 
-    // 0 op maandag + 1 voor laden dinsdag => totaal 1, reden "~1 voor laden di 22 dec"
+    // 0 op maandag + 1 voor laden dinsdag => totaal 1, reden "~1 laden di"
     const airMed = {
       currentStock: 0,
       projectedStockBefore: 0,
@@ -106,11 +106,11 @@ describe("fillPlanPresentation", () => {
     expect(totalExpectedOutflow(airMed)).toBe(1);
     expect(formatOutflowBreakdown(airMed, "2026-12-21")).toBe("Laden di 22 dec");
     expect(formatFillReason(airMed, "2026-12-21")).toEqual({
-      label: "~1 voor laden di 22 dec",
+      label: "~1 laden di",
       tone: "blue",
     });
 
-    // Voorraad 19, uitgifte 1, min 20 => ~1 uit · onder min. 20
+    // Voorraad 19, uitgifte 1, min 20 => Onder min. 20
     expect(
       formatFillReason(
         {
@@ -121,7 +121,7 @@ describe("fillPlanPresentation", () => {
         },
         "2026-12-21",
       ),
-    ).toEqual({ label: "~1 uit · onder min. 20", tone: "amber" });
+    ).toEqual({ label: "Onder min. 20", tone: "amber" });
 
     // Rit Tilburg heeft prioriteit als duidelijke reden met aantal
     expect(
@@ -135,7 +135,7 @@ describe("fillPlanPresentation", () => {
         },
         "2026-12-21",
       ),
-    ).toEqual({ label: "~26 uit (rit Tilburg)", tone: "blue" });
+    ).toEqual({ label: "~26 (rit Tilburg)", tone: "blue" });
   });
 
   it("verdeelt vulwerk in vulrekken (×16 / ×60), losse cilinders en bundels/vloeibaar", () => {

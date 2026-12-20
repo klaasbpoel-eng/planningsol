@@ -12,7 +12,6 @@ import {
   computeMedian,
   computePercentile,
   fillRackSize,
-  is300BarProduct,
   isExcludedFillPlanProduct,
   type CustomerScheduleInput,
   type FillPlanProductInput,
@@ -478,9 +477,10 @@ function clampInt(val: number, min: number, max: number): number {
 }
 
 /**
- * Berekent per product, verpakking en vestiging de optimale minimumvoorraad op basis van
- * de daadwerkelijke 12-weken Afname-historie (60 werkdagen), dagvariatie, typische klantafname,
- * productiedoorlooptijd, vulrekgrootte (16 of 60) en 300-bar Emmen-consolidatie.
+ * Berekent per product, verpakking en vestiging een slanke optimale minimumvoorraad
+ * uitsluitend op basis van de eigen 12-weken Afname-historie (60 werkdagen), dagvariatie,
+ * vulrekgrootte (16 of 60) en doorlooptijd — zonder rekening te houden met andere zuiverheden
+ * of voorraden in Tilburg en/of Emmen.
  */
 export function computeOptimalMinStockCatalog(
   inputs: FillPlanProductInput[],
@@ -496,7 +496,6 @@ export function computeOptimalMinStockCatalog(
   const z = serviceLevelZScore(serviceLevel);
 
   const aggregated = new Map<string, AggregatedInput>();
-  const tilburg300DemandToMerge: FillPlanProductInput[] = [];
 
   const upsertAggregated = (input: FillPlanProductInput) => {
     const displayCapacityLiters = normalizeDisplayLiters(input);
@@ -557,51 +556,6 @@ export function computeOptimalMinStockCatalog(
       continue;
     }
     upsertAggregated(input);
-    if (
-      is300BarProduct(input) &&
-      input.location.trim().toLowerCase() === "tilburg"
-    ) {
-      tilburg300DemandToMerge.push(input);
-    }
-  }
-
-  // 300 bar wordt uitsluitend in Emmen gevuld: neem Tilburgse 300 bar-afname mee in de Emmen-buffer
-  for (const tilburgInput of tilburg300DemandToMerge) {
-    const tilburgSum = tilburgInput.weekdayTotals12w.reduce(
-      (s, v) => s + (v || 0),
-      0,
-    );
-    if (tilburgSum <= 0 && (tilburgInput.customerSchedules?.length ?? 0) === 0) {
-      continue;
-    }
-    const emmenEquivalent: FillPlanProductInput = {
-      ...tilburgInput,
-      location: "Emmen",
-      startStock: 0,
-    };
-    const displayCapacityLiters = normalizeDisplayLiters(emmenEquivalent);
-    const emmenKey = buildSpecificMinStockKey({
-      ...emmenEquivalent,
-      displayCapacityLiters,
-    });
-    if (!aggregated.has(emmenKey)) {
-      upsertAggregated(emmenEquivalent);
-    } else {
-      const emmenEntry = aggregated.get(emmenKey)!;
-      for (let d = 0; d < 5; d++) {
-        emmenEntry.weekdayTotalsRaw[d] += tilburgInput.weekdayTotals12w[d] || 0;
-      }
-      if (emmenEntry.hasRealBuckets || tilburgInput.weekdayBuckets12w) {
-        emmenEntry.weekdayBucketsRaw = addBuckets(
-          emmenEntry.weekdayBucketsRaw,
-          tilburgInput.weekdayBuckets12w,
-          tilburgInput.weekdayTotals12w,
-        );
-        emmenEntry.hasRealBuckets = true;
-      }
-      emmenEntry.customerSchedules.push(...(tilburgInput.customerSchedules || []));
-    }
-    aggregated.get(emmenKey)!.includesTilburgShuttle = true;
   }
 
   const results: OptimalMinStockEntry[] = [];
@@ -615,37 +569,7 @@ export function computeOptimalMinStockCatalog(
     const rackSize = fillRackSize(item);
     const leadTimeDays = getLeadTimeForItem(item, leadTimeConfig);
 
-    // 1. 300 bar in Tilburg wordt vanuit Emmen bevoorraad op de wo/vr-rit
-    if (
-      is300BarProduct(item) &&
-      item.location.trim().toLowerCase() === "tilburg"
-    ) {
-      results.push({
-        key: item.key,
-        legacyKey: item.legacyKey,
-        product: item.product,
-        packageType: item.packageType,
-        location: item.location,
-        capacityPerUnit: item.capacityPerUnit,
-        displayCapacityLiters: item.displayCapacityLiters,
-        isBundle: item.isBundle,
-        packSize: item.packSize,
-        rackSize,
-        leadTimeDays,
-        startStockUnits,
-        demand12wUnits,
-        activeDays60: 0,
-        meanDailyUnits: 0,
-        dailyStdDevUnits: 0,
-        typicalDropUnits: 0,
-        optimalMinStock: 0,
-        regime: "via_emmen_300bar",
-        reason: "300 bar wordt centraal in Emmen gevuld en gebufferd (wo/vr-rit)",
-      });
-      continue;
-    }
-
-    // 2. Extern bestelde producten (bv. Italië) horen niet op de eigen vulvloer
+    // 1. Extern bestelde producten (bv. Italië) horen niet op de eigen vulvloer
     if (isItalyOrderedProduct(item.product, italyConfig)) {
       results.push({
         key: item.key,
@@ -762,12 +686,14 @@ export function computeOptimalMinStockCatalog(
         ? Math.max(computeMedian(custDrops), dayDrop * 0.75)
         : dayDrop;
 
-    const protectionDays =
-      Math.max(1, 1 + leadTimeDays) + (item.includesTilburgShuttle ? 0.5 : 0);
+    const protectionDays = Math.max(1, 1 + leadTimeDays);
     const ssRaw = z * dailyStdDevUnits * Math.sqrt(protectionDays);
+    const hasRecurringCustomer = item.customerSchedules.some(
+      (c) => (c.deliveryCount || 0) >= 3,
+    );
 
     let regime: MinStockRegime;
-    let optimal = 1;
+    let optimal = 0;
     let reason = "";
 
     const unitLabel = (n: number) =>
@@ -780,94 +706,87 @@ export function computeOptimalMinStockCatalog(
         n,
       );
 
+    const levelDayFactor =
+      serviceLevel >= 98 ? 1.0 : serviceLevel <= 90 ? 0.5 : 0.75;
+
     if (activeDays60 >= 15) {
       regime = "snelloper";
       if (rackSize !== null) {
-        // (s, nQ)-correctie voor vaste vulrekken (16 of 60 stuks)
-        const batchCredit = 0.35 * rackSize;
+        // Slanke (s, nQ)-correctie: volle vulrekken (16 of 60) leveren vanzelf een halve-rek buffer op
+        const batchCredit = 0.45 * rackSize;
         const ssAdj = Math.max(0, ssRaw - batchCredit);
-        const floor = Math.max(
-          1,
-          Math.round(
-            meanDailyUnits *
-              (serviceLevel >= 98 ? 1.25 : serviceLevel <= 90 ? 0.75 : 1.0),
-          ),
-        );
+        const floor = Math.max(1, Math.round(meanDailyUnits * levelDayFactor));
         const cap = Math.max(
           floor,
           Math.min(
-            Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 3)),
-            Math.ceil(meanDailyUnits * Math.max(4, 2 + leadTimeDays)),
+            Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 4)),
+            Math.ceil(meanDailyUnits * Math.max(2.5, 1.5 + leadTimeDays)),
           ),
         );
         optimal = clampInt(Math.ceil(Math.max(ssAdj, floor)), 1, cap);
-        reason = `Snelloper (${meanDailyUnits.toFixed(1).replace(".", ",")}/dg · rek ${rackSize} · ${leadTimeDays} wd doorlooptijd)`;
-      } else {
-        const floor = Math.max(
-          1,
-          Math.round(meanDailyUnits),
-          Math.round(typicalDropUnits * 0.5),
-        );
-        const softCap = Math.max(
+        reason = `Snelloper (${meanDailyUnits.toFixed(1).replace(".", ",")}/dg · rek ${rackSize})`;
+      } else if (item.isBundle) {
+        const floor = Math.max(1, Math.round(meanDailyUnits * levelDayFactor));
+        const cap = Math.max(
           floor,
-          Math.ceil(meanDailyUnits * Math.max(5, 2.5 + leadTimeDays)),
-          Math.ceil(typicalDropUnits * 1.5),
+          Math.min(
+            Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 5)),
+            Math.ceil(meanDailyUnits * Math.max(2, 1 + leadTimeDays)),
+          ),
         );
-        const hardCap = Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 3));
-        optimal = clampInt(
-          Math.ceil(Math.max(ssRaw, floor)),
-          1,
-          Math.max(1, Math.min(softCap, hardCap)),
+        optimal = clampInt(Math.ceil(Math.max(ssRaw * 0.8, floor)), 1, cap);
+        reason = `Snelloper bundel (${meanDailyUnits.toFixed(1).replace(".", ",")}/dg)`;
+      } else {
+        const floor = Math.max(1, Math.round(meanDailyUnits * levelDayFactor));
+        const cap = Math.max(
+          floor,
+          Math.min(
+            Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 4)),
+            Math.ceil(meanDailyUnits * Math.max(3, 1.5 + leadTimeDays)),
+          ),
         );
-        reason = `Snelloper (${meanDailyUnits.toFixed(1).replace(".", ",")}/dg · ${serviceLevel}% buffer bij ${leadTimeDays} wd doorlooptijd)`;
+        optimal = clampInt(Math.ceil(Math.max(ssRaw * 0.9, floor)), 1, cap);
+        reason = `Snelloper (${meanDailyUnits.toFixed(1).replace(".", ",")}/dg)`;
       }
-    } else if (activeDays60 >= 4) {
+    } else if (activeDays60 >= 3 || hasRecurringCustomer) {
       regime = "periodiek";
+      const dropFactor =
+        serviceLevel >= 98 ? 0.85 : serviceLevel <= 90 ? 0.5 : 0.7;
       if (rackSize !== null) {
-        const ssAdj = Math.max(0, ssRaw - 0.35 * rackSize);
-        const dropTarget = Math.max(
-          1,
-          Math.round(typicalDropUnits * (serviceLevel >= 98 ? 1.0 : 0.75)),
-        );
+        const ssAdj = Math.max(0, ssRaw - 0.45 * rackSize);
+        const dropTarget = Math.max(1, Math.round(typicalDropUnits * dropFactor));
         const cap = Math.max(
           1,
-          Math.min(rackSize, Math.ceil(Math.max(demand12wUnits, 1) / 4)),
+          Math.min(
+            Math.round(rackSize * 0.5),
+            Math.ceil(Math.max(demand12wUnits, 1) / 5),
+          ),
         );
         optimal = clampInt(Math.max(Math.ceil(ssAdj), dropTarget), 1, cap);
-        reason = `Periodieke afname (${activeDays60} afnamedagen/12w · rek ${rackSize})`;
-      } else {
-        const dropTarget = Math.max(
+        reason = `Periodiek (${activeDays60}× in 12w · rek ${rackSize})`;
+      } else if (item.isBundle) {
+        const dropTarget = Math.max(1, Math.round(typicalDropUnits * dropFactor));
+        const cap = Math.max(
           1,
-          Math.round(typicalDropUnits * (serviceLevel <= 90 ? 0.8 : 1.0)),
+          Math.min(3, Math.ceil(Math.max(demand12wUnits, 1) / 6)),
         );
-        const cap = Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 3));
-        optimal = clampInt(Math.max(Math.ceil(ssRaw), dropTarget), 1, cap);
+        optimal = clampInt(dropTarget, 1, cap);
+        reason = `Periodieke bundel (${activeDays60}× in 12w)`;
+      } else {
+        const dropTarget = Math.max(1, Math.round(typicalDropUnits * dropFactor));
+        const cap = Math.max(
+          1,
+          Math.min(12, Math.ceil(Math.max(demand12wUnits, 1) / 4)),
+        );
+        optimal = clampInt(Math.max(Math.ceil(ssRaw * 0.85), dropTarget), 1, cap);
         const dropRounded = Math.max(1, Math.round(typicalDropUnits));
-        reason = `Periodieke afname (${activeDays60} afnamedagen/12w · typische levering ${dropRounded} ${unitLabel(dropRounded)})`;
+        reason = `Periodiek (${activeDays60}× in 12w · ca. ${dropRounded} ${unitLabel(dropRounded)}/levering)`;
       }
     } else {
+      // Incidentele afname (<=2x in 12 weken zonder terugkerend patroon): op bestelling vullen, geen vaste voorraad aanhouden
       regime = "incidenteel";
-      const isSingleOneOff =
-        activeDays60 <= 1 && item.customerSchedules.length === 0;
-      if (rackSize !== null) {
-        const cap = Math.min(
-          4,
-          Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 4)),
-        );
-        optimal = clampInt(Math.max(1, Math.round(typicalDropUnits * 0.75)), 1, cap);
-      } else if (item.isBundle) {
-        const cap = isSingleOneOff
-          ? 1
-          : Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 5));
-        optimal = clampInt(Math.max(1, Math.round(typicalDropUnits)), 1, cap);
-      } else {
-        const cap = isSingleOneOff
-          ? Math.min(4, Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 12)))
-          : Math.max(1, Math.ceil(Math.max(demand12wUnits, 1) / 3));
-        optimal = clampInt(Math.max(1, Math.round(typicalDropUnits)), 1, cap);
-      }
-      const dropRounded = Math.max(1, Math.round(typicalDropUnits));
-      reason = `Incidentele afname (${Math.max(1, activeDays60)}× in 12w · typische afname ${dropRounded} ${unitLabel(dropRounded)})`;
+      optimal = 0;
+      reason = `Incidenteel (${Math.max(1, activeDays60)}× in 12w · op bestelling vullen)`;
     }
 
     results.push({

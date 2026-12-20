@@ -70,7 +70,7 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
     expect(slowRow.optimalMinStock).toBeLessThanOrEqual(4);
   });
 
-  it("geeft periodieke en incidentele 0-voorraad speciaalgassen een minimum op basis van typische klantafname, en houdt inactieve producten op 0", () => {
+  it("geeft periodieke gassen een slank minimum op basis van eigen afname en houdt incidentele/inactieve producten op 0", () => {
     const lumpyMix = makeInput({
       key: "mix",
       product: "Menggas 18% CO2 in Argon",
@@ -85,6 +85,20 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
         [0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0],
       ],
     });
+    const rareMix = makeInput({
+      key: "rare",
+      product: "Zeldzaam Kalibratiegas",
+      location: "Emmen",
+      startStock: 0,
+      weekdayTotals12w: [2, 0, 0, 0, 0], // Slechts 1× in 12 weken -> incidenteel (0 min.)
+      weekdayBuckets12w: [
+        [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ],
+    });
     const deadGas = makeInput({
       key: "dead",
       product: "Oud Kalibratiegas",
@@ -94,15 +108,16 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
     });
 
     const map = resolveEffectiveMinStockMap(
-      [lumpyMix, deadGas],
+      [lumpyMix, rareMix, deadGas],
       DEFAULT_MIN_STOCK_CONFIG,
     );
 
-    expect(getMinStockForItem(lumpyMix, map)).toBe(4);
+    expect(getMinStockForItem(lumpyMix, map)).toBe(3);
+    expect(getMinStockForItem(rareMix, map)).toBe(0);
     expect(getMinStockForItem(deadGas, map)).toBe(0);
   });
 
-  it("consolideert 300 bar afname van Tilburg in de Emmen-buffer en houdt 200 bar vs 300 bar gescheiden", () => {
+  it("berekent optimale voorraad per product en vestiging volledig los van voorraden of afname op de andere vestiging", () => {
     const emmen200 = makeInput({
       key: "e200",
       product: "Argon in Bundles",
@@ -111,6 +126,7 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
       displayCapacityLiters: 800,
       isBundle: true,
       packSize: 16,
+      startStock: 0,
       weekdayTotals12w: [64, 0, 0, 0, 0], // 4 bundels / 12 wkn
     });
     const emmen300 = makeInput({
@@ -121,6 +137,7 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
       displayCapacityLiters: 800,
       isBundle: true,
       packSize: 16,
+      startStock: 0,
       weekdayTotals12w: [192, 192, 192, 192, 192], // 60 bundels / 12 wkn
     });
     const tilburg300 = makeInput({
@@ -131,22 +148,28 @@ describe("optimale minimumvoorraad op basis van Afname", () => {
       displayCapacityLiters: 800,
       isBundle: true,
       packSize: 16,
-      weekdayTotals12w: [192, 0, 192, 0, 192], // 36 bundels / 12 wkn via wo/vr-rit
+      startStock: 500, // Hoge voorraad in Tilburg mag de optimale minimumvoorraad niet beïnvloeden
+      weekdayTotals12w: [192, 0, 192, 0, 192], // 36 bundels / 12 wkn
     });
 
     expect(buildSpecificMinStockKey(emmen200)).not.toBe(
       buildSpecificMinStockKey(emmen300),
     );
 
-    const map = resolveEffectiveMinStockMap(
+    // Emmen-minimum blijft identiek met of zonder Tilburg-input erbij
+    const mapOnlyEmmen = resolveEffectiveMinStockMap(
+      [emmen200, emmen300],
+      DEFAULT_MIN_STOCK_CONFIG,
+    );
+    const mapBoth = resolveEffectiveMinStockMap(
       [emmen200, emmen300, tilburg300],
       DEFAULT_MIN_STOCK_CONFIG,
     );
 
-    expect(getMinStockForItem(tilburg300, map)).toBe(0);
-    expect(getMinStockForItem(emmen300, map)).toBeGreaterThan(
-      getMinStockForItem(emmen200, map),
+    expect(getMinStockForItem(emmen300, mapBoth)).toBe(
+      getMinStockForItem(emmen300, mapOnlyEmmen),
     );
+    expect(getMinStockForItem(tilburg300, mapBoth)).toBeGreaterThan(0);
   });
 
   it("migreert bestaande handmatige waarden uit app_settings als overrides en staat 0-override toe", () => {
