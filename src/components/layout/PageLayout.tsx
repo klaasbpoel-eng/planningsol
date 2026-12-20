@@ -10,6 +10,7 @@ import { WifiOff, Wifi } from "lucide-react";
 import { ADMIN_PATHS, NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
+import siteLogo from "@/assets/site_logo.png";
 
 // Breadcrumb labels come from the shared menu so names match everywhere.
 const ROUTE_LABELS: Record<string, string> = Object.fromEntries(
@@ -55,7 +56,7 @@ export function PageLayout({
   const { isOnline, wasOffline } = useOnlineStatus();
 
   useEffect(() => {
-    document.title = title ? `${title} — SOL Planner` : "SOL Planner";
+    document.title = title ? `${title} — SOL Planner · SOL Group` : "SOL Planner — SOL Group";
   }, [title]);
 
   // Auto-generate group-aware breadcrumbs from route + ?tab= query if not explicitly provided
@@ -156,12 +157,16 @@ export function PageLayout({
             </div>
           )}
           {title && !adminArea && (
-            <div className="mb-4 sm:mb-5 pb-3 border-b border-border/80 relative">
+            <div className="mb-4 sm:mb-5 pb-3.5 border-b border-border/80">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gradient flex items-center gap-2.5 leading-tight">
-                    {titleIcon}
-                    {title}
+                    {titleIcon && (
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sol-blue/15 bg-sol-blue/[0.08] text-sol-blue dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky [&>svg]:h-4 [&>svg]:w-4">
+                        {titleIcon}
+                      </span>
+                    )}
+                    <span>{title}</span>
                   </h1>
                   {description && (
                     <p className="text-muted-foreground mt-1 text-sm max-w-3xl leading-relaxed">{description}</p>
@@ -169,12 +174,26 @@ export function PageLayout({
                 </div>
                 {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
               </div>
-              <div className="absolute bottom-0 left-0 h-0.5 w-20 rounded-full bg-gradient-to-r from-sol-blue via-sol-sky to-transparent dark:from-sol-sky" aria-hidden="true" />
             </div>
           )}
           {children}
         </main>
         </div>
+        <footer className="print:hidden border-t border-border/70 bg-card/70 mt-auto pb-16 md:pb-0">
+          <div className={`container ${wide ? "max-w-none" : ""} py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground`}>
+            <div className="flex items-center gap-2.5">
+              <img src={siteLogo} alt="SOL Group" className="h-5 w-auto opacity-90" />
+              <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+              <span className="font-medium text-foreground/80">SOL Planner</span>
+              <span className="hidden sm:inline text-muted-foreground">· SOL Nederland B.V.</span>
+            </div>
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <span className="font-medium text-sol-blue/80 dark:text-sol-sky/90 tracking-wide">a breath of life</span>
+              <span aria-hidden="true">·</span>
+              <span>Emmen · Tilburg</span>
+            </div>
+          </div>
+        </footer>
         <MobileBottomNav />
       </div>
     </PageTransition>

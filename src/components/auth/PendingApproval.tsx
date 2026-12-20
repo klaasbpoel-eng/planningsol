@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Clock, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import siteLogo from "@/assets/site_logo.png";
+import solGroupWhiteLogo from "@/assets/sol_group_white.png";
 
 export function PendingApproval() {
   const handleLogout = async () => {
@@ -12,45 +12,37 @@ export function PendingApproval() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-mesh-animate p-4 relative overflow-hidden">
-      {/* Decorative blurred elements */}
-      <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl" />
-      <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl" />
-
-      <Card className="w-full max-w-md glass-card-premium border-0 relative z-10">
-        <CardHeader className="space-y-1 text-center pb-2">
-          <div className="flex items-center justify-center mb-4">
-            <div className="p-4 bg-background/80 rounded-2xl shadow-sm border border-border/30">
-              <img src={siteLogo} alt="SOL Group" className="h-10 w-auto" />
-            </div>
+    <div className="min-h-screen flex items-center justify-center gradient-mesh p-4">
+      <Card className="w-full max-w-md overflow-hidden border-border/85 shadow-lg">
+        <div className="sol-header-surface px-6 py-5 flex items-center justify-between text-white">
+          <img src={solGroupWhiteLogo} alt="SOL Group — a breath of life" className="h-7 w-auto" />
+          <span className="text-xs font-semibold text-white/85">SOL Planner</span>
+        </div>
+        <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
+        <CardContent className="pt-7 pb-4 px-6 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300">
+            <Clock className="h-6 w-6" aria-hidden="true" />
           </div>
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <div className="p-2.5 bg-amber-500/10 rounded-xl">
-              <Clock className="h-6 w-6 text-amber-500" />
-            </div>
-          </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">
-            Wachten op goedkeuring
-          </CardTitle>
-          <CardDescription className="text-muted-foreground">
-            Uw account wacht op goedkeuring door een beheerder
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-4">
-          <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/30">
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold font-display tracking-tight text-foreground">
+              Wachten op goedkeuring
+            </h1>
             <p className="text-sm text-muted-foreground">
-              U ontvangt bericht zodra uw account is goedgekeurd. 
-              Neem contact op met uw beheerder als dit te lang duurt.
+              Uw account wacht op activatie door een beheerder.
             </p>
           </div>
+          <div className="rounded-lg border border-border/75 bg-muted/40 p-3.5 text-sm text-muted-foreground leading-relaxed">
+            U ontvangt bericht zodra uw account is goedgekeurd. Neem contact op
+            met uw beheerder als dit te lang duurt.
+          </div>
         </CardContent>
-        <CardFooter className="flex flex-col gap-4">
+        <CardFooter className="px-6 pb-6">
           <Button
             variant="outline"
             className="w-full h-11"
             onClick={handleLogout}
           >
-            <LogOut className="mr-2 h-4 w-4" />
+            <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
             Uitloggen
           </Button>
         </CardFooter>

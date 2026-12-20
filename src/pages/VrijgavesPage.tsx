@@ -206,7 +206,7 @@ function VrijgavesContent() {
 
   return (
     <div className="max-w-2xl">
-      <Card className="border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
+      <Card className="border-sol-blue/20 dark:border-sol-sky/25">
         <CardHeader>
           <CardTitle>PDF Uploaden (Visuele Scan)</CardTitle>
           <CardDescription>

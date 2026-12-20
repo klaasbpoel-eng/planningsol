@@ -152,7 +152,7 @@ export function DailyFillPlanning({
   return (
     <section
       aria-label="Vuladvies"
-      className="space-y-3 rounded-lg border border-t-[3px] border-t-sol-blue bg-slate-100/55 p-3 sm:p-4 dark:border-t-sol-sky dark:bg-muted/20"
+      className="space-y-3 rounded-xl border border-sol-blue/20 bg-slate-100/55 p-3 sm:p-4 dark:border-sol-sky/25 dark:bg-muted/20"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>

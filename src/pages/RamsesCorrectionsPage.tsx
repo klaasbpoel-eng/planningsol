@@ -737,7 +737,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       description="Overzicht van alle correcties uit Ramses."
       titleIcon={<FileSpreadsheet className="h-6 w-6 text-primary" />}
     >
-      <Card className="glass-card overflow-hidden border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
+      <Card className="glass-card overflow-hidden border-sol-blue/20 dark:border-sol-sky/25">
         <CardHeader className="gap-4 md:flex-row md:items-end md:justify-between md:space-y-0">
           <div>
             <CardTitle className="text-sol-blue dark:text-sol-sky">Correcties</CardTitle>

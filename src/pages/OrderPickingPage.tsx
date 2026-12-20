@@ -464,7 +464,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                   </CardContent>
                 </Card>
               ) : (
-                <Card className="glass-card border-t-[3px] border-t-sol-blue dark:border-t-sol-sky">
+                <Card className="glass-card border-sol-blue/20 dark:border-sol-sky/25">
                   <CardContent className="space-y-3 p-3 sm:p-6">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

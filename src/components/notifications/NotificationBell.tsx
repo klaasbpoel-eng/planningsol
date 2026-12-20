@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 type Notification = Database["public"]["Tables"]["notifications"]["Row"];
 type FilterTab = "all" | "unread";
 
-export function NotificationBell() {
+export function NotificationBell({ variant = "header" }: { variant?: "default" | "header" } = {}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -124,11 +124,17 @@ export function NotificationBell() {
         <Button
           variant="ghost"
           size="sm"
-          className="relative text-primary hover:bg-primary/10 hover:text-primary"
+          aria-label={unreadCount > 0 ? `Meldingen (${unreadCount} ongelezen)` : "Meldingen"}
+          className={cn(
+            "relative h-8 w-8 p-0 transition-colors duration-150",
+            variant === "header"
+              ? "text-white/85 hover:bg-white/12 hover:text-white"
+              : "text-primary hover:bg-primary/10 hover:text-primary"
+          )}
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground animate-scale-in">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-sol-coral text-[10px] font-bold text-white ring-2 ring-sol-blue dark:ring-[#0b233b]">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

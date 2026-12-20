@@ -18,10 +18,10 @@ interface StatCardProps {
   className?: string;
 }
 
-const ACCENT_TOP_BAR: Record<"blue" | "sky" | "coral", string> = {
-  blue: "border-t-[3px] border-t-sol-blue dark:border-t-sol-sky",
-  sky: "border-t-[3px] border-t-sol-sky",
-  coral: "border-t-[3px] border-t-sol-coral",
+const ACCENT_SURFACE: Record<"blue" | "sky" | "coral", string> = {
+  blue: "border-sol-blue/20 dark:border-sol-sky/25",
+  sky: "border-sol-sky/30 dark:border-sol-sky/25",
+  coral: "border-sol-coral/25 dark:border-sol-coral/30",
 };
 
 export function StatCard({
@@ -63,7 +63,7 @@ export function StatCard({
   };
 
   return (
-    <Card className={cn("bg-card border border-border/90 shadow-sm transition-colors hover:border-primary/35 overflow-hidden", ACCENT_TOP_BAR[accentColor], cardBgColor, className)}>
+    <Card className={cn("bg-card transition-colors duration-150 hover:border-primary/35 overflow-hidden", ACCENT_SURFACE[accentColor], cardBgColor, className)}>
       <CardContent className="pt-4 pb-3.5 px-4 sm:px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>

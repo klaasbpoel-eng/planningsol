@@ -193,7 +193,7 @@ function ToolboxPageContent({
       {/* SOL Corporate Summary Strip */}
       {!loading && publishedToolboxes.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <Card className="border-t-[3px] border-t-sol-blue shadow-sm">
+          <Card className="border-sol-blue/20 dark:border-sol-sky/25">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Beschikbare Toolboxen</p>
@@ -210,7 +210,7 @@ function ToolboxPageContent({
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-sol-coral shadow-sm">
+          <Card className="border-sol-coral/25 dark:border-sol-coral/30">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verplichte Modules</p>
@@ -227,7 +227,7 @@ function ToolboxPageContent({
             </CardContent>
           </Card>
 
-          <Card className="border-t-[3px] border-t-sol-sky shadow-sm">
+          <Card className="border-sol-sky/30 dark:border-sol-sky/25">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>

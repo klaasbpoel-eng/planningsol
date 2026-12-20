@@ -67,9 +67,11 @@ export function AdminSidebar() {
         aria-current={isActive ? "page" : undefined}
         aria-label={compact ? name : undefined}
         className={cn(
-          "relative flex items-center gap-2.5 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative flex items-center gap-2.5 rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           compact ? "h-10 w-10 justify-center" : "h-10 md:h-9 px-3",
-          isActive ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          isActive
+            ? "bg-sol-blue text-white font-semibold shadow-xs dark:bg-sol-sky dark:text-slate-950"
+            : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
         )}
       >
         <Icon className="h-4 w-4 shrink-0" />
@@ -142,8 +144,13 @@ export function AdminSidebar() {
         collapsed ? "w-14" : "w-60"
       )}
     >
-      <div className={cn("flex items-center border-b border-border h-12", collapsed ? "justify-center" : "justify-between pl-6 pr-2")}>
-        {!collapsed && <p className="text-sm font-bold tracking-tight">Beheer</p>}
+      <div className={cn("flex items-center border-b border-border/80 h-12", collapsed ? "justify-center" : "justify-between pl-5 pr-2")}>
+        {!collapsed && (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="h-2 w-2 rounded-full bg-sol-blue dark:bg-sol-sky shrink-0" aria-hidden="true" />
+            <p className="text-sm font-bold tracking-tight text-foreground truncate">Beheer</p>
+          </div>
+        )}
         <Button
           variant="ghost"
           size="icon"

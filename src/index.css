@@ -84,9 +84,10 @@ All colors MUST be HSL.
 @layer base {
   :root {
     /* Official SOL Group corporate palette (extracted from SOL template.pptx)
-       Primary Blue #004B86 | Sky Blue #62B5E5 | Coral #F26B43 | Green #78BE20
-       Teal #289AAB | Amber #E6A400 | Charcoal #424242 | Slate #74787B | Light #E7E6E6 */
+       Primary Blue #004B86 | Deep Navy #002B4F | Sky Blue #62B5E5 | Coral #F26B43
+       Green #78BE20 | Teal #289AAB | Amber #E6A400 | Charcoal #424242 | Slate #74787B */
     --sol-blue: 206 100% 26%;
+    --sol-navy: 207 100% 15%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 60%;
     --plant-emmen: 206 100% 26%;
@@ -96,23 +97,23 @@ All colors MUST be HSL.
     --report-emmen: 206 100% 26%;
     --report-tilburg: 202 72% 58%;
 
-    --background: 207 33% 97%;
-    --foreground: 210 24% 16%;
+    --background: 208 28% 97%;
+    --foreground: 210 28% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 24% 16%;
+    --card-foreground: 210 28% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 24% 16%;
+    --popover-foreground: 210 28% 14%;
 
     --primary: 206 100% 26%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 202 45% 94%;
-    --secondary-foreground: 206 100% 26%;
+    --secondary: 204 42% 94%;
+    --secondary-foreground: 206 100% 24%;
 
-    --muted: 204 16% 94%;
-    --muted-foreground: 206 3% 47%;
+    --muted: 206 20% 94%;
+    --muted-foreground: 208 10% 44%;
 
     /* Calm SOL Sky-tinted interactive hover/focus surface for buttons, menus & selects */
     --accent: 204 45% 93%;
@@ -148,6 +149,7 @@ All colors MUST be HSL.
 
   .dark {
     --sol-blue: 206 100% 26%;
+    --sol-navy: 208 55% 11%;
     --sol-sky: 202 72% 64%;
     --sol-coral: 14 87% 62%;
     --plant-emmen: 202 72% 64%;
@@ -222,7 +224,13 @@ All colors MUST be HSL.
   body {
     @apply bg-background text-foreground antialiased font-sans overflow-x-hidden leading-relaxed;
     font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
+    caret-color: hsl(var(--primary));
     -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: hsl(var(--sol-sky) / 0.28);
+    color: hsl(var(--foreground));
   }
 
   /* SOL corporate headings in Noto Sans with balanced line wrapping & crisp optical tracking */
@@ -407,20 +415,32 @@ All colors MUST be HSL.
 
   .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image: linear-gradient(180deg, hsl(206 50% 95% / 0.55) 0%, hsl(var(--background)) 220px);
+    background-image: linear-gradient(180deg, hsl(206 46% 94% / 0.65) 0%, hsl(var(--background)) 200px);
   }
 
   .dark .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image: linear-gradient(180deg, hsl(208 48% 12% / 0.8) 0%, hsl(var(--background)) 240px);
+    background-image: linear-gradient(180deg, hsl(208 50% 13% / 0.85) 0%, hsl(var(--background)) 220px);
   }
 
   .text-gradient {
-    @apply text-[#00284A] dark:text-slate-100;
+    color: hsl(var(--sol-navy));
+  }
+
+  .dark .text-gradient {
+    color: hsl(var(--foreground));
+  }
+
+  .sol-header-surface {
+    background: linear-gradient(180deg, hsl(206 100% 27%) 0%, hsl(206 100% 23%) 100%);
+  }
+
+  .dark .sol-header-surface {
+    background: linear-gradient(180deg, hsl(208 62% 14%) 0%, hsl(208 66% 11%) 100%);
   }
 
   .sol-accent-bar {
-    background: linear-gradient(90deg, #004B86 0%, #004B86 62%, #62B5E5 62%, #62B5E5 92%, #F26B43 92%, #F26B43 100%);
+    background: linear-gradient(90deg, hsl(var(--sol-blue)) 0%, hsl(var(--sol-blue)) 58%, hsl(var(--sol-sky)) 58%, hsl(var(--sol-sky)) 91%, hsl(var(--sol-coral)) 91%, hsl(var(--sol-coral)) 100%);
   }
 
   .shimmer {

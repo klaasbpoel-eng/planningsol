@@ -31,20 +31,19 @@ export function ThemeToggle({ className, variant = "default" }: ThemeToggleProps
         variant="ghost"
         size="sm"
         onClick={toggleTheme}
+        aria-label={theme === "dark" ? "Schakel naar licht thema" : "Schakel naar donker thema"}
         className={cn(
-          "text-primary hover:bg-primary/10 hover:text-primary relative overflow-hidden group",
+          "h-8 px-2.5 text-white/85 hover:bg-white/12 hover:text-white relative overflow-hidden group transition-colors duration-150",
           className
         )}
       >
         <div className="relative h-4 w-4">
-          <Sun className="h-4 w-4 absolute inset-0 rotate-0 scale-100 transition-all duration-500 ease-out dark:-rotate-90 dark:scale-0" />
-          <Moon className="h-4 w-4 absolute inset-0 rotate-90 scale-0 transition-all duration-500 ease-out dark:rotate-0 dark:scale-100" />
+          <Sun className="h-4 w-4 absolute inset-0 rotate-0 scale-100 transition-all duration-300 ease-out dark:-rotate-90 dark:scale-0" aria-hidden="true" />
+          <Moon className="h-4 w-4 absolute inset-0 rotate-90 scale-0 transition-all duration-300 ease-out dark:rotate-0 dark:scale-100" aria-hidden="true" />
         </div>
-        <span className="hidden sm:inline ml-2 transition-opacity duration-300">
+        <span className="hidden lg:inline ml-1.5 text-xs font-medium">
           {theme === "dark" ? "Licht" : "Donker"}
         </span>
-        {/* Ripple effect */}
-        <span className="absolute inset-0 rounded-md bg-primary/10 scale-0 group-active:scale-100 transition-transform duration-300 ease-out" />
       </Button>
     );
   }
