@@ -102,7 +102,7 @@ describe("Dagblok vuladvies", () => {
     expect(within(emmen).getAllByText(/actuele vrd 2/).length).toBeGreaterThan(0);
     const banner = screen.getByRole("region", { name: "Uitwisselbare voorraad" });
     expect(banner.textContent).toContain("Volledig op te vangen (geen vulling nodig):");
-    expect(banner.textContent).toContain("Actuele voorraad: 0 bundels");
-    expect(banner.textContent).toContain("actuele voorraad: 15");
+    expect(banner.textContent).toContain("Voorraad nu: 0 bundels");
+    expect(banner.textContent).toContain("voorraad nu: 15");
   });
 });

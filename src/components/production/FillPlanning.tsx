@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -6,6 +13,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -19,6 +31,8 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CalendarDays,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -34,6 +48,7 @@ import {
   Search,
   ShieldAlert,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { getGasColor } from "@/constants/gasColors";
 import {
@@ -156,49 +171,63 @@ const WORK_GROUP_STYLES: Record<
   FillWorkGroupKey,
   {
     headerBar: string;
+    dot: string;
     badge: string;
     pill: string;
   }
 > = {
   racks: {
     headerBar:
-      "border-l-4 border-l-sol-blue bg-sol-blue/[0.08] text-sol-blue dark:border-l-sol-sky dark:bg-sol-sky/15 dark:text-sol-sky",
+      "border-y border-sol-blue/15 bg-sol-blue/[0.06] text-sol-blue dark:border-sol-sky/20 dark:bg-sol-sky/12 dark:text-sol-sky",
+    dot: "bg-sol-blue dark:bg-sol-sky",
     badge:
       "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950",
     pill:
-      "inline-flex items-center gap-1 rounded-md bg-sol-blue px-2 py-0.5 text-xs font-semibold text-white dark:bg-sol-sky dark:text-slate-950",
+      "inline-flex items-center gap-1 rounded-md bg-sol-blue px-2.5 py-1 text-xs font-semibold text-white tabular-nums shadow-xs dark:bg-sol-sky dark:text-slate-950",
   },
   loose: {
     headerBar:
-      "border-l-4 border-l-sol-teal bg-sol-teal/[0.09] text-[#176874] dark:bg-sol-teal/15 dark:text-[#7dd3fc]",
+      "border-y border-sol-teal/20 bg-sol-teal/[0.07] text-teal-900 dark:border-sol-teal/25 dark:bg-sol-teal/14 dark:text-teal-200",
+    dot: "bg-sol-teal",
     badge:
-      "bg-sol-teal/15 text-[#176874] dark:bg-sol-teal/25 dark:text-[#7dd3fc]",
+      "bg-sol-teal/15 text-teal-900 dark:bg-sol-teal/25 dark:text-teal-200",
     pill:
-      "inline-flex items-center rounded-md bg-sol-teal/15 px-2 py-0.5 text-xs font-semibold text-[#176874] dark:bg-sol-teal/25 dark:text-[#7dd3fc]",
+      "inline-flex items-center rounded-md border border-sol-teal/25 bg-sol-teal/12 px-2.5 py-1 text-xs font-semibold text-teal-900 tabular-nums dark:border-sol-teal/35 dark:bg-sol-teal/20 dark:text-teal-200",
   },
   bundles: {
     headerBar:
-      "border-l-4 border-l-sol-coral bg-sol-coral/[0.09] text-[#b5411f] dark:bg-sol-coral/15 dark:text-[#fdba74]",
+      "border-y border-sol-coral/20 bg-sol-coral/[0.07] text-orange-900 dark:border-sol-coral/25 dark:bg-sol-coral/14 dark:text-orange-200",
+    dot: "bg-sol-coral",
     badge:
-      "bg-sol-coral/15 text-[#b5411f] dark:bg-sol-coral/25 dark:text-[#fdba74]",
+      "bg-sol-coral/15 text-orange-900 dark:bg-sol-coral/25 dark:text-orange-200",
     pill:
-      "inline-flex items-center rounded-md bg-sol-coral/15 px-2 py-0.5 text-xs font-semibold text-[#b5411f] dark:bg-sol-coral/25 dark:text-[#fdba74]",
+      "inline-flex items-center rounded-md border border-sol-coral/25 bg-sol-coral/12 px-2.5 py-1 text-xs font-semibold text-orange-900 tabular-nums dark:border-sol-coral/35 dark:bg-sol-coral/20 dark:text-orange-200",
   },
 };
+
+function WorkGroupIcon({ groupKey }: { groupKey: FillWorkGroupKey }) {
+  if (groupKey === "racks") {
+    return <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+  }
+  if (groupKey === "bundles") {
+    return <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+  }
+  return <Cylinder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+}
 
 const locationAccent = (location: string) =>
   location === "Emmen"
     ? {
-        border: "border-l-4 border-l-sol-coral",
+        border: "border-sol-coral/30 dark:border-sol-coral/35",
         dot: "bg-sol-coral",
-        tag: "bg-sol-coral/12 text-[#b5411f] dark:text-[#fdba74]",
-        banner: "border-l-4 border-l-sol-coral bg-sol-coral/[0.05] border-border",
+        tag: "bg-sol-coral/12 text-orange-900 dark:bg-sol-coral/20 dark:text-orange-200",
+        banner: "border-sol-coral/25 bg-sol-coral/[0.045] dark:border-sol-coral/30 dark:bg-sol-coral/[0.08]",
       }
     : {
-        border: "border-l-4 border-l-sol-blue dark:border-l-sol-sky",
+        border: "border-sol-blue/25 dark:border-sol-sky/30",
         dot: "bg-sol-blue dark:bg-sol-sky",
         tag: "bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky",
-        banner: "border-l-4 border-l-sol-blue bg-sol-blue/[0.05] border-border dark:border-l-sol-sky",
+        banner: "border-sol-blue/20 bg-sol-blue/[0.04] dark:border-sol-sky/25 dark:bg-sol-sky/[0.08]",
       };
 
 function UnitText({
@@ -221,15 +250,54 @@ function UnitText({
     </span>
   );
 }
-function EmptyList({ text, onClear }: { text: string; onClear?: () => void }) {
+function EmptyList({
+  text,
+  hint,
+  icon = "check",
+  onClear,
+  actionLabel,
+  onAction,
+}: {
+  text: string;
+  hint?: string;
+  icon?: "check" | "search";
+  onClear?: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
-    <div className="rounded-md border border-dashed py-10 px-4 text-center">
-      <p className="text-muted-foreground">{text}</p>
-      {onClear && (
-        <Button variant="outline" className="mt-3" onClick={onClear}>
-          Filters wissen
-        </Button>
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/15 py-10 px-4 text-center">
+      <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+        {icon === "search" ? (
+          <Search className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        )}
+      </div>
+      <p className="font-medium text-foreground">{text}</p>
+      {hint && (
+        <p className="mt-1 max-w-md text-sm text-muted-foreground">{hint}</p>
       )}
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+        {onClear && (
+          <Button
+            variant="outline"
+            className="min-h-10 sm:min-h-9 touch-manipulation"
+            onClick={onClear}
+          >
+            Filters wissen
+          </Button>
+        )}
+        {actionLabel && onAction && (
+          <Button
+            variant="outline"
+            className="min-h-10 sm:min-h-9 touch-manipulation"
+            onClick={onAction}
+          >
+            {actionLabel}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -269,6 +337,7 @@ export function FillPlanning() {
     details,
     italyFilter,
   } = state;
+  const deferredQ = useDeferredValue(q);
   const [scope, setScope] = useState<ExportScope>("day");
   const [italyDialogOpen, setItalyDialogOpen] = useState(false);
   const [minStockDialogOpen, setMinStockDialogOpen] = useState(false);
@@ -372,7 +441,7 @@ export function FillPlanning() {
         computed.fillPlanByDay,
         {
           location: loc,
-          search: q,
+          search: deferredQ,
           packageFilter,
           italyFilter,
           italyConfig,
@@ -380,7 +449,7 @@ export function FillPlanning() {
         computed.zeroStockWarnings ?? [],
         computed.substitutions ?? [],
       ),
-    [computed, loc, q, packageFilter, italyFilter, italyConfig],
+    [computed, loc, deferredQ, packageFilter, italyFilter, italyConfig],
   );
   const minStockSelectableItems = useMemo<MinStockSelectableItem[]>(() => {
     const inputs = data?.fillPlanInputs ?? [];
@@ -521,6 +590,12 @@ export function FillPlanning() {
   }, [data?.fillPlanInputs, filtered.fillPlan, q, onlyFill, loc, packageFilter, italyFilter, italyConfig]);
   const activeDay = days.find((d) => d.date === selectedDay);
   const isFirstPlanningDay = days.length > 0 && activeDay?.date === days[0].date;
+  const nextBusyDay = useMemo(() => {
+    if (!days.length) return undefined;
+    const currentIdx = days.findIndex((d) => d.date === selectedDay);
+    const after = days.slice(Math.max(0, currentIdx + 1)).find((d) => d.items.length > 0);
+    return after ?? days.find((d) => d.date !== selectedDay && d.items.length > 0);
+  }, [days, selectedDay]);
   const fillTotals = summarizeByUnit(
     filtered.fillPlan,
     (i) => i.totalSuggestedFill,
@@ -612,13 +687,51 @@ export function FillPlanning() {
   };
   if (isLoading)
     return (
-      <Card>
-        <CardContent className="p-5 space-y-4">
-          <Skeleton className="h-8 w-60" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-80 w-full" />
-        </CardContent>
-      </Card>
+      <div
+        className="space-y-4"
+        aria-busy="true"
+        aria-label="Vulplanning laden"
+      >
+        <Card className="border-border/80">
+          <CardContent className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-2">
+                <Skeleton className="h-7 w-52" />
+                <Skeleton className="h-4 w-80 max-w-full" />
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-10 w-36" />
+                <Skeleton className="h-10 w-24" />
+              </div>
+            </div>
+            <Skeleton className="h-9 w-full rounded-lg" />
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-lg" />
+          ))}
+        </div>
+        <Card className="border-border/80">
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <Skeleton className="h-6 w-60" />
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-md" />
+            ))}
+          </CardContent>
+        </Card>
+      </div>
     );
   if (error && !data)
     return (
@@ -647,109 +760,145 @@ export function FillPlanning() {
     (i) => i.totalSuggestedFill,
   );
   const periodWorkParts = formatFillWorkParts(periodWork);
+  const periodStockTotals: UnitTotals = periodLocations.reduce(
+    (acc, r) => ({
+      cylinders: acc.cylinders + r.stock.cylinders,
+      bundles: acc.bundles + r.stock.bundles,
+      bundleCylinders: acc.bundleCylinders + r.stock.bundleCylinders,
+    }),
+    { cylinders: 0, bundles: 0, bundleCylinders: 0 },
+  );
+  const periodTilburgTotals: UnitTotals = periodLocations.reduce(
+    (acc, r) => ({
+      cylinders: acc.cylinders + r.tilburgTransport.cylinders,
+      bundles: acc.bundles + r.tilburgTransport.bundles,
+      bundleCylinders: acc.bundleCylinders + r.tilburgTransport.bundleCylinders,
+    }),
+    { cylinders: 0, bundles: 0, bundleCylinders: 0 },
+  );
+  const singleLocationRow =
+    periodLocations.length === 1 ? periodLocations[0] : null;
+  const singleLocationIntake = singleLocationRow
+    ? intakeOf(singleLocationRow.location)
+    : undefined;
+  const singleLocationStock = singleLocationRow
+    ? stockOf(singleLocationRow.location)
+    : undefined;
+  const singleLocationMissed = singleLocationIntake?.lastDeliveryDate
+    ? missedWorkdays(singleLocationIntake.lastDeliveryDate, new Date())
+    : 0;
+
+  const liveStatusText =
+    view === "perDag"
+      ? activeDay
+        ? activeDay.items.length > 0
+          ? `${fullDay(activeDay.date)}: ${nl(activeDay.items.length)} ${activeDay.items.length === 1 ? "product" : "producten"} met vuladvies`
+          : `${fullDay(activeDay.date)}: geen vuladvies nodig`
+        : "Geen planningsdag geselecteerd"
+      : `${nl(products.length)} ${products.length === 1 ? "product" : "producten"} weergegeven over ${horizonDays} werkdagen`;
 
   return (
     <ItalyConfigContext.Provider value={italyConfig}>
     <LeadTimeConfigContext.Provider value={leadTimeConfig}>
-    <div className="fill-planning min-w-0 space-y-5">
-      {/* 1. Kop & Filterpaneel */}
-      <Card className="print:hidden overflow-hidden border-t-[3px] border-t-sol-blue shadow-sm dark:border-t-sol-sky">
-        <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col xl:flex-row xl:justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky">
-                <Factory className="h-5 w-5" />
+    <div className="fill-planning min-w-0 space-y-4">
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveStatusText}
+      </span>
+      {/* 1. Compacte kop- & filterbalk (dagkiezer en vullijst direct in beeld) */}
+      <Card className="print:hidden overflow-hidden border-border/80 shadow-xs">
+        <CardContent className="p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sol-blue/15 bg-sol-blue/[0.07] text-sol-blue dark:border-sol-sky/20 dark:bg-sol-sky/12 dark:text-sol-sky">
+                <Factory className="h-4.5 w-4.5" aria-hidden="true" />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-semibold tracking-tight">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold tracking-tight text-foreground">
                     Vulplanning
                   </h2>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sol-blue/10 px-2.5 py-0.5 text-xs font-semibold text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky">
-                    <CalendarDays className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sol-blue/20 bg-sol-blue/[0.07] px-2.5 py-0.5 text-xs font-semibold text-sol-blue dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky">
+                    <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                     {period || `${horizonDays} werkdagen`}
                   </span>
+                  <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                    <span className="text-border">·</span>
+                    {dataUpdatedAt
+                      ? `Bijgewerkt ${new Date(dataUpdatedAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}`
+                      : "Ophaaltijd onbekend"}
+                    {loadedIntake
+                      ? ` · afname ${formatIntakeMoment(loadedIntake)}`
+                      : ""}
+                    {isFetching ? " · vernieuwen…" : ""}
+                  </span>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Vuladvies op basis van afname/afzet · doorlooptijd{" "}
-                  {leadTimeSummaryLabel.toLowerCase()} vóór levering · 50 L
-                  O₂/Weldmix/N₂/Ar, 10 L medische O₂ en 5 L O₂ per 16 · 2 L 300
-                  bar per 60 · 300 bar vullen in Emmen (rit Tilburg op wo/vr).
-                </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-start gap-2">
-              <div className="flex flex-col gap-1">
-                <Label
-                  htmlFor="fill-export-scope"
-                  className="text-xs text-muted-foreground"
-                >
-                  Exportbereik
-                </Label>
-                <select
-                  id="fill-export-scope"
-                  className={selectClass}
-                  value={scope}
-                  onChange={(e) => setScope(e.target.value as ExportScope)}
-                >
-                  <option value="day">Geselecteerde dag</option>
-                  <option value="period">Volledige periode</option>
-                </select>
-              </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 variant="outline"
-                className="mt-5 gap-2"
+                size="sm"
+                disabled={isFetching}
+                aria-busy={isFetching}
+                onClick={() => reload()}
+                title={`Afname en voorraad worden elke ${INTAKE_CHECK_MINUTES} min automatisch gecontroleerd`}
+                className="min-h-10 sm:min-h-9 h-9 bg-background gap-1.5 text-xs touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    isFetching && "animate-spin motion-reduce:animate-none",
+                  )}
+                  aria-hidden="true"
+                />
+                <span>Vernieuwen</span>
+              </Button>
+              <Label htmlFor="fill-export-scope" className="sr-only">
+                Exportbereik
+              </Label>
+              <select
+                id="fill-export-scope"
+                aria-label="Exportbereik"
+                className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                value={scope}
+                onChange={(e) => setScope(e.target.value as ExportScope)}
+              >
+                <option value="day">Geselecteerde dag</option>
+                <option value="period">Volledige periode</option>
+              </select>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
                 disabled={!scopeDays.length}
                 onClick={doExport}
               >
-                <Download className="h-4 w-4" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Excel
               </Button>
               <Button
                 variant="outline"
-                className="mt-5 gap-2"
+                size="sm"
+                className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
                 disabled={!scopeDays.length}
                 onClick={() => window.print()}
               >
-                <Printer className="h-4 w-4" />
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                 Afdrukken
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-100/70 px-3 py-2 text-xs text-muted-foreground dark:bg-muted/30">
-            <span>
-              {dataUpdatedAt
-                ? `Gegevens opgehaald om ${new Date(dataUpdatedAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}`
-                : "Ophaaltijd niet beschikbaar"}
-              {loadedIntake
-                ? ` · Laatste afname binnengekomen ${formatIntakeMoment(loadedIntake)}`
-                : ""}
-              {isFetching
-                ? " · Bezig met vernieuwen…"
-                : ` · Afname en voorraad worden elke ${INTAKE_CHECK_MINUTES} minuten gecontroleerd; het vuladvies werkt dan vanzelf bij`}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isFetching}
-              onClick={() => reload()}
-              className="h-7 bg-background gap-1.5 text-xs"
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
-              />
-              Vernieuwen
-            </Button>
-          </div>
-
           {error && (
             <div
               role="alert"
-              className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2 text-sm"
             >
-              Vernieuwen is niet gelukt. Je ziet nog de eerder opgehaalde
-              gegevens.{" "}
+              <span>
+                Vernieuwen is niet gelukt. Je ziet nog de eerder opgehaalde
+                gegevens.
+              </span>
               <Button
                 variant="outline"
                 size="sm"
@@ -761,20 +910,32 @@ export function FillPlanning() {
             </div>
           )}
 
-          {/* Getint filtervlak zodat invoervelden en knoppen duidelijk loskomen */}
-          <div className="space-y-3 rounded-lg border bg-slate-100/65 p-3.5 dark:bg-muted/25">
-            <div className="grid grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] gap-3 items-end">
-              <div className="col-span-2 xl:col-span-1">
-                <Label htmlFor="fill-search">Product of verpakking</Label>
+          {/* Overzichtelijke 2-laags filterbalk: dagelijks filteren bovenaan, regels & drempels rustig eronder */}
+          <div className="space-y-2.5 rounded-lg border border-border/75 bg-slate-50/90 p-3 dark:bg-muted/25">
+            <div className="grid grid-cols-2 lg:grid-cols-[minmax(200px,1.2fr)_auto_auto_auto_auto] gap-2.5 items-end">
+              <div className="col-span-2 lg:col-span-1">
+                <Label htmlFor="fill-search" className="text-xs font-medium text-muted-foreground">
+                  Product of verpakking
+                </Label>
                 <div className="relative mt-1">
-                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   <Input
                     id="fill-search"
                     placeholder="Zoek product of verpakking…"
-                    className="bg-background pl-9"
+                    className={cn("h-9 bg-background pl-9 text-sm", q && "pr-9")}
                     value={q}
                     onChange={(e) => update({ zoek: e.target.value }, true)}
                   />
+                  {q && (
+                    <button
+                      type="button"
+                      aria-label="Zoekopdracht wissen"
+                      onClick={() => update({ zoek: "" }, true)}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </div>
               <Choice
@@ -789,11 +950,13 @@ export function FillPlanning() {
                 options={["Alle", "Cilinders", "Bundels"]}
                 onChange={(v) => update({ type: v })}
               />
-              <div className="col-span-2 xl:col-span-1">
-                <Label htmlFor="fill-horizon">Periode</Label>
+              <div>
+                <Label htmlFor="fill-horizon" className="text-xs font-medium text-muted-foreground">
+                  Periode
+                </Label>
                 <select
                   id="fill-horizon"
-                  className={`${selectClass} mt-1 w-full`}
+                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={horizonDays}
                   onChange={(e) => update({ periode: e.target.value })}
                 >
@@ -804,44 +967,74 @@ export function FillPlanning() {
                   ))}
                 </select>
               </div>
+              <Choice
+                label="Weergave"
+                value={view}
+                options={["perDag", "perProduct"]}
+                labels={["Per dag", "Per product"]}
+                onChange={(v) => update({ weergave: v })}
+              />
             </div>
-            <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
-              <div className="flex flex-wrap items-end gap-3">
-                <Choice
-                  label="Weergave"
-                  value={view}
-                  options={["perDag", "perProduct"]}
-                  labels={["Per dag", "Per product"]}
-                  onChange={(v) => update({ weergave: v })}
-                />
-                <Choice
-                  label="Externe bestellingen"
-                  value={italyFilter}
-                  options={["exclude", "include", "only"]}
-                  labels={["Eigen vulling", "Alles", "Extern besteld"]}
-                  onChange={(v) =>
-                    update({ italie: v === "exclude" ? null : v })
-                  }
-                />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Externe bestellingen"
+                  className="inline-flex rounded-md border bg-background p-0.5 gap-0.5 shadow-xs"
+                >
+                  {(
+                    [
+                      ["exclude", "Eigen vulling"],
+                      ["include", "Alles"],
+                      ["only", "Extern besteld"],
+                    ] as const
+                  ).map(([opt, lbl]) => {
+                    const active = italyFilter === opt;
+                    return (
+                      <Button
+                        key={opt}
+                        type="button"
+                        size="sm"
+                        variant={active ? "default" : "ghost"}
+                        aria-pressed={active}
+                        className={cn(
+                          "min-h-9 sm:min-h-7 h-7 px-2.5 text-xs font-medium touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
+                          active
+                            ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() =>
+                          update({ italie: opt === "exclude" ? null : opt })
+                        }
+                      >
+                        {lbl}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <span className="hidden sm:inline h-4 w-px bg-border/80" aria-hidden="true" />
                 <Button
                   type="button"
                   variant="outline"
-                  className="bg-background gap-1.5"
+                  size="sm"
+                  className="min-h-9 sm:min-h-8 h-8 bg-background gap-1.5 text-xs touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
                   onClick={() => setItalyDialogOpen(true)}
                 >
-                  <Globe className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
+                  <Globe className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
                   Extern besteld ({selectedItalyCount})
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  className="bg-background gap-1.5"
+                  size="sm"
+                  className="min-h-9 sm:min-h-8 h-8 bg-background gap-1.5 text-xs touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
                   onClick={() => {
                     setMinStockInitialSearch("");
                     setMinStockDialogOpen(true);
                   }}
                 >
-                  <ShieldAlert className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
+                  <ShieldAlert className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
                   Minimumvoorraad (
                   {minStockConfig.autoOptimal
                     ? `Auto · ${minStockCount}`
@@ -851,44 +1044,54 @@ export function FillPlanning() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="bg-background gap-1.5"
+                  size="sm"
+                  className="min-h-9 sm:min-h-8 h-8 bg-background gap-1.5 text-xs touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
                   onClick={() => {
                     setLeadTimeInitialSearch("");
                     setLeadTimeDialogOpen(true);
                   }}
                 >
-                  <Clock className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
+                  <Clock className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
                   Doorlooptijd ({leadTimeConfig.defaultDays} wd
                   {leadTimeOverrideCount > 0 ? ` · +${leadTimeOverrideCount}` : ""})
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  className="bg-background gap-1.5"
+                  size="sm"
+                  className="min-h-9 sm:min-h-8 h-8 bg-background gap-1.5 text-xs touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
                   onClick={() => setInterchangeableDialogOpen(true)}
                 >
-                  <ArrowLeftRight className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
                   Uitwisselbaar ({activeInterchangeableGroups.length})
                 </Button>
               </div>
               {hasFilters && (
-                <Button variant="outline" size="sm" className="bg-background" onClick={clearFilters}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground touch-manipulation"
+                  onClick={clearFilters}
+                >
                   Filters wissen
                 </Button>
               )}
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-2 border-t pt-2">
-            <details className="min-w-0">
-              <summary className="cursor-pointer text-sm font-medium py-1.5 hover:text-primary">
-                Planningsinstellingen{" "}
-                <span className="font-normal text-muted-foreground">
+          <div className="grid gap-2 lg:grid-cols-2 pt-0.5">
+            <details className="group min-w-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 truncate">
+                  <strong className="font-semibold text-foreground">
+                    Planningsinstellingen
+                  </strong>{" "}
                   · {bufferLabel} · Doorlooptijd {leadTimeSummaryLabel.toLowerCase()}
                   {method !== "ewma_seasonal"
                     ? ` · ${METHODS[method].label}`
                     : ""}
                 </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="space-y-3 rounded-md border bg-muted/20 p-3 mt-2">
                 <div className="grid sm:grid-cols-2 gap-3">
@@ -989,11 +1192,14 @@ export function FillPlanning() {
                 </Button>
               </div>
             </details>
-            <details>
-              <summary className="cursor-pointer text-sm font-medium py-1.5 hover:text-primary">
-                Toelichting: hoe lees ik deze cijfers?
+            <details className="group min-w-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span className="font-semibold text-foreground">
+                  Toelichting: hoe lees ik deze cijfers?
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <div className="rounded-md border p-3 mt-2 space-y-2 text-sm text-muted-foreground">
+              <div className="rounded-md border p-3.5 mt-2 space-y-2.5 text-sm leading-relaxed text-muted-foreground [&>p]:max-w-prose">
                 <p>
                   <b className="text-foreground">Werkvloer vs. Onderbouwing:</b>{" "}
                   de standaard <i>Werkvloer</i>-weergave toont alleen wat je bij
@@ -1110,15 +1316,15 @@ export function FillPlanning() {
         </CardContent>
       </Card>
 
-      {/* 2. Drie losstaande KPI-kaarten voor de periode (SOL kleuraccenten) */}
-      <div className="print:hidden grid gap-3 sm:grid-cols-3">
-        <Card className="overflow-hidden border-t-[3px] border-t-sol-blue bg-sol-blue/[0.025] shadow-sm dark:border-t-sol-sky">
-          <CardContent className="p-4 flex items-start justify-between gap-3">
+      {/* 2. Eén overzichtelijke samenvattingsbalk (geen dubbele KPI-kaarten bij 1 vestiging) */}
+      <div className="print:hidden overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border/75">
+          <div className="col-span-2 lg:col-span-1 flex items-start justify-between gap-3 bg-sol-blue/[0.055] px-4 py-3.5 dark:bg-sol-sky/[0.09]">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-sol-blue dark:text-sol-sky">
                 Te vullen · {period}
               </p>
-              <strong className="mt-1.5 block text-xl font-bold text-sol-blue dark:text-sol-sky">
+              <strong className="mt-1 block text-xl font-bold text-sol-blue dark:text-sol-sky">
                 <UnitText totals={fillTotals} />
               </strong>
               {periodWorkParts.length > 0 && (
@@ -1127,55 +1333,143 @@ export function FillPlanning() {
                 </p>
               )}
             </div>
-            <div className="rounded-lg bg-sol-blue/12 p-2.5 text-sol-blue shrink-0 dark:bg-sol-sky/15 dark:text-sol-sky">
-              <Layers className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+            <Layers
+              className="mt-0.5 h-4 w-4 shrink-0 text-sol-blue/70 dark:text-sol-sky/80"
+              aria-hidden="true"
+            />
+          </div>
 
-        <Card className="overflow-hidden border-t-[3px] border-t-sol-sky shadow-sm">
-          <CardContent className="p-4 flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 px-4 py-3.5">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Verwachte uitgifte · {period}
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Voorraad nu
               </p>
-              <strong className="mt-1.5 block text-xl font-bold text-foreground">
-                <UnitText totals={demandTotals} />
+              <strong className="mt-1 block text-lg font-semibold text-foreground">
+                <UnitText totals={periodStockTotals} compact />
               </strong>
               <p className="mt-1 text-xs text-muted-foreground">
-                Prognose o.b.v. eerdere leveringen ({horizonDays} wd · geen vaste orders)
+                {singleLocationRow
+                  ? `Volle voorraad ${singleLocationRow.location}`
+                  : "Emmen + Tilburg apart berekend"}
               </p>
             </div>
-            <div className="rounded-lg bg-sol-sky/20 p-2.5 text-sol-blue shrink-0 dark:text-sol-sky">
-              <TrendingUp className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+            <Cylinder
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/65"
+              aria-hidden="true"
+            />
+          </div>
 
-        <Card className="overflow-hidden border-t-[3px] border-t-sol-coral shadow-sm">
-          <CardContent className="p-4 flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 px-4 py-3.5">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Verwachte uitgifte
+              </p>
+              <strong className="mt-1 block text-lg font-semibold text-foreground">
+                <UnitText totals={demandTotals} compact />
+              </strong>
+              <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                {periodTilburgTotals.cylinders > 0 ||
+                periodTilburgTotals.bundles > 0 ? (
+                  <span className="font-medium text-sol-blue dark:text-sol-sky">
+                    incl. <UnitText totals={periodTilburgTotals} compact /> rit Tilburg ·{" "}
+                  </span>
+                ) : null}
+                prognose ({horizonDays} wd)
+              </p>
+            </div>
+            <TrendingUp
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/65"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="col-span-2 lg:col-span-1 flex items-start justify-between gap-3 px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Producten met vuladvies
               </p>
-              <strong className="mt-1.5 block text-2xl font-bold tabular-nums text-foreground">
-                {nl(productsToFill)}
+              <strong className="mt-1 block text-lg font-semibold tabular-nums text-foreground">
+                {nl(productsToFill)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  / {nl(filtered.fillPlan.length)}
+                </span>
               </strong>
               <p className="mt-1 text-xs text-muted-foreground">
-                van {nl(filtered.fillPlan.length)} gevolgde producten
+                gevolgde producten in selectie
               </p>
             </div>
-            <div className="rounded-lg bg-sol-coral/15 p-2.5 text-sol-coral shrink-0">
-              <Package className="h-5 w-5" />
+            <Package
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/65"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+
+        {/* Bij 1 geselecteerde vestiging tonen we de voorraad-/afnamestatus direct in de voettekst zonder dubbele kaart */}
+        {singleLocationRow && (
+          <div
+            role="group"
+            aria-label={`Vestiging ${singleLocationRow.location}`}
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-slate-50/75 px-4 py-2 text-xs text-muted-foreground dark:bg-muted/25"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    locationAccent(singleLocationRow.location).dot,
+                  )}
+                  aria-hidden="true"
+                />
+                {singleLocationRow.location}
+              </span>
+              {stock?.loadedAt && (
+                <span>
+                  Voorraad opgehaald{" "}
+                  <span className="font-medium text-foreground">
+                    {formatIntakeMoment(stock.loadedAt)}
+                  </span>
+                  {singleLocationStock
+                    ? ` · ${nl(singleLocationStock.rows)} voorraadregels${singleLocationStock.newestRowAt ? `, nieuwste ${formatIntakeMoment(singleLocationStock.newestRowAt)}` : ""}`
+                    : " · geen voorraadregels"}
+                </span>
+              )}
+              <span>
+                {singleLocationIntake?.lastDeliveryDate ? (
+                  <>
+                    Afname bijgewerkt t/m{" "}
+                    <span className="font-medium text-foreground">
+                      {formatIntakeDay(singleLocationIntake.lastDeliveryDate)}
+                    </span>
+                    {singleLocationIntake.lastReceivedAt
+                      ? ` · binnengekomen ${formatIntakeMoment(singleLocationIntake.lastReceivedAt)}`
+                      : ""}
+                  </>
+                ) : (
+                  "Geen afname geladen"
+                )}
+              </span>
             </div>
-          </CardContent>
-        </Card>
+            {singleLocationMissed > 0 && (
+              <p
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Afname loopt {singleLocationMissed}{" "}
+                  {singleLocationMissed === 1 ? "werkdag" : "werkdagen"} achter
+                </span>
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2b. Signaal bij 0-voorraad met recente afname */}
       {(filtered.zeroStockWarnings?.length ?? 0) > 0 && (
-        <details className="print:hidden rounded-lg border border-amber-500/40 bg-amber-500/[0.08] px-4 py-2.5">
-          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm font-medium text-amber-950 dark:text-amber-200">
+        <details className="group print:hidden rounded-lg border border-amber-500/40 bg-amber-500/[0.08] px-4 py-2.5">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-medium text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-200 [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
@@ -1185,8 +1479,9 @@ export function FillPlanning() {
                   : "producten staan op 0 voorraad met recente afname"}
               </span>
             </span>
-            <span className="text-xs font-normal text-amber-800 dark:text-amber-300">
-              Klik om te bekijken of een minimumvoorraad in te stellen
+            <span className="inline-flex items-center gap-1.5 text-xs font-normal text-amber-800 dark:text-amber-300">
+              Bekijken of min. voorraad instellen
+              <ChevronDown className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" />
             </span>
           </summary>
           <ul className="mt-3 divide-y divide-amber-500/20 border-t border-amber-500/20 pt-1">
@@ -1227,47 +1522,44 @@ export function FillPlanning() {
       {/* 2c. Gedekt uit uitwisselbare vrije voorraad */}
       <SubstitutionsBanner substitutions={filtered.substitutions ?? []} />
 
-      {/* 3. Vestigingskaarten met eigen kleuraccent (Emmen koraal / Tilburg SOL-blauw) */}
-      {periodLocations.length > 0 && (
-        <section aria-label="Per vestiging" className="print:hidden space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">
-              Per vestiging · {period}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Elke vestiging rekent met eigen voorraad en afname; 300 bar wordt in Emmen gevuld incl. de rit naar Tilburg op woensdag en vrijdag.
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {periodLocations.map((row) => (
-              <LocationCard
-                key={row.location}
-                row={row}
-                stockLabel="Voorraad nu"
-                intake={intakeOf(row.location)}
-                stock={stockOf(row.location)}
-                stockLoadedAt={stock?.loadedAt ?? null}
-                onFilter={
-                  loc === "Alle" && splitLocations
-                    ? () => update({ locatie: row.location })
-                    : undefined
-                }
-              />
-            ))}
-          </div>
+      {/* 3. Vestigingsvergelijking (alleen bij meerdere vestigingen; 300 bar Tilburg blijft altijd inzichtelijk) */}
+      {(periodLocations.length > 1 ||
+        ((loc === "Tilburg" || loc === "Alle") &&
+          tilburg300BarStocks.length > 0)) && (
+        <section aria-label="Per vestiging" className="print:hidden space-y-2.5">
+          {periodLocations.length > 1 && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {periodLocations.map((row) => (
+                <LocationCard
+                  key={row.location}
+                  row={row}
+                  stockLabel="Voorraad nu"
+                  intake={intakeOf(row.location)}
+                  stock={stockOf(row.location)}
+                  stockLoadedAt={stock?.loadedAt ?? null}
+                  onFilter={
+                    loc === "Alle" && splitLocations
+                      ? () => update({ locatie: row.location })
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
           {(loc === "Tilburg" || loc === "Alle") &&
             tilburg300BarStocks.length > 0 && (
               <details
                 open={loc === "Tilburg" || undefined}
-                className="rounded-lg border border-sol-blue/25 bg-card px-4 py-2.5 shadow-xs dark:border-sol-sky/30"
+                className="group rounded-lg border border-sol-blue/25 bg-card px-4 py-2.5 shadow-xs dark:border-sol-sky/30"
               >
-                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-xs font-semibold text-sol-blue dark:text-sol-sky">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold text-sol-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-sol-sky [&::-webkit-details-marker]:hidden">
                   <span>
                     Voorraad in Tilburg — 300 bar ({nl(tilburg300BarStocks.length)}{" "}
                     {tilburg300BarStocks.length === 1 ? "product" : "producten"})
                   </span>
-                  <span className="font-normal text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-normal text-muted-foreground">
                     300 bar wordt in Emmen gevuld; voorraad Tilburg blijft hier inzichtelijk
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" />
                   </span>
                 </summary>
                 <div className="mt-2.5 overflow-x-auto border-t pt-2">
@@ -1367,9 +1659,9 @@ export function FillPlanning() {
                         variant={!details ? "default" : "ghost"}
                         aria-pressed={!details}
                         className={cn(
-                          "h-8 px-3 text-xs font-semibold",
+                          "min-h-10 sm:min-h-8 px-3 text-xs font-semibold touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
                           !details
-                            ? "bg-sol-blue text-white shadow-xs hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
+                            ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                         onClick={() => update({ details: null })}
@@ -1382,9 +1674,9 @@ export function FillPlanning() {
                         variant={details ? "default" : "ghost"}
                         aria-pressed={details}
                         className={cn(
-                          "h-8 px-3 text-xs font-semibold",
+                          "min-h-10 sm:min-h-8 px-3 text-xs font-semibold touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
                           details
-                            ? "bg-sol-blue text-white shadow-xs hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
+                            ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                         onClick={() => update({ details: "1" })}
@@ -1409,10 +1701,16 @@ export function FillPlanning() {
                 </div>
                 {!filtered.fillPlan.length ? (
                   <EmptyList
+                    icon={hasFilters ? "search" : "check"}
                     text={
                       hasFilters
                         ? "Geen producten gevonden voor deze filters."
                         : "Geen vulplanning beschikbaar voor deze periode."
+                    }
+                    hint={
+                      hasFilters
+                        ? "Pas je zoekterm of locatie-/typefilters aan om weer resultaten te zien."
+                        : undefined
                     }
                     onClear={hasFilters ? clearFilters : undefined}
                   />
@@ -1453,7 +1751,19 @@ export function FillPlanning() {
                   })
                 ) : !activeDay?.items.length ? (
                   <EmptyList
+                    icon="check"
                     text={`Geen vuladvies nodig op ${activeDay?.dayLabel ?? "deze dag"}.`}
+                    hint="Alle geselecteerde producten hebben voldoende voorraad voor deze dag."
+                    actionLabel={
+                      nextBusyDay
+                        ? `Ga naar ${nextBusyDay.dayLabel}`
+                        : undefined
+                    }
+                    onAction={
+                      nextBusyDay
+                        ? () => update({ dag: nextBusyDay.date })
+                        : undefined
+                    }
                   />
                 ) : (
                   <DayList
@@ -1715,33 +2025,34 @@ function LocationFigures({
   stockLabel: string;
 }) {
   return (
-    <dl className="grid grid-cols-3 gap-2.5 text-sm">
-      <div className="rounded-md border bg-slate-100/75 px-3 py-2 dark:bg-muted/30">
-        <dt className="text-xs text-muted-foreground">{stockLabel}</dt>
+    <dl className="grid grid-cols-3 divide-x divide-border/70 rounded-lg border border-border/70 bg-slate-50/80 text-sm dark:bg-muted/25">
+      <div className="px-3 py-2">
+        <dt className="text-[11px] font-medium text-muted-foreground">
+          {stockLabel}
+        </dt>
         <dd className="mt-0.5 font-semibold text-foreground">
           <UnitText totals={row.stock} compact />
         </dd>
       </div>
       <div
-        className="rounded-md border bg-slate-100/75 px-3 py-2 dark:bg-muted/30"
+        className="px-3 py-2"
         title="Prognose op basis van eerdere leveringen — geen vaste orders"
       >
-        <dt className="text-xs text-muted-foreground">
-          Verwachte uitgifte{" "}
-          <span className="font-normal opacity-75">(prognose)</span>
+        <dt className="text-[11px] font-medium text-muted-foreground">
+          Verwachte uitgifte
         </dt>
         <dd className="mt-0.5 font-semibold text-foreground">
           <UnitText totals={row.demand} compact />
           {(row.tilburgTransport.cylinders > 0 ||
             row.tilburgTransport.bundles > 0) && (
-            <span className="mt-0.5 block text-xs font-medium text-sol-blue dark:text-sol-sky">
-              incl. <UnitText totals={row.tilburgTransport} compact /> rit Tilburg
+            <span className="mt-0.5 block text-[11px] font-medium text-sol-blue dark:text-sol-sky">
+              incl. <UnitText totals={row.tilburgTransport} compact /> Tilburg
             </span>
           )}
         </dd>
       </div>
-      <div className="rounded-md border border-sol-blue/25 bg-sol-blue/[0.07] px-3 py-2 dark:border-sol-sky/30 dark:bg-sol-sky/15">
-        <dt className="text-xs font-medium text-sol-blue dark:text-sol-sky">
+      <div className="bg-sol-blue/[0.06] px-3 py-2 dark:bg-sol-sky/12">
+        <dt className="text-[11px] font-semibold text-sol-blue dark:text-sol-sky">
           Te vullen
         </dt>
         <dd className="mt-0.5 font-bold text-sol-blue dark:text-sol-sky">
@@ -1775,29 +2086,38 @@ function LocationCard({
       role="group"
       aria-label={`Vestiging ${row.location}`}
       className={cn(
-        "rounded-lg border bg-card p-4 shadow-sm space-y-3",
+        "rounded-xl border bg-card p-3.5 shadow-xs space-y-2.5",
         accent.border,
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className={cn("h-2.5 w-2.5 rounded-full", accent.dot)} />
-          <h3 className="text-base font-semibold">{row.location}</h3>
+          <h3 className="text-sm font-semibold text-foreground">{row.location}</h3>
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+              accent.tag,
+            )}
+          >
+            {nl(row.productsToFill)}/{nl(row.products)} met vuladvies
+          </span>
         </div>
-        <span
-          className={cn(
-            "rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-            accent.tag,
-          )}
-        >
-          {nl(row.productsToFill)} van {nl(row.products)} producten met
-          vuladvies
-        </span>
+        {onFilter && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs text-sol-blue hover:bg-sol-blue/10 dark:text-sol-sky"
+            onClick={onFilter}
+          >
+            Alleen {row.location}
+          </Button>
+        )}
       </div>
       <LocationFigures row={row} stockLabel={stockLabel} />
-      <div className="space-y-1 border-t pt-2.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
         {stockLoadedAt && (
-          <p>
+          <span>
             Voorraad opgehaald{" "}
             <span className="font-medium text-foreground">
               {formatIntakeMoment(stockLoadedAt)}
@@ -1805,9 +2125,9 @@ function LocationCard({
             {stock
               ? ` · ${nl(stock.rows)} voorraadregels${stock.newestRowAt ? `, nieuwste toegevoegd ${formatIntakeMoment(stock.newestRowAt)}` : ""}`
               : " · geen voorraadregels voor deze vestiging"}
-          </p>
+          </span>
         )}
-        <p>
+        <span>
           {intake?.lastDeliveryDate ? (
             <>
               Afname bijgewerkt t/m{" "}
@@ -1821,24 +2141,19 @@ function LocationCard({
           ) : (
             "Geen afname geladen voor deze vestiging"
           )}
-        </p>
+        </span>
       </div>
       {missed > 0 && (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+          className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium text-destructive"
         >
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>
             Afname loopt {missed} {missed === 1 ? "werkdag" : "werkdagen"}{" "}
             achter — de verwachte uitgifte kan te laag uitvallen.
           </span>
         </p>
-      )}
-      {onFilter && (
-        <Button variant="outline" size="sm" onClick={onFilter}>
-          Alleen {row.location} tonen
-        </Button>
       )}
     </div>
   );
@@ -1852,12 +2167,49 @@ function LocationDayHeading({
 }) {
   const accent = locationAccent(row.location);
   return (
-    <div className={cn("rounded-lg border p-3.5 space-y-2.5", accent.banner)}>
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 rounded-lg border px-4 py-2.5",
+        accent.banner,
+      )}
+    >
       <div className="flex items-center gap-2">
         <span className={cn("h-2.5 w-2.5 rounded-full", accent.dot)} />
-        <h4 className="text-base font-semibold">{row.location}</h4>
+        <h4 className="text-base font-semibold tracking-tight text-foreground">
+          {row.location}
+        </h4>
       </div>
-      <LocationFigures row={row} stockLabel={stockLabel} />
+      <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
+        <div className="flex items-baseline gap-1.5">
+          <dt className="text-xs text-muted-foreground">{stockLabel}:</dt>
+          <dd className="font-semibold text-foreground">
+            <UnitText totals={row.stock} compact />
+          </dd>
+        </div>
+        <div
+          className="flex items-baseline gap-1.5 border-l border-border/70 pl-5"
+          title="Prognose op basis van eerdere leveringen — geen vaste orders"
+        >
+          <dt className="text-xs text-muted-foreground">Verwachte uitgifte:</dt>
+          <dd className="font-semibold text-foreground">
+            <UnitText totals={row.demand} compact />
+            {(row.tilburgTransport.cylinders > 0 ||
+              row.tilburgTransport.bundles > 0) && (
+              <span className="ml-1.5 text-xs font-medium text-sol-blue dark:text-sol-sky">
+                (incl. <UnitText totals={row.tilburgTransport} compact /> rit Tilburg)
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="flex items-baseline gap-1.5 border-l border-border/70 pl-5">
+          <dt className="text-xs font-medium text-sol-blue dark:text-sol-sky">
+            Te vullen:
+          </dt>
+          <dd className="font-bold text-sol-blue dark:text-sol-sky">
+            <UnitText totals={row.fill} compact />
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -1876,11 +2228,11 @@ function Choice({
 }) {
   return (
     <div className="min-w-0">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <div
         role="group"
         aria-label={label}
-        className="flex mt-1 rounded-md border bg-background p-1 gap-1 shadow-xs"
+        className="flex mt-1 rounded-md border bg-background p-0.5 gap-0.5 shadow-xs"
       >
         {options.map((option, i) => {
           const active = value === option;
@@ -1891,9 +2243,9 @@ function Choice({
               aria-pressed={active}
               size="sm"
               className={cn(
-                "flex-1 min-h-8 font-medium",
+                "flex-1 min-h-9 sm:min-h-8 h-8 px-2.5 text-xs font-medium touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
                 active
-                  ? "bg-sol-blue text-white shadow-sm hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
+                  ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
                   : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => onChange(option)}
@@ -1938,53 +2290,52 @@ function DayNavigation({
         aria-pressed={isSelected}
         onClick={() => onSelect(day.date)}
         className={cn(
-          "relative min-w-36 md:min-w-0 shrink-0 overflow-hidden rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          "relative flex h-full min-w-36 md:min-w-0 shrink-0 flex-col justify-between overflow-hidden rounded-lg border px-2.5 py-2 text-left touch-manipulation transition-all duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
           isSelected
-            ? "border-2 border-sol-blue bg-sol-blue/[0.09] shadow-sm dark:border-sol-sky dark:bg-sol-sky/15"
+            ? "border-sol-blue bg-sol-blue/[0.08] ring-1 ring-sol-blue/25 shadow-xs dark:border-sol-sky dark:bg-sol-sky/15 dark:ring-sol-sky/30"
             : hasWork
-              ? "border-border bg-card shadow-xs hover:border-sol-blue/50 hover:bg-sol-blue/[0.03]"
+              ? "border-border bg-card hover:border-sol-blue/45 hover:bg-sol-blue/[0.025]"
               : "border-dashed border-border/70 bg-muted/25 text-muted-foreground hover:bg-muted/40",
         )}
       >
-        <div className="flex items-center justify-between gap-1.5">
+        <div>
+          <div className="flex items-center justify-between gap-1">
+            <span
+              className={cn(
+                "capitalize text-xs sm:text-sm font-semibold",
+                isSelected
+                  ? "text-sol-blue dark:text-sol-sky"
+                  : "text-foreground",
+              )}
+            >
+              {day.dayLabel}
+            </span>
+            {work.racks > 0 && (
+              <span className="rounded bg-sol-blue/10 px-1.5 py-0.5 text-[10px] font-semibold text-sol-blue tabular-nums dark:bg-sol-sky/15 dark:text-sol-sky">
+                {nl(work.racks)} {rackWord(work.racks)}
+              </span>
+            )}
+          </div>
           <span
             className={cn(
-              "block capitalize text-sm font-semibold",
-              isSelected
-                ? "text-sol-blue dark:text-sol-sky"
-                : "text-foreground",
+              "block mt-1 text-xs font-medium",
+              hasWork
+                ? "text-foreground"
+                : "text-muted-foreground",
             )}
           >
-            {day.dayLabel}
+            {hasWork ? (
+              <UnitText totals={totals} compact />
+            ) : (
+              "Niets te vullen"
+            )}
           </span>
-          {isSelected && (
-            <span className="h-2 w-2 rounded-full bg-sol-blue dark:bg-sol-sky" />
-          )}
         </div>
-        <span
-          className={cn(
-            "block mt-1 text-xs font-medium",
-            hasWork
-              ? "text-sol-blue dark:text-sol-sky"
-              : "text-muted-foreground",
-          )}
-        >
-          {hasWork ? (
-            <UnitText totals={totals} compact />
-          ) : (
-            "Niets te vullen"
-          )}
-        </span>
-        {work.racks > 0 && (
-          <span className="mt-0.5 block text-[11px] text-muted-foreground tabular-nums">
-            incl. {nl(work.racks)} {rackWord(work.racks)} ({nl(work.rackCylinders)} cil.)
-          </span>
-        )}
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-muted">
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-muted">
           {pct > 0 && (
             <div
               className={cn(
-                "h-full rounded-full",
+                "h-full rounded-full transition-all duration-200 motion-reduce:transition-none",
                 isSelected ? "bg-sol-blue dark:bg-sol-sky" : "bg-sol-sky dark:bg-sol-sky/80",
               )}
               style={{ width: `${pct}%` }}
@@ -2135,29 +2486,28 @@ function ProductName({
           {cleanName}
         </span>
       </div>
-      <div className="mt-1 pl-4 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <span
-          className={cn(
-            "inline-flex items-center rounded px-1.5 py-0.5 font-medium",
-            is300
-              ? "border border-amber-500/35 bg-amber-500/15 text-amber-900 dark:text-amber-200"
-              : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground",
-          )}
-        >
-          {badgeText}
-        </span>
+      <div className="mt-1 pl-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {is300 ? (
+          <span className="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-medium text-amber-900 dark:text-amber-200">
+            {badgeText}
+          </span>
+        ) : (
+          <span className="font-medium text-muted-foreground">
+            {badgeText}
+          </span>
+        )}
         {rackSize !== null && (
-          <span className="inline-flex items-center rounded bg-sol-blue/12 px-1.5 py-0.5 font-semibold text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky">
+          <span className="inline-flex items-center rounded bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky">
             Vulrek ×{rackSize}
           </span>
         )}
         {(item.minStock ?? 0) > 0 && (
-          <span className="inline-flex items-center rounded border border-sol-teal/35 bg-sol-teal/10 px-1.5 py-0.5 font-semibold text-[#176874] dark:text-[#7dd3fc]">
+          <span className="inline-flex items-center rounded border border-sol-teal/30 bg-sol-teal/10 px-1.5 py-0.5 font-semibold text-teal-900 tabular-nums dark:text-teal-200">
             Min: {nl(item.minStock!)}
           </span>
         )}
         {showLeadBadge && effectiveLeadDays !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded border border-sol-coral/35 bg-sol-coral/10 px-1.5 py-0.5 font-semibold text-[#b5411f] dark:text-[#fdba74]">
+          <span className="inline-flex items-center gap-1 rounded border border-sol-coral/35 bg-sol-coral/10 px-1.5 py-0.5 font-semibold text-orange-900 dark:text-orange-200">
             <Clock className="h-3 w-3" />
             {effectiveLeadDays === 0
               ? "Zelfde dag"
@@ -2171,16 +2521,16 @@ function ProductName({
           </span>
         )}
         {dayTilburg > 0 ? (
-          <span className="inline-flex items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
+          <span className="inline-flex items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue tabular-nums dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
             Rit Tilburg: {nl(dayTilburg)}
           </span>
         ) : periodTilburg > 0 ? (
-          <span className="inline-flex items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
+          <span className="inline-flex items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue tabular-nums dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
             Rit Tilburg (wo/vr): {nl(periodTilburg)}
           </span>
         ) : null}
         {item.isBundle && item.packSize > 1 && (
-          <span>{item.packSize} cil. per bundel</span>
+          <span className="text-muted-foreground/85">· {item.packSize} cil./bundel</span>
         )}
         {(item.substitutedUnits ?? 0) > 0 &&
           (item.substitutedFrom?.length ?? 0) > 0 && (
@@ -2200,12 +2550,107 @@ function ProductName({
 }
 const REASON_TONE_STYLES = {
   neutral:
-    "border-slate-200 bg-slate-100/80 text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground",
+    "border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/75 dark:border-border dark:bg-muted dark:text-muted-foreground dark:hover:bg-muted/80",
   amber:
-    "border-amber-500/35 bg-amber-500/12 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200",
+    "border-amber-500/35 bg-amber-500/12 text-amber-900 hover:bg-amber-500/20 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25",
   blue:
-    "border-sol-blue/30 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky",
+    "border-sol-blue/30 bg-sol-blue/10 text-sol-blue hover:bg-sol-blue/15 dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky dark:hover:bg-sol-sky/25",
 } as const;
+
+/**
+ * Interactieve redenbadge met klikbare/tikbare rekensom-popover (toegankelijk op pc, tablet en toetsenbord).
+ */
+function FillReasonPopover({
+  item,
+  dayDate,
+  align = "end",
+}: {
+  item: FillPlanDayProductItem;
+  dayDate?: string;
+  align?: "start" | "center" | "end";
+}) {
+  const reason = formatFillReason(item, dayDate);
+  const outflowTotal = totalExpectedOutflow(item);
+  const outflowNote = formatOutflowBreakdown(item, dayDate);
+  const shortage = shortageAfterDemand(item);
+  const racks = fillRackCount(item, item.suggestedFill);
+  const unit = containerUnitWord(item, item.suggestedFill);
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Bekijk rekensom: ${reason.label}`}
+          className={cn(
+            "inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded border px-2 py-1 text-xs font-medium touch-manipulation transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+            REASON_TONE_STYLES[reason.tone],
+          )}
+        >
+          <span className="truncate">{reason.label}</span>
+          <Info className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align={align} className="w-72 p-3.5 text-left">
+        <div className="space-y-2.5">
+          <div>
+            <p className="text-xs font-semibold text-foreground">
+              Rekensom · {cleanFillProductName(item.product)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Prognose o.b.v. eerdere leveringen — geen vaste orders
+            </p>
+          </div>
+          <dl className="space-y-1.5 border-y border-border/70 py-2 text-xs tabular-nums">
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-muted-foreground">Startvoorraad</dt>
+              <dd className="font-medium text-foreground">
+                {nl(item.projectedStockBefore)}
+                {(item.inProductionBefore ?? 0) > 0 && (
+                  <span className="ml-1 text-sol-blue dark:text-sol-sky">
+                    (+{nl(item.inProductionBefore!)} in prod.)
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-muted-foreground">
+                Verwachte uitgifte
+                {outflowNote && (
+                  <span className="block text-[11px] text-muted-foreground/85">
+                    {outflowNote}
+                  </span>
+                )}
+              </dt>
+              <dd className="font-medium text-foreground">
+                − {nl(outflowTotal)}
+              </dd>
+            </div>
+            {item.safetyTarget > 0 && (
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">Minimum / buffer</dt>
+                <dd className="font-medium text-foreground">
+                  {nl(item.safetyTarget)}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+            <span className="text-muted-foreground">
+              Tekort: <strong className="text-foreground">{nl(shortage)}</strong>
+            </span>
+            <span className="font-semibold text-sol-blue dark:text-sol-sky">
+              Advies:{" "}
+              {racks > 0
+                ? `${nl(racks)} ${rackWord(racks)} (${nl(item.suggestedFill)} cil.)`
+                : `${nl(item.suggestedFill)} ${unit}`}
+            </span>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function DayTable({
   items,
@@ -2226,55 +2671,69 @@ function DayTable({
   const workGroups = groupFillItemsByWork(items, (i) => i.suggestedFill);
 
   return (
-    <div className={cn("rounded-lg border shadow-xs", !print && "overflow-x-auto")}>
+    <div className={cn("rounded-lg border border-border/80 bg-card shadow-xs", !print && "overflow-x-auto")}>
       <Table>
-        <TableHeader className="bg-slate-100/90 dark:bg-muted/60">
-          <TableRow>
-            <TableHead className="font-semibold text-foreground">
+        <TableHeader className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs dark:bg-muted/80">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Product en verpakking
             </TableHead>
             {showLocation && (
-              <TableHead className="font-semibold text-foreground">
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Locatie
               </TableHead>
             )}
-            <TableHead className="text-right font-semibold text-foreground">
+            <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Capaciteit
             </TableHead>
-            <TableHead className="text-right font-semibold text-foreground">
+            <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Voorraad nu
             </TableHead>
             {!details && (
-              <TableHead className="text-right font-semibold text-foreground">
+              <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Reden
               </TableHead>
             )}
             {details && (
               <>
-                <TableHead className="text-right font-semibold text-foreground">
+                <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Verwachte beginvoorraad
                 </TableHead>
-                <TableHead
-                  className="text-right font-semibold text-foreground"
-                  title="Prognose op basis van eerdere leveringen — geen vaste orders"
-                >
+                <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <span className="inline-flex items-center justify-end gap-1">
                     Verwachte uitgifte
-                    <Info
-                      className="h-3.5 w-3.5 text-muted-foreground"
-                      aria-hidden="true"
-                    />
+                    {!print && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Uitleg verwachte uitgifte"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-72 p-3 text-left text-xs normal-case tracking-normal font-normal">
+                          <p className="font-semibold text-foreground">
+                            Verwachte uitgifte (prognose)
+                          </p>
+                          <p className="mt-1 leading-relaxed text-muted-foreground">
+                            Inschatting op basis van de afnamehistorie van de afgelopen 12 weken op deze weekdag — dit zijn geen vaste klantorders. Het getal telt vandaag en het laden voor de volgende werkdag(en) bij elkaar op.
+                          </p>
+                        </PopoverContent>
+                      </Popover>
+                    )}
                   </span>
                 </TableHead>
-                <TableHead className="text-right font-semibold text-foreground">
+                <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Bufferdoel
                 </TableHead>
-                <TableHead className="text-right font-semibold text-foreground">
+                <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Tekort
                 </TableHead>
               </>
             )}
-            <TableHead className="text-right font-semibold text-sol-blue bg-sol-blue/[0.06] dark:text-sol-sky">
+            <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-sol-blue bg-sol-blue/[0.06] dark:text-sol-sky">
               Te vullen
             </TableHead>
           </TableRow>
@@ -2320,9 +2779,12 @@ function FragmentGroup({
     <>
       {showHeader && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={colCount} className={cn("py-2 px-3", style.headerBar)}>
+          <TableCell colSpan={colCount} className={cn("py-2 px-3.5", style.headerBar)}>
             <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide">
-              <span>{group.title}</span>
+              <span className="inline-flex items-center gap-2">
+                <WorkGroupIcon groupKey={group.key} />
+                {group.title}
+              </span>
               <span
                 className={cn(
                   "rounded-full px-2.5 py-0.5 text-[11px] font-semibold normal-case tabular-nums",
@@ -2338,7 +2800,6 @@ function FragmentGroup({
       {group.items.map((item, idx) => {
         const racks = fillRackCount(item, item.suggestedFill);
         const shortage = shortageAfterDemand(item);
-        const reason = formatFillReason(item, dayDate);
         const outflowTotal = totalExpectedOutflow(item);
         const outflowNote = formatOutflowBreakdown(item, dayDate);
         const calcTooltip = formatFillCalculationTooltip(item, dayDate);
@@ -2346,11 +2807,12 @@ function FragmentGroup({
           <TableRow
             key={keyFor(item)}
             className={cn(
-              idx % 2 === 1 && "bg-slate-50/75 dark:bg-muted/20",
+              "transition-colors duration-150",
+              idx % 2 === 1 && "bg-slate-50/70 dark:bg-muted/20",
               "hover:bg-sol-blue/[0.04]",
             )}
           >
-            <TableCell className="min-w-56">
+            <TableCell className="min-w-56 py-3">
               <ProductName item={item} />
               {!showLocation && !grouped && (
                 <span className="pl-4 text-xs text-muted-foreground">
@@ -2358,19 +2820,18 @@ function FragmentGroup({
                 </span>
               )}
             </TableCell>
-            {showLocation && <TableCell>{item.location}</TableCell>}
-            <TableCell className="text-right whitespace-nowrap tabular-nums">
+            {showLocation && <TableCell className="py-3">{item.location}</TableCell>}
+            <TableCell className="py-3 text-right whitespace-nowrap tabular-nums text-muted-foreground">
               {formatLiters(item.displayCapacityLiters)}
             </TableCell>
-            <TableCell
-              className={cn(
-                "text-right tabular-nums font-medium",
-                item.currentStock <= 0
-                  ? "text-amber-700 dark:text-amber-300"
-                  : "text-foreground",
+            <TableCell className="py-3 text-right tabular-nums font-medium">
+              {item.currentStock <= 0 ? (
+                <span className="inline-flex min-w-7 justify-center rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">
+                  {nl(item.currentStock)}
+                </span>
+              ) : (
+                <span className="text-foreground">{nl(item.currentStock)}</span>
               )}
-            >
-              {nl(item.currentStock)}
               {item.tilburgStartStock !== undefined && (
                 <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
                   Tilburg: {nl(item.tilburgStartStock)}
@@ -2383,16 +2844,8 @@ function FragmentGroup({
               )}
             </TableCell>
             {!details && (
-              <TableCell className="text-right whitespace-nowrap">
-                <span
-                  title={calcTooltip}
-                  className={cn(
-                    "inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
-                    REASON_TONE_STYLES[reason.tone],
-                  )}
-                >
-                  {reason.label}
-                </span>
+              <TableCell className="py-3 text-right whitespace-nowrap">
+                <FillReasonPopover item={item} dayDate={dayDate} />
               </TableCell>
             )}
             {details && (
@@ -2489,11 +2942,14 @@ function DayList({
             <div key={group.key} className="space-y-2.5">
               <div
                 className={cn(
-                  "flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wide",
+                  "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-bold uppercase tracking-wide",
                   style.headerBar,
                 )}
               >
-                <span>{group.title}</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className={cn("h-2 w-2 rounded-full", style.dot)} aria-hidden="true" />
+                  {group.title}
+                </span>
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] normal-case tabular-nums",
@@ -2505,7 +2961,6 @@ function DayList({
               </div>
               {group.items.map((item) => {
                 const racks = fillRackCount(item, item.suggestedFill);
-                const reason = formatFillReason(item, dayDate);
                 const outflowTotal = totalExpectedOutflow(item);
                 const outflowNote = formatOutflowBreakdown(item, dayDate);
                 return (
@@ -2566,21 +3021,23 @@ function DayList({
                         </div>
                       ) : (
                         <div>
-                          <span className="text-muted-foreground">Reden</span>
-                          <span
-                            className={cn(
-                              "mt-1 inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
-                              REASON_TONE_STYLES[reason.tone],
-                            )}
-                          >
-                            {reason.label}
+                          <span className="block text-muted-foreground">
+                            Reden
                           </span>
+                          <div className="mt-1">
+                            <FillReasonPopover
+                              item={item}
+                              dayDate={dayDate}
+                              align="start"
+                            />
+                          </div>
                         </div>
                       )}
                     </div>
-                    <details open={details || undefined}>
-                      <summary className="cursor-pointer text-sm font-medium py-1">
-                        Onderbouwing & prognose
+                    <details open={details || undefined} className="group">
+                      <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium transition-colors duration-150 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                        <span>Onderbouwing & prognose</span>
+                        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-open:rotate-180" />
                       </summary>
                       <div className="text-sm mt-2 space-y-1 text-muted-foreground">
                         {!details && (
@@ -2618,9 +3075,10 @@ function ProductDetails({
   days: FillPlanDay[];
 }) {
   return (
-    <details>
-      <summary className="cursor-pointer text-sm font-medium py-2">
-        Dagverdeling
+    <details className="group">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1.5 pl-4 text-xs font-medium text-sol-blue transition-colors duration-150 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-sol-sky [&::-webkit-details-marker]:hidden">
+        <span>Dagverdeling</span>
+        <ChevronDown className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" />
       </summary>
       <div className="space-y-2 mt-1">
         <p className="text-xs font-medium text-foreground">
@@ -2669,33 +3127,33 @@ function ProductList({
     !grouped && new Set(items.map((i) => i.location)).size > 1;
   return (
     <>
-      <div className="hidden lg:block rounded-lg border shadow-xs overflow-x-auto">
+      <div className="hidden lg:block rounded-lg border border-border/80 bg-card shadow-xs overflow-x-auto">
         <Table>
-          <TableHeader className="bg-slate-100/90 dark:bg-muted/60">
-            <TableRow>
-              <TableHead className="sticky left-0 bg-slate-100 dark:bg-muted z-10 font-semibold text-foreground">
+          <TableHeader className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs dark:bg-muted/80">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="sticky left-0 bg-slate-100 dark:bg-muted z-20 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Product en verpakking
               </TableHead>
               {showLocation && (
-                <TableHead className="font-semibold text-foreground">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Locatie
                 </TableHead>
               )}
-              <TableHead className="text-right font-semibold text-foreground">
+              <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Capaciteit
               </TableHead>
-              <TableHead className="text-right font-semibold text-foreground">
+              <TableHead className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Voorraad nu
               </TableHead>
               {days.map((day) => (
                 <TableHead
                   key={day.date}
-                  className="text-right min-w-24 capitalize font-semibold text-foreground"
+                  className="text-right min-w-24 capitalize text-[11px] font-semibold tracking-wider text-muted-foreground"
                 >
                   {day.dayLabel}
                 </TableHead>
               ))}
-              <TableHead className="text-right min-w-28 font-semibold text-sol-blue bg-sol-blue/[0.06] dark:text-sol-sky">
+              <TableHead className="text-right min-w-28 text-[11px] font-semibold uppercase tracking-wider text-sol-blue bg-sol-blue/[0.06] dark:text-sol-sky">
                 Totaal te vullen
               </TableHead>
             </TableRow>
@@ -2705,7 +3163,8 @@ function ProductList({
               <TableRow
                 key={keyFor(item)}
                 className={cn(
-                  idx % 2 === 1 && "bg-slate-50/75 dark:bg-muted/20",
+                  "transition-colors duration-150",
+                  idx % 2 === 1 && "bg-slate-50/70 dark:bg-muted/20",
                   "hover:bg-sol-blue/[0.04]",
                 )}
               >

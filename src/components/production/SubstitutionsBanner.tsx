@@ -85,7 +85,7 @@ export function SubstitutionsBanner({
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                    Actuele voorraad:{" "}
+                    Voorraad nu:{" "}
                     <strong className="font-semibold text-foreground">
                       {nl(sub.targetCurrentStock)} {targetUnit(sub.targetCurrentStock)}
                     </strong>
@@ -123,10 +123,10 @@ export function SubstitutionsBanner({
                           {srcName}
                         </span>{" "}
                         <span className="text-muted-foreground tabular-nums">
-                          (actuele voorraad: {nl(src.currentStock)}{" "}
+                          (voorraad nu: {nl(src.currentStock)}{" "}
                           {ownReserved > 0
-                            ? `− ${nl(ownReserved)} eigen vraag/buffer = ${nl(src.freeStock)} beschikbaar`
-                            : "· geen eigen vraag"}
+                            ? `− ${nl(ownReserved)} eigen uitgifte/buffer = ${nl(src.freeStock)} beschikbaar`
+                            : "· geen eigen uitgifte"}
                           )
                         </span>
                       </div>

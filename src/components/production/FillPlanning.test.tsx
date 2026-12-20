@@ -306,4 +306,17 @@ describe("FillPlanning plannerweergave", () => {
     ).toHaveAttribute("aria-checked", "true");
     expect(within(dialog).getAllByText("Snelloper").length).toBeGreaterThan(0);
   });
+  it("opent een toegankelijke rekensom-popover bij klikken op een redenbadge in de werkvloerweergave", () => {
+    open();
+    const table = screen.getAllByRole("table")[0];
+    const reasonBtn = within(table).getAllByRole("button", {
+      name: /^Bekijk rekensom:/,
+    })[0];
+    fireEvent.click(reasonBtn);
+    const popover = screen.getByRole("dialog");
+    expect(within(popover).getByText(/Rekensom ·/)).toBeTruthy();
+    expect(within(popover).getByText("Startvoorraad")).toBeTruthy();
+    expect(within(popover).getByText("Verwachte uitgifte")).toBeTruthy();
+    expect(within(popover).getByText(/geen vaste orders/)).toBeTruthy();
+  });
 });
