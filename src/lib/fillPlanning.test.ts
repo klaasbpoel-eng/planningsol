@@ -975,4 +975,84 @@ describe("vulrekken van 16 cilinders", () => {
     expect(plan.fillPlan[0].perDay[1].expectedDemand).toBe(4);
     expect(plan.fillPlan[0].perDay[1].suggestedFill).toBe(0);
   });
+
+  it("stapelt achterstallige klantintervallen niet op op de eerste werkdag (maandag)", () => {
+    const zondag = new Date(2026, 11, 20); // zo 20 dec 2026 -> dag 0 is ma 21 dec
+    const ademLuchtBundel = makeInput({
+      key: "ademlucht-emmen-800",
+      location: "Emmen",
+      product: "Adem Lucht in Bundles",
+      packageType: "Bundles",
+      capacityPerUnit: 50,
+      displayCapacityLiters: 800,
+      isBundle: true,
+      packSize: 16,
+      startStock: 7 * 16, // 7 bundels op voorraad
+      weekdayTotals12w: [12 * 16, 12 * 16, 0, 0, 0], // normaal ~1 bundel op ma en di
+      weekdayBuckets12w: [
+        new Array(12).fill(16),
+        new Array(12).fill(16),
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+        new Array(12).fill(0),
+      ],
+      customerSchedules: [
+        {
+          customerName: "Klant A (over tijd)",
+          lastDeliveryDate: new Date(2026, 10, 1), // +28 dagen = 29 nov (verlopen)
+          medianInterval: 28,
+          avgAmount: 32, // 2 bundels
+          deliveryCount: 3,
+        },
+        {
+          customerName: "Klant B (over tijd)",
+          lastDeliveryDate: new Date(2026, 9, 25), // +35 dagen = 29 nov (verlopen)
+          medianInterval: 35,
+          avgAmount: 48, // 3 bundels
+          deliveryCount: 3,
+        },
+      ],
+    });
+
+    const plan = computeFillPlan([ademLuchtBundel], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "ewma_seasonal",
+      today: zondag,
+      leadTimeConfig: DEFAULT_LEAD_TIME_CONFIG,
+    });
+
+    expect(plan.fillPlan[0].perDay[0].expectedDemand).toBe(1);
+    expect(plan.fillPlan[0].perDay[0].leadTimeDemand).toBe(1);
+    expect(plan.fillPlan[0].perDay[0].suggestedFill).toBe(0);
+  });
+
+  it("telt dezelfde klant met kort interval over een weekend nooit dubbel op maandag", () => {
+    const zaterdag = new Date(2026, 11, 19); // za 19 dec -> dag 0 is ma 21 dec
+    const input = makeInput({
+      startStock: 0,
+      weekdayTotals12w: [0, 0, 0, 0, 0],
+      customerSchedules: [
+        {
+          customerName: "Dagelijkse Klant",
+          lastDeliveryDate: new Date(2026, 11, 18), // vr 18 dec; za/zo/ma vallen alle drie <= ma 21 dec
+          medianInterval: 1,
+          avgAmount: 5,
+          deliveryCount: 10,
+        },
+      ],
+    });
+
+    const plan = computeFillPlan([input], {
+      horizonDays: 5,
+      safetyBuffer: 0,
+      safetyBufferMode: "units",
+      method: "customer_interval",
+      today: zaterdag,
+    });
+
+    expect(plan.fillPlan[0].perDay[0].expectedDemand).toBe(5);
+    expect(plan.fillPlan[0].perDay[1].expectedDemand).toBe(5);
+  });
 });

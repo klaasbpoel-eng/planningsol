@@ -463,7 +463,7 @@ function computeCombinedDailyDemand(
   const unitDivisor = input.isBundle && input.packSize > 1 ? input.packSize : 1;
   const lastDate = days[days.length - 1].date;
   const dayIndexFor = (d: Date): number => {
-    if (d < today) return 0;
+    if (d < today) return -1;
     for (let i = 0; i < days.length; i++) {
       if (d <= days[i].date) return i;
     }
@@ -478,11 +478,24 @@ function computeCombinedDailyDemand(
 
   for (const sched of schedules) {
     const interval = Math.max(1, Math.round(sched.medianInterval));
-    let cursorDate = addDays(startOfDay(sched.lastDeliveryDate), interval);
+    const firstDueDate = addDays(startOfDay(sched.lastDeliveryDate), interval);
+    // Een klant met een lang interval (>3 weken) die al over zijn verwachte besteldatum heen is,
+    // niet alsnog als spookpiek op dag 0 (maandag) of op een 2e cyclus opstapelen.
+    if (interval > 21 && firstDueDate < today) continue;
+
+    let cursorDate = firstDueDate;
+    let skipSafety = 0;
+    while (cursorDate < today && skipSafety < 365) {
+      cursorDate = addDays(cursorDate, interval);
+      skipSafety++;
+    }
+
     let safety = 0;
+    let lastAssignedIdx = -1;
     while (cursorDate <= lastDate && safety < 35) {
       const idx = dayIndexFor(cursorDate);
-      if (idx >= 0) {
+      if (idx >= 0 && idx !== lastAssignedIdx) {
+        lastAssignedIdx = idx;
         const qty = sched.avgAmount / unitDivisor;
         customerDemand[idx] += qty;
         // Onregelmatige/grote bestellingen (>3 weken interval) worden door EWMA uitgesmeerd; houd ze apart zichtbaar.
