@@ -17,7 +17,7 @@ import {
   Snowflake
 } from "lucide-react";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from "date-fns";
 import { nl } from "date-fns/locale";
 import { FadeIn } from "@/components/ui/fade-in";
@@ -33,6 +33,7 @@ interface ProductionHeatMapProps {
   hasDigitalTypes?: boolean;
   hideExternal?: boolean;
   hasExternalTypes?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
 interface DailyData {
@@ -41,7 +42,7 @@ interface DailyData {
   dryIce: number;
 }
 
-export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDigital = false, hasDigitalTypes = false, hideExternal = false }: ProductionHeatMapProps) {
+export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDigital = false, hasDigitalTypes = false, hideExternal = false, pressureFilter = "all" }: ProductionHeatMapProps) {
   const { config: italyConfig } = useItalyProductsSetting();
   const [currentDate, setCurrentDate] = useState(dateRange?.from ?? new Date());
   const [viewType, setViewType] = useState<ViewType>("cylinders");
@@ -61,7 +62,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
 
   useEffect(() => {
     fetchHeatMapData();
-  }, [currentDate, location, refreshKey, hideDigital, hideExternal, italyConfig]);
+  }, [currentDate, location, refreshKey, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const fetchHeatMapData = async () => {
     setLoading(true);
@@ -88,6 +89,7 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
         if (!raw) continue;
         const iso = normalizeDatum(raw);
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) continue;
+        if (!matchesPressureFilter(row, pressureFilter)) continue;
         if (iso < fromDate || iso > toDate) continue;
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) continue;
         const existing = dataMap.get(iso) || { date: iso, cylinders: 0, dryIce: 0 };

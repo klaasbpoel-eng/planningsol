@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber } from "@/lib/utils";
-import { getComparisonRange, mapProductionLocation } from "@/lib/productionMetrics";
+import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { FadeIn } from "@/components/ui/fade-in";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { format } from "date-fns";
@@ -41,6 +41,7 @@ interface CustomerSegmentationProps {
   hasDigitalTypes?: boolean;
   hideExternal?: boolean;
   hasExternalTypes?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
 interface CustomerSegment {
@@ -57,7 +58,7 @@ interface CustomerSegment {
   churnRisk: boolean;
 }
 
-export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange, hideDigital = false, hideExternal = false, hasDigitalTypes = false }: CustomerSegmentationProps) {
+export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange, hideDigital = false, hideExternal = false, hasDigitalTypes = false, pressureFilter = "all" }: CustomerSegmentationProps) {
   const inHeader = useInsideReportHeader();
   const { config: italyConfig } = useItalyProductsSetting();
   const [customers, setCustomers] = useState<CustomerSegment[]>([]);
@@ -74,7 +75,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
   useEffect(() => {
     fetchCustomerSegments();
-  }, [location, refreshKey, currentYear, fromDateStr, toDateStr, hideDigital, hideExternal, italyConfig]);
+  }, [location, refreshKey, currentYear, fromDateStr, toDateStr, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const fetchCustomerSegments = async () => {
     setLoading(true);
@@ -97,6 +98,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
         return ((data as any[]) || []).filter((row: any) => {
           if (locationParam && mapProductionLocation(row.locatie) !== locationParam) return false;
           if (isProductionProductExcluded(row.product, excludedNames, hideExternal, italyConfig)) return false;
+          if (!matchesPressureFilter(row, pressureFilter)) return false;
           return true;
         });
       };

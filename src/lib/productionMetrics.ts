@@ -5,18 +5,27 @@ export type PressureFilter = "all" | "200" | "300";
 
 export function resolveRowPressure(row: {
   Product?: string | null;
+  product?: string | null;
   Druk?: number | string | null;
+  druk?: number | string | null;
 }): 200 | 300 {
-  if (row.Druk !== undefined && row.Druk !== null && row.Druk !== "") {
-    const num = Number(row.Druk);
+  const rawDruk = row.Druk ?? row.druk;
+  if (rawDruk !== undefined && rawDruk !== null && rawDruk !== "") {
+    const num = Number(rawDruk);
     if (num === 300) return 300;
     if (num === 200) return 200;
   }
-  return /300\s*b(?:ar)?\b/i.test(String(row.Product ?? "")) ? 300 : 200;
+  const prod = String(row.Product ?? row.product ?? "");
+  return /300\s*b(?:ar)?\b/i.test(prod) ? 300 : 200;
 }
 
 export function matchesPressureFilter(
-  row: { Product?: string | null; Druk?: number | string | null },
+  row: {
+    Product?: string | null;
+    product?: string | null;
+    Druk?: number | string | null;
+    druk?: number | string | null;
+  },
   filter: PressureFilter = "all",
 ): boolean {
   if (filter === "all") return true;

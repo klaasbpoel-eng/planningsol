@@ -34,12 +34,13 @@ import { formatNumber } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { toast } from "sonner";
 
 interface MonthlyReportProps {
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
 interface GasTypeItem {
@@ -113,7 +114,7 @@ const loadToggles = (): SectionToggles => {
 
 const nlDate = (value: string) => format(new Date(`${value}T00:00:00`), "d MMM yyyy", { locale: nl });
 
-export function MonthlyReport({ hideDigital = false, hideExternal = false }: MonthlyReportProps) {
+export function MonthlyReport({ hideDigital = false, hideExternal = false, pressureFilter = "all" }: MonthlyReportProps) {
   const inHeader = useInsideReportHeader();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -192,7 +193,11 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
         : api.reports.getDryIceEfficiency(from, to, location),
     ]);
 
-    const rows = rawRows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
+    const rows = rawRows.filter(
+      (r: any) =>
+        !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig) &&
+        matchesPressureFilter(r, pressureFilter),
+    );
 
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
     const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
@@ -275,7 +280,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false }: Mon
       }
     };
     load();
-  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig]);
+  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const totalData = useMemo((): LocationKPI | null => {
     if (!emmenData || !tilburgData) return null;

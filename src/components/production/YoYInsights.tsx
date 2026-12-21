@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { format, subYears, differenceInCalendarDays } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -27,6 +27,7 @@ interface YoYInsightsProps {
   hideDigital?: boolean;
   hideExternal?: boolean;
   hasDigitalTypes?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
 interface Row {
@@ -36,6 +37,7 @@ interface Row {
   Capaciteit: number | string | null;
   Aantal: number;
   Klant: string;
+  Druk?: number | string | null;
 }
 
 interface DeltaRow {
@@ -89,6 +91,7 @@ export function YoYInsights({
   hideDigital = false,
   hideExternal = false,
   hasDigitalTypes = false,
+  pressureFilter = "all",
 }: YoYInsightsProps) {
   const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
@@ -168,6 +171,7 @@ export function YoYInsights({
               if (loc !== locationParam) return false;
             }
             if (isProductionProductExcluded(row.Product, digitalNames, hideExternal, italyConfig)) return false;
+            if (!matchesPressureFilter(row, pressureFilter)) return false;
             return true;
           });
         };
@@ -200,7 +204,7 @@ export function YoYInsights({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location, refreshKey, fromDate, toDate, hideDigital, hideExternal, italyConfig]);
+  }, [location, refreshKey, fromDate, toDate, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   // Aggregations
   const agg = useMemo(() => {

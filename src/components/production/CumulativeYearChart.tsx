@@ -7,7 +7,7 @@ import { Cylinder, Snowflake, LineChart as LineChartIcon, Trophy, Sparkles } fro
 import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/utils";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { ChartSkeleton } from "@/components/ui/skeletons/chart-skeleton";
 import {
   LineChart,
@@ -62,9 +62,10 @@ interface CumulativeYearChartProps {
   type: "cylinders" | "dryIce";
   location?: ProductionLocation;
   hideDigital?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
-export const CumulativeYearChart = React.memo(function CumulativeYearChart({ type, location = "all", hideDigital = false }: CumulativeYearChartProps) {
+export const CumulativeYearChart = React.memo(function CumulativeYearChart({ type, location = "all", hideDigital = false, pressureFilter = "all" }: CumulativeYearChartProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [yearlyDataRaw, setYearlyDataRaw] = useState<YearlyMonthlyData[]>([]);
@@ -99,8 +100,9 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
           if (rpcError) throw rpcError;
 
           const byYear = new Map<number, number[]>();
-          for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; totaal_aantal: number }>) {
+          for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; druk?: number | null; totaal_aantal: number }>) {
             if (locationParam && mapProductionLocation(row.locatie) !== locationParam) continue;
+            if (!matchesPressureFilter(row, pressureFilter)) continue;
             const y = Number(row.jaar);
             const m = Number(row.maand) - 1;
             if (m < 0 || m >= 12) continue;
@@ -163,7 +165,7 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
     };
 
     fetchData();
-  }, [type, location, hideDigital]);
+  }, [type, location, hideDigital, pressureFilter]);
 
   // Apply digital filter to yearly data
   const effectiveYearlyData = useMemo(() => {

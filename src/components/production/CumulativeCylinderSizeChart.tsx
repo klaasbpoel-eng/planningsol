@@ -11,7 +11,7 @@ import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import { Loader2, Cylinder, LineChart as LineChartIcon, TrendingUp, TrendingDown, Minus, Trophy, Ruler } from "lucide-react";
 import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import {
   LineChart,
   Line,
@@ -77,9 +77,10 @@ interface CumulativeCylinderSizeChartProps {
   hasDigitalTypes?: boolean;
   hideExternal?: boolean;
   hasExternalTypes?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
-export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinderSizeChart({ location = "all", hideDigital = false, hasDigitalTypes = false, hideExternal = false }: CumulativeCylinderSizeChartProps) {
+export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinderSizeChart({ location = "all", hideDigital = false, hasDigitalTypes = false, hideExternal = false, pressureFilter = "all" }: CumulativeCylinderSizeChartProps) {
   const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
@@ -104,7 +105,7 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
 
   useEffect(() => {
     fetchBothYearsData();
-  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, italyConfig]);
+  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const fetchBothYearsData = async () => {
     setLoading(true);
@@ -121,6 +122,7 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
       return ((data as any[]) || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
+        if (!matchesPressureFilter(row, pressureFilter)) return false;
         return true;
       });
     };

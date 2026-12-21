@@ -14,7 +14,7 @@ import { Loader2, Cylinder, LineChart as LineChartIcon, TrendingUp, TrendingDown
 import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
-import { mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, ytdCutoffIso, type PressureFilter } from "@/lib/productionMetrics";
 import { api } from "@/lib/api";
 import {
   LineChart,
@@ -59,13 +59,14 @@ interface CumulativeGasTypeChartProps {
   hasDigitalTypes?: boolean;
   hideExternal?: boolean;
   hasExternalTypes?: boolean;
+  pressureFilter?: PressureFilter;
   periodYear?: number;
   periodYtd?: boolean;
   /** Zet de Excel-knop van deze tabel in de rapportkop (rapport Producten). */
   exportInHeader?: boolean;
 }
 
-export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, periodYear, periodYtd, exportInHeader = false }: CumulativeGasTypeChartProps) {
+export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart({ location = "all", hideDigital = false, hideExternal = false, pressureFilter = "all", periodYear, periodYtd, exportInHeader = false }: CumulativeGasTypeChartProps) {
   const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [yearData, setYearData] = useState<YearData[]>([]);
@@ -102,7 +103,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
 
   useEffect(() => {
     fetchBothYearsData();
-  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, ytdMode, italyConfig]);
+  }, [selectedYear1, selectedYear2, location, hideDigital, hideExternal, ytdMode, italyConfig, pressureFilter]);
 
   const fetchBothYearsData = async () => {
     setLoading(true);
@@ -120,6 +121,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
       return ((data as any[]) || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
+        if (!matchesPressureFilter(row, pressureFilter)) return false;
         return true;
       });
     };

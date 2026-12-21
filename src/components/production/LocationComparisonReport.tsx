@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
 import { periodLabel, yearWithYtdSuffix, totalsRowLabel } from "@/lib/periodLabels";
-import { calculatePercentageChange, mapProductionLocation } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import {
   BarChart,
   Bar,
@@ -66,6 +66,7 @@ interface GasTypeLocationData {
 interface LocationComparisonReportProps {
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: PressureFilter;
   onHideDigitalChange?: (value: boolean) => void;
   /** Jaar uit de periodekeuze bovenaan Rapportage (stuurt de jaarselectie). */
   periodYear?: number;
@@ -73,7 +74,7 @@ interface LocationComparisonReportProps {
   periodYtd?: boolean;
 }
 
-export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false, periodYear, periodYtd }: LocationComparisonReportProps) {
+export const LocationComparisonReport = React.memo(function LocationComparisonReport({ hideDigital: externalHideDigital, onHideDigitalChange, hideExternal = false, pressureFilter = "all", periodYear, periodYtd }: LocationComparisonReportProps) {
   const hideDigital = externalHideDigital ?? false;
   const { config: italyConfig } = useItalyProductsSetting();
   const inHeader = useInsideReportHeader();
@@ -136,7 +137,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
 
   useEffect(() => {
     fetchData();
-  }, [selectedYear, hideDigital, hideExternal, ytdMode, italyConfig]);
+  }, [selectedYear, hideDigital, hideExternal, ytdMode, italyConfig, pressureFilter]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -177,6 +178,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const cutoffMonthDay = `${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
       const throughYtdDay = (rows: any[], year: number) => rows.filter(row => {
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
+        if (!matchesPressureFilter(row, pressureFilter)) return false;
         if (!ytdMode) return true;
         const iso = normalizeDatum(row.Datum);
         return iso !== "" && iso <= `${year}-${cutoffMonthDay}`;
@@ -192,6 +194,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const addPrevFull = (rows: any[], loc: "emmen" | "tilburg") => {
         for (const row of rows) {
           if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) continue;
+          if (!matchesPressureFilter(row, pressureFilter)) continue;
           const name = row.Product || "Onbekend";
           const ex = prevFullMap.get(name) || { emmen: 0, tilburg: 0 };
           ex[loc] += Number(row.Aantal) || 0;

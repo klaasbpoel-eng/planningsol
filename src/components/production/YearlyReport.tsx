@@ -32,7 +32,7 @@ import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { toast } from "sonner";
 
 interface GasTypeItem {
@@ -125,7 +125,15 @@ const loadToggles = (): SectionToggles => {
   return DEFAULT_TOGGLES;
 };
 
-export function YearlyReport({ hideDigital = false, hideExternal = false }: { hideDigital?: boolean; hideExternal?: boolean }) {
+export function YearlyReport({
+  hideDigital = false,
+  hideExternal = false,
+  pressureFilter = "all",
+}: {
+  hideDigital?: boolean;
+  hideExternal?: boolean;
+  pressureFilter?: PressureFilter;
+}) {
   const inHeader = useInsideReportHeader();
   const currentYear = new Date().getFullYear();
   const today = new Date();
@@ -182,7 +190,11 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       try {
         const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
         const filterDigital = (rows: any[]) =>
-          rows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
+          rows.filter(
+            (r: any) =>
+              !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig) &&
+              matchesPressureFilter(r, pressureFilter),
+          );
         const results = await Promise.all(
           years.map(async (y) => {
             const from = `${y}-01-01`;
@@ -206,7 +218,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
     };
     loadTrend();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hideDigital, hideExternal, italyConfig]);
+  }, [hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const yearOptions = useMemo(() => {
     const options = [];
@@ -253,7 +265,11 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
         : api.reports.getDryIceEfficiency(from, to, location),
     ]);
 
-    const rows = rawRows.filter((r: any) => !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig));
+    const rows = rawRows.filter(
+      (r: any) =>
+        !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig) &&
+        matchesPressureFilter(r, pressureFilter),
+    );
 
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
     const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
@@ -352,7 +368,7 @@ export function YearlyReport({ hideDigital = false, hideExternal = false }: { hi
       }
     };
     load();
-  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig]);
+  }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const totalData = useMemo((): YearLocationKPI | null => {
     if (!emmenData || !tilburgData) return null;

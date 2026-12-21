@@ -1081,41 +1081,39 @@ export function ProductionReports({
   ];
   const italyToggleAction = (
     <div className="flex flex-wrap items-center gap-2">
-      {activeTab === "overzicht" && (
-        <div
-          role="group"
-          aria-label="Filter op vuldruk"
-          className="inline-flex items-center rounded-md border bg-background p-0.5 shadow-xs"
-        >
-          {(
-            [
-              { value: "all", label: "Alle druk" },
-              { value: "200", label: "200 bar" },
-              { value: "300", label: "300 bar" },
-            ] as const
-          ).map((opt) => {
-            const active = pressureFilter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPressureFilter(opt.value)}
-                className={cn(
-                  "h-6 rounded-[4px] px-2 text-xs font-medium tabular-nums transition-colors",
-                  active
-                    ? opt.value === "300"
-                      ? "bg-amber-500 text-white shadow-xs dark:text-slate-950"
-                      : "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        role="group"
+        aria-label="Filter op vuldruk"
+        className="inline-flex items-center rounded-md border bg-background p-0.5 shadow-xs"
+      >
+        {(
+          [
+            { value: "all", label: "Alle druk" },
+            { value: "200", label: "200 bar" },
+            { value: "300", label: "300 bar" },
+          ] as const
+        ).map((opt) => {
+          const active = pressureFilter === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPressureFilter(opt.value)}
+              className={cn(
+                "h-6 rounded-[4px] px-2 text-xs font-medium tabular-nums transition-colors",
+                active
+                  ? opt.value === "300"
+                    ? "bg-amber-500 text-white shadow-xs dark:text-slate-950"
+                    : "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
       <Button
         type="button"
         variant="ghost"
@@ -1569,13 +1567,13 @@ export function ProductionReports({
 
         <TabsContent value="maandrapport" className="mt-0 space-y-4">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <MonthlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
+            <MonthlyReport hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
           </Suspense>
         </TabsContent>
 
         <TabsContent value="jaarrapport" className="mt-0 space-y-4">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <YearlyReport hideDigital={hideDigital} hideExternal={hideExternal} />
+            <YearlyReport hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
           </Suspense>
         </TabsContent>
 
@@ -1589,6 +1587,7 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              pressureFilter={pressureFilter}
             />
           </Suspense>
           <div className="h-4" />
@@ -1600,6 +1599,7 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              pressureFilter={pressureFilter}
             />
           </Suspense>
         </TabsContent>
@@ -1612,6 +1612,7 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              pressureFilter={pressureFilter}
               periodYear={reportPeriodYear}
               periodYtd={reportPeriodYtd}
             />
@@ -1620,6 +1621,7 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              pressureFilter={pressureFilter}
             />
             <ProductionHeatMap
               location={location}
@@ -1628,6 +1630,7 @@ export function ProductionReports({
               hideDigital={hideDigital}
               hideExternal={hideExternal}
               hasDigitalTypes={hasDigitalTypes}
+              pressureFilter={pressureFilter}
             />
           </Suspense>
         </TabsContent>
@@ -1635,13 +1638,13 @@ export function ProductionReports({
 
         <TabsContent value="locaties" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <LocationComparisonReport hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
+            <LocationComparisonReport hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 
         <TabsContent value="jaarvergelijking" className="mt-0">
           <Suspense fallback={<ChartLoadingFallback />}>
-            <YearComparisonReport location={location} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
+            <YearComparisonReport location={location} hideDigital={hideDigital} onHideDigitalChange={setHideDigital} hideExternal={hideExternal} onHideExternalChange={setHideExternal} pressureFilter={pressureFilter} periodYear={reportPeriodYear} periodYtd={reportPeriodYtd} />
           </Suspense>
         </TabsContent>
 

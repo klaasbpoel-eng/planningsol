@@ -2,7 +2,7 @@ import { REPORT_COLORS } from "@/lib/reportPresentation";
 import { ReportExcelButton, ReportSlot, ReportYearScopeToggle, useInsideReportHeader, useReportExportAll } from "./ReportHeader";
 import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { reportChange } from "@/lib/reportPresentation";
-import { calculatePercentageChange, mapProductionLocation, ytdCutoffIso } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, ytdCutoffIso, type PressureFilter } from "@/lib/productionMetrics";
 import { cn, normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -116,6 +116,7 @@ interface YearComparisonReportProps {
   onHideDigitalChange?: (value: boolean) => void;
   hideExternal?: boolean;
   onHideExternalChange?: (value: boolean) => void;
+  pressureFilter?: PressureFilter;
   periodYear?: number;
   periodYtd?: boolean;
 }
@@ -135,7 +136,7 @@ const COMPARISON_SECTIONS = [
 ] as const;
 type ComparisonSection = (typeof COMPARISON_SECTIONS)[number]["value"];
 
-export const YearComparisonReport = React.memo(function YearComparisonReport({ location = "all", hideDigital: externalHideDigital, onHideDigitalChange, hideExternal: externalHideExternal, onHideExternalChange, periodYear, periodYtd }: YearComparisonReportProps) {
+export const YearComparisonReport = React.memo(function YearComparisonReport({ location = "all", hideDigital: externalHideDigital, onHideDigitalChange, hideExternal: externalHideExternal, onHideExternalChange, pressureFilter = "all", periodYear, periodYtd }: YearComparisonReportProps) {
   const showDryIce = location !== "sol_tilburg";
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -209,7 +210,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return Number.isFinite(num) && num > 0 ? `${num}L` : `${row.Capaciteit}L`;
   }, []);
 
-  // 1. Bronfilter (Digitaal & Extern besteld uit ReportHeader)
+  // 1. Bronfilter (Digitaal, Extern besteld & Vuldruk uit ReportHeader)
   const isRowAllowedBySource = useCallback(
     (row: any) => {
       const prod = getRowProduct(row);
@@ -220,9 +221,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
       ) {
         return false;
       }
+      if (!matchesPressureFilter(row, pressureFilter)) return false;
       return true;
     },
-    [hideDigital, hideExternal, digitalGasTypeIds, externalGasTypeIds, italyConfig, getRowProduct],
+    [hideDigital, hideExternal, pressureFilter, digitalGasTypeIds, externalGasTypeIds, italyConfig, getRowProduct],
   );
 
   const scopedCurrentRows = useMemo(
@@ -1288,14 +1290,14 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Cumulative Year Charts */}
       <div className={`grid grid-cols-1 ${showDryIce ? 'xl:grid-cols-2' : ''} gap-6`}>
-        <CumulativeYearChart type="cylinders" location={location} hideDigital={hideDigital} />
+        <CumulativeYearChart type="cylinders" location={location} hideDigital={hideDigital} pressureFilter={pressureFilter} />
         {showDryIce && <CumulativeYearChart type="dryIce" location={location} />}
       </div>
 
       </>)}
       {showSection("product") && (<>
       {/* Cumulative Gas Type Chart */}
-      <CumulativeGasTypeChart location={location ?? "all"} hideDigital={hideDigital} hideExternal={hideExternal} />
+      <CumulativeGasTypeChart location={location ?? "all"} hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
 
       </>)}
       {showSection("totaal") && (<>

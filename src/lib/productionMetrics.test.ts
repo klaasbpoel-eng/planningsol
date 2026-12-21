@@ -68,5 +68,7 @@ describe("productionMetrics", () => {
     expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "300")).toBe(true);
     expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "200")).toBe(false);
     expect(matchesPressureFilter({ Product: "Weldmix 15", Druk: 200 }, "200")).toBe(true);
+    expect(matchesPressureFilter({ product: "Argon 5.0", druk: 300 }, "300")).toBe(true);
+    expect(matchesPressureFilter({ product: "Weldmix 15", druk: 200 }, "300")).toBe(false);
   });
 });
