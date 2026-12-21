@@ -57,6 +57,7 @@ interface ProductieRow {
   Capaciteit: number;
   Aantal: number;
   Klant: string;
+  Druk?: number | string | null;
 }
 
 export interface CylinderFilling {
@@ -67,6 +68,7 @@ export interface CylinderFilling {
   cylinder_size: number;
   scheduled_date: string; // YYYY-MM-DD
   location: "sol_emmen" | "sol_tilburg" | "unknown";
+  pressure?: 200 | 300 | null;
 }
 
 export type LocationTab = "sol_emmen" | "sol_tilburg";
@@ -175,7 +177,12 @@ export function filterAndSortFillings(
     if (criteria.customerFilter !== "all" && o.customer_name !== criteria.customerFilter) {
       return false;
     }
-    if (productQuery && !o.gas_type.toLowerCase().includes(productQuery)) return false;
+    if (productQuery) {
+      const pressureText = o.pressure ? ` ${o.pressure} bar ${o.pressure}bar` : "";
+      if (!`${o.gas_type}${pressureText}`.toLowerCase().includes(productQuery)) {
+        return false;
+      }
+    }
     if (capacityNum !== null && o.cylinder_size !== capacityNum) return false;
     return true;
   });
@@ -199,6 +206,36 @@ export function filterAndSortFillings(
     }
     return criteria.sortDirection === "asc" ? comparison : -comparison;
   });
+}
+
+/** Herkent cilinderbundels/-pakketten (≥ 300 L, exclusief cryogeen/vloeibaar/droogijs). */
+export function isBundleFilling(product: string, capacity: number): boolean {
+  if (!Number.isFinite(capacity) || capacity < 300) return false;
+  const lower = (product || "").toLowerCase();
+  if (
+    lower.includes("vloeib") ||
+    lower.includes("liquid") ||
+    lower.includes("droogijs") ||
+    lower.includes("dewar")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Bepaalt de vuldruk (200 of 300 bar) uit kolom Druk of productnaam. */
+export function detectFillingPressure(
+  product: string,
+  druk?: number | string | null
+): 200 | 300 | null {
+  const numericDruk =
+    druk !== undefined && druk !== null && druk !== "" ? Number(druk) : NaN;
+  if (numericDruk === 300) return 300;
+  if (numericDruk === 200) return 200;
+  const prod = product || "";
+  if (/300\s*b(?:ar)?\b/i.test(prod)) return 300;
+  if (/200\s*b(?:ar)?\b/i.test(prod)) return 200;
+  return null;
 }
 
 /**
@@ -495,7 +532,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
 
       const buildBaseQuery = (headCount = false) => {
         let q = (supabase.from("Productie" as never) as any).select(
-          headCount ? "id" : "id,Jaar,Datum,Locatie,Product,Capaciteit,Aantal,Klant",
+          headCount ? "id" : "id,Jaar,Datum,Locatie,Product,Capaciteit,Aantal,Klant,Druk",
           headCount ? { count: "exact", head: true } : undefined
         );
         if (monthStartIso && monthEndIso) {
@@ -573,6 +610,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
             cylinder_size: cap,
             scheduled_date: mapDatum(row.Datum),
             location: mapProductionLocation(row.Locatie),
+            pressure: detectFillingPressure(product, row.Druk),
           };
         })
       );
@@ -962,25 +1000,48 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedOrders.slice(0, visibleCount).map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell className="font-medium">{order.customer_name}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-3 h-3 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: getGasColor(order.gas_type, "#6b7280") }}
-                          />
-                          {order.gas_type}
-                        </div>
-                      </TableCell>
-                      <TableCell>{order.cylinder_count}</TableCell>
-                      <TableCell>
-                        {order.cylinder_size > 0 ? `${order.cylinder_size} L` : "–"}
-                      </TableCell>
-                      <TableCell>{formatDisplayDate(order.scheduled_date)}</TableCell>
-                    </TableRow>
-                  ))}
+                  {sortedOrders.slice(0, visibleCount).map((order) => {
+                    const bundlePressure = isBundleFilling(order.gas_type, order.cylinder_size)
+                      ? order.pressure
+                      : null;
+                    return (
+                      <TableRow key={order.id}>
+                        <TableCell className="font-medium">{order.customer_name}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div
+                              className="w-3 h-3 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: getGasColor(order.gas_type, "#6b7280") }}
+                            />
+                            <span>{order.gas_type}</span>
+                            {bundlePressure === 300 && (
+                              <Badge
+                                variant="outline"
+                                className="h-5 px-1.5 text-[11px] font-semibold tabular-nums border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+                              >
+                                300 bar
+                              </Badge>
+                            )}
+                            {bundlePressure === 200 && (
+                              <Badge
+                                variant="outline"
+                                className="h-5 px-1.5 text-[11px] font-medium tabular-nums border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky"
+                              >
+                                200 bar
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="tabular-nums">{order.cylinder_count}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {order.cylinder_size > 0 ? `${order.cylinder_size} L` : "–"}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatDisplayDate(order.scheduled_date)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}

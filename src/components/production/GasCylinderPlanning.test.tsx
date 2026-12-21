@@ -3,8 +3,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   buildVulwachtrijExportPayload,
+  detectFillingPressure,
   filterAndSortFillings,
   GasCylinderPlanning,
+  isBundleFilling,
   normalizePackageCylinderCount,
   type CylinderFilling,
 } from "./GasCylinderPlanning";
@@ -39,6 +41,18 @@ const mockRows = vi.hoisted(() => [
     Capaciteit: 600,
     Aantal: 12,
     Klant: "Gasco",
+    Druk: 200,
+  },
+  {
+    id: "r1b",
+    Jaar: new Date().getFullYear(),
+    Datum: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-09T00:00:00.000Z`,
+    Locatie: "SOL Nederland-Depot Emmen",
+    Product: "Argon 5.0",
+    Capaciteit: 800,
+    Aantal: 16,
+    Klant: "SOL Nederland B.V.",
+    Druk: 300,
   },
   {
     id: "r2",
@@ -49,6 +63,7 @@ const mockRows = vi.hoisted(() => [
     Capaciteit: 2,
     Aantal: 28,
     Klant: "VIVISOL NL",
+    Druk: 200,
   },
   {
     id: "r3",
@@ -59,6 +74,7 @@ const mockRows = vi.hoisted(() => [
     Capaciteit: 50,
     Aantal: 10,
     Klant: "Gasco",
+    Druk: 200,
   },
 ]);
 
@@ -238,5 +254,31 @@ describe("Vulwachtrij filter- en Excel-exportlogica", () => {
     expect(exportedMainSheetRows).toHaveLength(1);
     expect(exportedMainSheetRows[0].Product).toBe("Weldmix 15");
     expect(exportedMainSheetRows[0].Klant).toBe("Gasco");
+  });
+
+  it("herkent bundels en druk (200/300 bar) en toont alleen bij bundels een drukbadge", async () => {
+    expect(isBundleFilling("Argon 5.0", 800)).toBe(true);
+    expect(isBundleFilling("Weldmix 15", 600)).toBe(true);
+    expect(isBundleFilling("Zuurstof", 50)).toBe(false);
+    expect(isBundleFilling("Zuurstof Medicinaal Vloeib. SOL", 600)).toBe(false);
+
+    expect(detectFillingPressure("Argon 5.0", 300)).toBe(300);
+    expect(detectFillingPressure("Weldmix 15", 200)).toBe(200);
+    expect(detectFillingPressure("Zuurstof Medicinaal Gasv. SOL 300bar", null)).toBe(300);
+    expect(detectFillingPressure("Argon 4.8", null)).toBeNull();
+
+    render(<GasCylinderPlanning location="sol_emmen" />);
+
+    expect(await screen.findByText("Argon 5.0")).toBeInTheDocument();
+    // 200 bar op de 600 L Weldmix-bundel, 300 bar op de 800 L Argon-bundel, geen badge op de 2 L cilinder
+    expect(screen.getAllByText("200 bar")).toHaveLength(1);
+    expect(screen.getAllByText("300 bar")).toHaveLength(1);
+
+    // Filter op "300 bar" toont alleen de 300 bar bundel
+    fireEvent.change(screen.getByPlaceholderText("Filter..."), {
+      target: { value: "300 bar" },
+    });
+    expect(screen.getByText("Argon 5.0")).toBeInTheDocument();
+    expect(screen.queryByText("Weldmix 15")).not.toBeInTheDocument();
   });
 });
