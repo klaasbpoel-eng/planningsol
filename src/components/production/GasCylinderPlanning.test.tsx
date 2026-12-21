@@ -6,6 +6,7 @@ import {
   detectFillingPressure,
   filterAndSortFillings,
   GasCylinderPlanning,
+  hasPressureBadge,
   isBundleFilling,
   normalizePackageCylinderCount,
   type CylinderFilling,
@@ -62,6 +63,17 @@ const mockRows = vi.hoisted(() => [
     Product: "Zuurstof Medicinaal Gasv. SOL",
     Capaciteit: 2,
     Aantal: 28,
+    Klant: "VIVISOL NL",
+    Druk: 200,
+  },
+  {
+    id: "r2b",
+    Jaar: new Date().getFullYear(),
+    Datum: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-09T00:00:00.000Z`,
+    Locatie: "SOL Nederland-Depot Emmen",
+    Product: "Zuurstof Medicinaal Vloeib. SOL",
+    Capaciteit: 240,
+    Aantal: 1,
     Klant: "VIVISOL NL",
     Druk: 200,
   },
@@ -256,11 +268,15 @@ describe("Vulwachtrij filter- en Excel-exportlogica", () => {
     expect(exportedMainSheetRows[0].Klant).toBe("Gasco");
   });
 
-  it("herkent bundels en druk (200/300 bar) en toont alleen bij bundels een drukbadge", async () => {
+  it("herkent druk (200/300 bar) en toont badges bij bundels en losse cilinders, maar niet bij vloeibaar/droogijs", async () => {
     expect(isBundleFilling("Argon 5.0", 800)).toBe(true);
     expect(isBundleFilling("Weldmix 15", 600)).toBe(true);
     expect(isBundleFilling("Zuurstof", 50)).toBe(false);
     expect(isBundleFilling("Zuurstof Medicinaal Vloeib. SOL", 600)).toBe(false);
+
+    expect(hasPressureBadge("Zuurstof")).toBe(true);
+    expect(hasPressureBadge("Zuurstof Medicinaal Vloeib. SOL")).toBe(false);
+    expect(hasPressureBadge("Droogijs pellets")).toBe(false);
 
     expect(detectFillingPressure("Argon 5.0", 300)).toBe(300);
     expect(detectFillingPressure("Weldmix 15", 200)).toBe(200);
@@ -270,8 +286,8 @@ describe("Vulwachtrij filter- en Excel-exportlogica", () => {
     render(<GasCylinderPlanning location="sol_emmen" />);
 
     expect(await screen.findByText("Argon 5.0")).toBeInTheDocument();
-    // 200 bar op de 600 L Weldmix-bundel, 300 bar op de 800 L Argon-bundel, geen badge op de 2 L cilinder
-    expect(screen.getAllByText("200 bar")).toHaveLength(1);
+    // 200 bar op de 600 L Weldmix-bundel én de 2 L cilinder (niet op de 240 L vloeibare dewar), 300 bar op de 800 L Argon-bundel
+    expect(screen.getAllByText("200 bar")).toHaveLength(2);
     expect(screen.getAllByText("300 bar")).toHaveLength(1);
 
     // Filter op "300 bar" toont alleen de 300 bar bundel

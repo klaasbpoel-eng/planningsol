@@ -208,9 +208,8 @@ export function filterAndSortFillings(
   });
 }
 
-/** Herkent cilinderbundels/-pakketten (≥ 300 L, exclusief cryogeen/vloeibaar/droogijs). */
-export function isBundleFilling(product: string, capacity: number): boolean {
-  if (!Number.isFinite(capacity) || capacity < 300) return false;
+/** Bepaalt of een vulregel een drukbadge (200/300 bar) toont (cilinders en bundels, excl. vloeibaar/dewar/droogijs). */
+export function hasPressureBadge(product: string): boolean {
   const lower = (product || "").toLowerCase();
   if (
     lower.includes("vloeib") ||
@@ -221,6 +220,12 @@ export function isBundleFilling(product: string, capacity: number): boolean {
     return false;
   }
   return true;
+}
+
+/** Herkent cilinderbundels/-pakketten (≥ 300 L, exclusief cryogeen/vloeibaar/droogijs). */
+export function isBundleFilling(product: string, capacity: number): boolean {
+  if (!Number.isFinite(capacity) || capacity < 300) return false;
+  return hasPressureBadge(product);
 }
 
 /** Bepaalt de vuldruk (200 of 300 bar) uit kolom Druk of productnaam. */
@@ -1001,7 +1006,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                 </TableHeader>
                 <TableBody>
                   {sortedOrders.slice(0, visibleCount).map((order) => {
-                    const bundlePressure = isBundleFilling(order.gas_type, order.cylinder_size)
+                    const displayPressure = hasPressureBadge(order.gas_type)
                       ? order.pressure
                       : null;
                     return (
@@ -1014,7 +1019,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                               style={{ backgroundColor: getGasColor(order.gas_type, "#6b7280") }}
                             />
                             <span>{order.gas_type}</span>
-                            {bundlePressure === 300 && (
+                            {displayPressure === 300 && (
                               <Badge
                                 variant="outline"
                                 className="h-5 px-1.5 text-[11px] font-semibold tabular-nums border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
@@ -1022,7 +1027,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                                 300 bar
                               </Badge>
                             )}
-                            {bundlePressure === 200 && (
+                            {displayPressure === 200 && (
                               <Badge
                                 variant="outline"
                                 className="h-5 px-1.5 text-[11px] font-medium tabular-nums border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky"
