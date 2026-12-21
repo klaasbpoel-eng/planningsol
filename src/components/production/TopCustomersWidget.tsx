@@ -12,7 +12,7 @@ import { nl } from "date-fns/locale";
 import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { reportChange } from "@/lib/reportPresentation";
-import { getComparisonRange, mapProductionLocation } from "@/lib/productionMetrics";
+import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 
 interface CustomerData {
   customer_id: string | null;
@@ -40,6 +40,7 @@ interface TopCustomersWidgetProps {
   dateRange?: DateRange;
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: PressureFilter;
 }
 
 export const TopCustomersWidget = React.memo(function TopCustomersWidget({
@@ -49,6 +50,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   dateRange,
   hideDigital = false,
   hideExternal = false,
+  pressureFilter = "all",
 }: TopCustomersWidgetProps) {
   const [customers, setCustomers] = useState<CustomerData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,7 +58,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
 
   useEffect(() => {
     fetchTopCustomers();
-  }, [refreshKey, location, dateRange, hideDigital, hideExternal]);
+  }, [refreshKey, location, dateRange, hideDigital, hideExternal, pressureFilter]);
 
   const fetchTopCustomers = useCallback(async (retryCount = 0) => {
     setLoading(true);
@@ -78,7 +80,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     } finally {
       setLoading(false);
     }
-  }, [dateRange, location, hideDigital]);
+  }, [dateRange, location, hideDigital, hideExternal, pressureFilter]);
 
   // Fetch aggregated Productie rows via PostgreSQL RPC and group by customer
   const fetchProductieByCustomer = async (
@@ -96,6 +98,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     const filtered = ((data as any[]) || []).filter((row: any) => {
       if (locationFilter && mapProductionLocation(row.Locatie) !== locationFilter) return false;
       if (digitalNames.size > 0 && digitalNames.has(row.Product)) return false;
+      if (!matchesPressureFilter(row, pressureFilter)) return false;
       return true;
     });
 

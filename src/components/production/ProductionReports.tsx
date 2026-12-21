@@ -175,7 +175,15 @@ import { KPIDashboard } from "./KPIDashboard";
 import { useSearchParams } from "react-router-dom";
 import { calendarYearProgress, reportChange, REPORT_TABS, reportUsesSharedPeriod, resolveReportTab, type ReportTabValue } from "@/lib/reportPresentation";
 import { MONTHS_SHORT } from "@/lib/pdf/solPdfTheme";
-import { calculatePercentageChange, getComparisonRange, isYearToDateRange, mapProductionLocation } from "@/lib/productionMetrics";
+import {
+  calculatePercentageChange,
+  getComparisonRange,
+  isYearToDateRange,
+  mapProductionLocation,
+  matchesPressureFilter,
+  resolveRowPressure,
+  type PressureFilter,
+} from "@/lib/productionMetrics";
 
 export function ProductionReports({
   refreshKey = 0,
@@ -258,7 +266,15 @@ export function ProductionReports({
     setSearchParams(next, { replace: true });
   };
   const [productionChartView, setProductionChartView] = useState<"both" | "cylinders" | "dryIce">("both");
-  const [distributionView, setDistributionView] = useState<"type" | "category">("type");
+  const [distributionView, setDistributionView] = useState<"type" | "category" | "pressure">("type");
+  const [pressureFilter, setPressureFilter] = useState<PressureFilter>("all");
+  const [pressureSplit, setPressureSplit] = useState<{
+    p200: number;
+    p300: number;
+    prevP200: number;
+    prevP300: number;
+    top300Products: { name: string; count: number; prevCount: number }[];
+  }>({ p200: 0, p300: 0, prevP200: 0, prevP300: 0, top300Products: [] });
 
 
   // Previous period stats for trend calculations
@@ -276,7 +292,7 @@ export function ProductionReports({
 
   useEffect(() => {
     fetchReportData();
-  }, [dateRange, refreshKey, location, hideDigital, hideExternal, italyConfig]);
+  }, [dateRange, refreshKey, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const fetchReportData = async () => {
     setLoading(true);
@@ -323,7 +339,7 @@ export function ProductionReports({
           const pageResults = await Promise.all(
             Array.from({ length: numPages }, (_, i) =>
               (supabase.from("Productie" as never) as any)
-                .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant")
+                .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant,Druk")
                 .eq("Jaar", year)
                 .order("id")
                 .range(i * PAGE, (i + 1) * PAGE - 1)
@@ -387,11 +403,52 @@ export function ProductionReports({
       }
       setSelectableItalyProducts(Array.from(productMap.values()));
 
-      const includeRow = (row: any) => {
+      const includeBaseRow = (row: any) => {
         const meta = gasTypeMap.get(row.Product);
         const isExt = Boolean(meta?.is_external) || isItalyOrderedProduct(row.Product, italyConfig);
         return (!hideDigital || !meta?.is_digital) && (!hideExternal || !isExt);
       };
+      const baseCurrentRows = rawCurrentRows.filter(includeBaseRow);
+      const basePrevRows = rawPrevRows.filter(includeBaseRow);
+
+      // Compute full 200 vs 300 bar split (unfiltered by pressureFilter so Verdeling > Druk and PDF always have both)
+      let p200 = 0;
+      let p300 = 0;
+      const cur300ByProd = new Map<string, number>();
+      for (const row of baseCurrentRows) {
+        const qty = Number(row.Aantal) || 0;
+        if (resolveRowPressure(row) === 300) {
+          p300 += qty;
+          const name = row.Product || "Onbekend";
+          cur300ByProd.set(name, (cur300ByProd.get(name) || 0) + qty);
+        } else {
+          p200 += qty;
+        }
+      }
+      let prevP200 = 0;
+      let prevP300 = 0;
+      const prev300ByProd = new Map<string, number>();
+      for (const row of basePrevRows) {
+        const qty = Number(row.Aantal) || 0;
+        if (resolveRowPressure(row) === 300) {
+          prevP300 += qty;
+          const name = row.Product || "Onbekend";
+          prev300ByProd.set(name, (prev300ByProd.get(name) || 0) + qty);
+        } else {
+          prevP200 += qty;
+        }
+      }
+      const top300Products = Array.from(cur300ByProd.entries())
+        .map(([name, count]) => ({
+          name,
+          count,
+          prevCount: prev300ByProd.get(name) || 0,
+        }))
+        .sort((a, b) => b.count - a.count);
+      setPressureSplit({ p200, p300, prevP200, prevP300, top300Products });
+
+      const includeRow = (row: any) =>
+        includeBaseRow(row) && matchesPressureFilter(row, pressureFilter);
       const currentRows = rawCurrentRows.filter(includeRow);
       const prevRows = rawPrevRows.filter(includeRow);
       const detailRows = (rawDetailRows ?? rawCurrentRows).filter(includeRow);
@@ -825,6 +882,7 @@ export function ProductionReports({
   const activeExportData = useMemo(() => {
     const periodLabel = `${format(dateRange.from, "d MMM yyyy", { locale: nl })} – ${format(dateRange.to, "d MMM yyyy", { locale: nl })}`;
     const locLabel = location === "all" ? "Alle locaties" : location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg";
+    const pressureSuffix = pressureFilter === "all" ? "" : ` | ${pressureFilter} bar`;
 
     if (activeTab === "producten") {
       return {
@@ -886,8 +944,8 @@ export function ProductionReports({
 
     // Default: gas type distribution (overview, productie, comparison)
     return {
-      title: "Gastype verdeling",
-      subtitle: `${locLabel} | ${periodLabel}`,
+      title: pressureFilter === "all" ? "Gastype verdeling" : `Gastype verdeling (${pressureFilter} bar)`,
+      subtitle: `${locLabel}${pressureSuffix} | ${periodLabel}`,
       columns: [
         { header: "Gastype", key: "name", width: 25 },
         { header: "Cilinders", key: "total", width: 12 },
@@ -905,7 +963,7 @@ export function ProductionReports({
       dateRange: { from: dateRange.from, to: dateRange.to },
       location: locLabel,
     };
-  }, [activeTab, gasTypeDistributionData, gasCategoryDistributionData, dailyProduction, locationSplit, dateRange, location, hideDigital, hideExternal]);
+  }, [activeTab, gasTypeDistributionData, gasCategoryDistributionData, dailyProduction, locationSplit, dateRange, location, hideDigital, hideExternal, pressureFilter]);
 
   if (loading) {
     return (
@@ -927,13 +985,16 @@ export function ProductionReports({
   const trendTone = (trend: number | null) => (trend === null || Math.abs(trend) < 5 ? "neutral" : trend > 0 ? "up" : "down");
   const cylinderTrend = calculateTrend(cylinderValue, previousCylinderValue);
   const dryIceTrend = calculateTrend(dryIceStats.totalKg, previousPeriodStats.totalDryIce);
-  const cylinderLabel = hideDigital && hideExternal
+  const baseCylinderLabel = hideDigital && hideExternal
     ? "Fysieke interne cilinders"
     : hideDigital
       ? "Fysieke cilinders"
       : hideExternal
         ? "Interne cilinders"
         : "Cilinders";
+  const cylinderLabel = pressureFilter === "all"
+    ? baseCylinderLabel
+    : `${baseCylinderLabel} · ${pressureFilter} bar`;
   const kpiTiles = (
     <>
       <ReportKpiTile
@@ -956,6 +1017,8 @@ export function ProductionReports({
   );
   const locationTotal = locationSplit.emmen + locationSplit.tilburg;
   const emmenPct = locationTotal > 0 ? Math.round((locationSplit.emmen / locationTotal) * 100) : 0;
+  const pressureTotal = pressureSplit.p200 + pressureSplit.p300;
+  const p300Pct = pressureTotal > 0 ? Math.round((pressureSplit.p300 / pressureTotal) * 1000) / 10 : 0;
 
   const periodControls = (
     <>
@@ -1006,7 +1069,8 @@ export function ProductionReports({
   );
   const periodText = (
     <span>
-      {format(dateRange.from, "d MMM yyyy", { locale: nl })} t/m {format(dateRange.to, "d MMM yyyy", { locale: nl })} · {locationLabel} · vergelijking: {format(comparisonRange.from, "d MMM yyyy", { locale: nl })} t/m {format(comparisonRange.to, "d MMM yyyy", { locale: nl })} ({comparisonRange.label})
+      {format(dateRange.from, "d MMM yyyy", { locale: nl })} t/m {format(dateRange.to, "d MMM yyyy", { locale: nl })} · {locationLabel}
+      {pressureFilter !== "all" ? ` · ${pressureFilter} bar` : ""} · vergelijking: {format(comparisonRange.from, "d MMM yyyy", { locale: nl })} t/m {format(comparisonRange.to, "d MMM yyyy", { locale: nl })} ({comparisonRange.label})
     </span>
   );
   const toggles = [
@@ -1016,17 +1080,54 @@ export function ProductionReports({
       : []),
   ];
   const italyToggleAction = (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      title="Beheer welke producten als extern besteld gelden"
-      className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
-      onClick={() => setItalyDialogOpen(true)}
-    >
-      <Globe className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" />
-      <span>Extern besteld ({selectedItalyCount}) beheren</span>
-    </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      {activeTab === "overzicht" && (
+        <div
+          role="group"
+          aria-label="Filter op vuldruk"
+          className="inline-flex items-center rounded-md border bg-background p-0.5 shadow-xs"
+        >
+          {(
+            [
+              { value: "all", label: "Alle druk" },
+              { value: "200", label: "200 bar" },
+              { value: "300", label: "300 bar" },
+            ] as const
+          ).map((opt) => {
+            const active = pressureFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPressureFilter(opt.value)}
+                className={cn(
+                  "h-6 rounded-[4px] px-2 text-xs font-medium tabular-nums transition-colors",
+                  active
+                    ? opt.value === "300"
+                      ? "bg-amber-500 text-white shadow-xs dark:text-slate-950"
+                      : "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        title="Beheer welke producten als extern besteld gelden"
+        className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
+        onClick={() => setItalyDialogOpen(true)}
+      >
+        <Globe className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" />
+        <span>Extern besteld ({selectedItalyCount}) beheren</span>
+      </Button>
+    </div>
   );
 
   return (
@@ -1136,6 +1237,8 @@ export function ProductionReports({
                       })),
                       digitalCount: digitalPhysicalSplit.digital,
                       physicalCount: digitalPhysicalSplit.physical,
+                      pressureFilter,
+                      pressureSplit,
                     });
                     toast.success("Directie-PDF gedownload");
                   } catch (err) {
@@ -1156,15 +1259,25 @@ export function ProductionReports({
       {!loadError && <>
         <TabsContent value="overzicht" className="mt-0 space-y-4">
           {showKpis ? (
-            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} />
+            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} pressureFilter={pressureFilter} />
           ) : (
             <div className="grid grid-cols-2 gap-3">{kpiTiles}</div>
           )}
-          {(locationTotal > 0 && location === "all") || (hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0) ? (
+          {(locationTotal > 0 && location === "all") ||
+          (pressureFilter === "all" && pressureSplit.p300 > 0) ||
+          (hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0) ? (
             <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
               {location === "all" && locationTotal > 0 && (
                 <span>
                   <span className="font-medium text-foreground">Locaties:</span> Emmen {formatNumber(locationSplit.emmen, 0)} ({emmenPct}%) · Tilburg {formatNumber(locationSplit.tilburg, 0)} ({100 - emmenPct}%)
+                </span>
+              )}
+              {pressureFilter === "all" && pressureSplit.p300 > 0 && (
+                <span>
+                  <span className="font-medium text-foreground">Druk:</span> 200 bar {formatNumber(pressureSplit.p200, 0)} ({formatNumber(100 - p300Pct, 1)}%) ·{" "}
+                  <span className="font-medium text-amber-800 dark:text-amber-300">
+                    300 bar {formatNumber(pressureSplit.p300, 0)} ({formatNumber(p300Pct, 1)}%)
+                  </span>
                 </span>
               )}
               {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0 && (
@@ -1305,11 +1418,108 @@ export function ProductionReports({
                   <ToggleGroup type="single" value={distributionView} onValueChange={(v) => v && setDistributionView(v as any)} size="sm">
                     <ToggleGroupItem value="type" size="sm" className="h-7 text-xs">Gastype</ToggleGroupItem>
                     <ToggleGroupItem value="category" size="sm" className="h-7 text-xs">Inhoud (L)</ToggleGroupItem>
+                    <ToggleGroupItem value="pressure" size="sm" className="h-7 text-xs">Druk</ToggleGroupItem>
                   </ToggleGroup>
                 </div>
               </CardHeader>
               <CardContent>
-                {currentDistributionData.length > 0 ? (
+                {distributionView === "pressure" ? (
+                  pressureTotal > 0 ? (
+                    <div className="space-y-4 py-2">
+                      {(
+                        [
+                          {
+                            key: "200" as const,
+                            label: "200 bar",
+                            value: pressureSplit.p200,
+                            prev: pressureSplit.prevP200,
+                            barClass: "bg-sol-blue dark:bg-sol-sky",
+                            badgeClass:
+                              "border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky",
+                          },
+                          {
+                            key: "300" as const,
+                            label: "300 bar",
+                            value: pressureSplit.p300,
+                            prev: pressureSplit.prevP300,
+                            barClass: "bg-amber-500",
+                            badgeClass:
+                              "border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200",
+                          },
+                        ]
+                      ).map((entry) => {
+                        const share = pressureTotal > 0 ? (entry.value / pressureTotal) * 100 : 0;
+                        const deltaText = entry.prev > 0 ? reportChange(entry.value, entry.prev) : null;
+                        const active = pressureFilter === entry.key;
+                        return (
+                          <button
+                            key={entry.key}
+                            type="button"
+                            onClick={() => setPressureFilter(active ? "all" : entry.key)}
+                            className={cn(
+                              "w-full space-y-1.5 rounded-md border p-2.5 text-left transition-colors",
+                              active
+                                ? "border-sol-blue/45 bg-sol-blue/[0.06] dark:border-sol-sky/45 dark:bg-sol-sky/10"
+                                : "border-transparent hover:border-border/80 hover:bg-muted/40",
+                            )}
+                            title={active ? "Klik om drukfilter te wissen" : `Filter heel het overzicht op ${entry.label}`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-sm">
+                              <span className="inline-flex items-center gap-2">
+                                <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-semibold tabular-nums", entry.badgeClass)}>
+                                  {entry.label}
+                                </Badge>
+                                {deltaText && (
+                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                    {deltaText} t.o.v. vorig
+                                  </span>
+                                )}
+                              </span>
+                              <span className="tabular-nums font-medium">
+                                {formatNumber(entry.value, 0)}{" "}
+                                <span className="text-muted-foreground font-normal">
+                                  ({formatNumber(share, 1)}%)
+                                </span>
+                              </span>
+                            </div>
+                            <div className="h-2 bg-muted rounded overflow-hidden">
+                              <div className={cn("h-full", entry.barClass)} style={{ width: `${share}%` }} />
+                            </div>
+                          </button>
+                        );
+                      })}
+                      {pressureSplit.top300Products.length > 0 && (
+                        <div className="border-t pt-3 space-y-2">
+                          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                            <span>Top 300 bar producten</span>
+                            <span>Alleen Emmen</span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {pressureSplit.top300Products.slice(0, 6).map((item) => {
+                              const share300 = pressureSplit.p300 > 0 ? (item.count / pressureSplit.p300) * 100 : 0;
+                              return (
+                                <div key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-xs">
+                                  <span className="truncate text-foreground">{item.name}</span>
+                                  <span className="tabular-nums font-medium">
+                                    {formatNumber(item.count, 0)}{" "}
+                                    <span className="text-muted-foreground font-normal">
+                                      ({formatNumber(share300, 1)}%)
+                                    </span>
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-[280px] text-muted-foreground text-sm">
+                      <Cylinder className="h-8 w-8 mb-2 text-muted-foreground/40" />
+                      <p>Geen verdelingsdata voor deze periode</p>
+                    </div>
+                  )
+                ) : currentDistributionData.length > 0 ? (
                   <>
                   <div className="space-y-3 py-2">
                     {currentDistributionData.map(entry => {
@@ -1350,6 +1560,7 @@ export function ProductionReports({
                   dateRange={dateRange}
                   hideDigital={hideDigital}
                   hideExternal={hideExternal}
+                  pressureFilter={pressureFilter}
                 />
               </Suspense>
             </div>

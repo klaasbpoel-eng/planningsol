@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { calculatePercentageChange, calculatePercentageTrend, getComparisonRange, isYearToDateRange, mapProductionLocation } from "./productionMetrics";
+import {
+  calculatePercentageChange,
+  calculatePercentageTrend,
+  getComparisonRange,
+  isYearToDateRange,
+  mapProductionLocation,
+  matchesPressureFilter,
+  resolveRowPressure,
+} from "./productionMetrics";
 
 describe("productionMetrics", () => {
   it("berekent groei ten opzichte van dezelfde vorige periode", () => {
@@ -48,5 +56,17 @@ describe("productionMetrics", () => {
   it("toont geen misleidende procentuele groei zonder vergelijkingsbasis", () => {
     expect(calculatePercentageTrend(25, 0)).toBeNull();
     expect(calculatePercentageTrend(150, 100)).toBe(50);
+  });
+
+  it("bepaalt en filtert vuldruk (200 vs 300 bar) uit kolom Druk of productnaam", () => {
+    expect(resolveRowPressure({ Product: "Argon 5.0", Druk: 300 })).toBe(300);
+    expect(resolveRowPressure({ Product: "Argon 5.0", Druk: 200 })).toBe(200);
+    expect(resolveRowPressure({ Product: "Zuurstof Medicinaal Gasv. SOL 300bar", Druk: null })).toBe(300);
+    expect(resolveRowPressure({ Product: "Weldmix 15", Druk: null })).toBe(200);
+
+    expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "all")).toBe(true);
+    expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "300")).toBe(true);
+    expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "200")).toBe(false);
+    expect(matchesPressureFilter({ Product: "Weldmix 15", Druk: 200 }, "200")).toBe(true);
   });
 });

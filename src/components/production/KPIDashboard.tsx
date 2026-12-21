@@ -32,7 +32,7 @@ import { analyzeAnomalies } from "@/hooks/useAnomalyDetection";
 import { AnomalyAlertBadge, AnomalyAlertsPanel } from "./AnomalyAlertBadge";
 import { ReportKpiTile } from "./ReportHeader";
 import { buildDigitalProductNames } from "@/lib/gasTypeUtils";
-import { mapProductionLocation } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 
 type ProductionLocation = "sol_emmen" | "sol_tilburg" | "all";
 
@@ -50,6 +50,7 @@ interface KPIDashboardProps {
   onHideDigitalChange?: (value: boolean) => void;
   hideExternal?: boolean;
   onHideExternalChange?: (value: boolean) => void;
+  pressureFilter?: PressureFilter;
   onNavigateToReports?: () => void;
   defaultOpen?: boolean;
   /** Compacte rij kerncijfers binnen een rapport, zonder eigen kaart of inklapknop. */
@@ -66,6 +67,7 @@ interface ProductieRow {
   Product: string;
   Aantal: number;
   Klant: string;
+  Druk?: number | string | null;
   order_count?: number;
 }
 
@@ -165,6 +167,7 @@ export function KPIDashboard({
   refreshKey = 0,
   dateRange,
   hideDigital = false,
+  pressureFilter = "all",
   onNavigateToReports,
   defaultOpen = true,
   embedded = false,
@@ -206,7 +209,7 @@ export function KPIDashboard({
       const startIso = `${toLocalDateString(start)}T00:00:00`;
       const endIso = `${toLocalDateString(endDate)}T23:59:59`;
       const { data } = await (supabase.from("Productie" as never) as any)
-        .select("Datum,Locatie,Product,Aantal")
+        .select("Datum,Locatie,Product,Aantal,Druk")
         .gte("Datum", startIso)
         .lte("Datum", endIso)
         .limit(5000);
@@ -225,7 +228,11 @@ export function KPIDashboard({
 
       const digitalNames = hideDigital ? await buildDigitalProductNames() : new Set<string>();
       const filterDigital = (rows: ProductieRow[]) =>
-        hideDigital ? rows.filter(r => !digitalNames.has(r.Product)) : rows;
+        rows.filter(
+          (r) =>
+            (!hideDigital || !digitalNames.has(r.Product)) &&
+            matchesPressureFilter(r, pressureFilter),
+        );
 
       if (dateRange) {
         const fromStr = toLocalDateString(dateRange.from);
@@ -294,7 +301,7 @@ export function KPIDashboard({
     } finally {
       setLoading(false);
     }
-  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital]);
+  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital, pressureFilter]);
 
   useEffect(() => {
     fetchKPIData();

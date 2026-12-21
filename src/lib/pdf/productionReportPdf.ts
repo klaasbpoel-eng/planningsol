@@ -825,6 +825,14 @@ export interface OverviewReportPdfInput {
   topCustomers: { name: string; cylinders: number }[];
   digitalCount?: number;
   physicalCount?: number;
+  pressureFilter?: "all" | "200" | "300";
+  pressureSplit?: {
+    p200: number;
+    p300: number;
+    prevP200: number;
+    prevP300: number;
+    top300Products: { name: string; count: number; prevCount: number }[];
+  };
   generatedAt?: Date;
   logoOverride?: { data: string; ratio: number } | null;
   whiteLogoOverride?: { data: string; ratio: number } | null;
@@ -860,9 +868,13 @@ export async function generateOverviewReportPDF(
       ? computeDailyLocationStats(input.dailyLocationSeries)
       : null;
 
-  const scopeBadge = input.hideExternal
+  const baseScopeBadge = input.hideExternal
     ? "Interne productie (excl. extern)"
     : "Incl. externe producten";
+  const scopeBadge =
+    input.pressureFilter && input.pressureFilter !== "all"
+      ? `${baseScopeBadge} · ${input.pressureFilter} bar`
+      : baseScopeBadge;
 
   r.corporateBanner(
     "Directierapportage Productie",
@@ -969,6 +981,18 @@ export async function generateOverviewReportPDF(
       `Daarnaast staat het droogijs-ordervolume in Emmen op ${fmt(input.dryIceKg)} kg verdeeld over ${fmt(input.dryIceOrders)} orders (${fmt(input.dryIceCompleted)} voltooid / ${completionPct}%, ${fmt(input.dryIcePlanned)} gepland).`,
     );
   }
+  if (
+    input.pressureSplit &&
+    input.pressureSplit.p300 > 0 &&
+    (!input.pressureFilter || input.pressureFilter === "all")
+  ) {
+    const { p200, p300, prevP300 } = input.pressureSplit;
+    const pTot = p200 + p300;
+    const p300Delta = prevP300 > 0 ? pctChange(p300, prevP300) : null;
+    execBullets.push(
+      `Drukverdeling: ${fmt(p300)} cilinders (${fmtShare(p300, pTot)}) zijn gevuld op 300 bar (uitsluitend in SOL Emmen)${p300Delta != null ? `, een ${p300Delta >= 0 ? "groei" : "daling"} van ${fmtPct(p300Delta)} (${fmtSigned(p300 - prevP300)}) t.o.v. ${cmpShort}` : ""}; overige ${fmt(p200)} cilinders (${fmtShare(p200, pTot)}) betreffen 200 bar.`,
+    );
+  }
   if (dailyStats && dailyStats.busiestWeekday) {
     const peakDayText =
       dailyStats.total.peakDate
@@ -1040,6 +1064,83 @@ export async function generateOverviewReportPDF(
           }
           if (d.section === "body" && d.column.index === 6) d.cell.styles.textColor = signColor(d.cell.raw);
           if (d.section === "body" && d.column.index === 5 && d.row.index !== 2) d.cell.styles.textColor = SOL.muted;
+        },
+      }),
+    );
+    r.afterTable(6);
+  }
+
+  // ── 3b. Drukverdeling (200 bar vs. 300 bar) ──
+  if (
+    input.pressureSplit &&
+    input.pressureSplit.p300 > 0 &&
+    (!input.pressureFilter || input.pressureFilter === "all")
+  ) {
+    const { p200, p300, prevP200, prevP300, top300Products } = input.pressureSplit;
+    const pTotal = p200 + p300;
+    const prevPTotal = prevP200 + prevP300;
+    const top300Summary = top300Products
+      .slice(0, 3)
+      .map((item) => `${safe(item.name)} (${fmt(item.count)})`)
+      .join(", ");
+    r.section(
+      "Drukverdeling (200 bar vs. 300 bar)",
+      "Alle 300 bar cilinders en pakketten worden uitsluitend in SOL Emmen gevuld",
+      34,
+    );
+    const pRows: string[][] = [
+      [
+        "200 bar",
+        fmt(p200),
+        fmtShare(p200, pTotal),
+        prevP200 > 0 ? fmt(prevP200) : "-",
+        prevP200 > 0 ? fmtPct(pctChange(p200, prevP200)) : "-",
+        "Reguliere cilinders & pakketten (Emmen + Tilburg)",
+      ],
+      [
+        "300 bar",
+        fmt(p300),
+        fmtShare(p300, pTotal),
+        prevP300 > 0 ? fmt(prevP300) : "-",
+        prevP300 > 0 ? fmtPct(pctChange(p300, prevP300)) : "-",
+        top300Summary || "Uitsluitend SOL Emmen",
+      ],
+      [
+        "Totaal",
+        fmt(pTotal),
+        "100,0%",
+        prevPTotal > 0 ? fmt(prevPTotal) : "-",
+        prevPTotal > 0 ? fmtPct(pctChange(pTotal, prevPTotal)) : "-",
+        "",
+      ],
+    ];
+    autoTable(
+      r.doc,
+      r.tableDefaults({
+        head: [["Drukklasse", "Cilinders", "Aandeel", `Vorig jaar (${cmpShort})`, "Verschil %", "Toelichting / topproducten"]],
+        body: pRows,
+        columnStyles: {
+          0: { halign: "left", fontStyle: "bold", cellWidth: 28 },
+          1: { fontStyle: "bold", cellWidth: 26 },
+          2: { cellWidth: 22 },
+          3: { cellWidth: 28 },
+          4: { cellWidth: 24 },
+          5: { halign: "left" },
+        },
+        didParseCell: (d) => {
+          if (d.section === "head" && (d.column.index === 0 || d.column.index === 5)) {
+            d.cell.styles.halign = "left";
+          }
+          if (d.section === "body" && d.row.index === 2) {
+            d.cell.styles.fillColor = SOL.totalRow;
+            d.cell.styles.fontStyle = "bold";
+          }
+          if (d.section === "body" && d.column.index === 4) {
+            d.cell.styles.textColor = signColor(d.cell.raw);
+          }
+          if (d.section === "body" && d.column.index === 3 && d.row.index !== 2) {
+            d.cell.styles.textColor = SOL.muted;
+          }
         },
       }),
     );
@@ -1530,7 +1631,11 @@ export async function generateOverviewReportPDF(
   ];
   r.notes("Toelichting en definities", notesList);
 
-  const fileSlug = `SOL_Directierapportage_Productie_${input.fromDate}_tm_${input.toDate}.pdf`;
+  const pressureSlug =
+    input.pressureFilter && input.pressureFilter !== "all"
+      ? `_${input.pressureFilter}bar`
+      : "";
+  const fileSlug = `SOL_Directierapportage_Productie_${input.fromDate}_tm_${input.toDate}${pressureSlug}.pdf`;
   if (input.returnBuffer) return r.toArrayBuffer();
   r.save(fileSlug);
 }

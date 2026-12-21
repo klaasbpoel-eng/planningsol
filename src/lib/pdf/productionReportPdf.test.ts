@@ -180,6 +180,18 @@ describe("productierapportages PDF", () => {
       })),
       digitalCount: 12000,
       physicalCount: 288256,
+      pressureFilter: "all",
+      pressureSplit: {
+        p200: 278272,
+        p300: 21984,
+        prevP200: 269959,
+        prevP300: 15184,
+        top300Products: [
+          { name: "Zuurstof Medicinaal Gasv. SOL 300bar", count: 16200, prevCount: 11200 },
+          { name: "Argon 5.0", count: 3100, prevCount: 2100 },
+          { name: "Weldmix 15", count: 1850, prevCount: 1200 },
+        ],
+      },
       generatedAt: new Date(2026, 11, 17, 17, 5),
     });
     expect(saved.at(-1)!.name).toBe("SOL_Directierapportage_Productie_2026-01-01_tm_2026-12-17.pdf");

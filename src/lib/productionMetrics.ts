@@ -1,6 +1,27 @@
 import { differenceInCalendarDays, isSameDay, startOfYear, subDays, subYears } from "date-fns";
 
 export type ProductionLocationKey = "sol_emmen" | "sol_tilburg" | "unknown";
+export type PressureFilter = "all" | "200" | "300";
+
+export function resolveRowPressure(row: {
+  Product?: string | null;
+  Druk?: number | string | null;
+}): 200 | 300 {
+  if (row.Druk !== undefined && row.Druk !== null && row.Druk !== "") {
+    const num = Number(row.Druk);
+    if (num === 300) return 300;
+    if (num === 200) return 200;
+  }
+  return /300\s*b(?:ar)?\b/i.test(String(row.Product ?? "")) ? 300 : 200;
+}
+
+export function matchesPressureFilter(
+  row: { Product?: string | null; Druk?: number | string | null },
+  filter: PressureFilter = "all",
+): boolean {
+  if (filter === "all") return true;
+  return String(resolveRowPressure(row)) === filter;
+}
 
 export function mapProductionLocation(value: unknown): ProductionLocationKey {
   const normalized = String(value ?? "").trim().toLowerCase();
