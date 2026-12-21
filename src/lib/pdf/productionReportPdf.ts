@@ -296,9 +296,111 @@ function commonFindings(s: LocSet, cmpLabel: string): string[] {
   return out;
 }
 
-const exclusionNote = (hideDigital?: boolean, hideExternal?: boolean) => {
+export interface ReportPressureSplit {
+  p200: number;
+  p300: number;
+  prevP200: number;
+  prevP300: number;
+  top300Products: { name: string; count: number; prevCount?: number }[];
+}
+
+function pressureFindingBullet(
+  split: ReportPressureSplit | undefined,
+  pressureFilter: "all" | "200" | "300" | undefined,
+  cmpLabel: string,
+): string | null {
+  if (!split || split.p300 <= 0 || (pressureFilter && pressureFilter !== "all")) return null;
+  const { p200, p300, prevP300 } = split;
+  const pTot = p200 + p300;
+  const p300Delta = prevP300 > 0 ? pctChange(p300, prevP300) : null;
+  return `Drukverdeling: ${fmt(p300)} cilinders (${fmtShare(p300, pTot)}) zijn gevuld op 300 bar (uitsluitend in SOL Emmen)${p300Delta != null ? `, een ${p300Delta >= 0 ? "groei" : "daling"} van ${fmtPct(p300Delta)} (${fmtSigned(p300 - prevP300)}) t.o.v. ${cmpLabel}` : ""}; overige ${fmt(p200)} cilinders (${fmtShare(p200, pTot)}) betreffen 200 bar.`;
+}
+
+function pressureTable(
+  r: SolReport,
+  split: ReportPressureSplit | undefined,
+  pressureFilter: "all" | "200" | "300" | undefined,
+  cmpShort: string,
+) {
+  if (!split || split.p300 <= 0 || (pressureFilter && pressureFilter !== "all")) return;
+  const { p200, p300, prevP200, prevP300, top300Products } = split;
+  const pTotal = p200 + p300;
+  const prevPTotal = prevP200 + prevP300;
+  const top300Summary = top300Products
+    .slice(0, 3)
+    .map((item) => `${safe(item.name)} (${fmt(item.count)})`)
+    .join(", ");
+  r.section(
+    "Drukverdeling (200 bar vs. 300 bar)",
+    "Alle 300 bar cilinders en pakketten worden uitsluitend in SOL Emmen gevuld",
+    34,
+  );
+  const pRows: string[][] = [
+    [
+      "200 bar",
+      fmt(p200),
+      fmtShare(p200, pTotal),
+      prevP200 > 0 ? fmt(prevP200) : "-",
+      prevP200 > 0 ? fmtPct(pctChange(p200, prevP200)) : "-",
+      "Reguliere cilinders & pakketten (Emmen + Tilburg)",
+    ],
+    [
+      "300 bar",
+      fmt(p300),
+      fmtShare(p300, pTotal),
+      prevP300 > 0 ? fmt(prevP300) : "-",
+      prevP300 > 0 ? fmtPct(pctChange(p300, prevP300)) : "-",
+      top300Summary || "Uitsluitend SOL Emmen",
+    ],
+    [
+      "Totaal",
+      fmt(pTotal),
+      "100,0%",
+      prevPTotal > 0 ? fmt(prevPTotal) : "-",
+      prevPTotal > 0 ? fmtPct(pctChange(pTotal, prevPTotal)) : "-",
+      "",
+    ],
+  ];
+  autoTable(
+    r.doc,
+    r.tableDefaults({
+      head: [["Drukklasse", "Cilinders", "Aandeel", `Vorig (${cmpShort})`, "Verschil %", "Toelichting / topproducten"]],
+      body: pRows,
+      columnStyles: {
+        0: { halign: "left", fontStyle: "bold", cellWidth: 24 },
+        1: { fontStyle: "bold", cellWidth: 22 },
+        2: { cellWidth: 19 },
+        3: { cellWidth: 22 },
+        4: { cellWidth: 21 },
+        5: { halign: "left" },
+      },
+      didParseCell: (d) => {
+        if (d.section === "head" && (d.column.index === 0 || d.column.index === 5)) {
+          d.cell.styles.halign = "left";
+        }
+        if (d.section === "body" && d.row.index === 2) {
+          d.cell.styles.fillColor = SOL.totalRow;
+          d.cell.styles.fontStyle = "bold";
+        }
+        if (d.section === "body" && d.column.index === 4) {
+          d.cell.styles.textColor = signColor(d.cell.raw);
+        }
+        if (d.section === "body" && d.column.index === 3 && d.row.index !== 2) {
+          d.cell.styles.textColor = SOL.muted;
+        }
+      },
+    }),
+  );
+  r.afterTable(6);
+}
+
+const exclusionNote = (hideDigital?: boolean, hideExternal?: boolean, pressureFilter?: "all" | "200" | "300") => {
   const ex = [hideDigital ? "digitale gastypen" : null, hideExternal ? "extern bestelde producten" : null].filter(Boolean);
-  return ex.length ? `Uitgesloten van deze rapportage: ${ex.join(" en ")}.` : "Alle gastypen (inclusief digitale en externe) zijn meegenomen.";
+  const base = ex.length ? `Uitgesloten van deze rapportage: ${ex.join(" en ")}.` : "Alle gastypen (inclusief digitale en externe) zijn meegenomen.";
+  if (pressureFilter && pressureFilter !== "all") {
+    return `${base} Gefilterd op vuldruk: uitsluitend ${pressureFilter} bar.`;
+  }
+  return base;
 };
 const SOURCE_NOTE = "Bron: productieregistratie Ramses, gesynchroniseerd naar SOL Planner. Aantallen betreffen geregistreerde gevulde cilinders; een productieregel is een registratieregel per product, klant en dag.";
 
@@ -316,6 +418,8 @@ export interface MonthlyReportPdfInput extends LocSet {
   toggles: { cylinders: boolean; efficiency: boolean; avgPerOrder: boolean; gasTypes: boolean; sizeDistribution: boolean; dryIce: boolean; topCustomers: boolean };
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: "all" | "200" | "300";
+  pressureSplit?: ReportPressureSplit;
   generatedAt?: Date;
 }
 
@@ -332,21 +436,23 @@ export async function generateMonthlyReportPDF(rawInput: MonthlyReportPdfInput):
   const cmpShort = input.trendMode === "ytd" ? String(prevFrom.getFullYear()) : `${MONTHS_SHORT[prevFrom.getMonth()]} ${prevFrom.getFullYear()}`;
   const now = input.generatedAt ?? new Date();
   const running = now.getFullYear() === y && now.getMonth() + 1 === m;
+  const pFilterLabel = input.pressureFilter && input.pressureFilter !== "all" ? ` · ${input.pressureFilter} bar` : "";
 
   const r = await new SolReport({
     orientation: "portrait",
-    runningTitle: `Maandrapportage productie - ${monthName}`,
+    runningTitle: `Maandrapportage productie - ${monthName}${pFilterLabel}`,
     runningRight: "SOL Emmen  |  SOL Tilburg",
     generatedAt: now,
   }).init();
 
   r.titleBlock(
     `Maandrapportage productie ${monthName}`,
-    `SOL Emmen en SOL Tilburg  |  ${periodText(input.fromDate, input.toDate)}${isYtd ? " (year-to-date)" : ""}`,
+    `SOL Emmen en SOL Tilburg  |  ${periodText(input.fromDate, input.toDate)}${isYtd ? " (year-to-date)" : ""}${pFilterLabel}`,
     [
       ["Rapportdatum", fmtDate(now)],
       ["Periode", isYtd ? `YTD t/m ${MONTHS_SHORT[m - 1]} ${y}` : monthName],
       ["Vergelijking", cmpLabel],
+      ...(input.pressureFilter && input.pressureFilter !== "all" ? [["Drukfilter", `${input.pressureFilter} bar`] as [string, string]] : []),
     ]
   );
 
@@ -355,11 +461,14 @@ export async function generateMonthlyReportPDF(rawInput: MonthlyReportPdfInput):
 
   r.section("Belangrijkste bevindingen");
   const findings = commonFindings(input, cmpLabel);
+  const pBullet = pressureFindingBullet(input.pressureSplit, input.pressureFilter, cmpLabel);
+  if (pBullet) findings.push(pBullet);
   if (running) findings.push(`Let op: ${monthName} is de lopende maand; de registratie is nog onvolledig.`);
   r.bullets(findings);
 
   r.section("Overzicht per locatie", "Kengetallen in de rapportageperiode");
   locationOverviewTable(r, input, { cmpLabel: cmpShort, showDryIce: input.toggles.dryIce, showAvg: input.toggles.avgPerOrder });
+  pressureTable(r, input.pressureSplit, input.pressureFilter, cmpShort);
 
   if (input.toggles.gasTypes) gasTypeTable(r, input, 12, cmpShort);
   if (input.toggles.sizeDistribution) sizeTable(r, input);
@@ -369,10 +478,11 @@ export async function generateMonthlyReportPDF(rawInput: MonthlyReportPdfInput):
     SOURCE_NOTE,
     `Vergelijkingsperiode: ${periodText(input.prevFromDate, input.prevToDate)} (${input.trendMode === "prev_month" ? "vorige maand" : input.trendMode === "prev_year" ? "dezelfde maand vorig jaar" : "dezelfde periode vorig jaar"}).`,
     "Het locatie-aandeel zegt niets over capaciteit, omzet of efficiency; beide locaties kunnen een ander productassortiment hebben.",
-    exclusionNote(input.hideDigital, input.hideExternal),
+    exclusionNote(input.hideDigital, input.hideExternal, input.pressureFilter),
   ]);
 
-  r.save(`SOL_Maandrapportage_${input.selectedMonth}${isYtd ? "_YTD" : ""}.pdf`);
+  const pSlug = input.pressureFilter && input.pressureFilter !== "all" ? `_${input.pressureFilter}bar` : "";
+  r.save(`SOL_Maandrapportage_${input.selectedMonth}${isYtd ? "_YTD" : ""}${pSlug}.pdf`);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -391,6 +501,8 @@ export interface YearlyReportPdfInput extends LocSet {
   multiYear?: { year: number; emmen: number; tilburg: number; total: number }[];
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: "all" | "200" | "300";
+  pressureSplit?: ReportPressureSplit;
   generatedAt?: Date;
 }
 
@@ -405,21 +517,23 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
   const tgtT = input.targets?.tilburg ?? 0;
   const tgtTotal = tgtE + tgtT;
   const showTargets = input.toggles.targets && tgtTotal > 0;
+  const pFilterLabel = input.pressureFilter && input.pressureFilter !== "all" ? ` · ${input.pressureFilter} bar` : "";
 
   const r = await new SolReport({
     orientation: "landscape",
-    runningTitle: `Jaarrapportage productie ${year}${ytdMode ? " (YTD)" : ""}`,
+    runningTitle: `Jaarrapportage productie ${year}${ytdMode ? " (YTD)" : ""}${pFilterLabel}`,
     runningRight: "SOL Emmen  |  SOL Tilburg",
     generatedAt: now,
   }).init();
 
   r.titleBlock(
     `Jaarrapportage productie ${year}`,
-    `SOL Emmen en SOL Tilburg  |  ${periodText(input.fromDate, input.toDate)}${ytdMode ? " (year-to-date)" : ""}`,
+    `SOL Emmen en SOL Tilburg  |  ${periodText(input.fromDate, input.toDate)}${ytdMode ? " (year-to-date)" : ""}${pFilterLabel}`,
     [
       ["Rapportdatum", fmtDate(now)],
       ["Rapportjaar", `${year}${ytdMode ? " (YTD)" : ""}`],
       ["Vergelijking", input.prevTotal ? `${prevYear}${ytdMode ? " (YTD)" : ""}` : "geen"],
+      ...(input.pressureFilter && input.pressureFilter !== "all" ? [["Drukfilter", `${input.pressureFilter} bar`] as [string, string]] : []),
     ]
   );
 
@@ -435,6 +549,8 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
     const best = months.reduce((a, b) => (b.cylinders > a.cylinders ? b : a));
     findings.splice(2, 0, `De drukste maand was ${MONTHS_FULL[best.month - 1]} met ${fmt(best.cylinders)} cilinders.`);
   }
+  const pBullet = pressureFindingBullet(input.pressureSplit, input.pressureFilter, String(prevYear));
+  if (pBullet) findings.push(pBullet);
   if (showTargets) {
     const expected = ytdMode ? tgtTotal * (dayOfYear(toD) / daysInYear(year)) : tgtTotal;
     const real = input.total.totalCylinders;
@@ -445,6 +561,7 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
   // ── Overzicht per locatie ──
   r.section("Overzicht per locatie", "Kengetallen in de rapportageperiode");
   locationOverviewTable(r, input, { cmpLabel: String(prevYear), showDryIce: input.toggles.dryIce, showAvg: input.toggles.avgPerOrder });
+  pressureTable(r, input.pressureSplit, input.pressureFilter, String(prevYear));
 
   const yearNotes = [
     SOURCE_NOTE,
@@ -452,7 +569,7 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
       ? `Year-to-date: beide jaren worden vergeleken tot en met dezelfde kalenderdag (${toD.getDate()} ${MONTHS_FULL[toD.getMonth()]}). De lopende maand is daardoor onvolledig.`
       : "Volledig kalenderjaar: alle maanden van het gekozen jaar zijn meegenomen.",
     showTargets ? `Doelstellingen ${year}: Emmen ${fmt(tgtE)}, Tilburg ${fmt(tgtT)} cilinders (maanddoel = jaardoel / 12).` : "",
-    exclusionNote(input.hideDigital, input.hideExternal),
+    exclusionNote(input.hideDigital, input.hideExternal, input.pressureFilter),
   ];
   // Toelichting bij voorkeur op pagina 1 (onder het overzicht) als daar ruimte is.
   let notesDone = false;
@@ -554,7 +671,8 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
 
   if (!notesDone) r.notes("Toelichting en definities", yearNotes);
 
-  r.save(`SOL_Jaarrapportage_${year}${ytdMode ? "_YTD" : ""}.pdf`);
+  const pSlug = input.pressureFilter && input.pressureFilter !== "all" ? `_${input.pressureFilter}bar` : "";
+  r.save(`SOL_Jaarrapportage_${year}${ytdMode ? "_YTD" : ""}${pSlug}.pdf`);
 }
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -32,7 +32,7 @@ import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
-import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
 import { toast } from "sonner";
 
 interface GasTypeItem {
@@ -155,6 +155,13 @@ export function YearlyReport({
   const [tilburgData, setTilburgData] = useState<YearLocationKPI | null>(null);
   const [prevEmmenData, setPrevEmmenData] = useState<YearLocationKPI | null>(null);
   const [prevTilburgData, setPrevTilburgData] = useState<YearLocationKPI | null>(null);
+  const [pressureSplit, setPressureSplit] = useState<PressureSplitSummary>({
+    p200: 0,
+    p300: 0,
+    prevP200: 0,
+    prevP300: 0,
+    top300Products: [],
+  });
   const [multiYearData, setMultiYearData] = useState<YearTrendPoint[]>([]);
   const [trendLoading, setTrendLoading] = useState(true);
   const [targets, setTargets] = useState<{ emmen: number; tilburg: number }>({ emmen: 0, tilburg: 0 });
@@ -236,13 +243,18 @@ export function YearlyReport({
 
   // (Removed parseDatum in favor of normalizeDatum from utils)
 
-  const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
+  const fetchProductieRange = async (from: string, to: string): Promise<any[]> => {
     const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
       p_from: from,
       p_to: to,
     });
     if (error) throw error;
-    return ((data as any[]) || []).filter((row: any) => mapProductionLocation(row.Locatie) === locationParam);
+    return (data as any[]) || [];
+  };
+
+  const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
+    const rows = await fetchProductieRange(from, to);
+    return rows.filter((row: any) => mapProductionLocation(row.Locatie) === locationParam);
   };
 
   const fetchLocationData = async (
@@ -350,11 +362,27 @@ export function YearlyReport({
     setLoadError(false);
       try {
         const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
+        const [curAllRows, prevAllRows] = await Promise.all([
+          fetchProductieRange(fromDate, toDate),
+          fetchProductieRange(prevFromDate, prevToDate),
+        ]);
+        const curAllowed = curAllRows.filter(
+          (r: any) =>
+            (mapProductionLocation(r.Locatie) === "sol_emmen" || mapProductionLocation(r.Locatie) === "sol_tilburg") &&
+            !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig),
+        );
+        const prevAllowed = prevAllRows.filter(
+          (r: any) =>
+            (mapProductionLocation(r.Locatie) === "sol_emmen" || mapProductionLocation(r.Locatie) === "sol_tilburg") &&
+            !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig),
+        );
+        setPressureSplit(summarizePressureSplit(curAllowed, prevAllowed));
+
         const [emmen, tilburg, prevEmmen, prevTilburg] = await Promise.all([
-          fetchLocationData("sol_emmen", "SOL Emmen", fromDate, toDate, digitalNames),
-          fetchLocationData("sol_tilburg", "SOL Tilburg", fromDate, toDate, digitalNames),
-          fetchLocationData("sol_emmen", "SOL Emmen", prevFromDate, prevToDate, digitalNames),
-          fetchLocationData("sol_tilburg", "SOL Tilburg", prevFromDate, prevToDate, digitalNames),
+          fetchLocationData("sol_emmen", "SOL Emmen", fromDate, toDate, digitalNames, curAllRows),
+          fetchLocationData("sol_tilburg", "SOL Tilburg", fromDate, toDate, digitalNames, curAllRows),
+          fetchLocationData("sol_emmen", "SOL Emmen", prevFromDate, prevToDate, digitalNames, prevAllRows),
+          fetchLocationData("sol_tilburg", "SOL Tilburg", prevFromDate, prevToDate, digitalNames, prevAllRows),
         ]);
         setEmmenData(emmen);
         setTilburgData(tilburg);
@@ -609,6 +637,8 @@ export function YearlyReport({
         prevTotal: prevTotalData,
         hideDigital,
         hideExternal,
+        pressureFilter,
+        pressureSplit,
       });
       toast.success("PDF rapport gedownload");
     } catch (e) {

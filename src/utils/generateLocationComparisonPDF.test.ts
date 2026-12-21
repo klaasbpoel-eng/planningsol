@@ -46,6 +46,17 @@ describe("generateLocationComparisonPDF", () => {
       gasTypes,
       emmenTotal: emmen.reduce((a, b) => a + b, 0),
       tilburgTotal: tilburg.reduce((a, b) => a + b, 0),
+      pressureFilter: "all",
+      pressureSplit: {
+        p200: 290597,
+        p300: 21984,
+        prevP200: 290422,
+        prevP300: 15184,
+        top300Products: [
+          { name: "Zuurstof Medicinaal Gasv. SOL 300bar", count: 16200, prevCount: 11200 },
+          { name: "Argon 5.0", count: 3100, prevCount: 2100 },
+        ],
+      },
       generatedAt: new Date(2026, 11, 10),
     });
     expect(saved.name).toBe("SOL_Locatievergelijking_2026_YTD_vs_2025.pdf");

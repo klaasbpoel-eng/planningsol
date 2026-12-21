@@ -25,12 +25,22 @@ export interface LocationPdfGasType {
   total_prev?: number;
 }
 
+export interface LocationPdfPressureSplit {
+  p200: number;
+  p300: number;
+  prevP200: number;
+  prevP300: number;
+  top300Products: { name: string; count: number; prevCount?: number }[];
+}
+
 export interface LocationComparisonPdfInput {
   year: number;
   ytdMode: boolean;
   showComparison: boolean;
   hideDigital?: boolean;
   hideExternal?: boolean;
+  pressureFilter?: "all" | "200" | "300";
+  pressureSplit?: LocationPdfPressureSplit;
   months: LocationPdfMonth[];
   prevMonths: LocationPdfMonth[];
   gasTypes: LocationPdfGasType[];
@@ -110,11 +120,13 @@ function niceMax(v: number): number {
 export async function generateLocationComparisonPDF(input: LocationComparisonPdfInput): Promise<void> {
   const {
     year, ytdMode, showComparison, hideDigital, hideExternal,
+    pressureFilter, pressureSplit,
     months, prevMonths, gasTypes, emmenTotal, tilburgTotal,
   } = input;
   const generatedAt = input.generatedAt ?? new Date();
   const prevYear = year - 1;
   const cmp = showComparison;
+  const pFilterLabel = pressureFilter && pressureFilter !== "all" ? ` · ${pressureFilter} bar` : "";
 
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
@@ -151,7 +163,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     setText(SOL_BLUE);
-    doc.text(`Locatievergelijking cilindervullingen ${year}${ytdMode ? " (YTD)" : ""}`, MARGIN, 10);
+    doc.text(`Locatievergelijking cilindervullingen ${year}${ytdMode ? " (YTD)" : ""}${pFilterLabel}`, MARGIN, 10);
     doc.setFont("helvetica", "normal");
     setText(MUTED);
     doc.text("SOL Emmen  |  SOL Tilburg", pageW - MARGIN, 10, { align: "right" });
@@ -201,7 +213,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   setText(MUTED);
-  doc.text(`SOL Emmen versus SOL Tilburg  |  ${periodText}`, titleX, 19.5);
+  doc.text(`SOL Emmen versus SOL Tilburg  |  ${periodText}${pFilterLabel}`, titleX, 19.5);
 
   // Rapportmeta rechtsboven
   doc.setFontSize(8);
@@ -209,6 +221,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
     ["Rapportdatum", fmtDate(generatedAt)],
     ["Rapportjaar", `${year}${ytdMode ? " (YTD)" : ""}`],
     ["Vergelijking", cmp ? String(prevYear) : "geen"],
+    ...(pressureFilter && pressureFilter !== "all" ? [["Drukfilter", `${pressureFilter} bar`] as [string, string]] : []),
   ];
   metaRows.forEach(([k, v], i) => {
     const y = 10 + i * 4.2;
@@ -319,6 +332,13 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       `Grootste gastype is ${safe(top.gas_type_name)} (${fmt(top.total)}; ${fmtShare(top.total, grandTotal)} van het totaal). ` +
         (up && up.diff > 0 ? `Sterkste groei: ${safe(up.g.gas_type_name)} (+${fmt(up.diff)}). ` : "") +
         (down && down.diff < 0 ? `Sterkste daling: ${safe(down.g.gas_type_name)} (${fmt(down.diff)}).` : "")
+    );
+  }
+  if (pressureSplit && pressureSplit.p300 > 0 && (!pressureFilter || pressureFilter === "all")) {
+    const pTot = pressureSplit.p200 + pressureSplit.p300;
+    const p300Ch = cmp && pressureSplit.prevP300 > 0 ? pctChange(pressureSplit.p300, pressureSplit.prevP300) : null;
+    findings.push(
+      `Drukverdeling: ${fmt(pressureSplit.p300)} cilinders (${fmtShare(pressureSplit.p300, pTot)}) zijn gevuld op 300 bar (uitsluitend in SOL Emmen)${p300Ch != null ? `, ${fmtPct(p300Ch)} t.o.v. ${prevYear}` : ""}; ${fmt(pressureSplit.p200)} cilinders (${fmtShare(pressureSplit.p200, pTot)}) op 200 bar.`
     );
   }
   doc.setFont("helvetica", "normal");
@@ -632,6 +652,62 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
   });
   y = (doc as any).lastAutoTable.finalY + 8;
 
+  if (pressureSplit && pressureSplit.p300 > 0 && (!pressureFilter || pressureFilter === "all")) {
+    if (y + 38 > pageH - footerSpace) {
+      doc.addPage();
+      y = 21;
+    }
+    y = sectionTitle(6, "Drukverdeling (200 bar vs. 300 bar)", y, "300 bar uitsluitend in SOL Emmen");
+    const pTot = pressureSplit.p200 + pressureSplit.p300;
+    const prevPTot = pressureSplit.prevP200 + pressureSplit.prevP300;
+    const top300Summary = pressureSplit.top300Products
+      .slice(0, 3)
+      .map((item) => `${safe(item.name)} (${fmt(item.count)})`)
+      .join(", ");
+    const pHead = cmp
+      ? ["Drukklasse", "Cilinders", "Aandeel", `Totaal ${prevYear}`, "Verschil %", "Toelichting / topproducten"]
+      : ["Drukklasse", "Cilinders", "Aandeel", "Toelichting / topproducten"];
+    const pBody = cmp
+      ? [
+          ["200 bar", fmt(pressureSplit.p200), fmtShare(pressureSplit.p200, pTot), fmt(pressureSplit.prevP200), fmtPct(pctChange(pressureSplit.p200, pressureSplit.prevP200)), "Reguliere cilinders & pakketten (Emmen + Tilburg)"],
+          ["300 bar", fmt(pressureSplit.p300), fmtShare(pressureSplit.p300, pTot), fmt(pressureSplit.prevP300), fmtPct(pctChange(pressureSplit.p300, pressureSplit.prevP300)), top300Summary || "Uitsluitend SOL Emmen"],
+          ["Totaal", fmt(pTot), "100,0%", fmt(prevPTot), fmtPct(pctChange(pTot, prevPTot)), ""],
+        ]
+      : [
+          ["200 bar", fmt(pressureSplit.p200), fmtShare(pressureSplit.p200, pTot), "Reguliere cilinders & pakketten (Emmen + Tilburg)"],
+          ["300 bar", fmt(pressureSplit.p300), fmtShare(pressureSplit.p300, pTot), top300Summary || "Uitsluitend SOL Emmen"],
+          ["Totaal", fmt(pTot), "100,0%", ""],
+        ];
+    autoTable(doc, {
+      startY: y,
+      margin: { left: MARGIN, right: MARGIN, top: 18, bottom: footerSpace },
+      head: [pHead],
+      body: pBody,
+      theme: "plain",
+      styles: { font: "helvetica", fontSize: 8, cellPadding: { top: 1.5, bottom: 1.5, left: 2, right: 2 }, textColor: TEXT, halign: "right" },
+      headStyles: { fillColor: SOL_BLUE, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: ZEBRA },
+      columnStyles: cmp
+        ? { 0: { halign: "left", fontStyle: "bold", cellWidth: 28 }, 1: { fontStyle: "bold", cellWidth: 26 }, 2: { cellWidth: 22 }, 3: { cellWidth: 26 }, 4: { cellWidth: 24 }, 5: { halign: "left" } }
+        : { 0: { halign: "left", fontStyle: "bold", cellWidth: 28 }, 1: { fontStyle: "bold", cellWidth: 26 }, 2: { cellWidth: 22 }, 3: { halign: "left" } },
+      didParseCell: (data) => {
+        const lastCol = pHead.length - 1;
+        if (data.section === "head" && (data.column.index === 0 || data.column.index === lastCol)) {
+          data.cell.styles.halign = "left";
+        }
+        if (data.section === "body" && data.row.index === 2) {
+          data.cell.styles.fillColor = [232, 240, 248];
+          data.cell.styles.fontStyle = "bold";
+        }
+        if (cmp && data.section === "body" && data.column.index === 4) {
+          const raw = String(data.cell.raw);
+          data.cell.styles.textColor = raw.startsWith("-") ? NEG : raw.startsWith("+") ? POS : MUTED;
+        }
+      },
+    });
+    y = (doc as any).lastAutoTable.finalY + 8;
+  }
+
   if (!notesDrawn) {
     if (y + notesHeight() > pageH - footerSpace) {
       doc.addPage();
@@ -656,5 +732,6 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
     doc.text(`Pagina ${p} van ${pageCount}`, pageW - MARGIN, pageH - 6, { align: "right" });
   }
 
-  doc.save(`SOL_Locatievergelijking_${year}${ytdMode ? "_YTD" : ""}${cmp ? `_vs_${prevYear}` : ""}.pdf`);
+  const pSlug = pressureFilter && pressureFilter !== "all" ? `_${pressureFilter}bar` : "";
+  doc.save(`SOL_Locatievergelijking_${year}${ytdMode ? "_YTD" : ""}${cmp ? `_vs_${prevYear}` : ""}${pSlug}.pdf`);
 }

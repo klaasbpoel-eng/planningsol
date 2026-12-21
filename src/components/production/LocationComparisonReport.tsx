@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
 import { periodLabel, yearWithYtdSuffix, totalsRowLabel } from "@/lib/periodLabels";
-import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
 import {
   BarChart,
   Bar,
@@ -94,6 +94,8 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         showComparison,
         hideDigital,
         hideExternal,
+        pressureFilter,
+        pressureSplit,
         months: displayMonthlyData,
         prevMonths: prevDisplayData,
         gasTypes: filteredGasTypeData,
@@ -116,6 +118,13 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
   const [gasTypeData, setGasTypeData] = useState<GasTypeLocationData[]>([]);
   const [emmenTotal, setEmmenTotal] = useState(0);
   const [tilburgTotal, setTilburgTotal] = useState(0);
+  const [pressureSplit, setPressureSplit] = useState<PressureSplitSummary>({
+    p200: 0,
+    p300: 0,
+    prevP200: 0,
+    prevP300: 0,
+    top300Products: [],
+  });
   const [hasDigitalTypes, setHasDigitalTypes] = useState(false);
 
   const availableYears = useMemo(() => {
@@ -176,13 +185,20 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
       const tilburgRowsPrevRaw = prevAllRows.filter((r: any) => mapProductionLocation(r.Locatie) === "sol_tilburg");
 
       const cutoffMonthDay = `${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
-      const throughYtdDay = (rows: any[], year: number) => rows.filter(row => {
+      const throughYtdBase = (rows: any[], year: number) => rows.filter(row => {
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
-        if (!matchesPressureFilter(row, pressureFilter)) return false;
         if (!ytdMode) return true;
         const iso = normalizeDatum(row.Datum);
         return iso !== "" && iso <= `${year}-${cutoffMonthDay}`;
       });
+      setPressureSplit(
+        summarizePressureSplit(
+          [...throughYtdBase(emmenRowsRaw, selectedYear), ...throughYtdBase(tilburgRowsRaw, selectedYear)],
+          [...throughYtdBase(emmenRowsPrevRaw, prevYear), ...throughYtdBase(tilburgRowsPrevRaw, prevYear)],
+        ),
+      );
+      const throughYtdDay = (rows: any[], year: number) =>
+        throughYtdBase(rows, year).filter((row) => matchesPressureFilter(row, pressureFilter));
       const emmenRows = throughYtdDay(emmenRowsRaw, selectedYear);
       const tilburgRows = throughYtdDay(tilburgRowsRaw, selectedYear);
       const emmenRowsPrev = throughYtdDay(emmenRowsPrevRaw, prevYear);

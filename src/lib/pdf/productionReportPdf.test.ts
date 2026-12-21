@@ -81,6 +81,17 @@ describe("productierapportages PDF", () => {
       prevEmmen: loc("SOL Emmen", 0.1, false),
       prevTilburg: loc("SOL Tilburg", 0.25, false),
       prevTotal: null,
+      pressureFilter: "all",
+      pressureSplit: {
+        p200: 18500,
+        p300: 1620,
+        prevP200: 17900,
+        prevP300: 1180,
+        top300Products: [
+          { name: "Zuurstof Medicinaal Gasv. SOL 300bar", count: 1150, prevCount: 840 },
+          { name: "Argon 5.0", count: 320, prevCount: 240 },
+        ],
+      },
       generatedAt: new Date(2026, 11, 10, 17, 30),
     });
     expect(saved.at(-1)!.name).toBe("SOL_Maandrapportage_2026-11.pdf");
@@ -110,6 +121,17 @@ describe("productierapportages PDF", () => {
       prevEmmen: loc("SOL Emmen", 1.1, true),
       prevTilburg: loc("SOL Tilburg", 2.65, true),
       prevTotal: null,
+      pressureFilter: "all",
+      pressureSplit: {
+        p200: 290597,
+        p300: 21984,
+        prevP200: 290422,
+        prevP300: 15184,
+        top300Products: [
+          { name: "Zuurstof Medicinaal Gasv. SOL 300bar", count: 16200, prevCount: 11200 },
+          { name: "Argon 5.0", count: 3100, prevCount: 2100 },
+        ],
+      },
       generatedAt: new Date(2026, 11, 10, 17, 30),
     });
     expect(saved.at(-1)!.name).toBe("SOL_Jaarrapportage_2026_YTD.pdf");

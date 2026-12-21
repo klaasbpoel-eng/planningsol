@@ -32,6 +32,50 @@ export function matchesPressureFilter(
   return String(resolveRowPressure(row)) === filter;
 }
 
+export interface PressureSplitSummary {
+  p200: number;
+  p300: number;
+  prevP200: number;
+  prevP300: number;
+  top300Products: { name: string; count: number; prevCount: number }[];
+}
+
+export function summarizePressureSplit(
+  currentRows: Array<{ Product?: string | null; product?: string | null; Druk?: number | string | null; druk?: number | string | null; Aantal?: number | string | null }>,
+  prevRows: Array<{ Product?: string | null; product?: string | null; Druk?: number | string | null; druk?: number | string | null; Aantal?: number | string | null }> = [],
+): PressureSplitSummary {
+  let p200 = 0;
+  let p300 = 0;
+  const cur300 = new Map<string, number>();
+  for (const row of currentRows) {
+    const qty = Number(row.Aantal) || 0;
+    if (resolveRowPressure(row) === 300) {
+      p300 += qty;
+      const name = String(row.Product ?? row.product ?? "Onbekend") || "Onbekend";
+      cur300.set(name, (cur300.get(name) || 0) + qty);
+    } else {
+      p200 += qty;
+    }
+  }
+  let prevP200 = 0;
+  let prevP300 = 0;
+  const prev300 = new Map<string, number>();
+  for (const row of prevRows) {
+    const qty = Number(row.Aantal) || 0;
+    if (resolveRowPressure(row) === 300) {
+      prevP300 += qty;
+      const name = String(row.Product ?? row.product ?? "Onbekend") || "Onbekend";
+      prev300.set(name, (prev300.get(name) || 0) + qty);
+    } else {
+      prevP200 += qty;
+    }
+  }
+  const top300Products = Array.from(cur300.entries())
+    .map(([name, count]) => ({ name, count, prevCount: prev300.get(name) || 0 }))
+    .sort((a, b) => b.count - a.count);
+  return { p200, p300, prevP200, prevP300, top300Products };
+}
+
 export function mapProductionLocation(value: unknown): ProductionLocationKey {
   const normalized = String(value ?? "").trim().toLowerCase();
   if (normalized.includes("emmen")) return "sol_emmen";

@@ -34,7 +34,7 @@ import { formatNumber } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
-import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
 import { toast } from "sonner";
 
 interface MonthlyReportProps {
@@ -137,6 +137,13 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
   const [prevTilburgData, setPrevTilburgData] = useState<LocationKPI | null>(null);
   const [ytdEmmenData, setYtdEmmenData] = useState<LocationKPI | null>(null);
   const [ytdTilburgData, setYtdTilburgData] = useState<LocationKPI | null>(null);
+  const [pressureSplit, setPressureSplit] = useState<PressureSplitSummary>({
+    p200: 0,
+    p300: 0,
+    prevP200: 0,
+    prevP300: 0,
+    top300Products: [],
+  });
   const [exporting, setExporting] = useState(false);
 
   const monthDate = useMemo(() => new Date(selectedMonth + "-01"), [selectedMonth]);
@@ -168,14 +175,14 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     return options;
   }, []);
 
-  // Fetch aggregated Productie rows for a date range and location via single RPC call
-  const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
+  // Fetch aggregated Productie rows for a date range via single RPC call
+  const fetchProductieRange = async (from: string, to: string): Promise<any[]> => {
     const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
       p_from: from,
       p_to: to,
     });
     if (error) throw error;
-    return ((data as any[]) || []).filter((row: any) => mapProductionLocation(row.Locatie) === locationParam);
+    return (data as any[]) || [];
   };
 
   const fetchLocationData = async (
@@ -184,14 +191,16 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     from: string,
     to: string,
     digitalNames: Set<string> = new Set(),
+    preloadedRows?: any[],
   ): Promise<LocationKPI> => {
     const isTilburg = location === "sol_tilburg";
-    const [rawRows, dryIceEffRes] = await Promise.all([
-      fetchProductieForPeriod(from, to, location),
+    const [allRangeRows, dryIceEffRes] = await Promise.all([
+      preloadedRows ? Promise.resolve(preloadedRows) : fetchProductieRange(from, to),
       isTilburg
         ? Promise.resolve([{ total_kg: 0, total_orders: 0 }])
         : api.reports.getDryIceEfficiency(from, to, location),
     ]);
+    const rawRows = allRangeRows.filter((row: any) => mapProductionLocation(row.Locatie) === location);
 
     const rows = rawRows.filter(
       (r: any) =>
@@ -258,13 +267,30 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
         const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
         const selectedYear = parseInt(selectedMonth.substring(0, 4));
         const ytdFrom = `${selectedYear}-01-01`;
+        const [curAllRows, prevAllRows, ytdAllRows] = await Promise.all([
+          fetchProductieRange(fromDate, toDate),
+          fetchProductieRange(prevFromDate, prevToDate),
+          trendMode !== "ytd" ? fetchProductieRange(ytdFrom, toDate) : Promise.resolve(null as any[] | null),
+        ]);
+        const curAllowed = curAllRows.filter(
+          (r: any) =>
+            (mapProductionLocation(r.Locatie) === "sol_emmen" || mapProductionLocation(r.Locatie) === "sol_tilburg") &&
+            !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig),
+        );
+        const prevAllowed = prevAllRows.filter(
+          (r: any) =>
+            (mapProductionLocation(r.Locatie) === "sol_emmen" || mapProductionLocation(r.Locatie) === "sol_tilburg") &&
+            !isProductionProductExcluded(r.Product, digitalNames, hideExternal, italyConfig),
+        );
+        setPressureSplit(summarizePressureSplit(curAllowed, prevAllowed));
+
         const [emmen, tilburg, prevEmmen, prevTilburg, ytdEmmen, ytdTilburg] = await Promise.all([
-          fetchLocationData("sol_emmen", "SOL Emmen", fromDate, toDate, digitalNames),
-          fetchLocationData("sol_tilburg", "SOL Tilburg", fromDate, toDate, digitalNames),
-          fetchLocationData("sol_emmen", "SOL Emmen", prevFromDate, prevToDate, digitalNames),
-          fetchLocationData("sol_tilburg", "SOL Tilburg", prevFromDate, prevToDate, digitalNames),
-          trendMode !== "ytd" ? fetchLocationData("sol_emmen", "SOL Emmen", ytdFrom, toDate, digitalNames) : Promise.resolve(null as unknown as LocationKPI),
-          trendMode !== "ytd" ? fetchLocationData("sol_tilburg", "SOL Tilburg", ytdFrom, toDate, digitalNames) : Promise.resolve(null as unknown as LocationKPI),
+          fetchLocationData("sol_emmen", "SOL Emmen", fromDate, toDate, digitalNames, curAllRows),
+          fetchLocationData("sol_tilburg", "SOL Tilburg", fromDate, toDate, digitalNames, curAllRows),
+          fetchLocationData("sol_emmen", "SOL Emmen", prevFromDate, prevToDate, digitalNames, prevAllRows),
+          fetchLocationData("sol_tilburg", "SOL Tilburg", prevFromDate, prevToDate, digitalNames, prevAllRows),
+          trendMode !== "ytd" ? fetchLocationData("sol_emmen", "SOL Emmen", ytdFrom, toDate, digitalNames, ytdAllRows ?? undefined) : Promise.resolve(null as unknown as LocationKPI),
+          trendMode !== "ytd" ? fetchLocationData("sol_tilburg", "SOL Tilburg", ytdFrom, toDate, digitalNames, ytdAllRows ?? undefined) : Promise.resolve(null as unknown as LocationKPI),
         ]);
         setEmmenData(emmen);
         setTilburgData(tilburg);
@@ -503,6 +529,8 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
         prevTotal: prevTotalData,
         hideDigital,
         hideExternal,
+        pressureFilter,
+        pressureSplit,
       });
       toast.success("PDF rapport gedownload");
     } catch (e) {
