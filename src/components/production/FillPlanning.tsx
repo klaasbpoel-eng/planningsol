@@ -9,6 +9,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,6 +101,7 @@ import {
   containerUnitWord,
   coveredByStock,
   dayRangeLabel,
+  detectFillPlanPressure,
   fillRackCount,
   type FillWorkGroupKey,
   formatFillCalculationTooltip,
@@ -2482,8 +2484,8 @@ function ProductName({
   const leadTimeConfig = useContext(LeadTimeConfigContext);
   const rackSize = fillRackSize(item);
   const cleanName = cleanFillProductName(item.product);
-  const badgeText = formatPackageBadge(item);
-  const is300 = /300\s*bar/i.test(`${item.product} ${item.packageType}`);
+  const pressure = detectFillPlanPressure(item);
+  const badgeText = formatPackageBadge(item, { omitPressure: pressure !== null });
   const isItaly = isItalyOrderedProduct(item.product, italyConfig);
   const gasColor = getGasColor(cleanName, "#004B86");
   const dayTilburg = item.tilburgTransport ?? 0;
@@ -2506,7 +2508,7 @@ function ProductName({
   const showLeadBadge = (effectiveLeadDays ?? 0) > 1 || customLead;
   return (
     <div className="min-w-0">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
           style={{ backgroundColor: gasColor }}
@@ -2515,17 +2517,27 @@ function ProductName({
         <span className="font-semibold text-foreground break-words">
           {cleanName}
         </span>
+        {pressure === 300 && (
+          <Badge
+            variant="outline"
+            className="h-5 px-1.5 text-[11px] font-semibold tabular-nums border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+          >
+            300 bar
+          </Badge>
+        )}
+        {pressure === 200 && (
+          <Badge
+            variant="outline"
+            className="h-5 px-1.5 text-[11px] font-medium tabular-nums border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky"
+          >
+            200 bar
+          </Badge>
+        )}
       </div>
       <div className="mt-1 pl-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        {is300 ? (
-          <span className="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-medium text-amber-900 dark:text-amber-200">
-            {badgeText}
-          </span>
-        ) : (
-          <span className="font-medium text-muted-foreground">
-            {badgeText}
-          </span>
-        )}
+        <span className="font-medium text-muted-foreground">
+          {badgeText}
+        </span>
         {rackSize !== null && (
           <span className="inline-flex items-center rounded bg-sol-blue/10 px-1.5 py-0.5 font-semibold text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky">
             Vulrek ×{rackSize}

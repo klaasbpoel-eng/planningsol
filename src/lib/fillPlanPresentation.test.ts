@@ -4,6 +4,7 @@ import {
   cleanFillProductName,
   coveredByStock,
   dayRangeLabel,
+  detectFillPlanPressure,
   formatFillCalculationTooltip,
   formatFillReason,
   formatFillWorkParts,
@@ -58,8 +59,14 @@ describe("fillPlanPresentation", () => {
     expect(cleanFillProductName("Weldmix 8 in Bundles")).toBe("Weldmix 8");
 
     expect(formatPackageBadge({ product: "Argon 4.8 in Cylinders", packageType: "Cylinders 300 Bar", displayCapacityLiters: 50, isBundle: false })).toBe("50 L · 300 bar");
+    expect(formatPackageBadge({ product: "Argon 4.8 in Cylinders", packageType: "Cylinders 300 Bar", displayCapacityLiters: 50, isBundle: false }, { omitPressure: true })).toBe("50 L");
     expect(formatPackageBadge({ product: "Zuurstof Medicinaal Gasv. SOL in Cylinders integrated", packageType: "Cylinders integrated 200 Bar", displayCapacityLiters: 10, isBundle: false })).toBe("10 L · geïntegreerd");
     expect(formatPackageBadge({ product: "Weldmix 8 in Bundles", packageType: "Bundles", displayCapacityLiters: 800, isBundle: true })).toBe("800 L bundel");
+
+    expect(detectFillPlanPressure({ product: "Argon 5.0 in Bundles 300bar", packageType: "Bundel 300 Bar" })).toBe(300);
+    expect(detectFillPlanPressure({ product: "Weldmix 15 in Bundles", packageType: "Bundles" })).toBe(200);
+    expect(detectFillPlanPressure({ product: "Zuurstof", packageType: "Cylinders" })).toBe(200);
+    expect(detectFillPlanPressure({ product: "Zuurstof Medicinaal Vloeib. SOL", packageType: "Dewar/Minibulk" })).toBeNull();
 
     expect(formatTilburgDemandNote({ expectedDemand: 60, localExpectedDemand: 20, tilburgTransport: 40 })).toBe(
       "20 Emmen + 40 rit Tilburg",

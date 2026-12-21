@@ -369,21 +369,38 @@ export function formatFillCalculationTooltip(
   return `Prognose (geen vaste orders): ${demandExpr} − voorraad ${nl(available)} = ${nl(shortage)} tekort`;
 }
 
-/** Compacte maat- en verpakkingsbadge, bv. "50 L", "2 L · 300 bar · geïntegreerd", "5 L · pin-index", "800 L bundel". */
-export function formatPackageBadge(item: {
+/** Bepaalt de vuldruk (200 of 300 bar) voor gascilinders en bundels (null voor vloeibaar/dewar/droogijs). */
+export function detectFillPlanPressure(item: {
   product: string;
-  packageType: string;
-  displayCapacityLiters: number;
-  isBundle: boolean;
-}): string {
+  packageType?: string;
+}): 200 | 300 | null {
+  const combined = `${item.product ?? ""} ${item.packageType ?? ""}`;
+  if (isLiquidContainer(item) || /vloeib|liquid|droogijs/i.test(combined)) {
+    return null;
+  }
+  if (/300\s*b(?:ar)?\b/i.test(combined)) return 300;
+  return 200;
+}
+
+/** Compacte maat- en verpakkingsbadge, bv. "50 L", "2 L · 300 bar · geïntegreerd", "5 L · pin-index", "800 L bundel". */
+export function formatPackageBadge(
+  item: {
+    product: string;
+    packageType: string;
+    displayCapacityLiters: number;
+    isBundle: boolean;
+  },
+  options?: { omitPressure?: boolean },
+): string {
   const cap = formatLiters(item.displayCapacityLiters);
   const combined = `${item.product} ${item.packageType}`;
   const is300 = /300\s*bar/i.test(combined);
+  const show300Tag = is300 && !options?.omitPressure;
   const isOffshore = /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/i.test(combined);
   const isQuad = /\bquad\b/i.test(combined);
   if (item.isBundle) {
     const bTags: string[] = [];
-    if (is300) bTags.push("300 bar");
+    if (show300Tag) bTags.push("300 bar");
     if (isOffshore) bTags.push("Offshore");
     if (isQuad) bTags.push("Quad");
     return bTags.length ? `${cap} bundel · ${bTags.join(" · ")}` : `${cap} bundel`;
@@ -393,7 +410,7 @@ export function formatPackageBadge(item: {
   if (/tank/i.test(combined)) return `${cap} tank`;
 
   const tags: string[] = [];
-  if (is300) tags.push("300 bar");
+  if (show300Tag) tags.push("300 bar");
   if (isOffshore) tags.push("Offshore");
   if (/active\s+integrated|act(?:ief|\.)\s*g[eë][iï]nt/i.test(combined)) {
     tags.push(is300 ? "geïntegreerd" : "actief geïnt.");

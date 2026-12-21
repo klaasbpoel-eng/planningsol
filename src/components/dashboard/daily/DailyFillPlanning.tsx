@@ -20,6 +20,7 @@ import { computeDailyFillPlan, dailyFillLink, dailyFillLocations } from "@/lib/d
 import {
   cleanFillProductName,
   containerUnitWord,
+  detectFillPlanPressure,
   fillRackCount,
   type FillWorkGroupKey,
   formatFillWorkParts,
@@ -442,7 +443,7 @@ export function DailyFillPlanning({
                                           const shortage = shortageAfterDemand(item);
                                           const isRack = group.key === "racks";
                                           const cleanName = cleanFillProductName(item.product);
-                                          const is300 = /300\s*bar/i.test(`${item.product} ${item.packageType}`);
+                                          const pressure = detectFillPlanPressure(item);
                                           const tilburgQty = item.tilburgTransport ?? 0;
                                           const tilburgNote = formatTilburgDemandNote(item);
                                           const leadNote = formatLeadTimeDemandNote(item);
@@ -464,15 +465,24 @@ export function DailyFillPlanning({
                                                   <span className="break-words font-medium leading-snug">
                                                     {cleanName}
                                                   </span>
-                                                  <span
-                                                    className={cn(
-                                                      "inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] font-medium",
-                                                      is300
-                                                        ? "border border-amber-500/35 bg-amber-500/15 text-amber-900 dark:text-amber-200"
-                                                        : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground",
-                                                    )}
-                                                  >
-                                                    {formatPackageBadge(item)}
+                                                  {pressure === 300 && (
+                                                    <Badge
+                                                      variant="outline"
+                                                      className="h-5 shrink-0 px-1.5 text-[11px] font-semibold tabular-nums border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+                                                    >
+                                                      300 bar
+                                                    </Badge>
+                                                  )}
+                                                  {pressure === 200 && (
+                                                    <Badge
+                                                      variant="outline"
+                                                      className="h-5 shrink-0 px-1.5 text-[11px] font-medium tabular-nums border-sol-blue/25 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky"
+                                                    >
+                                                      200 bar
+                                                    </Badge>
+                                                  )}
+                                                  <span className="inline-flex shrink-0 items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-border dark:bg-muted dark:text-muted-foreground">
+                                                    {formatPackageBadge(item, { omitPressure: pressure !== null })}
                                                   </span>
                                                   {tilburgQty > 0 && (
                                                     <span className="inline-flex shrink-0 items-center rounded border border-sol-blue/30 bg-sol-blue/10 px-1.5 py-0.5 text-[11px] font-semibold text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky">
