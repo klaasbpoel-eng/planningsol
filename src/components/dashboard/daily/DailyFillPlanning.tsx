@@ -517,6 +517,9 @@ export function DailyFillPlanning({
                                                   · vraag {nl(item.expectedDemand)}
                                                   {tilburgNote ? ` (${tilburgNote})` : ""}
                                                   {leadNote ? ` · ${leadNote}` : ""}
+                                                  {item.safetyTarget > 0
+                                                    ? ` · min ${nl(item.safetyTarget)}`
+                                                    : ""}
                                                   {isRack && shortage > 0 && shortage < item.suggestedFill
                                                     ? ` · tekort ${nl(shortage)}`
                                                     : ""}
@@ -538,6 +541,9 @@ export function DailyFillPlanning({
                                                       : ""}{" "}
                                                     · vrg {nl(item.expectedDemand)}
                                                     {leadNote ? ` (${leadNote})` : ""}
+                                                    {item.safetyTarget > 0
+                                                      ? ` · min ${nl(item.safetyTarget)}`
+                                                      : ""}
                                                     {tilburgQty > 0 ? ` (Tilburg ${nl(tilburgQty)})` : ""}
                                                   </span>
                                                 </div>

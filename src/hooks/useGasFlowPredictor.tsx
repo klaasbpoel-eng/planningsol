@@ -16,6 +16,7 @@ import {
 import { buildSpecificMinStockKey } from '@/lib/fillPlanMinStock';
 
 import { stockSignature, summarizeIntake, summarizeStock } from '@/lib/fillPlanFreshness';
+import { deduplicateAfnameRows } from '@/lib/afnameDeduplication';
 
 export type { FillPlanItem, FillPlanDay, FillPlanProductInput };
 
@@ -199,7 +200,7 @@ export function useGasFlowPredictor(enabled = true) {
     enabled,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const [voorraadRows, afnameRows] = await Promise.all([
+      const [voorraadRows, rawAfnameRows] = await Promise.all([
         queryClient.fetchQuery({
           queryKey: VOORRAAD_KEY,
           queryFn: () => fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
@@ -211,6 +212,7 @@ export function useGasFlowPredictor(enabled = true) {
           staleTime: Infinity,
         }),
       ]);
+      const afnameRows = deduplicateAfnameRows(rawAfnameRows);
       const stockLoadedAt = queryClient.getQueryState(VOORRAAD_KEY)?.dataUpdatedAt;
 
       // ── Bundel/pakket mapping: 1 bundel rij telt als N individuele cilinders ──
@@ -994,7 +996,7 @@ export function useGasFlowPredictor(enabled = true) {
         fillPlan,
         fillPlanByDay,
         fillPlanInputs,
-        intake: summarizeIntake(afnameRows),
+        intake: summarizeIntake(rawAfnameRows),
         stock: summarizeStock(voorraadRows, stockLoadedAt ? new Date(stockLoadedAt).toISOString() : null),
         lastUpdated: new Date(),
         _diagnostics: {
