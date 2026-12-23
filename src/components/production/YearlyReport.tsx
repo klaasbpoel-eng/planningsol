@@ -33,6 +33,7 @@ import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/ga
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
+import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
 interface GasTypeItem {
@@ -206,12 +207,15 @@ export function YearlyReport({
           years.map(async (y) => {
             const from = `${y}-01-01`;
             const to = `${y}-12-31`;
-            const [emmenRows, tilburgRows] = await Promise.all([
-              fetchProductieForPeriod(from, to, "sol_emmen"),
-              fetchProductieForPeriod(from, to, "sol_tilburg"),
-            ]);
-            const emmen = filterDigital(emmenRows).reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
-            const tilburg = filterDigital(tilburgRows).reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+            const allRows = filterDigital(await fetchProductieRange(from, to));
+            let emmen = 0;
+            let tilburg = 0;
+            for (const r of allRows) {
+              const loc = mapProductionLocation(r.Locatie);
+              const qty = Number(r.Aantal) || 0;
+              if (loc === "sol_emmen") emmen += qty;
+              else if (loc === "sol_tilburg") tilburg += qty;
+            }
             return { year: y, emmen, tilburg, total: emmen + tilburg };
           }),
         );
@@ -244,12 +248,7 @@ export function YearlyReport({
   // (Removed parseDatum in favor of normalizeDatum from utils)
 
   const fetchProductieRange = async (from: string, to: string): Promise<any[]> => {
-    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-      p_from: from,
-      p_to: to,
-    });
-    if (error) throw error;
-    return (data as any[]) || [];
+    return fetchCachedProductiePeriodAgg(from, to);
   };
 
   const fetchProductieForPeriod = async (from: string, to: string, locationParam: string): Promise<any[]> => {
@@ -274,7 +273,7 @@ export function YearlyReport({
       preloadedRows ? Promise.resolve(locFilter(preloadedRows)) : fetchProductieForPeriod(from, to, location),
       isTilburg
         ? Promise.resolve([{ total_kg: 0, total_orders: 0 }])
-        : api.reports.getDryIceEfficiency(from, to, location),
+        : fetchCachedDryIceEfficiency(from, to, location),
     ]);
 
     const rows = rawRows.filter(

@@ -184,6 +184,12 @@ import {
   resolveRowPressure,
   type PressureFilter,
 } from "@/lib/productionMetrics";
+import {
+  fetchCachedDryIceEfficiency,
+  fetchCachedGasTypes,
+  fetchCachedProductieDailyAgg,
+  fetchCachedProductiePeriodAggOrNull,
+} from "@/lib/productieReportCache";
 
 export function ProductionReports({
   refreshKey = 0,
@@ -290,368 +296,73 @@ export function ProductionReports({
   // Determine if dry ice should be shown (only for Emmen or All)
   const showDryIce = location !== "sol_tilburg";
 
-  useEffect(() => {
-    fetchReportData();
-  }, [dateRange, refreshKey, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
+  // Unfiltered period data fetched ONLY when the date range or refreshKey changes.
+  // Location, pressure, digital, and external toggles filter client-side in 0ms without re-querying Supabase.
+  const [rawPeriodPayload, setRawPeriodPayload] = useState<{
+    fromDate: string;
+    toDate: string;
+    prevFromDate: string;
+    prevToDate: string;
+    allCurrentDailyRows: any[];
+    allPrevDailyRows: any[];
+    allDetailRows: any[] | null;
+    gasTypesData: any[];
+  } | null>(null);
+  const [rawDryIcePayload, setRawDryIcePayload] = useState<{
+    key: string;
+    current: DryIceEfficiencyData | null;
+    previous: DryIceEfficiencyData | null;
+  } | null>(null);
 
-  const fetchReportData = async () => {
+  const periodFromIso = format(dateRange.from, "yyyy-MM-dd");
+  const periodToIso = format(dateRange.to, "yyyy-MM-dd");
+
+  const fetchReportData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const fromDate = format(dateRange.from, "yyyy-MM-dd");
-      const toDate = format(dateRange.to, "yyyy-MM-dd");
-
+      const fromDate = periodFromIso;
+      const toDate = periodToIso;
       const comparison = getComparisonRange(dateRange.from, dateRange.to);
       const prevFromDate = format(comparison.from, "yyyy-MM-dd");
       const prevToDate = format(comparison.to, "yyyy-MM-dd");
-      const locationParam = location === "all" ? null : location;
       const isTilburg = location === "sol_tilburg";
 
-      const hasRpc = typeof (supabase as any).rpc === "function";
-
-      const filterByLocation = (rows: any[]) =>
-        locationParam ? rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam) : rows;
-
-      // Fast server-side daily aggregation RPC (with fallback to table query for unit tests)
-      const fetchDailyAggRows = async (fDate: string, tDate: string): Promise<any[]> => {
-        if (hasRpc) {
-          const { data, error } = await (supabase as any).rpc("get_productie_daily_agg", {
-            p_from: fDate,
-            p_to: tDate,
-          });
-          if (error) throw error;
-          return filterByLocation((data as any[]) || []);
-        }
-        // Fallback path used by unit tests mocking supabase.from("Productie")
-        const fromYear = parseInt(fDate.substring(0, 4));
-        const toYear = parseInt(tDate.substring(0, 4));
-        const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => fromYear + i);
-        const allRows: any[] = [];
-        for (const year of years) {
-          const PAGE = 1000;
-          const { count, error: countError } = await (supabase.from("Productie" as never) as any)
-            .select("*", { count: "exact", head: true })
-            .eq("Jaar", year);
-          if (countError) throw countError;
-          const totalRows = count || 0;
-          if (totalRows === 0) continue;
-          const numPages = Math.ceil(totalRows / PAGE);
-          const pageResults = await Promise.all(
-            Array.from({ length: numPages }, (_, i) =>
-              (supabase.from("Productie" as never) as any)
-                .select("Datum,Locatie,Product,Capaciteit,Aantal,Klant,Druk")
-                .eq("Jaar", year)
-                .order("id")
-                .range(i * PAGE, (i + 1) * PAGE - 1)
-            )
-          );
-          for (const { data, error } of pageResults) {
-            if (error) throw error;
-            if (data) allRows.push(...data);
-          }
-        }
-        return allRows.filter((row: any) => {
-          const raw: string = row.Datum || "";
-          if (!raw) return false;
-          const iso = normalizeDatum(raw);
-          if (iso < fDate || iso > tDate) return false;
-          if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
-          return true;
-        });
-      };
-
-      const fetchPeriodDetailRows = async (fDate: string, tDate: string): Promise<any[] | null> => {
-        if (!hasRpc) return null;
-        const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-          p_from: fDate,
-          p_to: tDate,
-        });
-        if (error) throw error;
-        return filterByLocation((data as any[]) || []);
-      };
-
       const getDryIce = async (f: string, t: string) => {
-        if (isTilburg) return [{ total_kg: 0, total_orders: 0, completed_orders: 0, pending_orders: 0, cancelled_orders: 0 }];
-        return await api.reports.getDryIceEfficiency(f, t, "sol_emmen");
+        if (isTilburg) {
+          return [{ total_kg: 0, total_orders: 0, completed_orders: 0, pending_orders: 0, cancelled_orders: 0 }];
+        }
+        return await fetchCachedDryIceEfficiency(f, t, "sol_emmen", { refreshKey });
       };
 
-      const [rawCurrentRows, rawPrevRows, rawDetailRows, dryIceData, prevDryIceData, gasTypesData] = await Promise.all([
-        fetchDailyAggRows(fromDate, toDate),
-        fetchDailyAggRows(prevFromDate, prevToDate),
-        fetchPeriodDetailRows(fromDate, toDate),
-        getDryIce(fromDate, toDate),
-        getDryIce(prevFromDate, prevToDate),
-        api.gasTypes.getAllIncludingInactive(),
-      ]);
-      const gasTypeMap = new Map<string, any>(gasTypesData?.map(gt => [gt.name, gt]) || []);
+      const [allCurrentDailyRows, allPrevDailyRows, allDetailRows, dryIceData, prevDryIceData, gasTypesData] =
+        await Promise.all([
+          fetchCachedProductieDailyAgg(fromDate, toDate, { refreshKey }),
+          fetchCachedProductieDailyAgg(prevFromDate, prevToDate, { refreshKey }),
+          fetchCachedProductiePeriodAggOrNull(fromDate, toDate, { refreshKey }),
+          getDryIce(fromDate, toDate),
+          getDryIce(prevFromDate, prevToDate),
+          fetchCachedGasTypes({ refreshKey }),
+        ]);
 
-      const productMap = new Map<string, ItalySelectableProduct>();
-      for (const gt of gasTypesData || []) {
-        if (gt?.name && !productMap.has(gt.name)) {
-          productMap.set(gt.name, { product: String(gt.name) });
-        }
-      }
-      for (const row of rawCurrentRows) {
-        const name = row?.Product;
-        if (name && !productMap.has(name)) {
-          productMap.set(name, {
-            product: String(name),
-            location: row.Locatie ? (mapProductionLocation(row.Locatie) === "sol_tilburg" ? "Tilburg" : "Emmen") : undefined,
-            displayCapacityLiters: row.Capaciteit ? Number(row.Capaciteit) : undefined,
-          });
-        }
-      }
-      setSelectableItalyProducts(Array.from(productMap.values()));
-
-      const includeBaseRow = (row: any) => {
-        const meta = gasTypeMap.get(row.Product);
-        const isExt = Boolean(meta?.is_external) || isItalyOrderedProduct(row.Product, italyConfig);
-        return (!hideDigital || !meta?.is_digital) && (!hideExternal || !isExt);
-      };
-      const baseCurrentRows = rawCurrentRows.filter(includeBaseRow);
-      const basePrevRows = rawPrevRows.filter(includeBaseRow);
-
-      // Compute full 200 vs 300 bar split (unfiltered by pressureFilter so Verdeling > Druk and PDF always have both)
-      let p200 = 0;
-      let p300 = 0;
-      const cur300ByProd = new Map<string, number>();
-      for (const row of baseCurrentRows) {
-        const qty = Number(row.Aantal) || 0;
-        if (resolveRowPressure(row) === 300) {
-          p300 += qty;
-          const name = row.Product || "Onbekend";
-          cur300ByProd.set(name, (cur300ByProd.get(name) || 0) + qty);
-        } else {
-          p200 += qty;
-        }
-      }
-      let prevP200 = 0;
-      let prevP300 = 0;
-      const prev300ByProd = new Map<string, number>();
-      for (const row of basePrevRows) {
-        const qty = Number(row.Aantal) || 0;
-        if (resolveRowPressure(row) === 300) {
-          prevP300 += qty;
-          const name = row.Product || "Onbekend";
-          prev300ByProd.set(name, (prev300ByProd.get(name) || 0) + qty);
-        } else {
-          prevP200 += qty;
-        }
-      }
-      const top300Products = Array.from(cur300ByProd.entries())
-        .map(([name, count]) => ({
-          name,
-          count,
-          prevCount: prev300ByProd.get(name) || 0,
-        }))
-        .sort((a, b) => b.count - a.count);
-      setPressureSplit({ p200, p300, prevP200, prevP300, top300Products });
-
-      const includeRow = (row: any) =>
-        includeBaseRow(row) && matchesPressureFilter(row, pressureFilter);
-      const currentRows = rawCurrentRows.filter(includeRow);
-      const prevRows = rawPrevRows.filter(includeRow);
-      const detailRows = (rawDetailRows ?? rawCurrentRows).filter(includeRow);
-      setHasDigitalTypes(rawCurrentRows.some(row => gasTypeMap.get(row.Product)?.is_digital));
-      setHasExternalTypes(
-        rawCurrentRows.some(
-          row => Boolean(gasTypeMap.get(row.Product)?.is_external) || isItalyOrderedProduct(row.Product, italyConfig),
-        ),
-      );
-
-      // Build EfficiencyData preserving exact order_count from aggregated rows
-      const buildEfficiency = (rows: any[]): EfficiencyData => {
-        const total = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
-        const orders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
-        return { total_orders: orders, completed_orders: orders, pending_orders: 0, cancelled_orders: 0, efficiency_rate: 100, total_cylinders: total, completed_cylinders: total };
-      };
-
-      const cylEff = buildEfficiency(currentRows);
-      const prevCylEff = buildEfficiency(prevRows);
-      setCylinderEfficiency(cylEff);
-      setPrevCylinderEfficiency(prevCylEff);
-
-      const dryIceEff = (dryIceData as any)?.[0] || null;
-      const prevDryIceEff = (prevDryIceData as any)?.[0] || null;
-      setDryIceEfficiency(dryIceEff);
-      setPrevDryIceEfficiency(prevDryIceEff);
-
-      setPreviousPeriodStats({
-        cylinderOrders: prevCylEff.total_orders,
-        totalCylinders: prevCylEff.total_cylinders,
-        dryIceOrders: prevDryIceEff?.total_orders || 0,
-        totalDryIce: prevDryIceEff?.total_kg || 0,
-        completed: prevCylEff.completed_orders + (prevDryIceEff?.completed_orders || 0),
-        pending: prevDryIceEff?.pending_orders || 0,
+      setRawPeriodPayload({
+        fromDate,
+        toDate,
+        prevFromDate,
+        prevToDate,
+        allCurrentDailyRows,
+        allPrevDailyRows,
+        allDetailRows,
+        gasTypesData: gasTypesData || [],
       });
 
-      // Daily production grouped by date
-      const dailyMap = new Map<string, number>();
-      const dailyLocMap = new Map<string, { emmen: number; tilburg: number; emmenOrders: number; tilburgOrders: number }>();
-      for (const row of currentRows) {
-        const iso = normalizeDatum((row.Datum || "").toString());
-        if (!iso) continue;
-        const qty = Number(row.Aantal) || 0;
-        const orders = Number(row.order_count) || 1;
-        dailyMap.set(iso, (dailyMap.get(iso) || 0) + qty);
-
-        const locEntry = dailyLocMap.get(iso) ?? { emmen: 0, tilburg: 0, emmenOrders: 0, tilburgOrders: 0 };
-        const locKey = mapProductionLocation(row.Locatie);
-        if (locKey === "sol_emmen") {
-          locEntry.emmen += qty;
-          locEntry.emmenOrders += orders;
-        } else if (locKey === "sol_tilburg") {
-          locEntry.tilburg += qty;
-          locEntry.tilburgOrders += orders;
-        }
-        dailyLocMap.set(iso, locEntry);
+      if (!isTilburg) {
+        setRawDryIcePayload({
+          key: `${fromDate}:${toDate}:${refreshKey}`,
+          current: (dryIceData as any)?.[0] || null,
+          previous: (prevDryIceData as any)?.[0] || null,
+        });
       }
-      setDailyProduction(
-        Array.from(dailyMap.entries())
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([date, count]) => ({ production_date: date, cylinder_count: count, dry_ice_kg: 0 }))
-      );
-      setDailyLocationSeries(
-        Array.from(dailyLocMap.entries())
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([date, counts]) => ({ date, ...counts }))
-      );
-
-      // Prev year daily data keyed by day-offset from prevFromDate
-      const prevDailyMap = new Map<string, number>();
-      for (const row of prevRows) {
-        const iso = normalizeDatum((row.Datum || "").toString());
-        if (iso) prevDailyMap.set(iso, (prevDailyMap.get(iso) || 0) + (row.Aantal || 0));
-      }
-      const prevStart = new Date(prevFromDate);
-      const prevEnd = new Date(prevToDate);
-      const prevTotalDays = differenceInDays(prevEnd, prevStart) + 1;
-      const prevOffsetArr: number[] = Array(prevTotalDays).fill(0);
-      prevDailyMap.forEach((count, isoDate) => {
-        const offset = differenceInDays(new Date(isoDate), prevStart);
-        if (offset >= 0 && offset < prevTotalDays) prevOffsetArr[offset] = count;
-      });
-      setPrevDailyByOffset(prevOffsetArr);
-
-      // Location split (for KPI cards when location === "all")
-      const emmenCyl = currentRows
-        .filter(r => mapProductionLocation(r.Locatie) === "sol_emmen")
-        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
-      const tilburgCyl = currentRows
-        .filter(r => mapProductionLocation(r.Locatie) === "sol_tilburg")
-        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
-      setLocationSplit({ emmen: emmenCyl, tilburg: tilburgCyl });
-
-      const prevEmmenCyl = prevRows
-        .filter(r => mapProductionLocation(r.Locatie) === "sol_emmen")
-        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
-      const prevTilburgCyl = prevRows
-        .filter(r => mapProductionLocation(r.Locatie) === "sol_tilburg")
-        .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
-      setPrevLocationSplit({ emmen: prevEmmenCyl, tilburg: prevTilburgCyl });
-
-      // Monthly breakdown for executive overview PDF
-      const monthBuckets = new Map<number, { emmen: number; tilburg: number; total: number; prevTotal: number }>();
-      for (const row of currentRows) {
-        const iso = normalizeDatum((row.Datum || "").toString());
-        if (!iso || iso.length < 7) continue;
-        const m = parseInt(iso.slice(5, 7), 10);
-        if (!m || m < 1 || m > 12) continue;
-        const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
-        const qty = Number(row.Aantal) || 0;
-        b.total += qty;
-        const locKey = mapProductionLocation(row.Locatie);
-        if (locKey === "sol_emmen") b.emmen += qty;
-        else if (locKey === "sol_tilburg") b.tilburg += qty;
-        monthBuckets.set(m, b);
-      }
-      for (const row of prevRows) {
-        const iso = normalizeDatum((row.Datum || "").toString());
-        if (!iso || iso.length < 7) continue;
-        const m = parseInt(iso.slice(5, 7), 10);
-        if (!m || m < 1 || m > 12) continue;
-        const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
-        b.prevTotal += Number(row.Aantal) || 0;
-        monthBuckets.set(m, b);
-      }
-      setMonthlyOverviewSeries(
-        Array.from(monthBuckets.entries())
-          .sort(([a], [b]) => a - b)
-          .map(([month, b]) => ({
-            month,
-            label: MONTHS_SHORT[month - 1],
-            ...b,
-          })),
-      );
-
-      // Per-gas Emmen vs Tilburg counts for overview PDF
-      const locByGas: Record<string, { emmen: number; tilburg: number }> = {};
-      for (const row of currentRows) {
-        const name = row.Product || "Onbekend";
-        const entry = locByGas[name] ?? { emmen: 0, tilburg: 0 };
-        const qty = Number(row.Aantal) || 0;
-        const locKey = mapProductionLocation(row.Locatie);
-        if (locKey === "sol_emmen") entry.emmen += qty;
-        else if (locKey === "sol_tilburg") entry.tilburg += qty;
-        locByGas[name] = entry;
-      }
-      setGasTypeLocCounts(locByGas);
-
-      // Gas type distribution grouped by Product
-      const buildTypeDistribution = (rows: any[]): GasTypeDistributionData[] => {
-        const typeMap = new Map<string, number>();
-        for (const row of rows) {
-          const name = row.Product || "Onbekend";
-          typeMap.set(name, (typeMap.get(name) || 0) + (row.Aantal || 0));
-        }
-        return Array.from(typeMap.entries()).map(([name, total]) => {
-          const gt = gasTypeMap.get(name);
-          return {
-            gas_type_id: gt?.id || null,
-            gas_type_name: name,
-            gas_type_color: gt?.color || "",
-            total_cylinders: total,
-            is_digital: gt?.is_digital || false,
-            is_external: Boolean(gt?.is_external) || isItalyOrderedProduct(name, italyConfig),
-          };
-        }).sort((a, b) => b.total_cylinders - a.total_cylinders);
-      };
-      const currentDistribution = buildTypeDistribution(currentRows);
-      const previousDistribution = buildTypeDistribution(prevRows);
-      let hasDigital = false;
-      let hasExternal = false;
-      currentDistribution.forEach(item => {
-        if (item.is_digital) hasDigital = true;
-        if (item.is_external) hasExternal = true;
-      });
-      setGasTypeDistributionData(currentDistribution);
-      setPreviousGasTypeDistributionData(previousDistribution);
-
-
-
-      // Category distribution grouped by Capaciteit (cylinder size)
-      const catMap = new Map<string, number>();
-      for (const row of detailRows) {
-        const cap = row.Capaciteit != null ? `${row.Capaciteit}L` : "Onbekend";
-        catMap.set(cap, (catMap.get(cap) || 0) + (Number(row.Aantal) || 0));
-      }
-      setGasCategoryDistributionData(
-        Array.from(catMap.entries())
-          .map(([cat, total]) => ({ category_id: null, category_name: cat, total_cylinders: total }))
-          .sort((a, b) => b.total_cylinders - a.total_cylinders)
-      );
-
-      // Customer totals grouped by Klant
-      const custMap = new Map<string, number>();
-      for (const row of detailRows) {
-        const name = row.Klant || "Onbekend";
-        custMap.set(name, (custMap.get(name) || 0) + (Number(row.Aantal) || 0));
-      }
-      setCustomerTotals(
-        Array.from(custMap.entries())
-          .map(([name, total]) => ({ customer_id: null, customer_name: name, total_cylinders: total, total_dry_ice_kg: 0 }))
-          .sort((a, b) => b.total_cylinders - a.total_cylinders)
-      );
 
       setCylinderOrders([]);
       setDryIceOrders([]);
@@ -661,7 +372,331 @@ export function ProductionReports({
     } finally {
       setLoading(false);
     }
-  };
+  }, [periodFromIso, periodToIso, refreshKey, dateRange.from, dateRange.to, location]);
+
+  // Primary fetch only runs when period or refreshKey changes
+  useEffect(() => {
+    fetchReportData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodFromIso, periodToIso, refreshKey]);
+
+  // If user started on Tilburg (where dry ice was skipped) and switches to Emmen/All, load dry ice once without re-fetching Productie
+  useEffect(() => {
+    if (location === "sol_tilburg" || !rawPeriodPayload) return;
+    const expectedKey = `${periodFromIso}:${periodToIso}:${refreshKey}`;
+    if (rawDryIcePayload?.key === expectedKey) return;
+    let active = true;
+    (async () => {
+      try {
+        const [dryIceData, prevDryIceData] = await Promise.all([
+          fetchCachedDryIceEfficiency(rawPeriodPayload.fromDate, rawPeriodPayload.toDate, "sol_emmen", { refreshKey }),
+          fetchCachedDryIceEfficiency(rawPeriodPayload.prevFromDate, rawPeriodPayload.prevToDate, "sol_emmen", { refreshKey }),
+        ]);
+        if (!active) return;
+        setRawDryIcePayload({
+          key: expectedKey,
+          current: (dryIceData as any)?.[0] || null,
+          previous: (prevDryIceData as any)?.[0] || null,
+        });
+      } catch (err) {
+        console.error("[ProductionReports] Error fetching dry ice data:", err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [location, periodFromIso, periodToIso, refreshKey, rawPeriodPayload, rawDryIcePayload?.key]);
+
+  // Client-side derivation whenever location, pressure, digital, or external toggles change (0ms, no DB roundtrip)
+  useEffect(() => {
+    if (!rawPeriodPayload) return;
+    const {
+      prevFromDate,
+      prevToDate,
+      allCurrentDailyRows,
+      allPrevDailyRows,
+      allDetailRows,
+      gasTypesData,
+    } = rawPeriodPayload;
+
+    const locationParam = location === "all" ? null : location;
+    const isTilburg = location === "sol_tilburg";
+    const filterByLocation = (rows: any[]) =>
+      locationParam ? rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam) : rows;
+
+    const rawCurrentRows = filterByLocation(allCurrentDailyRows);
+    const rawPrevRows = filterByLocation(allPrevDailyRows);
+    const rawDetailRows = allDetailRows ? filterByLocation(allDetailRows) : null;
+
+    const gasTypeMap = new Map<string, any>(gasTypesData?.map((gt) => [gt.name, gt]) || []);
+
+    const productMap = new Map<string, ItalySelectableProduct>();
+    for (const gt of gasTypesData || []) {
+      if (gt?.name && !productMap.has(gt.name)) {
+        productMap.set(gt.name, { product: String(gt.name) });
+      }
+    }
+    for (const row of rawCurrentRows) {
+      const name = row?.Product;
+      if (name && !productMap.has(name)) {
+        productMap.set(name, {
+          product: String(name),
+          location: row.Locatie ? (mapProductionLocation(row.Locatie) === "sol_tilburg" ? "Tilburg" : "Emmen") : undefined,
+          displayCapacityLiters: row.Capaciteit ? Number(row.Capaciteit) : undefined,
+        });
+      }
+    }
+    setSelectableItalyProducts(Array.from(productMap.values()));
+
+    const includeBaseRow = (row: any) => {
+      const meta = gasTypeMap.get(row.Product);
+      const isExt = Boolean(meta?.is_external) || isItalyOrderedProduct(row.Product, italyConfig);
+      return (!hideDigital || !meta?.is_digital) && (!hideExternal || !isExt);
+    };
+    const baseCurrentRows = rawCurrentRows.filter(includeBaseRow);
+    const basePrevRows = rawPrevRows.filter(includeBaseRow);
+
+    let p200 = 0;
+    let p300 = 0;
+    const cur300ByProd = new Map<string, number>();
+    for (const row of baseCurrentRows) {
+      const qty = Number(row.Aantal) || 0;
+      if (resolveRowPressure(row) === 300) {
+        p300 += qty;
+        const name = row.Product || "Onbekend";
+        cur300ByProd.set(name, (cur300ByProd.get(name) || 0) + qty);
+      } else {
+        p200 += qty;
+      }
+    }
+    let prevP200 = 0;
+    let prevP300 = 0;
+    const prev300ByProd = new Map<string, number>();
+    for (const row of basePrevRows) {
+      const qty = Number(row.Aantal) || 0;
+      if (resolveRowPressure(row) === 300) {
+        prevP300 += qty;
+        const name = row.Product || "Onbekend";
+        prev300ByProd.set(name, (prev300ByProd.get(name) || 0) + qty);
+      } else {
+        prevP200 += qty;
+      }
+    }
+    const top300Products = Array.from(cur300ByProd.entries())
+      .map(([name, count]) => ({
+        name,
+        count,
+        prevCount: prev300ByProd.get(name) || 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+    setPressureSplit({ p200, p300, prevP200, prevP300, top300Products });
+
+    const includeRow = (row: any) => includeBaseRow(row) && matchesPressureFilter(row, pressureFilter);
+    const currentRows = rawCurrentRows.filter(includeRow);
+    const prevRows = rawPrevRows.filter(includeRow);
+    const detailRows = (rawDetailRows ?? rawCurrentRows).filter(includeRow);
+
+    setHasDigitalTypes(rawCurrentRows.some((row) => gasTypeMap.get(row.Product)?.is_digital));
+    setHasExternalTypes(
+      rawCurrentRows.some(
+        (row) => Boolean(gasTypeMap.get(row.Product)?.is_external) || isItalyOrderedProduct(row.Product, italyConfig),
+      ),
+    );
+
+    const buildEfficiency = (rows: any[]): EfficiencyData => {
+      const total = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
+      const orders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
+      return {
+        total_orders: orders,
+        completed_orders: orders,
+        pending_orders: 0,
+        cancelled_orders: 0,
+        efficiency_rate: 100,
+        total_cylinders: total,
+        completed_cylinders: total,
+      };
+    };
+
+    const cylEff = buildEfficiency(currentRows);
+    const prevCylEff = buildEfficiency(prevRows);
+    setCylinderEfficiency(cylEff);
+    setPrevCylinderEfficiency(prevCylEff);
+
+    const zeroDryIce: DryIceEfficiencyData = {
+      total_orders: 0,
+      completed_orders: 0,
+      pending_orders: 0,
+      cancelled_orders: 0,
+      efficiency_rate: 0,
+      total_kg: 0,
+      completed_kg: 0,
+    };
+    const dryIceEff = isTilburg ? zeroDryIce : rawDryIcePayload?.current || null;
+    const prevDryIceEff = isTilburg ? zeroDryIce : rawDryIcePayload?.previous || null;
+    setDryIceEfficiency(dryIceEff);
+    setPrevDryIceEfficiency(prevDryIceEff);
+
+    setPreviousPeriodStats({
+      cylinderOrders: prevCylEff.total_orders,
+      totalCylinders: prevCylEff.total_cylinders,
+      dryIceOrders: prevDryIceEff?.total_orders || 0,
+      totalDryIce: prevDryIceEff?.total_kg || 0,
+      completed: prevCylEff.completed_orders + (prevDryIceEff?.completed_orders || 0),
+      pending: prevDryIceEff?.pending_orders || 0,
+    });
+
+    const dailyMap = new Map<string, number>();
+    const dailyLocMap = new Map<string, { emmen: number; tilburg: number; emmenOrders: number; tilburgOrders: number }>();
+    for (const row of currentRows) {
+      const iso = normalizeDatum((row.Datum || "").toString());
+      if (!iso) continue;
+      const qty = Number(row.Aantal) || 0;
+      const orders = Number(row.order_count) || 1;
+      dailyMap.set(iso, (dailyMap.get(iso) || 0) + qty);
+
+      const locEntry = dailyLocMap.get(iso) ?? { emmen: 0, tilburg: 0, emmenOrders: 0, tilburgOrders: 0 };
+      const locKey = mapProductionLocation(row.Locatie);
+      if (locKey === "sol_emmen") {
+        locEntry.emmen += qty;
+        locEntry.emmenOrders += orders;
+      } else if (locKey === "sol_tilburg") {
+        locEntry.tilburg += qty;
+        locEntry.tilburgOrders += orders;
+      }
+      dailyLocMap.set(iso, locEntry);
+    }
+    setDailyProduction(
+      Array.from(dailyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ production_date: date, cylinder_count: count, dry_ice_kg: 0 })),
+    );
+    setDailyLocationSeries(
+      Array.from(dailyLocMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, counts]) => ({ date, ...counts })),
+    );
+
+    const prevDailyMap = new Map<string, number>();
+    for (const row of prevRows) {
+      const iso = normalizeDatum((row.Datum || "").toString());
+      if (iso) prevDailyMap.set(iso, (prevDailyMap.get(iso) || 0) + (row.Aantal || 0));
+    }
+    const prevStart = new Date(prevFromDate);
+    const prevEnd = new Date(prevToDate);
+    const prevTotalDays = differenceInDays(prevEnd, prevStart) + 1;
+    const prevOffsetArr: number[] = Array(prevTotalDays).fill(0);
+    prevDailyMap.forEach((count, isoDate) => {
+      const offset = differenceInDays(new Date(isoDate), prevStart);
+      if (offset >= 0 && offset < prevTotalDays) prevOffsetArr[offset] = count;
+    });
+    setPrevDailyByOffset(prevOffsetArr);
+
+    const emmenCyl = currentRows
+      .filter((r) => mapProductionLocation(r.Locatie) === "sol_emmen")
+      .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+    const tilburgCyl = currentRows
+      .filter((r) => mapProductionLocation(r.Locatie) === "sol_tilburg")
+      .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+    setLocationSplit({ emmen: emmenCyl, tilburg: tilburgCyl });
+
+    const prevEmmenCyl = prevRows
+      .filter((r) => mapProductionLocation(r.Locatie) === "sol_emmen")
+      .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+    const prevTilburgCyl = prevRows
+      .filter((r) => mapProductionLocation(r.Locatie) === "sol_tilburg")
+      .reduce((s: number, r: any) => s + (r.Aantal || 0), 0);
+    setPrevLocationSplit({ emmen: prevEmmenCyl, tilburg: prevTilburgCyl });
+
+    const monthBuckets = new Map<number, { emmen: number; tilburg: number; total: number; prevTotal: number }>();
+    for (const row of currentRows) {
+      const iso = normalizeDatum((row.Datum || "").toString());
+      if (!iso || iso.length < 7) continue;
+      const m = parseInt(iso.slice(5, 7), 10);
+      if (!m || m < 1 || m > 12) continue;
+      const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
+      const qty = Number(row.Aantal) || 0;
+      b.total += qty;
+      const locKey = mapProductionLocation(row.Locatie);
+      if (locKey === "sol_emmen") b.emmen += qty;
+      else if (locKey === "sol_tilburg") b.tilburg += qty;
+      monthBuckets.set(m, b);
+    }
+    for (const row of prevRows) {
+      const iso = normalizeDatum((row.Datum || "").toString());
+      if (!iso || iso.length < 7) continue;
+      const m = parseInt(iso.slice(5, 7), 10);
+      if (!m || m < 1 || m > 12) continue;
+      const b = monthBuckets.get(m) ?? { emmen: 0, tilburg: 0, total: 0, prevTotal: 0 };
+      b.prevTotal += Number(row.Aantal) || 0;
+      monthBuckets.set(m, b);
+    }
+    setMonthlyOverviewSeries(
+      Array.from(monthBuckets.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([month, b]) => ({
+          month,
+          label: MONTHS_SHORT[month - 1],
+          ...b,
+        })),
+    );
+
+    const locByGas: Record<string, { emmen: number; tilburg: number }> = {};
+    for (const row of currentRows) {
+      const name = row.Product || "Onbekend";
+      const entry = locByGas[name] ?? { emmen: 0, tilburg: 0 };
+      const qty = Number(row.Aantal) || 0;
+      const locKey = mapProductionLocation(row.Locatie);
+      if (locKey === "sol_emmen") entry.emmen += qty;
+      else if (locKey === "sol_tilburg") entry.tilburg += qty;
+      locByGas[name] = entry;
+    }
+    setGasTypeLocCounts(locByGas);
+
+    const buildTypeDistribution = (rows: any[]): GasTypeDistributionData[] => {
+      const typeMap = new Map<string, number>();
+      for (const row of rows) {
+        const name = row.Product || "Onbekend";
+        typeMap.set(name, (typeMap.get(name) || 0) + (row.Aantal || 0));
+      }
+      return Array.from(typeMap.entries())
+        .map(([name, total]) => {
+          const gt = gasTypeMap.get(name);
+          return {
+            gas_type_id: gt?.id || null,
+            gas_type_name: name,
+            gas_type_color: gt?.color || "",
+            total_cylinders: total,
+            is_digital: gt?.is_digital || false,
+            is_external: Boolean(gt?.is_external) || isItalyOrderedProduct(name, italyConfig),
+          };
+        })
+        .sort((a, b) => b.total_cylinders - a.total_cylinders);
+    };
+    setGasTypeDistributionData(buildTypeDistribution(currentRows));
+    setPreviousGasTypeDistributionData(buildTypeDistribution(prevRows));
+
+    const catMap = new Map<string, number>();
+    for (const row of detailRows) {
+      const cap = row.Capaciteit != null ? `${row.Capaciteit}L` : "Onbekend";
+      catMap.set(cap, (catMap.get(cap) || 0) + (Number(row.Aantal) || 0));
+    }
+    setGasCategoryDistributionData(
+      Array.from(catMap.entries())
+        .map(([cat, total]) => ({ category_id: null, category_name: cat, total_cylinders: total }))
+        .sort((a, b) => b.total_cylinders - a.total_cylinders),
+    );
+
+    const custMap = new Map<string, number>();
+    for (const row of detailRows) {
+      const name = row.Klant || "Onbekend";
+      custMap.set(name, (custMap.get(name) || 0) + (Number(row.Aantal) || 0));
+    }
+    setCustomerTotals(
+      Array.from(custMap.entries())
+        .map(([name, total]) => ({ customer_id: null, customer_name: name, total_cylinders: total, total_dry_ice_kg: 0 }))
+        .sort((a, b) => b.total_cylinders - a.total_cylinders),
+    );
+  }, [rawPeriodPayload, rawDryIcePayload, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   // Helper function to calculate trend percentage
   const calculateTrend = calculatePercentageChange;

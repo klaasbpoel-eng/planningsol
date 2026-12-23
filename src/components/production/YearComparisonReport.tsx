@@ -3,6 +3,7 @@ import { ReportExcelButton, ReportSlot, ReportYearScopeToggle, useInsideReportHe
 import { reportChange as excelChange } from "@/lib/reportPresentation";
 import { reportChange } from "@/lib/reportPresentation";
 import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, ytdCutoffIso, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedGasTypes, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { cn, normalizeDatum } from "@/lib/utils";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -505,7 +506,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
   }, []);
 
   const fetchGasTypes = async () => {
-    const data = await api.gasTypes.getAllIncludingInactive();
+    const data = await fetchCachedGasTypes();
 
     if (data) {
       setGasTypes(data);
@@ -516,7 +517,8 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     if (selectedYear) {
       fetchYearComparisonData();
     }
-  }, [selectedYear, location, hideDigital, ytdMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedYear, location, ytdMode]);
 
   const fetchYearComparisonData = async () => {
     setLoading(true);
@@ -528,12 +530,10 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
     const fetchAllRowsForYear = async (year: number, locationParam: string | null): Promise<any[]> => {
       // YTD: t/m dezelfde kalenderdag als vandaag (niet t/m einde van de huidige maand)
-      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-        p_from: `${year}-01-01`,
-        p_to: ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
-      });
-      if (error) throw error;
-      const rows = (data as any[]) || [];
+      const rows = await fetchCachedProductiePeriodAgg(
+        `${year}-01-01`,
+        ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
+      );
       if (!locationParam) return rows;
       return rows.filter((r: any) => mapProductionLocation(r.Locatie) === locationParam);
     };

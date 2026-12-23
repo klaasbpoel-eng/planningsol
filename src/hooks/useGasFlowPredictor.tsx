@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { differenceInDays, addDays, isBefore, startOfDay } from 'date-fns';
+import { differenceInDays, addDays, isBefore, startOfDay, format } from 'date-fns';
 import {
   computeFillPlan,
   computeMedian,
@@ -17,6 +17,7 @@ import { buildSpecificMinStockKey } from '@/lib/fillPlanMinStock';
 
 import { stockSignature, summarizeIntake, summarizeStock } from '@/lib/fillPlanFreshness';
 import { deduplicateAfnameRows } from '@/lib/afnameDeduplication';
+import { fetchCachedGasPackages, withTransientRetry } from '@/lib/productieReportCache';
 
 export type { FillPlanItem, FillPlanDay, FillPlanProductInput };
 
@@ -132,54 +133,97 @@ function safeStr(val: any, fallback = 'Onbekend'): string {
 }
 
 const PAGE_SIZE = 1000;
-const PARALLEL_BATCH_SIZE = 10;
+const PARALLEL_BATCH_SIZE = 6;
+// Voorspellingen gebruiken maximaal 449 dagen historie (lyBaseStart = today - 449); 455 dagen houdt een veilige marge en begrensd het netwerkverkeer structureel.
+const AFNAME_LOOKBACK_DAYS = 455;
 
-async function fetchAllRows(tableName: string, columns = '*') {
+function getAfnameLookbackSinceIso(): string {
+  return format(addDays(startOfDay(new Date()), -AFNAME_LOOKBACK_DAYS), 'yyyy-MM-dd');
+}
+
+interface FetchAllRowsOptions {
+  minDatumIso?: string;
+  orderByDatumDesc?: boolean;
+}
+
+async function fetchAllRows(
+  tableName: string,
+  columns = '*',
+  options?: FetchAllRowsOptions,
+) {
   const dynamicDb = supabase as any;
-  // 1. Get exact row count so we can fetch pages in parallel batches instead of sequentially
-  const { count, error: countError } = await dynamicDb
-    .from(tableName)
-    .select('id', { count: 'exact', head: true });
 
-  if (countError || count === null) {
-    // Fallback to sequential paging if count is unavailable
-    const all: any[] = [];
-    let page = 0;
+  const buildQuery = (headCount = false) => {
+    let q = dynamicDb
+      .from(tableName)
+      .select(headCount ? 'id' : columns, headCount ? { count: 'exact', head: true } : undefined);
+    if (options?.minDatumIso) {
+      q = q.gte('Datum', options.minDatumIso);
+    }
+    if (!headCount) {
+      if (options?.orderByDatumDesc) {
+        q = q.order('Datum', { ascending: false }).order('id', { ascending: true });
+      } else {
+        q = q.order('id', { ascending: true });
+      }
+    }
+    return q;
+  };
+
+  // Fast path: haal pagina 0 direct op; tabellen met < 1000 rijen (zoals Voorraad) zijn in 1 aanvraag klaar zonder extra HEAD count.
+  const firstPage = await withTransientRetry<any[]>(async () => {
+    const { data, error } = await buildQuery(false).range(0, PAGE_SIZE - 1);
+    if (error) throw error;
+    return data ?? [];
+  });
+
+  if (firstPage.length < PAGE_SIZE) {
+    return firstPage;
+  }
+
+  const all: any[] = [...firstPage];
+
+  const count = await withTransientRetry<number | null>(async () => {
+    const { count: exactCount, error: countError } = await buildQuery(true);
+    if (countError) return null;
+    return exactCount;
+  });
+
+  if (count === null) {
+    let page = 1;
     while (true) {
-      const { data, error } = await dynamicDb
-        .from(tableName)
-        .select(columns)
-        .order('id', { ascending: true })
-        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
-      if (error) throw error;
-      if (data && data.length > 0) all.push(...data);
-      if (!data || data.length < PAGE_SIZE) break;
+      const pageRows = await withTransientRetry<any[]>(async () => {
+        const { data, error } = await buildQuery(false).range(
+          page * PAGE_SIZE,
+          (page + 1) * PAGE_SIZE - 1,
+        );
+        if (error) throw error;
+        return data ?? [];
+      });
+      if (pageRows.length > 0) all.push(...pageRows);
+      if (pageRows.length < PAGE_SIZE) break;
       page++;
     }
     return all;
   }
 
-  if (count === 0) return [];
-
   const totalPages = Math.ceil(count / PAGE_SIZE);
-  const all: any[] = [];
 
-  for (let startPage = 0; startPage < totalPages; startPage += PARALLEL_BATCH_SIZE) {
+  for (let startPage = 1; startPage < totalPages; startPage += PARALLEL_BATCH_SIZE) {
     const endPage = Math.min(startPage + PARALLEL_BATCH_SIZE, totalPages);
-    const batchPromises = [];
-    for (let p = startPage; p < endPage; p++) {
-      batchPromises.push(
-        dynamicDb
-          .from(tableName)
-          .select(columns)
-          .order('id', { ascending: true })
-          .range(p * PAGE_SIZE, (p + 1) * PAGE_SIZE - 1)
-      );
-    }
-    const results = await Promise.all(batchPromises);
-    for (const res of results) {
-      if (res.error) throw res.error;
-      if (res.data && res.data.length > 0) all.push(...res.data);
+    const batchResults = await withTransientRetry<any[][]>(async () => {
+      const batchPromises = [];
+      for (let p = startPage; p < endPage; p++) {
+        batchPromises.push(buildQuery(false).range(p * PAGE_SIZE, (p + 1) * PAGE_SIZE - 1));
+      }
+      const results = await Promise.all(batchPromises);
+      return results.map((res) => {
+        if (res.error) throw res.error;
+        return res.data ?? [];
+      });
+    });
+    for (const rows of batchResults) {
+      if (rows.length > 0) all.push(...rows);
     }
   }
 
@@ -200,7 +244,8 @@ export function useGasFlowPredictor(enabled = true) {
     enabled,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const [voorraadRows, rawAfnameRows] = await Promise.all([
+      const afnameSinceIso = getAfnameLookbackSinceIso();
+      const [voorraadRows, rawAfnameRows, pkgRows] = await Promise.all([
         queryClient.fetchQuery({
           queryKey: VOORRAAD_KEY,
           queryFn: () => fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
@@ -208,18 +253,35 @@ export function useGasFlowPredictor(enabled = true) {
         }),
         queryClient.fetchQuery({
           queryKey: AFNAME_KEY,
-          queryFn: () => fetchAllRows('Afname', AFNAME_COLUMNS),
+          queryFn: async () => {
+            const dynamicDb = supabase as any;
+            if (typeof dynamicDb?.rpc === 'function') {
+              try {
+                return await withTransientRetry<any[]>(async () => {
+                  const { data, error } = await dynamicDb.rpc('get_afname_for_fill_plan', {
+                    p_since: afnameSinceIso,
+                  });
+                  if (error) throw error;
+                  return Array.isArray(data) ? data : [];
+                });
+              } catch (rpcErr) {
+                console.warn('[useGasFlowPredictor] RPC get_afname_for_fill_plan fallback:', rpcErr);
+              }
+            }
+            return fetchAllRows('Afname', AFNAME_COLUMNS, {
+              minDatumIso: afnameSinceIso,
+              orderByDatumDesc: true,
+            });
+          },
           staleTime: Infinity,
         }),
+        fetchCachedGasPackages(),
       ]);
       const afnameRows = deduplicateAfnameRows(rawAfnameRows);
       const stockLoadedAt = queryClient.getQueryState(VOORRAAD_KEY)?.dataUpdatedAt;
 
       // ── Bundel/pakket mapping: 1 bundel rij telt als N individuele cilinders ──
       // Bv. 800L bundel = 16 cilinders van 50L
-      const { data: pkgRows } = await (supabase as any)
-        .from('gas_packages')
-        .select('bundle_capacity_liters, cylinders_per_pack, single_cylinder_liters, is_active');
       const packageMap = new Map<number, { mult: number; unitCap: number }>();
       for (const p of (pkgRows || [])) {
         if ((p as any).is_active === false) continue;
@@ -1056,10 +1118,11 @@ export function useLatestIntakeMoment(enabled = true) {
     queryKey: ['afnameLatestMoment'],
     enabled,
     queryFn: async (): Promise<string | null> => {
+      const afnameSinceIso = getAfnameLookbackSinceIso();
       const { data, error } = await (supabase as any)
         .from('Afname')
         .select('created_at')
-        .not('Datum', 'is', null)
+        .gte('Datum', afnameSinceIso)
         .order('created_at', { ascending: false, nullsFirst: false })
         .limit(1);
       if (error) throw error;

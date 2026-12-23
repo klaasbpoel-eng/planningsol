@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/utils";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductieYearlyMonthlyTotals } from "@/lib/productieReportCache";
 import { ChartSkeleton } from "@/components/ui/skeletons/chart-skeleton";
 import {
   LineChart,
@@ -92,12 +93,8 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
         const allYearData: YearlyMonthlyData[] = [];
 
         if (type === "cylinders") {
-          // Single server-side aggregated RPC instead of 160+ paginated raw row requests
-          const { data: aggRows, error: rpcError } = await (supabase as any).rpc(
-            "get_productie_yearly_monthly_totals",
-            { p_start_year: startYear }
-          );
-          if (rpcError) throw rpcError;
+          // Single shared cached server-side aggregated RPC
+          const aggRows = await fetchCachedProductieYearlyMonthlyTotals(startYear);
 
           const byYear = new Map<number, number[]>();
           for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; druk?: number | null; totaal_aantal: number }>) {

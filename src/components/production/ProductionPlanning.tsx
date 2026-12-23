@@ -43,6 +43,11 @@ import type { Database } from "@/integrations/supabase/types";
 import type { RolePermissions } from "@/hooks/useUserPermissions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { calculatePercentageTrend, getComparisonRange, mapProductionLocation } from "@/lib/productionMetrics";
+import {
+  clearProductieReportCache,
+  fetchCachedDryIceEfficiency,
+  fetchCachedProductiePeriodAgg,
+} from "@/lib/productieReportCache";
 
 type ProductionLocation = "sol_emmen" | "sol_tilburg" | "all";
 type UserProductionLocation = Database["public"]["Enums"]["production_location"] | null;
@@ -234,10 +239,15 @@ export function ProductionPlanning({
     }
   }, [canViewAllLocations, userProductionLocation]);
 
-  // Fetch stats when location or refreshKey changes
+  // Only fetch operational header stats when the quick-stats bento is actually visible
+  const showQuickStatsBento =
+    !statsCollapsed && activeTab !== "rapportage" && activeTab !== "vulplanning";
+
   useEffect(() => {
+    if (!showQuickStatsBento) return;
     fetchStats();
-  }, [refreshKey, selectedLocation, dateRange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showQuickStatsBento, refreshKey, selectedLocation, dateRange]);
 
   // Trigger refresh animation when refreshKey changes (but not on initial load)
   useEffect(() => {
@@ -249,6 +259,7 @@ export function ProductionPlanning({
   }, [refreshKey]);
 
   const handleDataChanged = useCallback(() => {
+    clearProductieReportCache();
     // Increment refreshKey to trigger re-fetch of all stats and reports
     setRefreshKey(prev => prev + 1);
   }, []);
@@ -261,19 +272,15 @@ export function ProductionPlanning({
     setDateRange(newRange);
   }, []);
 
-  // Fetch cylinder stats via fast server-side PostgreSQL RPC instead of paginated raw table scan
+  // Fetch cylinder stats via shared cached server-side PostgreSQL RPC
   const fetchProductieStats = async (
     fromDate: string,
     toDate: string,
     locationParam: string | null
   ): Promise<{ total_cylinders: number; total_records: number }> => {
-    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-      p_from: fromDate,
-      p_to: toDate,
-    });
-    if (error) throw error;
+    const data = await fetchCachedProductiePeriodAgg(fromDate, toDate, { refreshKey });
 
-    const filtered = ((data as any[]) || []).filter((row: any) => {
+    const filtered = (data || []).filter((row: any) => {
       if (locationParam) {
         const loc = mapProductionLocation(row.Locatie);
         if (loc !== locationParam) return false;
@@ -301,13 +308,13 @@ export function ProductionPlanning({
     const isTilburg = selectedLocation === "sol_tilburg";
 
     try {
-      // Dry ice: still from dry ice planning (unchanged)
+      // Dry ice: shared cached call
       const dryIcePromise = isTilburg
         ? Promise.resolve([{ total_kg: 0, total_orders: 0 }] as any)
-        : api.reports.getDryIceEfficiency(fromDate, toDate, null);
+        : fetchCachedDryIceEfficiency(fromDate, toDate, null, { refreshKey });
       const prevDryIcePromise = isTilburg
         ? Promise.resolve([{ total_kg: 0, total_orders: 0 }] as any)
-        : api.reports.getDryIceEfficiency(prevFromDate, prevToDate, null);
+        : fetchCachedDryIceEfficiency(prevFromDate, prevToDate, null, { refreshKey });
 
       // Cylinders: from Productie table
       const [dryIceData, prevDryIceData, cylinderData, prevCylinderData] = await Promise.all([

@@ -33,6 +33,7 @@ import { AnomalyAlertBadge, AnomalyAlertsPanel } from "./AnomalyAlertBadge";
 import { ReportKpiTile } from "./ReportHeader";
 import { buildDigitalProductNames } from "@/lib/gasTypeUtils";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductieDailyAgg, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 
 type ProductionLocation = "sol_emmen" | "sol_tilburg" | "all";
 
@@ -191,33 +192,23 @@ export function KPIDashboard({
 
   const fetchPeriodAgg = useCallback(async (fromStr: string, toStr: string): Promise<ProductieRow[]> => {
     try {
-      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-        p_from: fromStr,
-        p_to: toStr,
-      });
-      if (error) throw error;
-      return (data as ProductieRow[]) || [];
+      return (await fetchCachedProductiePeriodAgg(fromStr, toStr, { refreshKey })) as ProductieRow[];
     } catch {
       return [];
     }
-  }, []);
+  }, [refreshKey]);
 
   const fetchRecentSparklineRows = useCallback(async (endDate: Date): Promise<ProductieRow[]> => {
     try {
       const start = new Date(endDate);
       start.setDate(endDate.getDate() - 56);
-      const startIso = `${toLocalDateString(start)}T00:00:00`;
-      const endIso = `${toLocalDateString(endDate)}T23:59:59`;
-      const { data } = await (supabase.from("Productie" as never) as any)
-        .select("Datum,Locatie,Product,Aantal,Druk")
-        .gte("Datum", startIso)
-        .lte("Datum", endIso)
-        .limit(5000);
-      return (data as ProductieRow[]) || [];
+      const startStr = toLocalDateString(start);
+      const endStr = toLocalDateString(endDate);
+      return (await fetchCachedProductieDailyAgg(startStr, endStr, { refreshKey })) as ProductieRow[];
     } catch {
       return [];
     }
-  }, []);
+  }, [refreshKey]);
 
   const fetchKPIData = useCallback(async () => {
     setLoading(true);

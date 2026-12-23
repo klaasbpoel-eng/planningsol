@@ -12,6 +12,7 @@ import { Loader2, Cylinder, LineChart as LineChartIcon, TrendingUp, TrendingDown
 import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import {
   LineChart,
   Line,
@@ -114,12 +115,8 @@ export const CumulativeCylinderSizeChart = React.memo(function CumulativeCylinde
     const locationParam = location !== "all" ? location : null;
 
     const fetchAllRowsForYear = async (year: number): Promise<any[]> => {
-      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-        p_from: `${year}-01-01`,
-        p_to: `${year}-12-31`,
-      });
-      if (error) throw error;
-      return ((data as any[]) || []).filter((row: any) => {
+      const data = await fetchCachedProductiePeriodAgg(`${year}-01-01`, `${year}-12-31`);
+      return (data || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
         if (!matchesPressureFilter(row, pressureFilter)) return false;

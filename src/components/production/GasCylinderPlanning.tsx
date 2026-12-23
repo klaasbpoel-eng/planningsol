@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/popover";
 import { cn, formatNumber } from "@/lib/utils";
 import { mapProductionLocation } from "@/lib/productionMetrics";
+import { isTransientDbError } from "@/lib/productieReportCache";
 import {
   Table,
   TableBody,
@@ -279,22 +280,7 @@ export function normalizePackageCylinderCount(
 }
 
 function isTransientFetchError(err: unknown): boolean {
-  const msg = (
-    err instanceof Error
-      ? err.message
-      : typeof err === "object" && err !== null && "message" in err
-        ? String((err as { message?: unknown }).message)
-        : String(err)
-  ).toLowerCase();
-  return (
-    msg.includes("failed to fetch") ||
-    msg.includes("networkerror") ||
-    msg.includes("load failed") ||
-    msg.includes("fetch failed") ||
-    msg.includes("502") ||
-    msg.includes("503") ||
-    msg.includes("504")
-  );
+  return isTransientDbError(err);
 }
 
 /** Builds the worksheet rows and descriptive filename for the active filtered & sorted selection */
@@ -521,7 +507,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
     setLoading(true);
     try {
       const PAGE = 1000;
-      const BATCH = 10;
+      const BATCH = 6;
 
       // Build indexed date window when a specific month is selected
       const monthStartIso =
@@ -564,39 +550,54 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
         throw lastError;
       };
 
-      const total = await runWithRetry(async () => {
-        const { count, error: countError } = await buildBaseQuery(true);
-        if (countError) throw countError;
-        return count || 0;
+      // Fast path: haal pagina 0 direct op; bij < 1000 rijen (bijv. dagselectie of rustige maand) is geen aparte HEAD count nodig.
+      const firstPage = await runWithRetry<ProductieRow[]>(async () => {
+        const { data, error } = await buildBaseQuery(false)
+          .order("Datum", { ascending: false })
+          .order("id", { ascending: true })
+          .range(0, PAGE - 1);
+        if (error) throw error;
+        return (data as ProductieRow[]) ?? [];
       });
 
       if (seq !== fetchSeqRef.current) return;
 
-      const allData: ProductieRow[] = [];
-      const totalPages = Math.ceil(total / PAGE);
+      const allData: ProductieRow[] = [...firstPage];
 
-      for (let startPage = 0; startPage < totalPages; startPage += BATCH) {
-        const endPage = Math.min(startPage + BATCH, totalPages);
-        const results = await runWithRetry(async () => {
-          const batch = [];
-          for (let p = startPage; p < endPage; p++) {
-            batch.push(
-              buildBaseQuery(false)
-                .order("Datum", { ascending: false })
-                .order("id", { ascending: true })
-                .range(p * PAGE, (p + 1) * PAGE - 1)
-            );
-          }
-          const batchRes = await Promise.all(batch);
-          for (const res of batchRes) {
-            if (res.error) throw res.error;
-          }
-          return batchRes;
+      if (firstPage.length === PAGE) {
+        const total = await runWithRetry(async () => {
+          const { count, error: countError } = await buildBaseQuery(true);
+          if (countError) throw countError;
+          return count || 0;
         });
 
         if (seq !== fetchSeqRef.current) return;
-        for (const res of results) {
-          if (res.data) allData.push(...res.data);
+
+        const totalPages = Math.ceil(total / PAGE);
+
+        for (let startPage = 1; startPage < totalPages; startPage += BATCH) {
+          const endPage = Math.min(startPage + BATCH, totalPages);
+          const results = await runWithRetry(async () => {
+            const batch = [];
+            for (let p = startPage; p < endPage; p++) {
+              batch.push(
+                buildBaseQuery(false)
+                  .order("Datum", { ascending: false })
+                  .order("id", { ascending: true })
+                  .range(p * PAGE, (p + 1) * PAGE - 1)
+              );
+            }
+            const batchRes = await Promise.all(batch);
+            for (const res of batchRes) {
+              if (res.error) throw res.error;
+            }
+            return batchRes;
+          });
+
+          if (seq !== fetchSeqRef.current) return;
+          for (const res of results) {
+            if (res.data) allData.push(...res.data);
+          }
         }
       }
 

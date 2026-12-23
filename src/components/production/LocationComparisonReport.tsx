@@ -14,6 +14,7 @@ import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
 import { periodLabel, yearWithYtdSuffix, totalsRowLabel } from "@/lib/periodLabels";
 import { calculatePercentageChange, mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
+import { fetchCachedGasTypes, fetchCachedProductieDailyAgg } from "@/lib/productieReportCache";
 import {
   BarChart,
   Bar,
@@ -153,12 +154,7 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
     setLoadError(false);
     try {
       const fetchYearDailyRows = async (year: number): Promise<any[]> => {
-        const { data, error } = await (supabase as any).rpc("get_productie_daily_agg", {
-          p_from: `${year}-01-01`,
-          p_to: `${year}-12-31`,
-        });
-        if (error) throw error;
-        return (data as any[]) || [];
+        return fetchCachedProductieDailyAgg(`${year}-01-01`, `${year}-12-31`);
       };
 
       // Helper: get month from a Datum field
@@ -170,12 +166,12 @@ export const LocationComparisonReport = React.memo(function LocationComparisonRe
         return parseInt(iso.substring(5, 7));
       };
 
-      // Fetch daily-aggregated rows for current + previous year in just 2 RPC calls instead of 80+ paginated calls
+      // Fetch daily-aggregated rows for current + previous year via shared cached RPCs
       const prevYear = selectedYear - 1;
       const [currAllRows, prevAllRows, gasTypes, excludedNames] = await Promise.all([
         fetchYearDailyRows(selectedYear),
         fetchYearDailyRows(prevYear),
-        api.gasTypes.getAllIncludingInactive(),
+        fetchCachedGasTypes(),
         buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
       ]);
 

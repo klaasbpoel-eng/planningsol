@@ -84,35 +84,39 @@ function getRamsesColumnGroup(col: DataColumn): RamsesColumnGroup {
 
 const COLUMN_GROUP_STYLES: Record<
   RamsesColumnGroup,
-  { header: string; activeHeader: string; cell: string }
+  { header: string; activeHeader: string; cell: string; dot: string }
 > = {
   product: {
     header:
-      "bg-[#EAF2F8] text-sol-blue border-t-[3px] border-t-sol-blue hover:bg-[#DFECF7] dark:bg-[#132638] dark:text-sol-sky dark:border-t-sol-sky dark:hover:bg-[#183148]",
+      "bg-slate-100 text-slate-900 border-t-[3px] border-t-sol-blue hover:bg-slate-200/75 dark:bg-slate-900 dark:text-slate-100 dark:border-t-sol-sky dark:hover:bg-slate-800",
     activeHeader:
-      "bg-[#D7E7F5] text-[#003B6D] border-t-[3px] border-t-sol-blue dark:bg-[#1B354E] dark:text-[#93D5FF] dark:border-t-sol-sky",
+      "bg-slate-200/90 text-slate-950 border-t-[3px] border-t-sol-blue dark:bg-slate-800 dark:text-white dark:border-t-sol-sky",
     cell: "",
+    dot: "bg-sol-blue dark:bg-sol-sky",
   },
   afgeboekt: {
     header:
-      "bg-[#FDF0EC] text-[#B5411F] border-t-[3px] border-t-sol-coral hover:bg-[#FCE5DD] dark:bg-[#2F1B16] dark:text-[#FDBA74] dark:border-t-sol-coral dark:hover:bg-[#3A211B]",
+      "bg-slate-100 text-slate-900 border-t-[3px] border-t-sol-coral hover:bg-slate-200/75 dark:bg-slate-900 dark:text-slate-100 dark:border-t-sol-coral dark:hover:bg-slate-800",
     activeHeader:
-      "bg-[#FBE0D7] text-[#9A3412] border-t-[3px] border-t-sol-coral dark:bg-[#41241C] dark:text-[#FED7AA] dark:border-t-sol-coral",
-    cell: "bg-sol-coral/[0.025] dark:bg-sol-coral/[0.035]",
+      "bg-slate-200/90 text-slate-950 border-t-[3px] border-t-sol-coral dark:bg-slate-800 dark:text-white dark:border-t-sol-coral",
+    cell: "bg-slate-50/80 dark:bg-slate-900/35",
+    dot: "bg-sol-coral",
   },
   retour: {
     header:
-      "bg-[#EAF6F8] text-[#176874] border-t-[3px] border-t-sol-teal hover:bg-[#DCF0F3] dark:bg-[#132B30] dark:text-[#67E8F9] dark:border-t-sol-teal dark:hover:bg-[#18373E]",
+      "bg-slate-100 text-slate-900 border-t-[3px] border-t-teal-700 hover:bg-slate-200/75 dark:bg-slate-900 dark:text-slate-100 dark:border-t-teal-400 dark:hover:bg-slate-800",
     activeHeader:
-      "bg-[#D4ECF0] text-[#11515B] border-t-[3px] border-t-sol-teal dark:bg-[#183B42] dark:text-[#A5F3FC] dark:border-t-sol-teal",
-    cell: "bg-sol-teal/[0.025] dark:bg-sol-teal/[0.035]",
+      "bg-slate-200/90 text-slate-950 border-t-[3px] border-t-teal-700 dark:bg-slate-800 dark:text-white dark:border-t-teal-400",
+    cell: "",
+    dot: "bg-teal-700 dark:bg-teal-400",
   },
   neutral: {
     header:
-      "bg-slate-100 text-slate-700 border-t-[3px] border-t-slate-400 hover:bg-slate-200/80 dark:bg-slate-800 dark:text-slate-200 dark:border-t-slate-500",
+      "bg-slate-100 text-slate-900 border-t-[3px] border-t-slate-400 hover:bg-slate-200/75 dark:bg-slate-900 dark:text-slate-100 dark:border-t-slate-500 dark:hover:bg-slate-800",
     activeHeader:
-      "bg-slate-200 text-slate-900 border-t-[3px] border-t-sol-blue dark:bg-slate-700 dark:text-white dark:border-t-sol-sky",
+      "bg-slate-200/90 text-slate-950 border-t-[3px] border-t-sol-blue dark:bg-slate-800 dark:text-white dark:border-t-sol-sky",
     cell: "",
+    dot: "bg-slate-400 dark:bg-slate-500",
   },
 };
 
@@ -624,7 +628,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
 
     if (keyToken === "capaciteit" || labelToken === "capaciteit") {
       return (
-        <span className="inline-flex items-center rounded-md border border-sol-blue/20 bg-sol-blue/10 px-2 py-0.5 text-xs font-semibold text-sol-blue tabular-nums dark:border-sol-sky/30 dark:bg-sol-sky/15 dark:text-sol-sky">
+        <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 tabular-nums dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
           {formatted}
         </span>
       );
@@ -632,7 +636,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
 
     if (keyToken === "afgeboektop" || keyToken === "nrdnnum" || labelToken.startsWith("afgeboekt")) {
       return (
-        <span className="inline-flex items-center rounded-md border border-sol-coral/30 bg-sol-coral/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#B5411F] dark:border-sol-coral/35 dark:bg-sol-coral/15 dark:text-[#FDBA74]">
+        <span className="inline-flex items-center rounded-md border border-orange-300/90 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-950 tabular-nums dark:border-orange-500/40 dark:bg-orange-950/60 dark:text-orange-100">
           {formatted}
         </span>
       );
@@ -640,23 +644,23 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
 
     if (keyToken === "retourvia" || keyToken === "othernrdnnum" || labelToken.startsWith("retour")) {
       return (
-        <span className="inline-flex items-center rounded-md border border-sol-teal/30 bg-sol-teal/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#176874] dark:border-sol-teal/35 dark:bg-sol-teal/15 dark:text-[#67E8F9]">
+        <span className="inline-flex items-center rounded-md border border-teal-300/90 bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-950 tabular-nums dark:border-teal-500/40 dark:bg-teal-950/60 dark:text-teal-100">
           {formatted}
         </span>
       );
     }
 
     if (keyToken.startsWith("debiteurnummer") || labelToken.startsWith("debiteurnummer")) {
-      return <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatted}</span>;
+      return <span className="text-sm font-medium text-slate-700 tabular-nums dark:text-slate-200">{formatted}</span>;
     }
 
-    return formatted;
+    return <span className="text-foreground">{formatted}</span>;
   };
 
   const renderRow = (row: DataRow, index: number, stripeIndex = index) => (
     <TableRow
       key={String(row.id ?? index)}
-      className={`${stripeIndex % 2 === 0 ? "bg-card" : "bg-muted/30"} hover:bg-sol-blue/[0.06] dark:hover:bg-sol-sky/[0.08] ${loading ? "opacity-60" : ""}`}
+      className={`${groups ? "bg-card" : stripeIndex % 2 === 0 ? "bg-card" : "bg-muted/25"} hover:bg-slate-100/70 dark:hover:bg-slate-800/50 ${loading ? "opacity-60" : ""}`}
     >
       {tableColumns.map((col, colIdx) => {
         const group = getRamsesColumnGroup(col);
@@ -665,7 +669,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
         return (
           <TableCell
             key={col.key}
-            className={`whitespace-nowrap ${col.kind === "number" ? "text-right tabular-nums" : ""} ${COLUMN_GROUP_STYLES[group].cell} ${groupBoundary ? "border-l border-l-border" : ""}`}
+            className={`whitespace-nowrap ${col.kind === "number" ? "text-right tabular-nums" : ""} ${COLUMN_GROUP_STYLES[group].cell} ${groupBoundary ? "border-l-2 border-l-slate-300 dark:border-l-slate-700" : ""}`}
           >
             {renderCellValue(col, row)}
           </TableCell>
@@ -680,7 +684,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     return (
       <TableRow
         key={`groep-${group.label}-${group.indexes[0]}`}
-        className="border-y border-sol-blue/20 border-l-4 border-l-sol-blue bg-[#EDF4FA] hover:bg-[#E2EEF9] dark:border-sol-sky/25 dark:border-l-sol-sky dark:bg-[#132638] dark:hover:bg-[#183148]"
+        className="border-y border-slate-200 bg-slate-100/85 hover:bg-slate-200/60 dark:border-slate-700/80 dark:bg-slate-800/75 dark:hover:bg-slate-800"
       >
         <TableCell colSpan={Math.max(tableColumns.length, 1)} className="p-0">
           <button
@@ -688,11 +692,13 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
             onClick={() => toggleGroup(group.label)}
             aria-expanded={open}
             aria-label={`${open ? "Klap" : "Open"} tijdgroep ${group.empty ? "zonder tijdstip" : group.label}`}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-foreground hover:text-sol-blue dark:hover:text-sol-sky"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-900 dark:text-slate-100"
           >
-            <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-sol-blue transition-transform dark:text-sol-sky ${open ? "rotate-90" : ""}`} />
-            <span className="whitespace-nowrap font-bold text-sol-blue dark:text-sol-sky">{group.empty ? "Zonder tijdstip" : group.label}</span>
-            <span className="whitespace-nowrap rounded-full bg-sol-blue/12 px-2 py-0.5 text-[11px] font-semibold text-sol-blue dark:bg-sol-sky/20 dark:text-sol-sky">
+            <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-600 transition-transform dark:text-slate-300 ${open ? "rotate-90" : ""}`} />
+            <span className="whitespace-nowrap font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+              {group.empty ? "Zonder tijdstip" : group.label}
+            </span>
+            <span className="whitespace-nowrap rounded-full border border-slate-300/90 bg-background px-2 py-0.5 text-[11px] font-medium text-slate-700 tabular-nums dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
               {count.toLocaleString("nl-NL")} {correctieWord(count)}
             </span>
           </button>
@@ -737,10 +743,10 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       description="Overzicht van alle correcties uit Ramses."
       titleIcon={<FileSpreadsheet className="h-6 w-6 text-primary" />}
     >
-      <Card className="glass-card overflow-hidden border-sol-blue/20 dark:border-sol-sky/25">
+      <Card className="overflow-hidden border-border bg-card shadow-sm">
         <CardHeader className="gap-4 md:flex-row md:items-end md:justify-between md:space-y-0">
           <div>
-            <CardTitle className="text-sol-blue dark:text-sol-sky">Correcties</CardTitle>
+            <CardTitle>Correcties</CardTitle>
             <CardDescription>
               {loading ? "Laden…" : `${total.toLocaleString("nl-NL")} ${correctieWord(total)}${anyFilter ? " gevonden" : ""}`}
             </CardDescription>
@@ -778,14 +784,14 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
         </CardHeader>
         <CardContent className="space-y-4">
           <form
-            className="space-y-2 rounded-md border border-sol-blue/25 bg-sol-blue/[0.04] p-3 dark:border-sol-sky/30 dark:bg-sol-sky/[0.06]"
+            className="space-y-2 rounded-lg border border-border bg-muted/35 p-3 dark:bg-muted/20"
             onSubmit={(e) => {
               e.preventDefault();
               askAi();
             }}
           >
-            <label htmlFor="ai-vraag" className="flex items-center gap-1.5 text-sm font-medium text-sol-blue dark:text-sol-sky">
-              <Sparkles className="h-4 w-4 text-sol-blue dark:text-sol-sky" />
+            <label htmlFor="ai-vraag" className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <Sparkles className="h-4 w-4 text-primary" />
               Zoeken in gewone taal
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -800,7 +806,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
               <Button
                 type="submit"
                 disabled={!columns || aiLoading || aiQuestion.trim() === ""}
-                className="sm:w-auto bg-sol-blue text-white hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950 dark:hover:bg-[#7CC5EC]"
+                className="sm:w-auto"
               >
                 {aiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                 {aiLoading ? "Bezig…" : "Filters maken"}
@@ -955,11 +961,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
                   size="sm"
                   variant={period === preset.id ? "default" : "outline"}
                   aria-pressed={period === preset.id}
-                  className={`h-8 rounded-full ${
-                    period === preset.id
-                      ? "bg-sol-blue text-white border-sol-blue hover:bg-[#003B6D] dark:bg-sol-sky dark:text-slate-950"
-                      : "hover:border-sol-blue/40 hover:bg-sol-blue/5"
-                  }`}
+                  className="h-8 rounded-full"
                   onClick={() => {
                     setPeriod((current) => (current === preset.id ? null : preset.id));
                     setPage(0);
@@ -1011,16 +1013,16 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
                     </span>
                   )}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-sol-blue/25 bg-[#EAF2F8] px-2.5 py-0.5 font-medium text-sol-blue dark:border-sol-sky/30 dark:bg-[#132638] dark:text-sol-sky">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-background px-2.5 py-0.5 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                       <span className="h-2 w-2 rounded-full bg-sol-blue dark:bg-sol-sky" aria-hidden="true" />
                       Cilinder & capaciteit
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-sol-coral/30 bg-[#FDF0EC] px-2.5 py-0.5 font-medium text-[#B5411F] dark:border-sol-coral/35 dark:bg-[#2F1B16] dark:text-[#FDBA74]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-background px-2.5 py-0.5 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                       <span className="h-2 w-2 rounded-full bg-sol-coral" aria-hidden="true" />
                       Afgeboekt op
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-sol-teal/30 bg-[#EAF6F8] px-2.5 py-0.5 font-medium text-[#176874] dark:border-sol-teal/35 dark:bg-[#132B30] dark:text-[#67E8F9]">
-                      <span className="h-2 w-2 rounded-full bg-sol-teal" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-background px-2.5 py-0.5 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                      <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400" aria-hidden="true" />
                       Retour via
                     </span>
                   </div>
@@ -1059,7 +1061,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
                 )}
               </div>
               <Table wrapperClassName="max-h-[68vh] overflow-auto rounded-lg border border-border bg-card shadow-sm">
-                <TableHeader className="sticky top-0 z-20 [&_tr]:border-b-2 [&_tr]:border-border shadow-xs">
+                <TableHeader className="sticky top-0 z-20 [&_tr]:border-b-2 [&_tr]:border-slate-300 dark:[&_tr]:border-slate-700 shadow-xs">
                   <TableRow className="hover:bg-transparent">
                     {tableColumns.map((col, colIdx) => {
                       const active = sort?.key === col.key;
@@ -1067,6 +1069,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
                       const group = getRamsesColumnGroup(col);
                       const prevGroup = colIdx > 0 ? getRamsesColumnGroup(tableColumns[colIdx - 1]) : group;
                       const groupBoundary = colIdx > 0 && group !== prevGroup;
+                      const showGroupDot = (colIdx === 0 || groupBoundary) && group !== "neutral";
                       const styles = COLUMN_GROUP_STYLES[group];
                       return (
                         <TableHead
@@ -1083,17 +1086,18 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
                           }}
                           onDragEnd={() => setDragKey(null)}
                           title="Sleep om de kolom te verplaatsen"
-                          className={`cursor-grab whitespace-nowrap transition-colors ${active ? styles.activeHeader : styles.header} ${groupBoundary ? "border-l border-l-border" : ""} ${col.kind === "number" ? "text-right" : ""} ${dragKey === col.key ? "opacity-50" : ""}`}
+                          className={`cursor-grab whitespace-nowrap transition-colors ${active ? styles.activeHeader : styles.header} ${groupBoundary ? "border-l-2 border-l-slate-300 dark:border-l-slate-700" : ""} ${col.kind === "number" ? "text-right" : ""} ${dragKey === col.key ? "opacity-50" : ""}`}
                         >
-                          <GripVertical className="mr-1 inline h-3.5 w-3.5 opacity-45" aria-hidden />
+                          <GripVertical className="mr-1 inline h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
                           <button
                             type="button"
                             onClick={() => toggleSort(col.key)}
-                            className="inline-flex items-center gap-1 font-semibold hover:opacity-80"
+                            className="inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-slate-950 dark:text-slate-100 dark:hover:text-white"
                             aria-label={`Sorteer op ${col.label}`}
                           >
+                            {showGroupDot && <span className={`h-2 w-2 shrink-0 rounded-full ${styles.dot}`} aria-hidden="true" />}
                             {col.label}
-                            <Icon className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-60"}`} />
+                            <Icon className={`h-3.5 w-3.5 ${active ? "text-slate-950 dark:text-white" : "text-slate-500 dark:text-slate-400"}`} />
                           </button>
                         </TableHead>
                       );

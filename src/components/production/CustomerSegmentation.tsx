@@ -25,6 +25,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber } from "@/lib/utils";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductieCustomerSegmentsAgg } from "@/lib/productieReportCache";
 import { FadeIn } from "@/components/ui/fade-in";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { format } from "date-fns";
@@ -90,12 +91,8 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
       const toYear = parseInt(tDate.substring(0, 4));
 
       const fetchAggRows = async (from: string, to: string): Promise<any[]> => {
-        const { data, error } = await (supabase as any).rpc("get_productie_customer_segments_agg", {
-          p_from: from,
-          p_to: to,
-        });
-        if (error) throw error;
-        return ((data as any[]) || []).filter((row: any) => {
+        const data = await fetchCachedProductieCustomerSegmentsAgg(from, to, { refreshKey });
+        return (data || []).filter((row: any) => {
           if (locationParam && mapProductionLocation(row.locatie) !== locationParam) return false;
           if (isProductionProductExcluded(row.product, excludedNames, hideExternal, italyConfig)) return false;
           if (!matchesPressureFilter(row, pressureFilter)) return false;

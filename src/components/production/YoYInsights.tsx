@@ -13,6 +13,7 @@ import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedGasPackages, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { format, subYears, differenceInCalendarDays } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -144,12 +145,10 @@ export function YoYInsights({
     (async () => {
       try {
         const locationParam = location === "all" ? null : location;
-        const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
-
-        // Load gas_packages mapping for bundle expansion
-        const { data: pkgRows } = await (supabase as any)
-          .from("gas_packages")
-          .select("bundle_capacity_liters, cylinders_per_pack, single_cylinder_liters, is_active");
+        const [digitalNames, pkgRows] = await Promise.all([
+          buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
+          fetchCachedGasPackages({ refreshKey }),
+        ]);
         const pkgMap = new Map<number, { mult: number; unitCap: number }>();
         for (const p of pkgRows || []) {
           if (p.is_active === false) continue;
@@ -160,11 +159,7 @@ export function YoYInsights({
         }
 
         const fetchRange = async (f: string, t: string): Promise<Row[]> => {
-          const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-            p_from: f,
-            p_to: t,
-          });
-          if (error) throw error;
+          const data = await fetchCachedProductiePeriodAgg(f, t, { refreshKey });
           return ((data as Row[]) || []).filter((row) => {
             if (locationParam) {
               const loc = mapProductionLocation(row.Locatie);

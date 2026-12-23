@@ -479,7 +479,7 @@ describe("vaste kolomkoppen en kleurindeling", () => {
     expect(scrollWrapper.parentElement?.className).not.toContain("overflow-auto");
   });
 
-  it("toont de kleurencodes per kolomgroep", async () => {
+  it("toont de kleurencodes per kolomgroep met hoog tekstcontrast", async () => {
     await openPage();
     expect(screen.getByText("Cilinder & capaciteit")).toBeInTheDocument();
     expect(screen.getByText("Afgeboekt op")).toBeInTheDocument();
@@ -488,6 +488,9 @@ describe("vaste kolomkoppen en kleurindeling", () => {
     const typeHeader = screen.getByRole("button", { name: "Sorteer op Type" }).closest("th") as HTMLElement;
     const klantHeader = screen.getByRole("button", { name: "Sorteer op Klant" }).closest("th") as HTMLElement;
     expect(typeHeader.className).toContain("border-t-sol-blue");
+    expect(typeHeader.className).toContain("bg-slate-100");
+    expect(typeHeader.className).toContain("text-slate-900");
     expect(klantHeader.className).toContain("border-t-sol-coral");
+    expect(klantHeader.className).toContain("text-slate-900");
   });
 });

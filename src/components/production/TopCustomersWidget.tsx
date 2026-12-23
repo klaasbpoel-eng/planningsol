@@ -13,6 +13,7 @@ import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { reportChange } from "@/lib/reportPresentation";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 
 interface CustomerData {
   customer_id: string | null;
@@ -82,20 +83,16 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     }
   }, [dateRange, location, hideDigital, hideExternal, pressureFilter]);
 
-  // Fetch aggregated Productie rows via PostgreSQL RPC and group by customer
+  // Fetch aggregated Productie rows via shared cached PostgreSQL RPC and group by customer
   const fetchProductieByCustomer = async (
     fromDate: string,
     toDate: string,
     locationFilter: string | null,
     digitalNames: Set<string> = new Set(),
   ): Promise<{ totals: Map<string, number>; labels: Map<string, string> }> => {
-    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-      p_from: fromDate,
-      p_to: toDate,
-    });
-    if (error) throw error;
+    const data = await fetchCachedProductiePeriodAgg(fromDate, toDate, { refreshKey });
 
-    const filtered = ((data as any[]) || []).filter((row: any) => {
+    const filtered = (data || []).filter((row: any) => {
       if (locationFilter && mapProductionLocation(row.Locatie) !== locationFilter) return false;
       if (digitalNames.size > 0 && digitalNames.has(row.Product)) return false;
       if (!matchesPressureFilter(row, pressureFilter)) return false;

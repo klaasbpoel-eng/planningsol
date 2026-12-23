@@ -15,6 +15,7 @@ import { formatNumber, normalizeDatum } from "@/lib/utils";
 import { getGasColor } from "@/constants/gasColors";
 import { supabase } from "@/integrations/supabase/client";
 import { mapProductionLocation, matchesPressureFilter, ytdCutoffIso, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedGasTypes, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { api } from "@/lib/api";
 import {
   LineChart,
@@ -113,12 +114,11 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
 
     // YTD: beide jaren t/m dezelfde kalenderdag als vandaag (niet t/m einde van de maand)
     const fetchAllRowsForYear = async (year: number): Promise<any[]> => {
-      const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-        p_from: `${year}-01-01`,
-        p_to: ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
-      });
-      if (error) throw error;
-      return ((data as any[]) || []).filter((row: any) => {
+      const data = await fetchCachedProductiePeriodAgg(
+        `${year}-01-01`,
+        ytdMode ? ytdCutoffIso(year) : `${year}-12-31`,
+      );
+      return (data || []).filter((row: any) => {
         if (locationParam && mapProductionLocation(row.Locatie) !== locationParam) return false;
         if (isProductionProductExcluded(row.Product, excludedNames, hideExternal, italyConfig)) return false;
         if (!matchesPressureFilter(row, pressureFilter)) return false;
@@ -147,7 +147,7 @@ export const CumulativeGasTypeChart = React.memo(function CumulativeGasTypeChart
     const [rows1, rows2, gasTypesData] = await Promise.all([
       fetchAllRowsForYear(selectedYear1),
       fetchAllRowsForYear(selectedYear2),
-      api.gasTypes.getAllIncludingInactive(),
+      fetchCachedGasTypes(),
     ]);
 
     const gasTypeMetaMap = new Map<string, any>(gasTypesData?.map((gt: any) => [gt.name, gt]) || []);

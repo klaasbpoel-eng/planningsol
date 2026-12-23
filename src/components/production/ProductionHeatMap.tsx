@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn, formatNumber, normalizeDatum } from "@/lib/utils";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { fetchCachedProductieDailyAgg } from "@/lib/productieReportCache";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from "date-fns";
 import { nl } from "date-fns/locale";
 import { FadeIn } from "@/components/ui/fade-in";
@@ -73,15 +74,10 @@ export function ProductionHeatMap({ location, refreshKey = 0, dateRange, hideDig
     const year = currentDate.getFullYear();
 
     try {
-      const [excludedNames, rpcRes] = await Promise.all([
+      const [excludedNames, allRows] = await Promise.all([
         buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
-        (supabase as any).rpc("get_productie_daily_agg", {
-          p_from: fromDate,
-          p_to: toDate,
-        }),
+        fetchCachedProductieDailyAgg(fromDate, toDate, { refreshKey }),
       ]);
-      if (rpcRes.error) throw rpcRes.error;
-      const allRows: any[] = rpcRes.data || [];
 
       const dataMap = new Map<string, DailyData>();
       for (const row of allRows) {

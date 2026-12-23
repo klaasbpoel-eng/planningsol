@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { fetchCachedGasTypes } from "@/lib/productieReportCache";
 import {
   fetchItalyProductsConfig,
 } from "@/hooks/useItalyProductsSetting";
@@ -14,7 +14,7 @@ import {
  */
 export async function buildDigitalProductNames(): Promise<Set<string>> {
   try {
-    const types = await api.gasTypes.getAllIncludingInactive();
+    const types = await fetchCachedGasTypes();
     return new Set<string>(
       (types || [])
         .filter((t: any) => t.is_digital)
@@ -49,7 +49,7 @@ export async function buildExcludedProductNames(
 ): Promise<Set<string>> {
   if (!hideDigital && !hideExternal) return new Set();
   const [types, italyConfig] = await Promise.all([
-    api.gasTypes.getAllIncludingInactive(),
+    fetchCachedGasTypes(),
     hideExternal
       ? italyConfigOverride
         ? Promise.resolve(italyConfigOverride)

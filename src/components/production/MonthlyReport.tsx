@@ -35,6 +35,7 @@ import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/ga
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
+import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
 interface MonthlyReportProps {
@@ -175,14 +176,9 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     return options;
   }, []);
 
-  // Fetch aggregated Productie rows for a date range via single RPC call
+  // Fetch aggregated Productie rows for a date range via shared cached RPC call
   const fetchProductieRange = async (from: string, to: string): Promise<any[]> => {
-    const { data, error } = await (supabase as any).rpc("get_productie_period_agg", {
-      p_from: from,
-      p_to: to,
-    });
-    if (error) throw error;
-    return (data as any[]) || [];
+    return fetchCachedProductiePeriodAgg(from, to);
   };
 
   const fetchLocationData = async (
@@ -198,7 +194,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
       preloadedRows ? Promise.resolve(preloadedRows) : fetchProductieRange(from, to),
       isTilburg
         ? Promise.resolve([{ total_kg: 0, total_orders: 0 }])
-        : api.reports.getDryIceEfficiency(from, to, location),
+        : fetchCachedDryIceEfficiency(from, to, location),
     ]);
     const rawRows = allRangeRows.filter((row: any) => mapProductionLocation(row.Locatie) === location);
 

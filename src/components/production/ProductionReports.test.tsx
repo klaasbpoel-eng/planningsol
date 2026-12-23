@@ -86,7 +86,10 @@ describe("rapportagesamenvatting", () => {
 
     const externSwitch = await screen.findByRole("switch", { name: "Extern meetellen" });
     expect(externSwitch).not.toBeChecked();
+    const callsBeforeToggle = state.dryIce.mock.calls.length;
     fireEvent.click(externSwitch);
     await waitFor(() => expect(state.chart.reduce((total, row) => total + row.cylinders, 0)).toBe(85));
+    // Client-side filterwissel mag geen nieuwe database-aanvraag afvuren
+    expect(state.dryIce.mock.calls.length).toBe(callsBeforeToggle);
   });
 });
