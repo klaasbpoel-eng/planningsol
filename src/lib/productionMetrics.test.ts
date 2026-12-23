@@ -63,6 +63,9 @@ describe("productionMetrics", () => {
     expect(resolveRowPressure({ Product: "Argon 5.0", Druk: 200 })).toBe(200);
     expect(resolveRowPressure({ Product: "Zuurstof Medicinaal Gasv. SOL 300bar", Druk: null })).toBe(300);
     expect(resolveRowPressure({ Product: "Weldmix 15", Druk: null })).toBe(200);
+    expect(resolveRowPressure({ Product: "Zuurstof Medicinaal Vloeib. SOL", Druk: null })).toBeNull();
+    expect(resolveRowPressure({ Product: "Stikstof Vloeibaar", Druk: null })).toBeNull();
+    expect(resolveRowPressure({ Product: "Droogijs pellets voeding", Druk: null })).toBeNull();
 
     expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "all")).toBe(true);
     expect(matchesPressureFilter({ Product: "Argon 5.0", Druk: 300 }, "300")).toBe(true);
@@ -70,5 +73,8 @@ describe("productionMetrics", () => {
     expect(matchesPressureFilter({ Product: "Weldmix 15", Druk: 200 }, "200")).toBe(true);
     expect(matchesPressureFilter({ product: "Argon 5.0", druk: 300 }, "300")).toBe(true);
     expect(matchesPressureFilter({ product: "Weldmix 15", druk: 200 }, "300")).toBe(false);
+    expect(matchesPressureFilter({ Product: "Zuurstof Medicinaal Vloeib. SOL", Druk: null }, "all")).toBe(true);
+    expect(matchesPressureFilter({ Product: "Zuurstof Medicinaal Vloeib. SOL", Druk: null }, "200")).toBe(false);
+    expect(matchesPressureFilter({ Product: "Zuurstof Medicinaal Vloeib. SOL", Druk: null }, "300")).toBe(false);
   });
 });

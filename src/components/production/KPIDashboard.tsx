@@ -31,7 +31,9 @@ import {
 import { analyzeAnomalies } from "@/hooks/useAnomalyDetection";
 import { AnomalyAlertBadge, AnomalyAlertsPanel } from "./AnomalyAlertBadge";
 import { ReportKpiTile } from "./ReportHeader";
-import { buildDigitalProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { normalizeKlant } from "@/lib/customerNormalize";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { fetchCachedProductieDailyAgg, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 
@@ -125,7 +127,7 @@ function calculateStats(
     total_records: filtered.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0),
     emmen_cylinders: emmenRows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0),
     tilburg_cylinders: tilburgRows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0),
-    unique_customers: new Set(filtered.map((r) => r.Klant).filter(Boolean)).size,
+    unique_customers: new Set(filtered.map((r) => normalizeKlant(r.Klant)).filter((k) => k !== "onbekend")).size,
     unique_products: new Set(filtered.map((r) => r.Product).filter(Boolean)).size,
   };
 }
@@ -168,12 +170,14 @@ export function KPIDashboard({
   refreshKey = 0,
   dateRange,
   hideDigital = false,
+  hideExternal = false,
   pressureFilter = "all",
   onNavigateToReports,
   defaultOpen = true,
   embedded = false,
   leadingTiles,
 }: KPIDashboardProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [currentStats, setCurrentStats] = useState<ProductieStats | null>(null);
   const [previousStats, setPreviousStats] = useState<ProductieStats | null>(null);
@@ -217,11 +221,11 @@ export function KPIDashboard({
 
       setNewCustomersYtd(0);
 
-      const digitalNames = hideDigital ? await buildDigitalProductNames() : new Set<string>();
+      const excludedNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
       const filterDigital = (rows: ProductieRow[]) =>
         rows.filter(
           (r) =>
-            (!hideDigital || !digitalNames.has(r.Product)) &&
+            !isProductionProductExcluded(r.Product, excludedNames, hideExternal, italyConfig) &&
             matchesPressureFilter(r, pressureFilter),
         );
 
@@ -258,8 +262,8 @@ export function KPIDashboard({
           setPacePrevAtSameDay(0);
         }
 
-        const currKlanten = new Set<string>(allCurrentRows.map(r => r.Klant).filter(Boolean));
-        const prevKlanten = new Set<string>(prevRows.map(r => r.Klant).filter(Boolean));
+        const currKlanten = new Set<string>(allCurrentRows.map(r => normalizeKlant(r.Klant)).filter((k) => k !== "onbekend"));
+        const prevKlanten = new Set<string>(prevRows.map(r => normalizeKlant(r.Klant)).filter((k) => k !== "onbekend"));
         setNewCustomersYtd([...currKlanten].filter((c) => !prevKlanten.has(c)).length);
 
         const sparkline = computeWeeklySparkline(recentRows, sparklineEnd, locationParam);
@@ -279,8 +283,8 @@ export function KPIDashboard({
         setPreviousStats(calculateStats(previousRows, undefined, undefined, locationParam));
         setPacePrevAtSameDay(0);
 
-        const currentCustomerSet = new Set(currentRows.map(r => r.Klant).filter(Boolean));
-        const prevCustomerSet = new Set(previousRows.map(r => r.Klant).filter(Boolean));
+        const currentCustomerSet = new Set(currentRows.map(r => normalizeKlant(r.Klant)).filter((k) => k !== "onbekend"));
+        const prevCustomerSet = new Set(previousRows.map(r => normalizeKlant(r.Klant)).filter((k) => k !== "onbekend"));
         setNewCustomersYtd([...currentCustomerSet].filter(c => !prevCustomerSet.has(c)).length);
 
         const sparkline = computeWeeklySparkline(recentRows, new Date(), locationParam);
@@ -292,7 +296,7 @@ export function KPIDashboard({
     } finally {
       setLoading(false);
     }
-  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital, pressureFilter]);
+  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   useEffect(() => {
     fetchKPIData();

@@ -33,6 +33,7 @@ import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/ga
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
+import { groupByCustomer } from "@/lib/customerNormalize";
 import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
@@ -306,16 +307,12 @@ export function YearlyReport({
       orders: d.orders,
     }));
 
-    // Top customers + all unique names
-    const custMap = new Map<string, number>();
-    for (const row of rows) {
-      const name = (row.Klant || "Onbekend").trim();
-      custMap.set(name, (custMap.get(name) || 0) + (Number(row.Aantal) || 0));
-    }
+    // Top customers + all unique normalized names
+    const { totals: custMap, labels: custLabels } = groupByCustomer(rows, (r) => r.Klant, (r) => Number(r.Aantal) || 0);
     const topCustomers = Array.from(custMap.entries())
       .sort((a, b) => b[1] - a[1])
-      .map(([name, cylinders]) => ({ name, cylinders }));
-    const allCustomerNames = Array.from(custMap.keys());
+      .map(([key, cylinders]) => ({ name: custLabels.get(key) || key, cylinders }));
+    const allCustomerNames = Array.from(custMap.keys()).map((key) => custLabels.get(key) || key);
 
     // Gas types
     const typeMap = new Map<string, number>();

@@ -8,6 +8,8 @@ import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/utils";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { fetchCachedProductieYearlyMonthlyTotals } from "@/lib/productieReportCache";
 import { ChartSkeleton } from "@/components/ui/skeletons/chart-skeleton";
 import {
@@ -63,10 +65,12 @@ interface CumulativeYearChartProps {
   type: "cylinders" | "dryIce";
   location?: ProductionLocation;
   hideDigital?: boolean;
+  hideExternal?: boolean;
   pressureFilter?: PressureFilter;
 }
 
-export const CumulativeYearChart = React.memo(function CumulativeYearChart({ type, location = "all", hideDigital = false, pressureFilter = "all" }: CumulativeYearChartProps) {
+export const CumulativeYearChart = React.memo(function CumulativeYearChart({ type, location = "all", hideDigital = false, hideExternal = false, pressureFilter = "all" }: CumulativeYearChartProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [yearlyDataRaw, setYearlyDataRaw] = useState<YearlyMonthlyData[]>([]);
@@ -93,12 +97,16 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
         const allYearData: YearlyMonthlyData[] = [];
 
         if (type === "cylinders") {
-          // Single shared cached server-side aggregated RPC
-          const aggRows = await fetchCachedProductieYearlyMonthlyTotals(startYear);
+          // Single shared cached server-side aggregated RPC (includes product for hideDigital/hideExternal)
+          const [aggRows, excludedNames] = await Promise.all([
+            fetchCachedProductieYearlyMonthlyTotals(startYear),
+            buildExcludedProductNames(hideDigital, hideExternal, italyConfig),
+          ]);
 
           const byYear = new Map<number, number[]>();
-          for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; druk?: number | null; totaal_aantal: number }>) {
+          for (const row of (aggRows || []) as Array<{ jaar: number; maand: number; locatie: string; product?: string | null; druk?: number | null; totaal_aantal: number }>) {
             if (locationParam && mapProductionLocation(row.locatie) !== locationParam) continue;
+            if (row.product && isProductionProductExcluded(row.product, excludedNames, hideExternal, italyConfig)) continue;
             if (!matchesPressureFilter(row, pressureFilter)) continue;
             const y = Number(row.jaar);
             const m = Number(row.maand) - 1;
@@ -162,7 +170,7 @@ export const CumulativeYearChart = React.memo(function CumulativeYearChart({ typ
     };
 
     fetchData();
-  }, [type, location, hideDigital, pressureFilter]);
+  }, [type, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   // Apply digital filter to yearly data
   const effectiveYearlyData = useMemo(() => {

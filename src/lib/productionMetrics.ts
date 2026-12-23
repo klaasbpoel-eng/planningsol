@@ -8,7 +8,7 @@ export function resolveRowPressure(row: {
   product?: string | null;
   Druk?: number | string | null;
   druk?: number | string | null;
-}): 200 | 300 {
+}): 200 | 300 | null {
   const rawDruk = row.Druk ?? row.druk;
   if (rawDruk !== undefined && rawDruk !== null && rawDruk !== "") {
     const num = Number(rawDruk);
@@ -16,6 +16,7 @@ export function resolveRowPressure(row: {
     if (num === 200) return 200;
   }
   const prod = String(row.Product ?? row.product ?? "");
+  if (/vloeib|liquid|droogijs/i.test(prod)) return null;
   return /300\s*b(?:ar)?\b/i.test(prod) ? 300 : 200;
 }
 
@@ -29,7 +30,9 @@ export function matchesPressureFilter(
   filter: PressureFilter = "all",
 ): boolean {
   if (filter === "all") return true;
-  return String(resolveRowPressure(row)) === filter;
+  const resolved = resolveRowPressure(row);
+  if (resolved === null) return false;
+  return String(resolved) === filter;
 }
 
 export interface PressureSplitSummary {
@@ -49,11 +52,12 @@ export function summarizePressureSplit(
   const cur300 = new Map<string, number>();
   for (const row of currentRows) {
     const qty = Number(row.Aantal) || 0;
-    if (resolveRowPressure(row) === 300) {
+    const pressure = resolveRowPressure(row);
+    if (pressure === 300) {
       p300 += qty;
       const name = String(row.Product ?? row.product ?? "Onbekend") || "Onbekend";
       cur300.set(name, (cur300.get(name) || 0) + qty);
-    } else {
+    } else if (pressure === 200) {
       p200 += qty;
     }
   }
@@ -62,11 +66,12 @@ export function summarizePressureSplit(
   const prev300 = new Map<string, number>();
   for (const row of prevRows) {
     const qty = Number(row.Aantal) || 0;
-    if (resolveRowPressure(row) === 300) {
+    const pressure = resolveRowPressure(row);
+    if (pressure === 300) {
       prevP300 += qty;
       const name = String(row.Product ?? row.product ?? "Onbekend") || "Onbekend";
       prev300.set(name, (prev300.get(name) || 0) + qty);
-    } else {
+    } else if (pressure === 200) {
       prevP200 += qty;
     }
   }

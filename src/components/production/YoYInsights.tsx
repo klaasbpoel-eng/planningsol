@@ -171,14 +171,15 @@ export function YoYInsights({
           });
         };
 
-        // Apply bundle expansion to capacity + quantity
+        // Map bundle capacity to its single-cylinder capacity without multiplying Aantal:
+        // public."Productie"."Aantal" is already converted to individual cylinders during sync.
         const expand = (rows: Row[]): Row[] =>
           rows.map((r) => {
             const rawCap = Number(r.Capaciteit);
             const aantal = Number(r.Aantal) || 0;
             const m = pkgMap.get(rawCap);
             if (!m) return { ...r, Aantal: aantal, Capaciteit: rawCap };
-            return { ...r, Capaciteit: m.unitCap, Aantal: aantal * m.mult };
+            return { ...r, Capaciteit: m.unitCap, Aantal: aantal };
           });
 
         const [curr, prev] = await Promise.all([

@@ -9,7 +9,8 @@ import { FadeIn } from "@/components/ui/fade-in";
 import { CustomerListSkeleton } from "@/components/ui/skeletons";
 import { format, differenceInDays, subDays } from "date-fns";
 import { nl } from "date-fns/locale";
-import { buildExcludedProductNames } from "@/lib/gasTypeUtils";
+import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
+import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { reportChange } from "@/lib/reportPresentation";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
@@ -53,13 +54,14 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   hideExternal = false,
   pressureFilter = "all",
 }: TopCustomersWidgetProps) {
+  const { config: italyConfig } = useItalyProductsSetting();
   const [customers, setCustomers] = useState<CustomerData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchTopCustomers();
-  }, [refreshKey, location, dateRange, hideDigital, hideExternal, pressureFilter]);
+  }, [refreshKey, location, dateRange, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
   const fetchTopCustomers = useCallback(async (retryCount = 0) => {
     setLoading(true);
@@ -94,7 +96,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
 
     const filtered = (data || []).filter((row: any) => {
       if (locationFilter && mapProductionLocation(row.Locatie) !== locationFilter) return false;
-      if (digitalNames.size > 0 && digitalNames.has(row.Product)) return false;
+      if (isProductionProductExcluded(row.Product, digitalNames, hideExternal, italyConfig)) return false;
       if (!matchesPressureFilter(row, pressureFilter)) return false;
       return true;
     });
@@ -161,7 +163,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
 
     const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const locationFilter = location === "all" ? null : location;
-    const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+    const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
 
     const [current, previous] = await Promise.all([
       fetchProductieByCustomer(fmt(currYearStart), fmt(now), locationFilter, digitalNames),
@@ -180,7 +182,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     const prevToDate = format(comparison.to, "yyyy-MM-dd");
 
     const locationFilter = location === "all" ? null : location;
-    const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal);
+    const digitalNames = await buildExcludedProductNames(hideDigital, hideExternal, italyConfig);
 
     const [current, previous] = await Promise.all([
       fetchProductieByCustomer(fromDate, toDate, locationFilter, digitalNames),

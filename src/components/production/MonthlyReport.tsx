@@ -35,6 +35,7 @@ import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/ga
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
+import { groupByCustomer } from "@/lib/customerNormalize";
 import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
@@ -207,15 +208,11 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     const totalCyl = rows.reduce((sum, r) => sum + (Number(r.Aantal) || 0), 0);
     const cylOrders = rows.reduce((sum, r) => sum + (Number(r.order_count) || 1), 0);
 
-    // Top customers grouped by Klant
-    const custMap = new Map<string, number>();
-    for (const row of rows) {
-      const name = row.Klant || "Onbekend";
-      custMap.set(name, (custMap.get(name) || 0) + (row.Aantal || 0));
-    }
+    // Top customers grouped by normalized Klant
+    const { totals: custMap, labels: custLabels } = groupByCustomer(rows, (r) => r.Klant, (r) => Number(r.Aantal) || 0);
     const customers = Array.from(custMap.entries())
       .sort((a, b) => b[1] - a[1])
-      .map(([name, cylinders]) => ({ name, cylinders, dryIceKg: 0 }));
+      .map(([key, cylinders]) => ({ name: custLabels.get(key) || key, cylinders, dryIceKg: 0 }));
 
     // Gas type distribution grouped by Product
     const typeMap = new Map<string, number>();

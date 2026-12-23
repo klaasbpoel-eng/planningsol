@@ -1,3 +1,4 @@
+import "@/test/access/browserStubs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,10 +25,10 @@ vi.mock("@/components/auth/ProtectedRoute", () => ({
 }));
 
 vi.mock("@/components/layout/PageLayout", () => ({
-  PageLayout: ({ children, headerActions, title }: any) => (
+  PageLayout: ({ children, actions, headerActions, title }: any) => (
     <main>
       <h1>{title}</h1>
-      <div>{headerActions}</div>
+      <div>{actions ?? headerActions}</div>
       {children}
     </main>
   ),
@@ -145,7 +146,8 @@ describe("InventoryCountPage", () => {
 
   it("slaat een onbekende EPS-doos op voor SOL Emmen en onthoudt de zone", async () => {
     openPage();
-    fireEvent.click(await screen.findByRole("button", { name: "EPS-doos" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Categorie" }));
+    fireEvent.click(await screen.findByRole("option", { name: "EPS-doos" }));
     fireEvent.change(screen.getByLabelText("Tijdelijk stickerlabel"), { target: { value: "onb001" } });
     fireEvent.click(screen.getByRole("button", { name: "5×" }));
     fireEvent.change(screen.getByLabelText("Zone / opslagplek (Emmen)"), { target: { value: "Hal 2" } });

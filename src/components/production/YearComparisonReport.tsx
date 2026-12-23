@@ -1290,7 +1290,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
 
       {/* Cumulative Year Charts */}
       <div className={`grid grid-cols-1 ${showDryIce ? 'xl:grid-cols-2' : ''} gap-6`}>
-        <CumulativeYearChart type="cylinders" location={location} hideDigital={hideDigital} pressureFilter={pressureFilter} />
+        <CumulativeYearChart type="cylinders" location={location} hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
         {showDryIce && <CumulativeYearChart type="dryIce" location={location} />}
       </div>
 

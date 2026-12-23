@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Box,
+  ChevronDown,
   ClipboardList,
   Cylinder,
   Download,
@@ -14,6 +15,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   ScanBarcode,
   Search,
   Sparkles,
@@ -106,6 +108,93 @@ const STATUS_BADGE_CLASSES: Record<InventoryStatus, string> = {
 };
 
 const QUICK_QUANTITIES = [1, 5, 10, 20] as const;
+
+const COMMON_GAS_OPTIONS = [
+  "Argon",
+  "Zuurstof",
+  "CO₂",
+  "Stikstof",
+  "Menggas",
+  "Helium",
+  "Acetyleen",
+  "Propaan",
+  "Lachgas (N₂O)",
+  "Waterstof",
+  "Perslucht",
+] as const;
+
+const COMMON_CAPACITY_OPTIONS = [
+  "2L 300 bar",
+  "5L 200 bar",
+  "10L 200 bar",
+  "20L 200 bar",
+  "50L 200 bar",
+  "50L 300 bar",
+  "Bundel 12×50L 200 bar",
+  "Bundel 16×50L 200 bar",
+  "Bundel 12×50L 300 bar",
+] as const;
+
+const DEFAULT_EPS_PACKAGING_OPTIONS = ["EPS 10L", "EPS 30L", "EPS 50L"] as const;
+const DEFAULT_CONTAINER_PACKAGING_OPTIONS = ["Kunststof 120L", "Kunststof 220L", "Kunststof 300L"] as const;
+
+function CategoryIcon({ category, className }: { category: InventoryCategory; className?: string }) {
+  if (category === "cilinder" || category === "bundel") return <Cylinder className={className} />;
+  if (category === "eps_doos") return <Box className={className} />;
+  return <Package className={className} />;
+}
+
+function isFinePointer(): boolean {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: fine)")?.matches);
+}
+
+/** Input gecombineerd met een mobielvriendelijke dropdown om snelle keuzes met één tik in te vullen. */
+function ComboField({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder,
+  selectAriaLabel,
+  className,
+}: {
+  id: string;
+  value: string;
+  onChange: (next: string) => void;
+  options: readonly string[];
+  placeholder?: string;
+  selectAriaLabel: string;
+  className?: string;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn("h-11 text-base sm:h-10 sm:text-sm", className)}
+      />
+      {options.length > 0 && (
+        <Select value="" onValueChange={onChange}>
+          <SelectTrigger
+            aria-label={selectAriaLabel}
+            className="h-11 w-11 shrink-0 justify-center px-0 sm:h-10 sm:w-10 [&>svg:last-child]:hidden"
+          >
+            <ChevronDown className="h-4 w-4 opacity-70" />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+}
 
 type InventoryTab = "invoer" | "overzicht" | "labels";
 
@@ -259,7 +348,8 @@ function InventoryCountContent({
   }, [selectedYear]);
 
   useEffect(() => {
-    if (activeTab === "invoer") {
+    // Alleen automatisch focussen op apparaten met muis/toetsenbord zodat op mobiel niet direct het toetsenbord opspringt.
+    if (activeTab === "invoer" && isFinePointer()) {
       scanInputRef.current?.focus();
     }
   }, [activeTab]);
@@ -485,7 +575,20 @@ function InventoryCountContent({
   const recentItems = yearItems.slice(0, 5);
   const hasFilters = categoryFilter !== "alle" || statusFilter !== "alle" || reasonFilter !== "alle" || searchFilter.trim() !== "";
   const zoneSuggestions = storagePlacesQuery.data ?? [];
+  const zoneOptionLabels = useMemo(
+    () => zoneSuggestions.map((place) => (place.code ? `${place.code} - ${place.name}` : place.name)),
+    [zoneSuggestions],
+  );
   const packagingSuggestions = packagingQuery.data ?? [];
+  const packagingOptions = useMemo(() => {
+    const defaults =
+      form.category === "eps_doos"
+        ? DEFAULT_EPS_PACKAGING_OPTIONS
+        : form.category === "droogijscontainer"
+          ? DEFAULT_CONTAINER_PACKAGING_OPTIONS
+          : [];
+    return [...new Set([...packagingSuggestions, ...defaults])];
+  }, [packagingSuggestions, form.category]);
 
   return (
     <PageLayout
@@ -495,7 +598,7 @@ function InventoryCountContent({
       title="Jaartelling onbekende emballage"
       description="Registreer onbekende cilinders, bundels, EPS-dozen en droogijscontainers voor de telling in Emmen."
       titleIcon={<ClipboardList className="h-7 w-7 text-primary" />}
-      headerActions={
+      actions={
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/5 px-2.5 py-1 text-primary">
             <MapPin className="h-3.5 w-3.5" />
@@ -570,20 +673,20 @@ function InventoryCountContent({
         )}
 
         {/* KPI-samenvatting */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:hidden">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 print:hidden">
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-3 sm:p-4">
               <p className="text-xs font-medium text-muted-foreground">Totaal geteld ({selectedYear})</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{summary.totalUnits}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{summary.totalUnits}</p>
               <p className="text-xs text-muted-foreground">
                 {summary.rows} {summary.rows === 1 ? "regel" : "regels"}
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-3 sm:p-4">
               <p className="text-xs font-medium text-muted-foreground">Openstaand</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
+              <p className="mt-1 text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400 sm:text-2xl">
                 {summary.openUnits}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -592,24 +695,24 @@ function InventoryCountContent({
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-4">
-              <p className="text-xs font-medium text-muted-foreground">Cilinders & bundels</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-xs font-medium text-muted-foreground">Cilinders &amp; bundels</p>
+              <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">
                 {summary.byCategory.cilinder + summary.byCategory.bundel}
               </p>
               <p className="text-xs text-muted-foreground">
-                {summary.byCategory.cilinder} cilinders · {summary.byCategory.bundel} bundels
+                {summary.byCategory.cilinder} cil. · {summary.byCategory.bundel} bundels
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-4">
-              <p className="text-xs font-medium text-muted-foreground">EPS & containers</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-xs font-medium text-muted-foreground">EPS &amp; containers</p>
+              <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">
                 {summary.byCategory.eps_doos + summary.byCategory.droogijscontainer}
               </p>
               <p className="text-xs text-muted-foreground">
-                {summary.byCategory.eps_doos} EPS · {summary.byCategory.droogijscontainer} containers
+                {summary.byCategory.eps_doos} EPS · {summary.byCategory.droogijscontainer} cont.
               </p>
             </CardContent>
           </Card>
@@ -619,94 +722,86 @@ function InventoryCountContent({
           value={activeTab}
           onValueChange={(value) => updateParams({ tab: value === "invoer" ? null : value })}
         >
-          <TabsList className="print:hidden">
-            <TabsTrigger value="invoer" className="gap-1.5">
-              <ScanBarcode className="h-4 w-4" />
-              Snelle invoer
+          <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto print:hidden">
+            <TabsTrigger value="invoer" className="gap-1.5 text-xs sm:text-sm">
+              <ScanBarcode className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">Invoer</span>
+              <span className="hidden sm:inline">Snelle invoer</span>
             </TabsTrigger>
-            <TabsTrigger value="overzicht" className="gap-1.5">
-              <ClipboardList className="h-4 w-4" />
-              Overzicht ({yearItems.length})
+            <TabsTrigger value="overzicht" className="gap-1.5 text-xs sm:text-sm">
+              <ClipboardList className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">Lijst ({yearItems.length})</span>
+              <span className="hidden sm:inline">Overzicht ({yearItems.length})</span>
             </TabsTrigger>
-            <TabsTrigger value="labels" className="gap-1.5">
-              <Sparkles className="h-4 w-4" />
-              Tijdelijke stickers
+            <TabsTrigger value="labels" className="gap-1.5 text-xs sm:text-sm">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">Stickers</span>
+              <span className="hidden sm:inline">Tijdelijke stickers</span>
             </TabsTrigger>
           </TabsList>
 
           {/* TAB 1: SNELLE INVOER */}
-          <TabsContent value="invoer" className="space-y-4">
+          <TabsContent value="invoer" className="space-y-4 pb-20 md:pb-0">
             <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg">Onbekend item registreren</CardTitle>
-                <CardDescription>
-                  Los van het ERP-systeem en de Ramses-synchronisatie. Gebruik een handscanner of typ de code in.
+              <CardHeader className="px-4 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-6">
+                <CardTitle className="text-base sm:text-lg">Onbekend item registreren</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
+                  Los van het ERP-systeem en de Ramses-synchronisatie. Scan of typ de code in.
                   Categorie, oorzaak en zone blijven onthouden voor het volgende item.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={handleCreateSubmit} className="space-y-5">
-                  {/* Categorie knoppen */}
-                  <div className="space-y-2">
-                    <Label>Categorie</Label>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                      {INVENTORY_CATEGORIES.map((cat) => {
-                        const selected = form.category === cat.value;
-                        const Icon =
-                          cat.value === "cilinder" || cat.value === "bundel"
-                            ? Cylinder
-                            : cat.value === "eps_doos"
-                              ? Box
-                              : Package;
-                        return (
-                          <button
-                            key={cat.value}
-                            type="button"
-                            onClick={() => setForm((prev) => ({ ...prev, category: cat.value }))}
-                            className={cn(
-                              "flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm font-medium transition-colors",
-                              selected
-                                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                                : "border-border bg-card text-foreground hover:bg-muted/70",
-                            )}
-                            aria-pressed={selected}
-                          >
-                            <Icon className="h-4 w-4 shrink-0" />
-                            <span>{cat.label}</span>
-                          </button>
-                        );
-                      })}
+              <CardContent className="px-4 pb-4 sm:px-6 sm:pb-6">
+                <form onSubmit={handleCreateSubmit} className="space-y-4 sm:space-y-5">
+                  {/* Categorie & Uitzonderingsoorzaak als selectboxes */}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inv-category">Categorie</Label>
+                      <Select
+                        value={form.category}
+                        onValueChange={(value) =>
+                          setForm((prev) => ({ ...prev, category: value as InventoryCategory }))
+                        }
+                      >
+                        <SelectTrigger id="inv-category" className="h-11 text-base sm:h-10 sm:text-sm">
+                          <SelectValue placeholder="Kies categorie" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INVENTORY_CATEGORIES.map((cat) => (
+                            <SelectItem key={cat.value} value={cat.value} className="py-2.5 sm:py-1.5">
+                              <span className="flex items-center gap-2">
+                                <CategoryIcon category={cat.value} className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                <span>{cat.label}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </div>
 
-                  {/* Oorzaak */}
-                  <div className="space-y-2">
-                    <Label>Uitzonderingsoorzaak</Label>
-                    <div className="flex flex-wrap gap-2">
-                      {INVENTORY_REASONS.map((reason) => {
-                        const selected = form.reason === reason.value;
-                        return (
-                          <button
-                            key={reason.value}
-                            type="button"
-                            onClick={() => setForm((prev) => ({ ...prev, reason: reason.value }))}
-                            className={cn(
-                              "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                              selected
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                            )}
-                            aria-pressed={selected}
-                          >
-                            {reason.label}
-                          </button>
-                        );
-                      })}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inv-reason">Uitzonderingsoorzaak</Label>
+                      <Select
+                        value={form.reason}
+                        onValueChange={(value) =>
+                          setForm((prev) => ({ ...prev, reason: value as InventoryReason }))
+                        }
+                      >
+                        <SelectTrigger id="inv-reason" className="h-11 text-base sm:h-10 sm:text-sm">
+                          <SelectValue placeholder="Kies oorzaak" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INVENTORY_REASONS.map((reason) => (
+                            <SelectItem key={reason.value} value={reason.value} className="py-2.5 sm:py-1.5">
+                              {reason.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
 
                   {/* Barcode, tijdelijk label, aantal, zone */}
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-4">
                     <div className="space-y-1.5">
                       <Label htmlFor="inv-scan-code">Scan-code / Barcode</Label>
                       <Input
@@ -720,8 +815,10 @@ function InventoryCountContent({
                           }
                         }}
                         placeholder="Scan of typ barcode..."
-                        className="font-mono uppercase"
+                        className="h-11 font-mono text-base uppercase sm:h-10 sm:text-sm"
                         autoComplete="off"
+                        autoCapitalize="characters"
+                        enterKeyHint="next"
                       />
                     </div>
 
@@ -731,7 +828,7 @@ function InventoryCountContent({
                         <button
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, temp_label: suggestedNextLabel }))}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 active:scale-[0.98]"
                         >
                           <Sparkles className="h-3 w-3" />
                           {suggestedNextLabel}
@@ -742,8 +839,10 @@ function InventoryCountContent({
                         value={form.temp_label}
                         onChange={(e) => setForm((prev) => ({ ...prev, temp_label: e.target.value }))}
                         placeholder="bv. ONB001"
-                        className="font-mono uppercase"
+                        className="h-11 font-mono text-base uppercase sm:h-10 sm:text-sm"
                         autoComplete="off"
+                        autoCapitalize="characters"
+                        enterKeyHint="next"
                       />
                     </div>
 
@@ -754,6 +853,7 @@ function InventoryCountContent({
                           type="button"
                           variant="outline"
                           size="icon"
+                          className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
                           onClick={() => setForm((prev) => ({ ...prev, quantity: Math.max(1, prev.quantity - 1) }))}
                           aria-label="Aantal verlagen"
                         >
@@ -762,6 +862,8 @@ function InventoryCountContent({
                         <Input
                           id="inv-quantity"
                           type="number"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
                           min={1}
                           max={100000}
                           value={form.quantity}
@@ -771,28 +873,29 @@ function InventoryCountContent({
                               quantity: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
                             }))
                           }
-                          className="text-center font-semibold tabular-nums"
+                          className="h-11 text-center text-base font-semibold tabular-nums sm:h-10 sm:text-sm"
                         />
                         <Button
                           type="button"
                           variant="outline"
                           size="icon"
+                          className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
                           onClick={() => setForm((prev) => ({ ...prev, quantity: prev.quantity + 1 }))}
                           aria-label="Aantal verhogen"
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
                       </div>
-                      <div className="flex flex-wrap gap-1 pt-0.5">
+                      <div className="grid grid-cols-4 gap-1.5 pt-0.5 sm:flex sm:flex-wrap sm:gap-1">
                         {QUICK_QUANTITIES.map((qty) => (
                           <button
                             key={qty}
                             type="button"
                             onClick={() => setForm((prev) => ({ ...prev, quantity: qty }))}
                             className={cn(
-                              "rounded border px-2 py-0.5 text-xs tabular-nums transition-colors",
+                              "h-9 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors sm:h-7",
                               form.quantity === qty
-                                ? "border-primary bg-primary/10 font-medium text-primary"
+                                ? "border-primary bg-primary/10 text-primary"
                                 : "border-border text-muted-foreground hover:bg-muted",
                             )}
                           >
@@ -804,20 +907,14 @@ function InventoryCountContent({
 
                     <div className="space-y-1.5">
                       <Label htmlFor="inv-zone">Zone / opslagplek (Emmen)</Label>
-                      <Input
+                      <ComboField
                         id="inv-zone"
-                        list="emmen-zone-suggestions"
                         value={form.zone}
-                        onChange={(e) => setForm((prev) => ({ ...prev, zone: e.target.value }))}
+                        onChange={(next) => setForm((prev) => ({ ...prev, zone: next }))}
+                        options={zoneOptionLabels}
                         placeholder="bv. Hal 2, Buitenrek"
+                        selectAriaLabel="Kies opslagplek in Emmen"
                       />
-                      {zoneSuggestions.length > 0 && (
-                        <datalist id="emmen-zone-suggestions">
-                          {zoneSuggestions.map((place) => (
-                            <option key={place.name} value={place.code ? `${place.code} - ${place.name}` : place.name} />
-                          ))}
-                        </datalist>
-                      )}
                     </div>
                   </div>
 
@@ -840,179 +937,196 @@ function InventoryCountContent({
 
                   {/* Categorie-specifieke velden */}
                   {isCylinderCategory(form.category) && (
-                    <div className="grid gap-4 rounded-lg border bg-muted/25 p-4 md:grid-cols-2 lg:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-serial">Serienummer / inslag</Label>
-                        <Input
-                          id="inv-serial"
-                          value={form.serial_number}
-                          onChange={(e) => setForm((prev) => ({ ...prev, serial_number: e.target.value }))}
-                          placeholder="bv. 12345678"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-owner">Eigenaar</Label>
-                        <Select
-                          value={form.owner_type || "onbekend"}
-                          onValueChange={(v) => setForm((prev) => ({ ...prev, owner_type: v as InventoryOwnerType }))}
-                        >
-                          <SelectTrigger id="inv-owner">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {INVENTORY_OWNERS.map((owner) => (
-                              <SelectItem key={owner.value} value={owner.value}>
-                                {owner.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-gas">Vermoedelijke gassoort / inhoud</Label>
-                        <Input
-                          id="inv-gas"
-                          value={form.gas_description}
-                          onChange={(e) => setForm((prev) => ({ ...prev, gas_description: e.target.value }))}
-                          placeholder="bv. Argon, Zuurstof, CO2"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-capacity">Inhoud / druk</Label>
-                        <Input
-                          id="inv-capacity"
-                          value={form.capacity_label}
-                          onChange={(e) => setForm((prev) => ({ ...prev, capacity_label: e.target.value }))}
-                          placeholder="bv. 50L 200 bar"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-inspection">Keurdatum</Label>
-                        <Input
-                          id="inv-inspection"
-                          value={form.inspection_date}
-                          onChange={(e) => setForm((prev) => ({ ...prev, inspection_date: e.target.value }))}
-                          placeholder="bv. 2027 of 05-2026"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-condition-cyl">Staat</Label>
-                        <Select
-                          value={form.condition || "onbekend"}
-                          onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
-                        >
-                          <SelectTrigger id="inv-condition-cyl">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {INVENTORY_CONDITIONS.map((cond) => (
-                              <SelectItem key={cond.value} value={cond.value}>
-                                {cond.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                    <div className="space-y-3 rounded-lg border bg-muted/25 p-3.5 sm:p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Details {CATEGORY_LABELS[form.category].toLowerCase()}
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-serial">Serienummer / inslag</Label>
+                          <Input
+                            id="inv-serial"
+                            value={form.serial_number}
+                            onChange={(e) => setForm((prev) => ({ ...prev, serial_number: e.target.value }))}
+                            placeholder="bv. 12345678"
+                            className="h-11 text-base sm:h-10 sm:text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-owner">Eigenaar</Label>
+                          <Select
+                            value={form.owner_type || "onbekend"}
+                            onValueChange={(v) => setForm((prev) => ({ ...prev, owner_type: v as InventoryOwnerType }))}
+                          >
+                            <SelectTrigger id="inv-owner" className="h-11 text-base sm:h-10 sm:text-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INVENTORY_OWNERS.map((owner) => (
+                                <SelectItem key={owner.value} value={owner.value} className="py-2.5 sm:py-1.5">
+                                  {owner.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-gas">Vermoedelijke gassoort / inhoud</Label>
+                          <ComboField
+                            id="inv-gas"
+                            value={form.gas_description}
+                            onChange={(next) => setForm((prev) => ({ ...prev, gas_description: next }))}
+                            options={COMMON_GAS_OPTIONS}
+                            placeholder="bv. Argon, Zuurstof, CO2"
+                            selectAriaLabel="Kies gassoort"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-capacity">Inhoud / druk</Label>
+                          <ComboField
+                            id="inv-capacity"
+                            value={form.capacity_label}
+                            onChange={(next) => setForm((prev) => ({ ...prev, capacity_label: next }))}
+                            options={COMMON_CAPACITY_OPTIONS}
+                            placeholder="bv. 50L 200 bar"
+                            selectAriaLabel="Kies inhoud of druk"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-inspection">Keurdatum</Label>
+                          <Input
+                            id="inv-inspection"
+                            value={form.inspection_date}
+                            onChange={(e) => setForm((prev) => ({ ...prev, inspection_date: e.target.value }))}
+                            placeholder="bv. 2027 of 05-2026"
+                            className="h-11 text-base sm:h-10 sm:text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-condition-cyl">Staat</Label>
+                          <Select
+                            value={form.condition || "onbekend"}
+                            onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
+                          >
+                            <SelectTrigger id="inv-condition-cyl" className="h-11 text-base sm:h-10 sm:text-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INVENTORY_CONDITIONS.map((cond) => (
+                                <SelectItem key={cond.value} value={cond.value} className="py-2.5 sm:py-1.5">
+                                  {cond.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                   )}
 
                   {isDryIcePackagingCategory(form.category) && (
-                    <div className="grid gap-4 rounded-lg border bg-muted/25 p-4 md:grid-cols-2 lg:grid-cols-4">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-packaging">Type verpakking</Label>
-                        <Input
-                          id="inv-packaging"
-                          list="dry-ice-packaging-suggestions"
-                          value={form.packaging_type}
-                          onChange={(e) => setForm((prev) => ({ ...prev, packaging_type: e.target.value }))}
-                          placeholder={form.category === "eps_doos" ? "bv. EPS 30L" : "bv. Kunststof 120L"}
-                        />
-                        {packagingSuggestions.length > 0 && (
-                          <datalist id="dry-ice-packaging-suggestions">
-                            {packagingSuggestions.map((name) => (
-                              <option key={name} value={name} />
-                            ))}
-                          </datalist>
-                        )}
-                      </div>
-                      {form.category === "droogijscontainer" && (
+                    <div className="space-y-3 rounded-lg border bg-muted/25 p-3.5 sm:p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Details {CATEGORY_LABELS[form.category].toLowerCase()}
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
                         <div className="space-y-1.5">
-                          <Label htmlFor="inv-wheels">Wielen</Label>
+                          <Label htmlFor="inv-packaging">Type verpakking</Label>
+                          <ComboField
+                            id="inv-packaging"
+                            value={form.packaging_type}
+                            onChange={(next) => setForm((prev) => ({ ...prev, packaging_type: next }))}
+                            options={packagingOptions}
+                            placeholder={form.category === "eps_doos" ? "bv. EPS 30L" : "bv. Kunststof 120L"}
+                            selectAriaLabel="Kies type verpakking"
+                          />
+                        </div>
+                        {form.category === "droogijscontainer" && (
+                          <div className="space-y-1.5">
+                            <Label htmlFor="inv-wheels">Wielen</Label>
+                            <Select
+                              value={form.has_wheels}
+                              onValueChange={(v) =>
+                                setForm((prev) => ({ ...prev, has_wheels: v as "onbekend" | "ja" | "nee" }))
+                              }
+                            >
+                              <SelectTrigger id="inv-wheels" className="h-11 text-base sm:h-10 sm:text-sm">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="onbekend" className="py-2.5 sm:py-1.5">Onbekend</SelectItem>
+                                <SelectItem value="ja" className="py-2.5 sm:py-1.5">Met wielen</SelectItem>
+                                <SelectItem value="nee" className="py-2.5 sm:py-1.5">Zonder wielen</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-condition-pkg">Staat</Label>
                           <Select
-                            value={form.has_wheels}
-                            onValueChange={(v) =>
-                              setForm((prev) => ({ ...prev, has_wheels: v as "onbekend" | "ja" | "nee" }))
-                            }
+                            value={form.condition || "onbekend"}
+                            onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
                           >
-                            <SelectTrigger id="inv-wheels">
+                            <SelectTrigger id="inv-condition-pkg" className="h-11 text-base sm:h-10 sm:text-sm">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="onbekend">Onbekend</SelectItem>
-                              <SelectItem value="ja">Met wielen</SelectItem>
-                              <SelectItem value="nee">Zonder wielen</SelectItem>
+                              {INVENTORY_CONDITIONS.map((cond) => (
+                                <SelectItem key={cond.value} value={cond.value} className="py-2.5 sm:py-1.5">
+                                  {cond.label}
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
-                      )}
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-condition-pkg">Staat</Label>
-                        <Select
-                          value={form.condition || "onbekend"}
-                          onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
-                        >
-                          <SelectTrigger id="inv-condition-pkg">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {INVENTORY_CONDITIONS.map((cond) => (
-                              <SelectItem key={cond.value} value={cond.value}>
-                                {cond.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-imprint">Klantopdruk / kenmerk</Label>
-                        <Input
-                          id="inv-imprint"
-                          value={form.customer_imprint}
-                          onChange={(e) => setForm((prev) => ({ ...prev, customer_imprint: e.target.value }))}
-                          placeholder="bv. logo, kleur deksel"
-                        />
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-imprint">Klantopdruk / kenmerk</Label>
+                          <Input
+                            id="inv-imprint"
+                            value={form.customer_imprint}
+                            onChange={(e) => setForm((prev) => ({ ...prev, customer_imprint: e.target.value }))}
+                            placeholder="bv. logo, kleur deksel"
+                            className="h-11 text-base sm:h-10 sm:text-sm"
+                          />
+                        </div>
                       </div>
                     </div>
                   )}
 
                   {form.category === "overig" && (
-                    <div className="grid gap-4 rounded-lg border bg-muted/25 p-4 md:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-imprint-other">Kenmerk / omschrijving</Label>
-                        <Input
-                          id="inv-imprint-other"
-                          value={form.customer_imprint}
-                          onChange={(e) => setForm((prev) => ({ ...prev, customer_imprint: e.target.value }))}
-                          placeholder="Wat is het precies?"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="inv-condition-other">Staat</Label>
-                        <Select
-                          value={form.condition || "onbekend"}
-                          onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
-                        >
-                          <SelectTrigger id="inv-condition-other">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {INVENTORY_CONDITIONS.map((cond) => (
-                              <SelectItem key={cond.value} value={cond.value}>
-                                {cond.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                    <div className="space-y-3 rounded-lg border bg-muted/25 p-3.5 sm:p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Details overig
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-imprint-other">Kenmerk / omschrijving</Label>
+                          <Input
+                            id="inv-imprint-other"
+                            value={form.customer_imprint}
+                            onChange={(e) => setForm((prev) => ({ ...prev, customer_imprint: e.target.value }))}
+                            placeholder="Wat is het precies?"
+                            className="h-11 text-base sm:h-10 sm:text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="inv-condition-other">Staat</Label>
+                          <Select
+                            value={form.condition || "onbekend"}
+                            onValueChange={(v) => setForm((prev) => ({ ...prev, condition: v as InventoryCondition }))}
+                          >
+                            <SelectTrigger id="inv-condition-other" className="h-11 text-base sm:h-10 sm:text-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INVENTORY_CONDITIONS.map((cond) => (
+                                <SelectItem key={cond.value} value={cond.value} className="py-2.5 sm:py-1.5">
+                                  {cond.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1025,19 +1139,27 @@ function InventoryCountContent({
                       value={form.notes}
                       onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
                       placeholder="Extra details voor de afhandeling in het ERP..."
+                      className="text-base sm:text-sm"
                     />
                   </div>
 
                   {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="submit" disabled={createMutation.isPending || missingTable} className="gap-2">
+                  {/* Actiebalk: op mobiel vast onderaan boven de onderste navigatiebalk */}
+                  <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex items-center gap-2 border-t border-border/80 bg-card/95 px-4 py-3 backdrop-blur-md md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+                    <Button
+                      type="submit"
+                      disabled={createMutation.isPending || missingTable}
+                      className="h-12 flex-1 gap-2 text-base font-semibold md:h-10 md:flex-initial md:text-sm"
+                    >
                       {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                       Opslaan &amp; volgende
                     </Button>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
+                      className="h-12 shrink-0 gap-1.5 px-3 md:h-10 md:border-transparent md:bg-transparent md:hover:bg-muted"
+                      aria-label="Velden leegmaken"
                       onClick={() => {
                         setFormError(null);
                         setForm((prev) =>
@@ -1047,10 +1169,13 @@ function InventoryCountContent({
                             zone: prev.zone,
                           }),
                         );
-                        scanInputRef.current?.focus();
+                        if (isFinePointer()) {
+                          scanInputRef.current?.focus();
+                        }
                       }}
                     >
-                      Velden leegmaken
+                      <RotateCcw className="h-4 w-4 md:hidden" />
+                      <span className="hidden md:inline">Velden leegmaken</span>
                     </Button>
                   </div>
                 </form>
@@ -1059,10 +1184,10 @@ function InventoryCountContent({
 
             {/* Laatst geregistreerd */}
             <Card>
-              <CardHeader className="pb-3">
+              <CardHeader className="px-4 pb-3 pt-4 sm:px-6">
                 <CardTitle className="text-base">Laatst geregistreerd ({selectedYear})</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="px-4 pb-4 sm:px-6">
                 {itemsQuery.isLoading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-10 w-full" />
@@ -1073,8 +1198,8 @@ function InventoryCountContent({
                 ) : (
                   <ul className="divide-y">
                     {recentItems.map((item) => (
-                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <li key={item.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
                           <Badge variant="secondary" className="tabular-nums">
                             {item.quantity}×
                           </Badge>
@@ -1089,15 +1214,15 @@ function InventoryCountContent({
                             {STATUS_LABELS[item.status]}
                           </Badge>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-10 w-10 sm:h-8 sm:w-8"
                             onClick={() => openEditDialog(item)}
                             aria-label="Bewerken"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"

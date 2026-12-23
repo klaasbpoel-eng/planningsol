@@ -25,6 +25,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber } from "@/lib/utils";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
+import { normalizeKlant } from "@/lib/customerNormalize";
 import { fetchCachedProductieCustomerSegmentsAgg } from "@/lib/productieReportCache";
 import { FadeIn } from "@/components/ui/fade-in";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -106,23 +107,37 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
 
       const [currentRows, prevRows] = await Promise.all([fetchAggRows(fDate, tDate), fetchAggRows(prevFDate, prevTDate)]);
 
-      // Group by customer
+      // Group by normalized customer name so spelling variants merge consistently with YoYInsights/TopCustomers
       const custMap = new Map<string, { total: number; count: number; firstDate: string; lastDate: string }>();
+      const labelVotes = new Map<string, Map<string, number>>();
       for (const row of currentRows) {
-        const name = row.klant || "Onbekend";
+        const original = String(row.klant || "Onbekend").trim() || "Onbekend";
+        const key = normalizeKlant(original);
+        const qty = Number(row.totaal_aantal) || 0;
         const first = row.first_order_date || "";
         const last = row.last_order_date || "";
-        const c = custMap.get(name) || { total: 0, count: 0, firstDate: first, lastDate: last };
-        c.total += Number(row.totaal_aantal) || 0;
+        const c = custMap.get(key) || { total: 0, count: 0, firstDate: first, lastDate: last };
+        c.total += qty;
         c.count += Number(row.order_count) || 0;
         if (first && (!c.firstDate || first < c.firstDate)) c.firstDate = first;
         if (last && (!c.lastDate || last > c.lastDate)) c.lastDate = last;
-        custMap.set(name, c);
+        custMap.set(key, c);
+        let votes = labelVotes.get(key);
+        if (!votes) { votes = new Map(); labelVotes.set(key, votes); }
+        votes.set(original, (votes.get(original) || 0) + qty);
       }
+      const labelFor = (key: string) => {
+        const votes = labelVotes.get(key);
+        if (!votes) return key;
+        let best = key;
+        let bestVol = -1;
+        for (const [lbl, v] of votes) if (v > bestVol) { bestVol = v; best = lbl; }
+        return best;
+      };
       const prevMap = new Map<string, number>();
       for (const row of prevRows) {
-        const n = row.klant || "Onbekend";
-        prevMap.set(n, (prevMap.get(n) || 0) + (Number(row.totaal_aantal) || 0));
+        const key = normalizeKlant(row.klant);
+        prevMap.set(key, (prevMap.get(key) || 0) + (Number(row.totaal_aantal) || 0));
       }
 
       const sorted = Array.from(custMap.entries()).sort((a, b) => b[1].total - a[1].total);
@@ -130,12 +145,13 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
       const silverCut = Math.ceil(sorted.length * 0.5);
 
       const today = new Date();
-      const todayStr = today.toISOString().substring(0, 10);
+      const todayStr = format(today, "yyyy-MM-dd");
       const isCurrentPeriod = tDate >= todayStr;
 
-      const segments: CustomerSegment[] = sorted.map(([name, d], i) => {
+      const segments: CustomerSegment[] = sorted.map(([key, d], i) => {
+        const displayName = labelFor(key);
         const tier: "gold"|"silver"|"bronze" = i < goldCut ? "gold" : i < silverCut ? "silver" : "bronze";
-        const prev = prevMap.get(name) || 0;
+        const prev = prevMap.get(key) || 0;
         const trend: "new"|"growing"|"stable"|"declining" = prev === 0 ? "new"
           : d.total > prev * 1.1 ? "growing" : d.total < prev * 0.9 ? "declining" : "stable";
         const lastOrderStr = d.lastDate || "";
@@ -152,7 +168,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
           }
           churnRisk = daysSinceLast > threshold;
         }
-        return { customer_id: name, customer_name: name, total_cylinders: d.total, total_dry_ice_kg: 0,
+        return { customer_id: key, customer_name: displayName, total_cylinders: d.total, total_dry_ice_kg: 0,
           order_count: d.count, first_order_date: d.firstDate || "", last_order_date: lastOrderStr,
           avg_order_size: d.count > 0 ? Math.round((d.total/d.count)*10)/10 : 0, tier, trend, churnRisk };
       });

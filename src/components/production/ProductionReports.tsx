@@ -1292,7 +1292,7 @@ export function ProductionReports({
       {!loadError && <>
         <TabsContent value="overzicht" className="mt-0 space-y-4">
           {showKpis ? (
-            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} pressureFilter={pressureFilter} />
+            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
           ) : (
             <div className="grid grid-cols-2 gap-3">{kpiTiles}</div>
           )}
