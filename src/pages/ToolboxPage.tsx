@@ -309,6 +309,14 @@ function ToolboxPageContent({
             <Users className="h-4 w-4" />
             Sessie Registreren
           </Button>
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => navigate("/weekaftrap")}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Weekaftrap (ISO/GMP)
+          </Button>
         </div>
       )}
 

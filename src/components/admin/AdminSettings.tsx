@@ -9,6 +9,7 @@ import { GasCylinderSettings } from "./GasCylinderSettings";
 import { DryIceSettings } from "./DryIceSettings";
 import { DefaultCustomerSetting } from "./DefaultCustomerSetting";
 import { CustomerManagement } from "../customers/CustomerManagement";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { useCurrentPermissions } from "@/hooks/useUserPermissions";
 import { SETTINGS_INDEX, resolveSettingsTab, searchSettings, technicalTabFor, type SettingsTab } from "@/lib/admin/settingsIndex";
 
@@ -80,6 +81,7 @@ export function AdminSettings() {
           <TabsTrigger value="production">Productie</TabsTrigger>
           <TabsTrigger value="planning">Verlof en planning</TabsTrigger>
           <TabsTrigger value="customers">Klanten</TabsTrigger>
+          <TabsTrigger value="appearance">Weergave</TabsTrigger>
         </TabsList>
 
         <TabsContent value="production" className="space-y-4">
@@ -95,6 +97,10 @@ export function AdminSettings() {
 
         <TabsContent value="customers" className="space-y-4">
           <section id="instelling-klanten" className="scroll-mt-24"><CustomerManagement isAdmin={permissions.canManageCustomers} /></section>
+        </TabsContent>
+
+        <TabsContent value="appearance" className="space-y-4">
+          <section id="instelling-weergave" className="scroll-mt-24"><AppearanceSettings /></section>
         </TabsContent>
       </Tabs>
       <p className="text-sm text-muted-foreground">{SETTINGS_INDEX.length} instellingen · server, herstel en gegevensuitwisseling staan onder Technisch beheer.</p>

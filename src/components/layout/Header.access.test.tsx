@@ -50,12 +50,13 @@ describe("Hoofdmenu met een beheerdersaccount", () => {
     ]);
   });
 
-  it("toont de groep Veiligheid met PGS-register & opslag, Omgevingsvergunning en Toolbox", () => {
+  it("toont de groep Veiligheid met PGS-register & opslag, Omgevingsvergunning, Toolbox en Weekaftrap", () => {
     renderHeader({ role: "admin", isAdmin: true });
     expect(menuLinks(openGroup("Veiligheid"))).toEqual([
       ["PGS-register & opslag", "/pgs-register"],
       ["Omgevingsvergunning", "/pgs-register?tab=vergunning"],
       ["Toolbox", "/toolbox"],
+      ["Weekaftrap", "/weekaftrap"],
     ]);
   });
 

@@ -91,6 +91,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { id: "pgs", path: "/pgs-register", label: "PGS-register & opslag", icon: ShieldAlert, keywords: ["pgs", "opslag", "gevaarlijke stoffen", "plattegrond", "kaart", "omgevingswet"] },
       { id: "omgevingsvergunning", path: "/pgs-register?tab=vergunning", label: "Omgevingsvergunning", icon: Scale, requiresPGSRegister: true, keywords: ["vergunning", "omgevingsvergunning", "gemeente", "omgevingsdienst", "voorraad", "adr", "limiet"] },
       { id: "toolbox", path: "/toolbox", label: "Toolbox", icon: BookOpen, keywords: ["veiligheid", "instructie", "training", "toolbox"] },
+      { id: "weekaftrap", path: "/weekaftrap", label: "Weekaftrap", icon: ClipboardCheck, keywords: ["weekaftrap", "overleg", "dagstart", "iso", "gmp", "toolbox", "productieoverleg"] },
     ],
   },
   {

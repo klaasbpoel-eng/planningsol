@@ -1,5 +1,5 @@
 /** Where each daily setting lives, for the settings search and old links. */
-export type SettingsTab = "production" | "planning" | "customers";
+export type SettingsTab = "production" | "planning" | "customers" | "appearance";
 
 export interface SettingsEntry {
   id: string;
@@ -16,11 +16,12 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { id: "verloftypes", label: "Verloftypes", description: "Verlof en planning · soorten verlof en hun kleur", tab: "planning", keywords: ["verlof", "vakantie", "ziek", "type", "kleur"] },
   { id: "categorieen", label: "Taakcategorieën", description: "Verlof en planning · categorieën voor taken en de kalender", tab: "planning", keywords: ["taak", "categorie", "kalender", "planning", "kleur"] },
   { id: "klanten", label: "Klanten", description: "Klanten · klantenlijst, vestigingen en zichtbaarheid", tab: "customers", keywords: ["klant", "klanten", "debiteur", "vestiging", "zichtbaar"] },
+  { id: "weergave", label: "Weergave & thema", description: "Weergave · licht/donker, SOL-kleurpalet en achtergrondmotief", tab: "appearance", keywords: ["thema", "kleur", "weergave", "donker", "licht", "contrast", "huisstijl", "achtergrond", "motief"] },
 ];
 
 /** Old tab names keep working: "general" moved into Productie. */
 export function resolveSettingsTab(value: string | null): SettingsTab {
-  if (value === "planning" || value === "customers") return value;
+  if (value === "planning" || value === "customers" || value === "appearance") return value;
   return "production";
 }
 
