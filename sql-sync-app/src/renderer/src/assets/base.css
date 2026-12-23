@@ -1,0 +1,8 @@
+/* SOL Group Corporate Tokens (kept layered-safe so Tailwind v4 utilities are never overridden) */
+:root {
+  --sol-navy: #004B86;
+  --sol-navy-dark: #003663;
+  --sol-navy-deeper: #002545;
+  --sol-sky: #62B5E5;
+  --sol-coral: #F26B43;
+}

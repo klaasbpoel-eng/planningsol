@@ -1,0 +1,12 @@
+node_modules
+dist
+out
+dist.zip
+.DS_Store
+.eslintcache
+*.log*
+build_error.txt
+build_log.txt
+.env
+.env.local
+.env.*.local
