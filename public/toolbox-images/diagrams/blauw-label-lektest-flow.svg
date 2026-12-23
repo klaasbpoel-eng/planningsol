@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" width="960" height="450" role="img" aria-label="Blauw label: extra spoelen &amp; lekspray op de hals">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="450" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Blauw label: extra spoelen &amp; lekspray op de hals</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Nieuwe, herkeurde of herstelde cilinders zijn nog niet op lekkage aan de hals getest</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">Blauw</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Left: Close-up neck valve showing EXACT spray target -->
+      <rect x="34" y="108" width="320" height="304" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <text x="194" y="138" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">WAAR spuit je lekspray?</text>
+      <!-- Cylinder neck + valve -->
+      <path d="M 118 358 C 118 300 144 268 194 268 C 244 268 270 300 270 358 Z" fill="#94A3B8" stroke="#0F172A" stroke-width="2.5"/>
+      <rect x="172" y="236" width="44" height="34" fill="#64748B" stroke="#0F172A" stroke-width="2.5"/>
+      <!-- Valve brass -->
+      <rect x="180" y="190" width="28" height="48" rx="4" fill="#D97706" stroke="#0F172A" stroke-width="2"/>
+      <rect x="166" y="176" width="56" height="14" rx="4" fill="#475569" stroke="#0F172A" stroke-width="2"/>
+      <!-- Red target ring at valve-to-neck joint -->
+      <ellipse cx="194" cy="238" rx="34" ry="12" fill="none" stroke="#DC2626" stroke-width="4" stroke-dasharray="6 3"/>
+      <!-- Spray bubbles -->
+      <circle cx="164" cy="232" r="5" fill="#62B5E5" stroke="#004B86" stroke-width="1"/>
+      <circle cx="222" cy="230" r="6" fill="#62B5E5" stroke="#004B86" stroke-width="1"/>
+      <circle cx="154" cy="242" r="3.5" fill="#62B5E5"/>
+      <text x="194" y="388" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">Op de naad tussen</text>
+      <text x="194" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">afsluiter en cilinderhals!</text>
+
+      <!-- Right: Flow diagram -->
+      <rect x="380" y="108" width="546" height="304" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" filter="url(#sh)"/>
+      <text x="653" y="138" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Stappen bij blauw label / tape</text>
+
+      <rect x="408" y="158" width="490" height="44" rx="10" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+      <text x="653" y="185" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#1E3A8A">1. Extra spoelen volgens spoelschema (bijv. 5× i.p.v. 3×)</text>
+      <line x1="653" y1="202" x2="653" y2="220" stroke="#004B86" stroke-width="3" marker-end="url(#arrBlue)"/>
+
+      <rect x="408" y="224" width="490" height="44" rx="10" fill="#EDF7FD" stroke="#62B5E5" stroke-width="2"/>
+      <text x="653" y="251" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#004B86">2. Lekspray op hals tijdens / na vullen → kijk op belletjes!</text>
+
+      <!-- Split arrows -->
+      <line x1="524" y1="268" x2="524" y2="294" stroke="#DC2626" stroke-width="3" marker-end="url(#arrRed)"/>
+      <line x1="782" y1="268" x2="782" y2="294" stroke="#15803D" stroke-width="3" marker-end="url(#arrGreen)"/>
+
+      <rect x="408" y="298" width="232" height="92" rx="10" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <circle cx="434" cy="326" r="12" fill="#DC2626"/>
+  <path d="M 429.44 321.44 L 438.56 330.56 M 438.56 321.44 L 429.44 330.56" stroke="#fff" stroke-width="2.64" stroke-linecap="round"/>
+      <text x="454" y="331" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#7F1D1D">WEL belletjes (lek)</text>
+      <text x="424" y="356" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• ROOD NC-label erop</text>
+      <text x="424" y="376" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• Unfilling + veilig aflaten</text>
+
+      <rect x="666" y="298" width="232" height="92" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
+      <circle cx="692" cy="326" r="12" fill="#15803D"/>
+  <path d="M 686.6 326 L 690.8 330.56 L 697.76 321.92" stroke="#fff" stroke-width="2.64" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="712" y="331" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#14532D">GEEN lek (dicht)</text>
+      <text x="682" y="356" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• SOL-cilinder: tape eraf</text>
+      <text x="682" y="376" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• Klant: laten hangen!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="436" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

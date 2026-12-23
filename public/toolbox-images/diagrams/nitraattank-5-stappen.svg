@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="Nitraattank ontstoppen: 5 vaste veilige stappen">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="430" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Nitraattank ontstoppen: 5 vaste veilige stappen</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Altijd helm met volledig vizier, hitte-/chemische handschoenen en lange mouwen</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">Na ongeval</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- 5 steps -->
+      
+      <rect x="32" y="114" width="166" height="190" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="115" cy="148" r="18" fill="#004B86"/>
+  <text x="115" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">1</text>
+      <text x="115" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#0F172A">Beschermbak</text>
+      <text x="115" y="220" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#004B86">eraf halen</text>
+      <text x="115" y="254" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Pas op voor</text>
+      <text x="115" y="274" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">kogelkraan!</text>
+      <line x1="198" y1="210" x2="212" y2="210" stroke="#004B86" stroke-width="3" marker-end="url(#arrDark)"/>
+          
+      <rect x="214" y="114" width="166" height="190" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="297" cy="148" r="18" fill="#004B86"/>
+  <text x="297" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">2</text>
+      <text x="297" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#0F172A">Blinde dop</text>
+      <text x="297" y="220" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#004B86">losmaken</text>
+      <text x="297" y="254" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Voorzichtig</text>
+      <text x="297" y="274" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">verwijderen</text>
+      <line x1="380" y1="210" x2="394" y2="210" stroke="#004B86" stroke-width="3" marker-end="url(#arrDark)"/>
+          
+      <rect x="396" y="114" width="166" height="190" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="479" cy="148" r="18" fill="#004B86"/>
+  <text x="479" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">3</text>
+      <text x="479" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#0F172A">Leiding</text>
+      <text x="479" y="220" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#004B86">schoonmaken</text>
+      <text x="479" y="254" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Vast nitraat</text>
+      <text x="479" y="274" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">weghalen</text>
+      <line x1="562" y1="210" x2="576" y2="210" stroke="#004B86" stroke-width="3" marker-end="url(#arrDark)"/>
+          
+      <rect x="578" y="114" width="166" height="190" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="3.5" filter="url(#sh)"/>
+      <circle cx="661" cy="148" r="18" fill="#DC2626"/>
+  <text x="661" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">4</text>
+      <text x="661" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#7F1D1D">BLINDE DOP</text>
+      <text x="661" y="220" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#DC2626">EERST TERUG!</text>
+      <text x="661" y="254" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Altijd vóór de</text>
+      <text x="661" y="274" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#7F1D1D">beschermbak!</text>
+      <line x1="744" y1="210" x2="758" y2="210" stroke="#DC2626" stroke-width="3" marker-end="url(#arrDark)"/>
+          
+      <rect x="760" y="114" width="166" height="190" rx="12" fill="#ECFDF3" stroke="#15803D" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="843" cy="148" r="18" fill="#15803D"/>
+  <text x="843" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">5</text>
+      <text x="843" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#0F172A">Beschermbak</text>
+      <text x="843" y="220" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#15803D">terugzetten</text>
+      <text x="843" y="254" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Pas als stap 4</text>
+      <text x="843" y="274" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">klaar is</text>
+      
+          
+
+      <rect x="32" y="328" width="896" height="68" rx="12" fill="#FFF2EE" stroke="#F26B43" stroke-width="2"/>
+      <text x="58" y="357" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#B83D18">Waarom is stap 4 zo belangrijk?</text>
+      <text x="58" y="381" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" fill="#0F172A">Als de beschermbak uit je handen glipt en de kogelkraan openklapt, houdt de <tspan font-weight="800">blinde dop</tspan> het hete nitraat tegen.</text>
+      
+  <!-- Footer -->
+  <text x="928" y="416" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

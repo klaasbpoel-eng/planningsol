@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Blauw label">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00284A"/>
+      <stop offset="55%" stop-color="#004B86"/>
+      <stop offset="100%" stop-color="#023A66"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#62B5E5" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#grid)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="880" cy="80" r="160" fill="#62B5E5" opacity="0.08"/>
+  <circle cx="90" cy="500" r="180" fill="#3B82F6" opacity="0.09"/>
+
+  <!-- Left editorial focus (safe padding from card corner badges) -->
+  <g transform="translate(56, 178)">
+    <rect x="0" y="0" width="76" height="6" rx="3" fill="#3B82F6"/>
+    <text x="0" y="54" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF">Blauw label</text>
+    <text x="0" y="96" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="600" fill="#BAE6FD">Extra spoelen &amp; lekspray op hals</text>
+  </g>
+
+  <!-- Right hero vector illustration -->
+  <g transform="translate(696,266)">
+        <circle r="138" fill="#001F3A" stroke="#60A5FA" stroke-opacity="0.4" stroke-width="3"/>
+        <!-- Cylinder shoulder & neck -->
+        <path d="M -78 102 C -78 36 -48 6 0 6 C 48 6 78 36 78 102 Z" fill="#94A3B8" stroke="#0F172A" stroke-width="4"/>
+        <!-- Blue inspection tape band -->
+        <rect x="-72" y="64" width="144" height="24" rx="4" fill="#2563EB" stroke="#DBEAFE" stroke-width="2"/>
+        <text x="0" y="81" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF">NIEUW / KEUR</text>
+        <!-- Neck & valve -->
+        <rect x="-24" y="-30" width="48" height="38" fill="#64748B" stroke="#0F172A" stroke-width="4"/>
+        <rect x="-14" y="-76" width="28" height="46" rx="4" fill="#D97706" stroke="#0F172A" stroke-width="3.5"/>
+        <rect x="-32" y="-92" width="64" height="16" rx="5" fill="#475569" stroke="#0F172A" stroke-width="3.5"/>
+        <!-- Dashed target ring + bubbles at valve-to-neck joint -->
+        <ellipse cx="0" cy="-26" rx="44" ry="15" fill="none" stroke="#F26B43" stroke-width="5" stroke-dasharray="8 5"/>
+        <circle cx="-46" cy="-34" r="9" fill="#BAE6FD" stroke="#FFFFFF" stroke-width="2"/>
+        <circle cx="48" cy="-30" r="11" fill="#BAE6FD" stroke="#FFFFFF" stroke-width="2"/>
+        <circle cx="-32" cy="-50" r="6" fill="#E0F2FE"/>
+      </g>
+
+  <!-- SOL tri-color bottom bar -->
+  <rect x="0" y="528" width="576" height="12" fill="#004B86"/>
+  <rect x="576" y="528" width="240" height="12" fill="#62B5E5"/>
+  <rect x="816" y="528" width="144" height="12" fill="#F26B43"/>
+</svg>

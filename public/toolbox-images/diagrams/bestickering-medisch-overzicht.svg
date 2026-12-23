@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-label="Medische cilinder: 2 verplichte stickers op de juiste plek">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="460" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Medische cilinder: 2 verplichte stickers op de juiste plek</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Kijk altijd eerst op schouder én op body — nooit een verkeerde taal meesturen!</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">ADR + Farma</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Cylinder illustration -->
+      <rect x="198" y="114" width="44" height="32" rx="6" fill="#64748B" stroke="#0F172A" stroke-width="2.5"/>
+      <!-- Full white medical O2 body + shoulder -->
+      <path d="M 164 202 C 164 162 186 146 220 146 C 254 146 276 162 276 202 L 276 410 C 276 420 268 428 256 428 L 184 428 C 172 428 164 420 164 410 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/>
+      <!-- Banana sticker on shoulder -->
+      <path d="M 174 188 Q 220 166 266 188 L 266 212 Q 220 194 174 212 Z" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+      <polygon points="220,175 232,187 220,199 208,187" fill="#EAB308" stroke="#0F172A" stroke-width="1.5"/>
+      <!-- Pharma label on body -->
+      <rect x="178" y="246" width="84" height="122" rx="6" fill="#EDF7FD" stroke="#004B86" stroke-width="2.5"/>
+      <rect x="186" y="258" width="68" height="14" rx="2" fill="#004B86"/>
+      <text x="220" y="269" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="9" font-weight="800" fill="#fff">SOL FARMA</text>
+      <rect x="186" y="282" width="54" height="7" rx="2" fill="#64748B"/>
+      <rect x="186" y="295" width="64" height="7" rx="2" fill="#94A3B8"/>
+      <rect x="186" y="308" width="58" height="7" rx="2" fill="#94A3B8"/>
+      <rect x="186" y="330" width="68" height="26" rx="4" fill="#FFFFFF" stroke="#B7D1E6"/>
+      <text x="220" y="347" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="10" font-weight="800" fill="#004B86">NL / DE / ES</text>
+
+      <!-- Left annotation -->
+      <text x="34" y="192" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Medische Zuurstof:</text>
+      <text x="34" y="210" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Witte schouder</text>
+      <text x="34" y="226" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">+ witte body</text>
+
+      <!-- Arrow 1: Productsticker -->
+      <line x1="274" y1="190" x2="342" y2="170" stroke="#D97706" stroke-width="3" marker-end="url(#arrCoral)"/>
+      <rect x="350" y="112" width="576" height="118" rx="12" fill="#FFFBEB" stroke="#D97706" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="380" cy="144" r="18" fill="#D97706"/>
+  <text x="380" y="150" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">1</text>
+      <text x="410" y="150" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#78350F">Productsticker / ADR-etiket ("banaan") — op de SCHOUDER</text>
+      <text x="410" y="176" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" fill="#0F172A">• Eigendomscilinder: sticker van de <tspan font-weight="700">klant</tspan>. 1–2 stuk? Vervang met SOL-sticker.</text>
+      <text x="410" y="198" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" fill="#0F172A">• Hele batch fout/weg? <tspan font-weight="800" fill="#7F1D1D">Niet vullen!</tspan> Eerst overleg met productieleider.</text>
+      <text x="410" y="218" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#78350F">SOL blijft altijd verantwoordelijk voor veilig ADR-vervoer!</text>
+
+      <!-- Arrow 2: Farma label -->
+      <line x1="264" y1="304" x2="342" y2="304" stroke="#004B86" stroke-width="3" marker-end="url(#arrBlue)"/>
+      <rect x="350" y="246" width="576" height="122" rx="12" fill="#EAF2F8" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="380" cy="278" r="18" fill="#004B86"/>
+  <text x="380" y="284" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">2</text>
+      <text x="410" y="284" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">Medicinaal / Farma-label — op de BODY</text>
+      <text x="410" y="310" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" fill="#0F172A">• Altijd een <tspan font-weight="700">label van SOL</tspan> (met juist versienummer).</text>
+      <text x="410" y="332" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" fill="#0F172A">• Verplicht in de taal van de klant: <tspan font-weight="800">NL · DE · ES</tspan>.</text>
+      <text x="410" y="354" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#7F1D1D">NL-label op Duitse/Spaanse cilinder = VERBODEN!</text>
+
+      <!-- Bottom banner -->
+      <rect x="350" y="382" width="576" height="46" rx="10" fill="#FEF9C3" stroke="#EAB308" stroke-width="2"/>
+      <text x="638" y="411" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#713F12">Keurdatum verlopen? Vooraan in de bak zetten met een GEEL label — nooit vullen!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="446" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

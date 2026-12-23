@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="Pesten, ongewenst gedrag of te hoge werkdruk: je staat er niet alleen voor">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="430" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Pesten, ongewenst gedrag of te hoge werkdruk: je staat er niet alleen voor</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Kies met wie jij het fijnste praat — alle gesprekken bij vertrouwenspersonen zijn geheim</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">PSA</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      
+      <rect x="34" y="114" width="286" height="234" rx="14" fill="#EAF2F8" stroke="#004B86" stroke-width="2.5" filter="url(#sh)"/>
+      <circle cx="177" cy="148" r="18" fill="#004B86"/>
+  <text x="177" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">1</text>
+      <text x="177" y="186" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#0F172A">Leidinggevende</text>
+      <text x="177" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Bij te hoge werkdruk</text><text x="177" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">of ruzie in het team</text>
+      <rect x="54" y="268" width="246" height="36" rx="8" fill="#004B86"/>
+      <text x="177" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">Direct bespreken</text>
+      <text x="177" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">We verdelen het werk samen.</text>
+      
+      <rect x="338" y="114" width="286" height="234" rx="14" fill="#EDF7FD" stroke="#0369A1" stroke-width="2.5" filter="url(#sh)"/>
+      <circle cx="481" cy="148" r="18" fill="#0369A1"/>
+  <text x="481" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">2</text>
+      <text x="481" y="186" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#0F172A">Intern vertrouwens-</text><text x="481" y="208" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#0F172A">persoon</text>
+      <text x="481" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Als je het liever niet met</text><text x="481" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">je baas bespreekt</text>
+      <rect x="358" y="268" width="246" height="36" rx="8" fill="#0369A1"/>
+      <text x="481" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">HR Manager SOL NL</text>
+      <text x="481" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">100% vertrouwelijk gesprek.</text>
+      
+      <rect x="642" y="114" width="286" height="234" rx="14" fill="#F0FDFA" stroke="#0F766E" stroke-width="2.5" filter="url(#sh)"/>
+      <circle cx="785" cy="148" r="18" fill="#0F766E"/>
+  <text x="785" y="154" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">3</text>
+      <text x="785" y="186" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#0F172A">Extern vertrouwens-</text><text x="785" y="208" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#0F172A">persoon</text>
+      <text x="785" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Onafhankelijk, buiten</text><text x="785" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">SOL Nederland</text>
+      <rect x="662" y="268" width="246" height="36" rx="8" fill="#0F766E"/>
+      <text x="785" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">030-2572914</text>
+      <text x="785" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">Laura Möhlman (arbodienst)</text><text x="785" y="340" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">Spreek boodschap in!</text>
+      
+
+      <rect x="34" y="366" width="894" height="40" rx="8" fill="#FFFFFF" stroke="#F26B43" stroke-width="2"/>
+      <text x="481" y="391" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#B83D18">Bij SOL accepteren we geen pesten (ook niet “als grapje”), schelden, discriminatie, agressie of ongewenst gedrag.</text>
+      
+  <!-- Footer -->
+  <text x="928" y="416" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

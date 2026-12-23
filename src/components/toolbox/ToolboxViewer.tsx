@@ -32,6 +32,13 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
     supabase.auth.getSession().then(({ data: { session } }) => setSession(session));
   }, []);
 
+  // Stop speech synthesis whenever viewer closes or switches toolbox
+  useEffect(() => {
+    if (!open && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, [open, toolbox?.id]);
+
   // Check completion status
   useEffect(() => {
     if (!toolbox?.id || !session?.user?.id) return;

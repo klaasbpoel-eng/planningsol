@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Stikstof (N₂) &amp; Argon (Ar): onzichtbaar verstikkingsgevaar">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Stikstof (N₂) &amp; Argon (Ar): onzichtbaar verstikkingsgevaar</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Je ruikt en proeft niets — maar zuurstoftekort werkt binnen seconden</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">SF.007.a</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Left: Air composition bar -->
+      <rect x="34" y="108" width="430" height="148" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="56" y="138" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">Wat zit er in normale lucht?</text>
+      <rect x="56" y="156" width="296" height="44" rx="6" fill="#004B86"/>
+      <rect x="354" y="156" width="80" height="44" rx="0" fill="#62B5E5"/>
+      <rect x="436" y="156" width="8" height="44" rx="3" fill="#F26B43"/>
+      <text x="204" y="184" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#fff">78% Stikstof (N₂)</text>
+      <text x="394" y="184" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#00325B">21% O₂</text>
+      <text x="56" y="224" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">+ 1% Argon (Ar) — het dunne oranje streepje rechts.</text>
+      <text x="56" y="242" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#7F1D1D">Komt er extra N₂ of Ar bij? Dan verdwijnt de zuurstof!</text>
+
+      <!-- Bottom left: O2 safe band -->
+      <rect x="34" y="274" width="430" height="130" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" filter="url(#sh)"/>
+      <text x="56" y="302" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Veilige zuurstofgrens</text>
+      <rect x="56" y="318" width="128" height="44" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <rect x="190" y="318" width="130" height="44" rx="8" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
+      <rect x="326" y="318" width="118" height="44" rx="8" fill="#FFF2EE" stroke="#F26B43" stroke-width="2"/>
+      <text x="120" y="346" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#7F1D1D">&lt; 19% GEVAAR</text>
+      <text x="255" y="346" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#14532D">19% – 23%</text>
+      <text x="385" y="346" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#B83D18">&gt; 23% BRAND</text>
+      <text x="255" y="385" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#14532D">Besloten ruimte? Alleen met werkvergunning en meter!</text>
+
+      <!-- Right: Cold vapor cloud sinks into pit -->
+      <rect x="490" y="108" width="436" height="296" rx="12" fill="#FFFFFF" stroke="#62B5E5" stroke-width="2" filter="url(#sh)"/>
+      <text x="708" y="138" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">Koud gas zakt altijd naar beneden!</text>
+      <!-- Ground & Pit -->
+      <rect x="520" y="250" width="160" height="16" fill="#94A3B8"/>
+      <rect x="816" y="250" width="84" height="16" fill="#94A3B8"/>
+      <rect x="680" y="250" width="136" height="114" fill="#E2E8F0" stroke="#64748B" stroke-width="2.5"/>
+      <rect x="520" y="266" width="160" height="98" fill="#CBD5E1" opacity="0.5"/>
+      <rect x="816" y="266" width="84" height="98" fill="#CBD5E1" opacity="0.5"/>
+      <!-- Dewar -->
+      <rect x="562" y="176" width="54" height="74" rx="14" fill="#94A3B8" stroke="#0F172A" stroke-width="2"/>
+      <rect x="580" y="160" width="18" height="18" fill="#475569"/>
+      <!-- White cloud flowing down into pit -->
+      <path d="M 616 196 Q 660 202 686 242 Q 724 278 796 290 L 812 360 L 684 360 L 684 260 Q 642 246 616 218 Z" fill="#BAE6FD" opacity="0.9"/>
+      <path d="M 642 218 L 728 310" stroke="#004B86" stroke-width="3" marker-end="url(#arrBlue)"/>
+      <text x="748" y="330" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#7F1D1D">PUT / KELDER</text>
+      <text x="748" y="349" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#7F1D1D">Weinig O₂!</text>
+      <circle cx="748" cy="224" r="16" fill="#DC2626"/>
+  <path d="M 741.92 217.92 L 754.08 230.08 M 754.08 217.92 L 741.92 230.08" stroke="#fff" stroke-width="3.52" stroke-linecap="round"/>
+      <text x="748" y="196" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#7F1D1D">BLIJF UIT DE WOLK</text>
+      <text x="708" y="388" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">Ga nooit zonder hulp en meting een put, sleuf of dampwolk in.</text>
+      
+  <!-- Footer -->
+  <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

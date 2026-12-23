@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="Kooldioxide (CO₂): 3 vormen, gevaar en vullen op gewicht">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="470" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Kooldioxide (CO₂): 3 vormen, gevaar en vullen op gewicht</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Waarom een drukmeter niet genoeg is — en wanneer CO₂ levensgevaarlijk wordt</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">SF.005</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Left: 3 phases -->
+      <rect x="34" y="106" width="520" height="170" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="56" y="134" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#004B86">De 3 vormen van CO₂</text>
+      <!-- Phase boxes -->
+      <rect x="56" y="152" width="136" height="104" rx="10" fill="#EDF7FD" stroke="#62B5E5" stroke-width="2"/>
+      <text x="124" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">GAS</text>
+      <text x="124" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Onzichtbaar</text>
+      <text x="124" y="224" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Zwaarder dan</text>
+      <text x="124" y="241" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">lucht</text>
+
+      <line x1="196" y1="204" x2="220" y2="204" stroke="#004B86" stroke-width="2.5" marker-end="url(#arrBlue)" marker-start="url(#arrBlue)"/>
+
+      <rect x="226" y="152" width="136" height="104" rx="10" fill="#EAF2F8" stroke="#004B86" stroke-width="2"/>
+      <text x="294" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">VLOEIBAAR</text>
+      <text x="294" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">Onder 31 °C</text>
+      <text x="294" y="224" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">én onder druk</text>
+      <text x="294" y="241" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#475569">(in tank/cil.)</text>
+
+      <line x1="366" y1="204" x2="390" y2="204" stroke="#004B86" stroke-width="2.5" marker-end="url(#arrBlue)" marker-start="url(#arrBlue)"/>
+
+      <rect x="396" y="152" width="136" height="104" rx="10" fill="#E0F2FE" stroke="#0369A1" stroke-width="2"/>
+      <text x="464" y="180" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0C4A6E">DROOGIJS</text>
+      <text x="464" y="202" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#7F1D1D">−78 °C!</text>
+      <text x="464" y="224" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">&lt; 4,18 bar of</text>
+      <text x="464" y="241" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">kouder dan −57 °C</text>
+
+      <!-- Right: Why fill by weight? -->
+      <rect x="576" y="106" width="350" height="328" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="751" y="136" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Waarom vullen op GEWICHT?</text>
+      <!-- Cylinder drawing -->
+      <rect x="650" y="172" width="66" height="140" rx="22" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
+      <rect x="673" y="154" width="20" height="22" rx="3" fill="#64748B" stroke="#0F172A" stroke-width="2"/>
+      <rect x="653" y="236" width="60" height="72" rx="14" fill="#62B5E5" opacity="0.85"/>
+      <text x="683" y="210" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">GAS</text>
+      <text x="683" y="276" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#00325B">Vloeistof</text>
+      <!-- Half full vs full -->
+      <rect x="786" y="172" width="66" height="140" rx="22" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
+      <rect x="809" y="154" width="20" height="22" rx="3" fill="#64748B" stroke="#0F172A" stroke-width="2"/>
+      <rect x="789" y="200" width="60" height="108" rx="14" fill="#62B5E5" opacity="0.95"/>
+      <text x="819" y="191" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F172A">GAS</text>
+      <text x="819" y="262" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#00325B">Vloeistof</text>
+      <!-- Scale bar underneath -->
+      <rect x="628" y="316" width="110" height="14" rx="4" fill="#475569"/>
+      <rect x="764" y="316" width="110" height="14" rx="4" fill="#004B86"/>
+      <text x="683" y="348" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Halfvol: ~57 bar</text>
+      <text x="819" y="348" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Vol: ~57 bar!</text>
+      <rect x="600" y="364" width="302" height="54" rx="8" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+      <text x="751" y="387" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#78350F">Druk blijft gelijk!</text>
+      <text x="751" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#78350F">Alleen de weegschaal ziet of hij vol is (max. 75%).</text>
+
+      <!-- Bottom left: CO2 concentration meter -->
+      <rect x="34" y="294" width="520" height="140" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" filter="url(#sh)"/>
+      <text x="56" y="322" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#0F172A">Gevaar van CO₂ in de lucht</text>
+      <rect x="56" y="340" width="112" height="44" rx="6" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
+      <rect x="176" y="340" width="112" height="44" rx="6" fill="#EDF7FD" stroke="#004B86" stroke-width="2"/>
+      <rect x="296" y="340" width="112" height="44" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+      <rect x="416" y="340" width="116" height="44" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <text x="112" y="367" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#14532D">0,04%</text>
+      <text x="232" y="367" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#004B86">0,5%</text>
+      <text x="352" y="367" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#78350F">3%</text>
+      <text x="474" y="367" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#7F1D1D">10%+</text>
+      <text x="112" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">Normale</text>
+      <text x="112" y="419" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">buitenlucht</text>
+      <text x="232" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">Max. norm</text>
+      <text x="232" y="419" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">(5.000 ppm)</text>
+      <text x="352" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350F">Zwaar</text>
+      <text x="352" y="419" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350F">ademhalen</text>
+      <text x="474" y="405" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#7F1D1D">Bewusteloos</text>
+      <text x="474" y="419" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#7F1D1D">binnen 1 min!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="456" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

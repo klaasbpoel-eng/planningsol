@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Tillen &amp; rollen">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00284A"/>
+      <stop offset="55%" stop-color="#004B86"/>
+      <stop offset="100%" stop-color="#023A66"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#62B5E5" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#grid)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="880" cy="80" r="160" fill="#62B5E5" opacity="0.08"/>
+  <circle cx="90" cy="500" r="180" fill="#22C55E" opacity="0.09"/>
+
+  <!-- Left editorial focus (safe padding from card corner badges) -->
+  <g transform="translate(56, 178)">
+    <rect x="0" y="0" width="76" height="6" rx="3" fill="#22C55E"/>
+    <text x="0" y="54" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF">Tillen &amp; rollen</text>
+    <text x="0" y="96" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="600" fill="#BAE6FD">Hand op KAP &amp; body · max. 16× 50L</text>
+  </g>
+
+  <!-- Right hero vector illustration -->
+  <g transform="translate(696,266)">
+        <circle r="138" fill="#001F3A" stroke="#86EFAC" stroke-opacity="0.35" stroke-width="3"/>
+        <!-- Tilted safe cylinder WITH CLOSED CAP -->
+        <g transform="translate(-8,12) rotate(18)">
+          <rect x="-34" y="-68" width="68" height="168" rx="18" fill="#CBD5E1" stroke="#0F172A" stroke-width="4"/>
+          <path d="M -26 -68 C -26 -110 26 -110 26 -68 Z" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>
+          <text x="0" y="-76" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="900" fill="#FFFFFF">KAP</text>
+          <!-- Checkmark on body -->
+          <circle cx="0" cy="14" r="22" fill="#15803D"/>
+          <path d="M -9 14 L -2 21 L 10 6" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <!-- Arbo badge -->
+        <rect x="-112" y="-114" width="96" height="44" rx="10" fill="#15803D"/>
+        <text x="-64" y="-92" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="900" fill="#FFFFFF">MAX 16×</text>
+        <text x="-64" y="-76" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="700" fill="#DCFCE7">50L / shift</text>
+      </g>
+
+  <!-- SOL tri-color bottom bar -->
+  <rect x="0" y="528" width="576" height="12" fill="#004B86"/>
+  <rect x="576" y="528" width="240" height="12" fill="#62B5E5"/>
+  <rect x="816" y="528" width="144" height="12" fill="#F26B43"/>
+</svg>

@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Download, ExternalLink, FileText, CheckCircle2, XCircle, Image as ImageIcon, Video, ListChecks, HelpCircle, RotateCcw } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Download, ExternalLink, FileText, CheckCircle2, XCircle, Image as ImageIcon, Video, ListChecks, HelpCircle, RotateCcw, ZoomIn, Volume2, Square, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SectionType } from "@/hooks/useToolbox";
 
@@ -82,10 +82,80 @@ function getVideoEmbedUrl(url: string): string | null {
   return null;
 }
 
+function extractPlainTextForSpeech(section: SectionData): string {
+  const heading = section.title ? `${section.title}. ` : "";
+  if (section.section_type === "text") {
+    const clean = section.content
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<br\s*\/?>/gi, ". ")
+      .replace(/<\/(p|li|h[1-6]|div|tr|td|th)>/gi, ". ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, " en ")
+      .replace(/&lt;/gi, " kleiner dan ")
+      .replace(/&gt;/gi, " groter dan ")
+      .replace(/&le;/gi, " maximaal ")
+      .replace(/O₂/g, "zuurstof")
+      .replace(/CO₂/g, "kooldioxide")
+      .replace(/N₂O/g, "lachgas")
+      .replace(/N₂/g, "stikstof")
+      .replace(/H₂O/g, "water")
+      .replace(/H₂/g, "waterstof")
+      .replace(/C₂H₄/g, "ethyleen")
+      .replace(/\s+/g, " ")
+      .trim();
+    return heading + clean;
+  }
+  if (section.section_type === "checklist") {
+    try {
+      const items: { text: string }[] = JSON.parse(section.content);
+      return heading + items.map((item, i) => `Punt ${i + 1}: ${item.text}`).join(". ");
+    } catch {
+      return heading;
+    }
+  }
+  return "";
+}
+
 export function ToolboxSectionRenderer({ section, index, interactive = false, onChecklistChange, onQuizAnswer }: Props) {
   const [quizAnswers, setQuizAnswers] = useState<number[]>([]);
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [checkedItems, setCheckedItems] = useState<boolean[]>([]);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const canSpeak =
+    interactive &&
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    (section.section_type === "text" || section.section_type === "checklist");
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const toggleSpeak = () => {
+    if (!canSpeak) return;
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+    const text = extractPlainTextForSpeech(section);
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "nl-NL";
+    utterance.rate = 0.95;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
 
   const renderContent = () => {
     switch (section.section_type) {
@@ -100,12 +170,37 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
         return (
           <div className="space-y-2">
             {section.content && (
-              <img
-                src={section.content}
-                alt={section.title || "Afbeelding"}
-                className="w-full max-h-[420px] object-contain bg-muted/20 rounded-lg border shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => window.open(section.content, "_blank")}
-              />
+              <>
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  className="group relative block w-full overflow-hidden rounded-xl border border-border bg-white p-2 shadow-sm transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-sol-blue"
+                  aria-label={`Afbeelding vergroten: ${section.title || "Schema"}`}
+                >
+                  <img
+                    src={section.content}
+                    alt={section.title || "Afbeelding"}
+                    className="w-full max-h-[480px] object-contain mx-auto"
+                    loading="lazy"
+                  />
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 group-hover:bg-sol-blue group-hover:text-white transition-colors">
+                    <ZoomIn className="h-3.5 w-3.5" />
+                    Klik of tik om groot te bekijken
+                  </span>
+                </button>
+                <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
+                  <DialogContent className="w-[96vw] max-w-6xl max-h-[92vh] overflow-auto bg-white text-slate-900 p-4 sm:p-6">
+                    <DialogTitle className="text-base font-bold text-[#004B86] mb-3 pr-8">
+                      {section.title || "Afbeelding"}
+                    </DialogTitle>
+                    <img
+                      src={section.content}
+                      alt={section.title || "Afbeelding"}
+                      className="w-full h-auto max-h-[78vh] object-contain mx-auto rounded-lg"
+                    />
+                  </DialogContent>
+                </Dialog>
+              </>
             )}
           </div>
         );
@@ -147,7 +242,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
       }
 
       case "quiz": {
-        let questions: { question: string; options: string[]; correct: number }[] = [];
+        let questions: { question: string; options: string[]; correct: number; explanation?: string }[] = [];
         try { questions = JSON.parse(section.content); } catch { return null; }
 
         if (questions.length === 0) return <p className="text-muted-foreground">Geen vragen ingesteld.</p>;
@@ -157,6 +252,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
             {questions.map((q, qIdx) => {
               const validOptions = q.options.filter(o => o.trim());
               const hasLongOption = validOptions.some(o => o.trim().length > 38);
+              const answeredCorrect = quizSubmitted && quizAnswers[qIdx] === q.correct;
 
               return (
                 <div key={qIdx} className="space-y-3 p-4 sm:p-5 bg-muted/25 rounded-xl border border-border/80">
@@ -188,7 +284,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
                           }}
                           disabled={quizSubmitted}
                           className={cn(
-                            "w-full min-w-0 flex items-start gap-3 text-left rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed whitespace-normal break-words transition-all",
+                            "w-full min-w-0 flex items-start gap-3 text-left rounded-lg border px-3.5 py-2.5 text-sm sm:text-[0.95rem] leading-relaxed whitespace-normal break-words transition-all",
                             !quizSubmitted && !isSelected && "bg-card border-border hover:border-sol-blue/50 hover:bg-sol-blue/[0.03] text-foreground cursor-pointer",
                             !quizSubmitted && isSelected && "bg-sol-blue border-sol-blue text-white font-medium shadow-sm cursor-pointer",
                             quizSubmitted && isCorrect && "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium dark:bg-emerald-950/50 dark:text-emerald-100 dark:border-emerald-500 cursor-default",
@@ -217,6 +313,21 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
                       );
                     })}
                   </div>
+                  {quizSubmitted && q.explanation && (
+                    <div
+                      className={cn(
+                        "rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed",
+                        answeredCorrect
+                          ? "border-emerald-300 bg-emerald-50/70 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+                          : "border-amber-300 bg-amber-50/80 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                      )}
+                    >
+                      <span className="font-bold mr-1.5">
+                        {answeredCorrect ? "Goed!" : "Uitleg:"}
+                      </span>
+                      {q.explanation}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -313,15 +424,39 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
     checklist: <ListChecks className="h-4 w-4 text-muted-foreground" />,
   };
 
+  const isSupervisorSection = !!section.title && /voor de supervisor/i.test(section.title);
+
   return (
     <div className="animate-fade-in-up" style={{ animationDelay: `${index * 40}ms` }}>
       {section.title && (
-        <div className="flex items-center gap-2.5 mb-3.5 border-l-4 border-sol-blue pl-3.5 py-0.5">
-          <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-sol-blue/10 text-sol-blue dark:text-sol-sky text-xs font-bold tabular-nums">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          {sectionIcons[section.section_type]}
-          <h3 className="text-lg font-bold text-sol-blue dark:text-sol-sky">{section.title}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div className={cn(
+            "flex items-center gap-2.5 border-l-4 pl-3.5 py-0.5 min-w-0",
+            isSupervisorSection ? "border-slate-700 dark:border-sol-sky" : "border-sol-blue"
+          )}>
+            <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-sol-blue/10 text-sol-blue dark:text-sol-sky text-xs font-bold tabular-nums shrink-0">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            {isSupervisorSection ? (
+              <Users className="h-4 w-4 text-slate-700 dark:text-sol-sky shrink-0" />
+            ) : (
+              sectionIcons[section.section_type]
+            )}
+            <h3 className="text-lg font-bold text-sol-blue dark:text-sol-sky leading-snug">{section.title}</h3>
+          </div>
+          {canSpeak && (
+            <Button
+              type="button"
+              variant={isSpeaking ? "secondary" : "ghost"}
+              size="sm"
+              onClick={toggleSpeak}
+              className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground shrink-0 print:hidden"
+              title={isSpeaking ? "Stop voorlezen" : "Laat deze sectie voorlezen"}
+            >
+              {isSpeaking ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {isSpeaking ? "Stop" : "Lees voor"}
+            </Button>
+          )}
         </div>
       )}
       {renderContent()}

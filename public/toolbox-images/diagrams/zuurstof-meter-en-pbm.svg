@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-label="Zuurstof (O₂): hoeveel is veilig?">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="460" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Zuurstof (O₂): hoeveel is veilig?</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">In één oogopslag: gevaar bij te weinig én bij te veel zuurstof + verplichte kleding</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">SF.004.c</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Gauge label -->
+      <text x="480" y="122" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Zuurstof in de lucht (% O₂)</text>
+      <!-- 3 color zones -->
+      <rect x="44" y="138" width="290" height="58" rx="10" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5"/>
+      <rect x="342" y="138" width="276" height="58" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2.5"/>
+      <rect x="626" y="138" width="290" height="58" rx="10" fill="#FFF2EE" stroke="#F26B43" stroke-width="2.5"/>
+      <text x="189" y="164" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#7F1D1D">Minder dan 19%</text>
+      <text x="189" y="185" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#7F1D1D">Kans op verstikking</text>
+      <text x="480" y="164" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#14532D">19% – 23% (normaal 21%)</text>
+      <text x="480" y="185" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#14532D">Veilig om te werken</text>
+      <text x="771" y="164" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="18" font-weight="800" fill="#B83D18">Meer dan 23%</text>
+      <text x="771" y="185" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#B83D18">Extreem brandgevaar!</text>
+
+      <!-- Pointer for 21% -->
+      <polygon points="480,202 470,218 490,218" fill="#15803D"/>
+      <text x="480" y="236" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#14532D">Normale buitenlucht = 21%</text>
+
+      <!-- Left card: Cilinders PBM -->
+      <rect x="44" y="258" width="286" height="162" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <rect x="44" y="258" width="286" height="38" rx="12" fill="#004B86"/>
+      <rect x="44" y="280" width="286" height="16" fill="#004B86"/>
+      <text x="187" y="283" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Gasvormige cilinders</text>
+      <text x="64" y="322" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Brandvertragende bovenkleding</text>
+      <text x="76" y="341" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">(lange mouwen)</text>
+      <text x="64" y="366" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Schone lederen handschoenen</text>
+      <text x="64" y="391" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Veiligheidsschoenen</text>
+      <text x="64" y="411" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#004B86">Alles 100% vet- en olievrij!</text>
+
+      <!-- Middle card: Dewars PBM -->
+      <rect x="346" y="258" width="286" height="162" rx="12" fill="#FFFFFF" stroke="#62B5E5" stroke-width="2" filter="url(#sh)"/>
+      <rect x="346" y="258" width="286" height="38" rx="12" fill="#0369A1"/>
+      <rect x="346" y="280" width="286" height="16" fill="#0369A1"/>
+      <text x="489" y="283" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Dewars (vloeibare O₂)</text>
+      <text x="366" y="322" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Gelaatsscherm + gehoorbesch.</text>
+      <text x="366" y="348" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Brandvertragende lange mouwen</text>
+      <text x="366" y="374" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Cryogene handschoenen (kou!)</text>
+      <text x="366" y="400" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Alleen op steen/beton vullen</text>
+      <text x="366" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#7F1D1D">Nooit op asfalt of hout!</text>
+
+      <!-- Right card: NOOIT -->
+      <rect x="648" y="258" width="268" height="162" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="682" cy="286" r="13" fill="#DC2626"/>
+  <path d="M 677.06 281.06 L 686.94 290.94 M 686.94 281.06 L 677.06 290.94" stroke="#fff" stroke-width="2.86" stroke-linecap="round"/>
+      <text x="704" y="292" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#7F1D1D">NOOIT DOEN!</text>
+      <text x="668" y="326" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Geen synthetische kleding</text>
+      <text x="680" y="345" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#7F1D1D">(smelt op de huid bij brand)</text>
+      <text x="668" y="370" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Nooit als perslucht gebruiken</text>
+      <text x="668" y="396" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Na verrijking: 15 min buiten</text>
+      <text x="680" y="413" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" fill="#7F1D1D">kleding luchten voor roken</text>
+      
+  <!-- Footer -->
+  <text x="928" y="446" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

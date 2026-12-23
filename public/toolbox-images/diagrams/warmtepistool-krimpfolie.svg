@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Warmtepistool: rode scheurstrip BOVEN + ATEX-verbod">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Warmtepistool: rode scheurstrip BOVEN + ATEX-verbod</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Zo blijft de krimpfolie veilig én kan de klant de cilinder makkelijk openen</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">SF.018.a</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Left: Valve + Shrink seal close-up (CORRECT!) -->
+      <rect x="34" y="108" width="440" height="296" rx="12" fill="#FFFFFF" stroke="#15803D" stroke-width="2.5" filter="url(#sh)"/>
+      <circle cx="66" cy="136" r="13" fill="#15803D"/>
+  <path d="M 60.15 136 L 64.7 140.94 L 72.24 131.58" stroke="#fff" stroke-width="2.86" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="88" y="142" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#14532D">GOED: rode stip / strip BOVEN</text>
+      <!-- Cylinder top -->
+      <path d="M 134 364 C 134 322 158 302 198 302 C 238 302 262 322 262 364 Z" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
+      <!-- Valve -->
+      <rect x="178" y="220" width="40" height="82" rx="6" fill="#D97706" stroke="#0F172A" stroke-width="2"/>
+      <rect x="160" y="206" width="76" height="16" rx="5" fill="#475569" stroke="#0F172A" stroke-width="2"/>
+      <!-- Transparent shrink seal -->
+      <path d="M 152 200 L 244 200 L 244 306 L 152 306 Z" fill="#62B5E5" opacity="0.28" stroke="#004B86" stroke-width="2" stroke-dasharray="5 3"/>
+      <!-- RED TEAR STRIP POINTING UP CLEARLY -->
+      <polygon points="198,166 184,200 212,200" fill="#DC2626"/>
+      <rect x="194" y="198" width="8" height="36" rx="2" fill="#DC2626"/>
+      <line x1="218" y1="184" x2="274" y2="184" stroke="#DC2626" stroke-width="2.5"/>
+      <text x="282" y="182" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">Rode strip BOVEN</text>
+      <text x="282" y="200" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#475569">Hier NIET op krimpen!</text>
+
+      <!-- Safe heating arrow -->
+      <line x1="340" y1="264" x2="254" y2="264" stroke="#15803D" stroke-width="3" marker-end="url(#arrGreen)"/>
+      <text x="348" y="259" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">Krimp op de</text>
+      <text x="348" y="276" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">zijkant / onderkant</text>
+      <text x="254" y="390" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">Zo trekt de klant het seal in één keer open.</text>
+
+      <!-- Right: Safety rules -->
+      <rect x="498" y="108" width="428" height="140" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5" filter="url(#sh)"/>
+      <!-- Mini ATEX prohibition sign -->
+      <circle cx="556" cy="178" r="36" fill="#FFFFFF" stroke="#DC2626" stroke-width="7"/>
+      <text x="556" y="185" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="900" fill="#0F172A">EX</text>
+      <line x1="530" y1="152" x2="582" y2="204" stroke="#DC2626" stroke-width="7"/>
+      <text x="610" y="150" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#7F1D1D">VERBODEN in ATEX!</text>
+      <text x="610" y="176" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Nooit in het formeerhok</text>
+      <text x="610" y="198" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Niet naast los papier of labels</text>
+      <text x="610" y="220" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Nooit richten op jezelf of collega</text>
+
+      <rect x="498" y="264" width="428" height="140" rx="12" fill="#EAF2F8" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <text x="524" y="296" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">Na gebruik &amp; keuring</text>
+      <text x="524" y="324" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Zet het pistool altijd in de <tspan font-weight="800">vaste houder</tspan> (kop omhoog)</text>
+      <text x="524" y="350" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Eerst helemaal laten <tspan font-weight="800">afkoelen</tspan> vóór opbergen</text>
+      <text x="524" y="376" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Max. <tspan font-weight="800">2000 W</tspan> + geldige jaarlijkse keuring</text>
+      
+  <!-- Footer -->
+  <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Elektrisch gereedschap: 6 snelle controles (NEN 3140)">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Elektrisch gereedschap: 6 snelle controles (NEN 3140)</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Klopt er één punt niet? Niet gebruiken en apart leggen voor keuring / herstel!</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">20.006</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      
+      <rect x="34" y="108" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="64" cy="144" r="18" fill="#004B86"/>
+  <text x="64" y="150" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">1</text>
+      <text x="94" y="150" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Dubbel geïsoleerd</text>
+      <text x="94" y="174" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Vierkant-in-vierkant</text>
+      <text x="94" y="192" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">teken + 30 mA aardlek</text>
+          
+      <rect x="338" y="108" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="368" cy="144" r="18" fill="#15803D"/>
+  <text x="368" y="150" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">2</text>
+      <text x="398" y="150" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Geldige sticker</text>
+      <text x="398" y="174" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Jaarlijkse NEN 3140</text>
+      <text x="398" y="192" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">keuring is niet verlopen</text>
+          
+      <rect x="642" y="108" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="672" cy="144" r="18" fill="#004B86"/>
+  <text x="672" y="150" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">3</text>
+      <text x="702" y="150" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Snoer max. 2 meter</text>
+      <text x="702" y="174" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Heel en soepel — NOOIT</text>
+      <text x="702" y="192" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">met tape plakken!</text>
+          
+      <rect x="34" y="224" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="64" cy="260" r="18" fill="#004B86"/>
+  <text x="64" y="266" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">4</text>
+      <text x="94" y="266" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Aangegoten stekker</text>
+      <text x="94" y="290" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Stevig en heel, geen</text>
+      <text x="94" y="308" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">zelf gewisselde stekker</text>
+          
+      <rect x="338" y="224" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#78350F" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="368" cy="260" r="18" fill="#78350F"/>
+  <text x="368" y="266" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">5</text>
+      <text x="398" y="266" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Dodemansknop</text>
+      <text x="398" y="290" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Slijper stopt meteen</text>
+      <text x="398" y="308" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#78350F">als je loslaat (&gt;2000 W)</text>
+          
+      <rect x="642" y="224" width="286" height="100" rx="12" fill="#FFFFFF" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="672" cy="260" r="18" fill="#DC2626"/>
+  <text x="672" y="266" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#fff">6</text>
+      <text x="702" y="266" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#0F172A">Stekker eruit!</text>
+      <text x="702" y="290" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Altijd bij wisselen van</text>
+      <text x="702" y="308" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#DC2626">boor of slijpschijf</text>
+          
+
+      <rect x="34" y="346" width="892" height="62" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <circle cx="68" cy="377" r="14" fill="#DC2626"/>
+  <path d="M 62.68 371.68 L 73.32 382.32 M 73.32 371.68 L 62.68 382.32" stroke="#fff" stroke-width="3.08" stroke-linecap="round"/>
+      <text x="94" y="372" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14.5" font-weight="800" fill="#7F1D1D">VERBODEN: 230 V (vroeger 220 V) in besloten ruimtes · natte vloer · niet-ATEX in formeerhok!</text>
+      <text x="94" y="393" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#0F172A">Verwijder losse boorkopsleutels, klem het werkstuk vast en draag geen losse kleding of sieraden.</text>
+      
+  <!-- Footer -->
+  <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

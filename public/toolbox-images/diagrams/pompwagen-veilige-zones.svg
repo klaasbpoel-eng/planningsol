@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="Elektrische pompwagen: waar loop je en waar draai je?">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="430" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Elektrische pompwagen: waar loop je en waar draai je?</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Bescherm je voeten en draai nooit op de laadklep van een vrachtwagen</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">Veilig rijden</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Left: Top view safe walking zone -->
+      <rect x="34" y="108" width="420" height="286" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="244" y="138" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Bovenaanzicht: waar loop jij?</text>
+      <!-- Danger front/back -->
+      <rect x="184" y="158" width="120" height="40" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <text x="244" y="183" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#7F1D1D">ROOD: niet lopen</text>
+      <!-- Pallet truck body + forks -->
+      <rect x="194" y="206" width="24" height="86" rx="4" fill="#94A3B8" stroke="#0F172A" stroke-width="2"/>
+      <rect x="270" y="206" width="24" height="86" rx="4" fill="#94A3B8" stroke="#0F172A" stroke-width="2"/>
+      <rect x="188" y="286" width="112" height="46" rx="8" fill="#EAB308" stroke="#0F172A" stroke-width="2.5"/>
+      <text x="244" y="314" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#0F172A">POMPWAGEN</text>
+      <!-- Danger back -->
+      <rect x="184" y="340" width="120" height="38" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <text x="244" y="364" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#7F1D1D">ROOD: niet lopen</text>
+      <!-- Green side zones -->
+      <rect x="58" y="246" width="112" height="84" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2.5"/>
+      <circle cx="114" cy="276" r="12" fill="#15803D"/>
+  <path d="M 108.6 276 L 112.8 280.56 L 119.76 271.92" stroke="#fff" stroke-width="2.64" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="114" y="303" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#14532D">LOOP HIER</text>
+      <text x="114" y="319" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#14532D">(naast truck)</text>
+
+      <rect x="318" y="246" width="112" height="84" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2.5"/>
+      <circle cx="374" cy="276" r="12" fill="#15803D"/>
+  <path d="M 368.6 276 L 372.8 280.56 L 379.76 271.92" stroke="#fff" stroke-width="2.64" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="374" y="303" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#14532D">OF HIER</text>
+      <text x="374" y="319" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#14532D">(naast truck)</text>
+
+      <!-- Right: Tailgate turn rule -->
+      <rect x="478" y="108" width="448" height="286" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="702" y="138" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Vrachtwagen &amp; laadklep</text>
+      <!-- Truck bed -->
+      <rect x="514" y="172" width="236" height="148" rx="8" fill="#ECFDF3" stroke="#15803D" stroke-width="2.5"/>
+      <text x="632" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#14532D">IN DE VRACHTWAGEN</text>
+      <circle cx="632" cy="240" r="15" fill="#15803D"/>
+  <path d="M 625.25 240 L 630.5 245.7 L 639.2 234.9" stroke="#fff" stroke-width="3.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="632" y="276" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#14532D">Hier mag je draaien!</text>
+      <text x="632" y="298" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#0F172A">Vaste vloer, ruimte rondom</text>
+
+      <!-- Tailgate -->
+      <rect x="758" y="172" width="134" height="148" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5"/>
+      <text x="825" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">LAADKLEP</text>
+      <circle cx="825" cy="240" r="15" fill="#DC2626"/>
+  <path d="M 819.3 234.3 L 830.7 245.7 M 830.7 234.3 L 819.3 245.7" stroke="#fff" stroke-width="3.3" stroke-linecap="round"/>
+      <text x="825" y="276" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#7F1D1D">NOOIT</text>
+      <text x="825" y="295" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#7F1D1D">DRAAIEN!</text>
+
+      <rect x="514" y="336" width="378" height="40" rx="8" fill="#EAF2F8"/>
+      <text x="703" y="361" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#004B86">Rijd recht op en af · haal plastic/touw uit de vorkwielen!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="416" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

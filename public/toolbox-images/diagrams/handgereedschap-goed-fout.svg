@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Handgereedschap: zo voorkom je hand- en oogletsels">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Handgereedschap: zo voorkom je hand- en oogletsels</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Gebruik altijd het juiste, hele en braamvrije gereedschap</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">20.007</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Row 1: Sleutels -->
+      <rect x="34" y="108" width="434" height="128" rx="12" fill="#ECFDF3" stroke="#15803D" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="64" cy="138" r="13" fill="#15803D"/>
+  <path d="M 58.15 138 L 62.7 142.94 L 70.24 133.58" stroke="#fff" stroke-width="2.86" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="86" y="144" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#14532D">GOED: ringsleutel, exacte maat</text>
+      <text x="58" y="176" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Ringsleutel grijpt rondom → schiet minder snel los</text>
+      <text x="58" y="200" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Bij beitel of hamer: <tspan font-weight="800">altijd veiligheidsbril op!</tspan></text>
+      <text x="58" y="222" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Handzaag: tanden wijzen <tspan font-weight="800">naar voren →</tspan></text>
+
+      <rect x="492" y="108" width="434" height="128" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="522" cy="138" r="13" fill="#DC2626"/>
+  <path d="M 517.06 133.06 L 526.94 142.94 M 526.94 133.06 L 517.06 142.94" stroke="#fff" stroke-width="2.86" stroke-linecap="round"/>
+      <text x="544" y="144" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#7F1D1D">FOUT: gevaarlijk gebruik</text>
+      <text x="516" y="176" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#7F1D1D">• Pijp op een sleutel of inbussleutel zetten</text>
+      <text x="516" y="200" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#7F1D1D">• Schroevendraaier als beitel of koevoet gebruiken</text>
+      <text x="516" y="222" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#7F1D1D">• Slaan op een inbussleutel of met losse hamersteel</text>
+
+      <!-- Bottom full-width warning: Bramen -->
+      <rect x="34" y="258" width="892" height="142" rx="12" fill="#FFFFFF" stroke="#F26B43" stroke-width="2.5" filter="url(#sh)"/>
+      <text x="64" y="294" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16.5" font-weight="800" fill="#B83D18">Waarom zijn bramen (omgekrulde randjes) op hamer of beitel zo gevaarlijk?</text>
+      <!-- Visual chisel with mushroomed burr -->
+      <rect x="80" y="324" width="120" height="28" rx="3" fill="#64748B" stroke="#0F172A" stroke-width="2"/>
+      <ellipse cx="80" cy="338" rx="10" ry="22" fill="#DC2626" opacity="0.85"/>
+      <path d="M 70 318 L 46 300" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="4 2" marker-end="url(#arrRed)"/>
+      <path d="M 70 356 L 46 376" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="4 2" marker-end="url(#arrRed)"/>
+      <text x="234" y="330" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14.5" font-weight="700" fill="#0F172A">Bij een klap schieten metaalsplinters als kogels weg — recht in oog of hand!</text>
+      <text x="234" y="356" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#14532D">✓ Oplossing: beitel/hamer met bramen direct afkeuren of laten slijpen + veiligheidsbril dragen.</text>
+      <text x="234" y="380" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Verder: handgreep los? Meteen afkeuren!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

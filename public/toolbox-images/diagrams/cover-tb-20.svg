@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Warmtepistool">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00284A"/>
+      <stop offset="55%" stop-color="#004B86"/>
+      <stop offset="100%" stop-color="#023A66"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#F26B43" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#F26B43" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#62B5E5" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#grid)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="880" cy="80" r="160" fill="#62B5E5" opacity="0.08"/>
+  <circle cx="90" cy="500" r="180" fill="#F26B43" opacity="0.09"/>
+
+  <!-- Left editorial focus (safe padding from card corner badges) -->
+  <g transform="translate(56, 178)">
+    <rect x="0" y="0" width="76" height="6" rx="3" fill="#F26B43"/>
+    <text x="0" y="54" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF">Warmtepistool</text>
+    <text x="0" y="96" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="600" fill="#BAE6FD">Rode strip BOVEN · geen ATEX</text>
+  </g>
+
+  <!-- Right hero vector illustration -->
+  <g transform="translate(696,266)">
+        <circle r="138" fill="#001F3A" stroke="#FDBA74" stroke-opacity="0.35" stroke-width="3"/>
+        <!-- White cylinder top -->
+        <path d="M -68 106 C -68 58 -40 36 0 36 C 40 36 68 58 68 106 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+        <!-- Brass valve -->
+        <rect x="-18" y="-34" width="36" height="72" rx="6" fill="#D97706" stroke="#0F172A" stroke-width="3.5"/>
+        <rect x="-36" y="-48" width="72" height="16" rx="5" fill="#475569" stroke="#0F172A" stroke-width="3.5"/>
+        <!-- Clear shrink seal -->
+        <rect x="-46" y="-56" width="92" height="98" rx="8" fill="#62B5E5" fill-opacity="0.28" stroke="#BAE6FD" stroke-width="3" stroke-dasharray="7 4"/>
+        <!-- RED TEAR STRIP POINTING STRAIGHT UP -->
+        <polygon points="0,-102 -18,-56 18,-56" fill="#DC2626" stroke="#FFFFFF" stroke-width="2.5"/>
+        <rect x="-5" y="-58" width="10" height="44" rx="2" fill="#DC2626"/>
+        <rect x="28" y="-96" width="84" height="30" rx="15" fill="#DC2626"/>
+        <text x="70" y="-76" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="900" fill="#FFFFFF">BOVEN!</text>
+      </g>
+
+  <!-- SOL tri-color bottom bar -->
+  <rect x="0" y="528" width="576" height="12" fill="#004B86"/>
+  <rect x="576" y="528" width="240" height="12" fill="#62B5E5"/>
+  <rect x="816" y="528" width="144" height="12" fill="#F26B43"/>
+</svg>

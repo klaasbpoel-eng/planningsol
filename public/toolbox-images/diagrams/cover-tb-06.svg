@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="ATEX-vulbox">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00284A"/>
+      <stop offset="55%" stop-color="#004B86"/>
+      <stop offset="100%" stop-color="#023A66"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#62B5E5" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#grid)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="880" cy="80" r="160" fill="#62B5E5" opacity="0.08"/>
+  <circle cx="90" cy="500" r="180" fill="#F59E0B" opacity="0.09"/>
+
+  <!-- Left editorial focus (safe padding from card corner badges) -->
+  <g transform="translate(56, 178)">
+    <rect x="0" y="0" width="76" height="6" rx="3" fill="#F59E0B"/>
+    <text x="0" y="54" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF">ATEX-vulbox</text>
+    <text x="0" y="96" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="600" fill="#BAE6FD">5 vaste stappen · &lt; 4% · PCV104</text>
+  </g>
+
+  <!-- Right hero vector illustration -->
+  <g transform="translate(690,262)">
+        <circle r="138" fill="#001F3A" stroke="#62B5E5" stroke-opacity="0.35" stroke-width="3"/>
+        <!-- Yellow EX Hexagon -->
+        <polygon points="0,-96 83,-48 83,48 0,96 -83,48 -83,-48" fill="#FACC15" stroke="#0F172A" stroke-width="9" stroke-linejoin="round"/>
+        <text x="0" y="24" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="68" font-weight="900" fill="#0F172A">EX</text>
+        <rect x="-66" y="106" width="132" height="32" rx="16" fill="#F26B43"/>
+        <text x="0" y="127" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">VONKVRIJ</text>
+      </g>
+
+  <!-- SOL tri-color bottom bar -->
+  <rect x="0" y="528" width="576" height="12" fill="#004B86"/>
+  <rect x="576" y="528" width="240" height="12" fill="#62B5E5"/>
+  <rect x="816" y="528" width="144" height="12" fill="#F26B43"/>
+</svg>

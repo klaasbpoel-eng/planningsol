@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="Legionella: let op de watertemperatuur!">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="430" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Legionella: let op de watertemperatuur!</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Je wordt alleen ziek door waternevel in te ademen — niet door water drinken</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">Temperatuur</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Big horizontal thermometer scale -->
+      <text x="480" y="128" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#0F172A">Temperatuur van water in leidingen, slangen en douches</text>
+      <rect x="44" y="150" width="248" height="72" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="3"/>
+      <rect x="302" y="150" width="356" height="72" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="3.5"/>
+      <rect x="668" y="150" width="248" height="72" rx="12" fill="#FFEDD5" stroke="#EA580C" stroke-width="3"/>
+
+      <text x="168" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="900" fill="#1E3A8A">Onder 20 °C</text>
+      <text x="168" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1E40AF">Veilig (koud water)</text>
+
+      <text x="480" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="900" fill="#7F1D1D">20 °C – 50 °C</text>
+      <text x="480" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#7F1D1D">GEVAAR: bacterie groeit! (piek 37 °C)</text>
+
+      <text x="792" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="900" fill="#9A3412">Boven 70 °C</text>
+      <text x="792" y="206" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#C2410C">Veilig (bacterie dood)</text>
+
+      <!-- Bottom 2 cards -->
+      <rect x="44" y="250" width="424" height="148" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <text x="70" y="282" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Waar ontstaat het risico op de werkvloer?</text>
+      <text x="70" y="310" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Waterslang vol water in de zon / stilstaand</text>
+      <text x="70" y="334" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Nooddouche, oogdouche en hogedrukspuit</text>
+      <text x="70" y="358" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Warmwaterboiler of lauwe leidingen</text>
+      <text x="70" y="382" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#004B86">Laat slangen leeglopen na gebruik!</text>
+
+      <rect x="492" y="250" width="424" height="148" rx="12" fill="#ECFDF3" stroke="#15803D" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="522" cy="280" r="13" fill="#15803D"/>
+  <path d="M 516.15 280 L 520.7 284.94 L 528.24 275.58" stroke="#fff" stroke-width="2.86" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="544" y="286" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#14532D">Wat doe jij om veilig te blijven?</text>
+      <text x="516" y="314" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Spoel slangen en douches zonder veel spatten</text>
+      <text x="516" y="340" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Klachten (koorts &gt;39 °C, kortademig)? Huisarts!</text>
+      <text x="516" y="366" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#004B86">• Besmetting gevonden? Draag FFP3-masker!</text>
+      
+  <!-- Footer -->
+  <text x="928" y="416" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>

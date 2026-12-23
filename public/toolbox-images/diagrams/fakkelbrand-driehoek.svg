@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Hoe ontstaat een zuurstof-fakkelbrand?">
+  <defs>
+    <filter id="sh" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#004B86"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B83D18"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- SOL Tri-color top bar -->
+  <rect x="0" y="0" width="576" height="8" rx="0" fill="#004B86"/>
+  <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
+  <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
+  <!-- Header -->
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Hoe ontstaat een zuurstof-fakkelbrand?</text>
+  <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Haal één van deze drie weg, dan ontstaat er geen steekvlam</text>
+  <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
+  <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">SF.006.e</text>
+  <line x1="32" y1="84" x2="928" y2="84" stroke="#CBD5E1" stroke-width="1.5"/>
+  
+      <!-- Triangle left -->
+      <polygon points="270,126 110,368 430,368" fill="#FFF2EE" stroke="#F26B43" stroke-width="4" stroke-linejoin="round"/>
+      <text x="270" y="286" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="900" fill="#B83D18">FAKKELBRAND</text>
+      <text x="270" y="310" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#B83D18">(steekvlam van metaal)</text>
+
+      <!-- 3 vertices -->
+      <rect x="172" y="100" width="196" height="44" rx="22" fill="#004B86"/>
+      <text x="270" y="128" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#fff">1. Zuivere zuurstof (O₂)</text>
+
+      <rect x="34" y="358" width="196" height="48" rx="24" fill="#78350F"/>
+      <text x="132" y="381" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#fff">2. Vet, olie of vuil</text>
+      <text x="132" y="397" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#FEF3C7">(of kapotte O-ring)</text>
+
+      <rect x="310" y="358" width="206" height="48" rx="24" fill="#7F1D1D"/>
+      <text x="413" y="381" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#fff">3. Hitte door snelle druk</text>
+      <text x="413" y="397" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#FEE2E2">(kraan te snel open)</text>
+
+      <!-- Right side: GOED vs FOUT -->
+      <rect x="556" y="108" width="370" height="140" rx="12" fill="#ECFDF3" stroke="#15803D" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="586" cy="136" r="14" fill="#15803D"/>
+  <path d="M 579.7 136 L 584.6 141.32 L 592.72 131.24" stroke="#fff" stroke-width="3.08" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="610" y="142" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#14532D">GOED: zo voorkom je het</text>
+      <text x="576" y="172" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Draai afsluiters altijd TRAAG open</text>
+      <text x="576" y="198" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Gebruik alleen Viton / FKM O-ringen</text>
+      <text x="576" y="224" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Handen, koppelingen &amp; gereedschap vetvrij</text>
+
+      <rect x="556" y="266" width="370" height="140" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
+      <circle cx="586" cy="294" r="14" fill="#DC2626"/>
+  <path d="M 580.68 288.68 L 591.32 299.32 M 591.32 288.68 L 580.68 299.32" stroke="#fff" stroke-width="3.08" stroke-linecap="round"/>
+      <text x="610" y="300" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#7F1D1D">FOUT: hierdoor gaat het mis</text>
+      <text x="576" y="330" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Kraan in één klap opengooien (hittepiek!)</text>
+      <text x="576" y="356" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Beschadigde of verkeerde O-ring</text>
+      <text x="576" y="382" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">• Handcrème, olie of vuil op aansluiting</text>
+      
+  <!-- Footer -->
+  <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>
+</svg>
