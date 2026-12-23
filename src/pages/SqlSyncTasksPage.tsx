@@ -45,7 +45,7 @@ import { SqlSyncTaskForm, SqlSyncTask, SyncStrategyType } from "@/components/adm
 
 export default function SqlSyncTasksPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["admin"]}>
       {({ user, role, isAdmin }) =>
         isAdmin ? <SqlSyncTasksContent userEmail={user.email} role={role} /> : <Navigate to="/" replace />
       }

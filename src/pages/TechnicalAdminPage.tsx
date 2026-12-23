@@ -16,7 +16,7 @@ const TechnicalAdminPage = () => {
   const tab = params.get("tab") === "gegevens" ? "gegevens" : "server";
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["admin"]}>
       {({ user, role, isAdmin }) =>
         !isAdmin ? (
           <Navigate to="/" replace />

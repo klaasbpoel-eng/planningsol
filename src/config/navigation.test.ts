@@ -35,6 +35,17 @@ describe("gedeelde navigatie", () => {
     ]);
   });
 
+  it("toont Jaartelling alleen voor admin en supervisor", () => {
+    const planningBasis = getNavigationGroups(false, false, false).find(group => group.label === "Planning");
+    expect(planningBasis?.items.map(item => item.path)).not.toContain("/jaartelling");
+
+    const planningSupervisor = getNavigationGroups(false, true, true).find(group => group.label === "Planning");
+    expect(planningSupervisor?.items.map(item => item.path)).toContain("/jaartelling");
+
+    const planningAdmin = getNavigationGroups(true).find(group => group.label === "Planning");
+    expect(planningAdmin?.items.map(item => item.path)).toContain("/jaartelling");
+  });
+
   it("heeft één startpunt voor het dagoverzicht", () => {
     const paths = NAVIGATION_ITEMS.map(item => item.path);
     expect(paths).toContain("/");

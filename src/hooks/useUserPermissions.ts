@@ -143,6 +143,14 @@ interface CachedUserPerms {
 const PERMS_CACHE_TTL_MS = 5 * 60 * 1000;
 const userPermsCache = new Map<string, CachedUserPerms>();
 
+export function clearUserPermissionsCache(userId?: string) {
+  if (userId) {
+    userPermsCache.delete(userId);
+  } else {
+    userPermsCache.clear();
+  }
+}
+
 function getValidCachedPerms(userId: string | undefined): CachedUserPerms | null {
   if (!userId || import.meta.env.MODE === "test") return null;
   const hit = userPermsCache.get(userId);
@@ -171,6 +179,11 @@ export function useUserPermissions(userId: string | undefined) {
 
   useEffect(() => {
     if (!userId) {
+      setRole("user");
+      setCustomRole(null);
+      setPermissions(ROLE_PERMISSIONS.user);
+      setProductionLocation(null);
+      setLoadedUserId(undefined);
       setLoading(false);
       return;
     }

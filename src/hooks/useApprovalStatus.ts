@@ -4,15 +4,26 @@ import { supabase } from "@/integrations/supabase/client";
 const approvalCache = new Map<string, { approved: boolean; ts: number }>();
 const APPROVAL_TTL_MS = 5 * 60 * 1000;
 
+export function clearApprovalCache(userId?: string) {
+  if (userId) {
+    approvalCache.delete(userId);
+  } else {
+    approvalCache.clear();
+  }
+}
+
 export function useApprovalStatus(userId: string | undefined) {
   const cached = userId && import.meta.env.MODE !== "test" ? approvalCache.get(userId) : undefined;
   const hasValidCache = Boolean(cached && Date.now() - cached.ts < APPROVAL_TTL_MS);
 
   const [isApproved, setIsApproved] = useState<boolean | null>(() => (hasValidCache ? cached!.approved : null));
-  const [loading, setLoading] = useState<boolean>(() => (userId ? !hasValidCache : true));
+  const [loading, setLoading] = useState<boolean>(() => (userId ? !hasValidCache : false));
+  const [loadedUserId, setLoadedUserId] = useState<string | undefined>(() => (hasValidCache ? userId : undefined));
 
   useEffect(() => {
     if (!userId) {
+      setIsApproved(null);
+      setLoadedUserId(undefined);
       setLoading(false);
       return;
     }
@@ -21,6 +32,7 @@ export function useApprovalStatus(userId: string | undefined) {
       const hit = approvalCache.get(userId);
       if (hit && Date.now() - hit.ts < APPROVAL_TTL_MS) {
         setIsApproved(hit.approved);
+        setLoadedUserId(userId);
         setLoading(false);
         return;
       }
@@ -49,7 +61,10 @@ export function useApprovalStatus(userId: string | undefined) {
         console.error("Error checking approval status:", error);
         setIsApproved(false);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoadedUserId(userId);
+          setLoading(false);
+        }
       }
     };
 
@@ -59,5 +74,5 @@ export function useApprovalStatus(userId: string | undefined) {
     };
   }, [userId]);
 
-  return { isApproved, loading };
+  return { isApproved, loading: loading || (!!userId && loadedUserId !== userId) };
 }

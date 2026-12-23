@@ -41,7 +41,7 @@ export function AuthForm() {
     try {
       if (mode === "forgot-password") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
         toast.success("Controleer uw e-mail voor de resetlink");
@@ -54,7 +54,7 @@ export function AuthForm() {
         if (error) throw error;
         toast.success("Welkom terug!");
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -62,7 +62,13 @@ export function AuthForm() {
           },
         });
         if (error) throw error;
-        toast.success("Account succesvol aangemaakt!");
+        if (!data.session) {
+          toast.success("Account aangemaakt! Controleer uw e-mail om uw account te bevestigen.");
+          setMode("login");
+          setPassword("");
+        } else {
+          toast.success("Account succesvol aangemaakt!");
+        }
       }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Inloggen is niet gelukt";
@@ -225,7 +231,7 @@ export function AuthForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={mode === "signup" ? 8 : 6}
                     className="h-11 bg-background border-input focus-visible:ring-sol-blue"
                   />
                 </div>

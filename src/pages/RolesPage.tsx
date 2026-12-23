@@ -70,7 +70,7 @@ const newId = () =>
 
 export default function RolesPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["admin"]}>
       {({ user, role, isAdmin }) =>
         isAdmin ? <RolesContent userId={user.id} userEmail={user.email} role={role} /> : <Navigate to="/" replace />
       }
@@ -231,7 +231,11 @@ function RolesContent({ userId, userEmail, role }: { userId: string; userEmail?:
 
   const baseRights = draft ? getPermissionsForRole(draft.baseRole) : null;
   const draftMenuGroups = draft
-    ? getNavigationGroups(draft.baseRole === "admin", Boolean(baseRights?.canViewPGSRegister))
+    ? getNavigationGroups(
+        draft.baseRole === "admin",
+        Boolean(baseRights?.canViewPGSRegister),
+        draft.baseRole === "admin" || draft.baseRole === "supervisor",
+      )
     : [];
   const draftAssignedCount = draft?.id ? peopleCount[draft.id] ?? 0 : 0;
 

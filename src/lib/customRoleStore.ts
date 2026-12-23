@@ -51,6 +51,10 @@ function notifyChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+export function clearCustomRoleConfigCache() {
+  cached = null;
+}
+
 /** Runs the callback whenever roles or assignments are saved in this browser tab. */
 export function onCustomRolesChanged(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};

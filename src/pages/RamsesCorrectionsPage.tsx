@@ -129,7 +129,7 @@ function getCylinderIndicatorColor(text: string): string {
 
 export default function RamsesCorrectionsPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["admin"]}>
       {({ user, role, isAdmin }) =>
         isAdmin ? <RamsesCorrectionsContent userId={user.id} userEmail={user.email} role={role} /> : <Navigate to="/" replace />
       }

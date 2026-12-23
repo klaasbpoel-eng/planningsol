@@ -7,7 +7,7 @@ const AdminPage = () => {
   const navigate = useNavigate();
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["admin"]}>
       {({ user, role, permissions, isAdmin }) =>
         isAdmin ? (
           <AdminDashboard

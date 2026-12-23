@@ -78,7 +78,7 @@ export function Header({
   const canViewPGSRegister =
     adminAccess || effectivePermissions(getPermissionsForRole(role), customRole).canViewPGSRegister;
   const navigationGroups = filterNavigationForRole(
-    getNavigationGroups(adminAccess, canViewPGSRegister),
+    getNavigationGroups(adminAccess, canViewPGSRegister, adminAccess || role === "supervisor"),
     customRole
   );
   const isActive = (item: NavigationItem) => isNavigationItemActive(item, location.pathname, location.search);

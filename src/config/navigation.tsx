@@ -36,6 +36,8 @@ export interface NavigationItem {
   keywords: string[];
   /** Shown only to roles with canViewPGSRegister (admin & supervisor). */
   requiresPGSRegister?: boolean;
+  /** Shown only to admin & supervisor roles. */
+  requiresSupervisor?: boolean;
   /** Sub-heading inside a group (used by Beheer), identical in every menu. */
   section?: string;
 }
@@ -67,6 +69,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { id: "kalender", path: "/kalender", label: "Kalender", icon: CalendarDays, keywords: ["agenda", "planning", "datum"] },
       { id: "productie", path: "/productie", label: "Productie", icon: Factory, keywords: ["productie", "gas", "droogijs", "cilinders"] },
       { id: "orderpicken", path: "/orderpicken", label: "Orderpicken", icon: PackageCheck, keywords: ["picken", "orders", "chauffeur", "ramses", "picklijst", "klaarzetten"] },
+      { id: "jaartelling", path: "/jaartelling", label: "Jaartelling", icon: ClipboardList, requiresSupervisor: true, keywords: ["telling", "jaartelling", "onbekend", "emmen", "cilinders", "eps", "droogijscontainer", "inventarisatie", "sticker"] },
       { id: "barcode", path: "/barcode", label: "Barcodegenerator", icon: ScanBarcode, keywords: ["scan", "label", "sticker", "barcode"] },
     ],
   },
@@ -113,13 +116,21 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [HOME_ITEM, ...NAVIGATION_GROUPS.flatMap((group) => group.items)];
 
-/** Groups visible for the current user; admin-only groups and PGS-restricted items are filtered by permission. */
-export function getNavigationGroups(isAdmin: boolean, canViewPGSRegister = isAdmin): NavigationGroup[] {
+/** Groups visible for the current user; admin-only groups, PGS-restricted and supervisor items are filtered by permission. */
+export function getNavigationGroups(
+  isAdmin: boolean,
+  canViewPGSRegister = isAdmin,
+  isSupervisorOrAdmin = isAdmin,
+): NavigationGroup[] {
   return NAVIGATION_GROUPS
     .filter((group) => !group.adminOnly || isAdmin)
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.requiresPGSRegister || canViewPGSRegister),
+      items: group.items.filter(
+        (item) =>
+          (!item.requiresPGSRegister || canViewPGSRegister) &&
+          (!item.requiresSupervisor || isSupervisorOrAdmin),
+      ),
     }));
 }
 

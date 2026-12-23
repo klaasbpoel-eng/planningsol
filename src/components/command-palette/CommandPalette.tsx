@@ -25,6 +25,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useUserRole } from "@/hooks/useUserRole";
 import { getPermissionsForRole } from "@/hooks/useUserPermissions";
 import { HOME_ITEM, NAVIGATION_ITEMS, getNavigationGroups } from "@/config/navigation";
@@ -72,23 +73,18 @@ const PRODUCTION_ITEMS = [
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [recentActions, setRecentActions] = useState<RecentAction[]>([]);
-  const [userId, setUserId] = useState<string | undefined>();
+  const { user, isPasswordRecovery } = useAuth();
+  const userId = user?.id;
   const { isAdmin, role } = useUserRole(userId);
   const customRole = useCustomRole(userId, role);
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUserId(session?.user?.id);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user?.id);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
+    if (!userId || isPasswordRecovery) {
+      setOpen(false);
+      return;
+    }
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
@@ -102,7 +98,7 @@ export function CommandPalette() {
       document.removeEventListener("keydown", down);
       document.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, openFromButton);
     };
-  }, []);
+  }, [userId, isPasswordRecovery]);
 
   useEffect(() => {
     if (open) setRecentActions(getRecentActions());
@@ -125,9 +121,13 @@ export function CommandPalette() {
   const canViewPGS =
     isAdmin || effectivePermissions(getPermissionsForRole(role), customRole).canViewPGSRegister;
   const navigationGroups = filterNavigationForRole(
-    getNavigationGroups(isAdmin, canViewPGS),
+    getNavigationGroups(isAdmin, canViewPGS, isAdmin || role === "supervisor"),
     customRole
   );
+
+  if (!userId || isPasswordRecovery) {
+    return null;
+  }
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
