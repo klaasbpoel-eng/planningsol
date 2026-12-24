@@ -1,4 +1,9 @@
 import jsPDF from "jspdf";
+import { PDFDocument } from "pdf-lib";
+import {
+  downloadChecklistAttachmentBytes,
+  type EquipmentChecklistAttachment,
+} from "@/lib/equipmentChecklistAttachments";
 import {
   BUNDLE_CHECKS,
   BUNDLE_FOOTNOTES,
@@ -494,10 +499,47 @@ export async function buildEquipmentChecklistPdf(
   return doc;
 }
 
-export async function exportEquipmentChecklistPdf(item: EquipmentChecklist): Promise<void> {
+export async function exportEquipmentChecklistPdf(
+  item: EquipmentChecklist,
+  attachments: EquipmentChecklistAttachment[] = [],
+): Promise<void> {
   const doc = await buildEquipmentChecklistPdf(item);
   const key = slugify(item.order_number || item.cylinder_serial_number || item.bundle_serial_number || item.id.slice(0, 8));
-  doc.save(`${CHECKLIST_DOC_CODE}_${key || "controle"}.pdf`);
+
+  if (!attachments.length) {
+    doc.save(`${CHECKLIST_DOC_CODE}_${key || "controle"}.pdf`);
+    return;
+  }
+
+  const merged = await PDFDocument.load(doc.output("arraybuffer"));
+  let attachedCount = 0;
+  for (const att of attachments) {
+    try {
+      const bytes = await downloadChecklistAttachmentBytes(att.storage_path);
+      const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pages = await merged.copyPages(src, src.getPageIndices());
+      for (const page of pages) merged.addPage(page);
+      attachedCount += 1;
+    } catch (err) {
+      console.warn(`Kon bijlage "${att.file_name}" niet samenvoegen:`, err);
+    }
+  }
+
+  if (attachedCount === 0) {
+    doc.save(`${CHECKLIST_DOC_CODE}_${key || "controle"}.pdf`);
+    return;
+  }
+
+  const mergedBytes = await merged.save();
+  const blob = new Blob([mergedBytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${CHECKLIST_DOC_CODE}_${key || "controle"}_compleet.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 export async function exportBlankEquipmentChecklistPdf(): Promise<void> {

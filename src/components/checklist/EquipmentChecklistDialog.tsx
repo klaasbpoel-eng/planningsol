@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -33,10 +33,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  ExternalLink,
+  FileText,
   Loader2,
   Lock,
+  Paperclip,
   Save,
   ShieldCheck,
+  Trash2,
+  Upload,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -44,6 +49,15 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { SignaturePad } from "./SignaturePad";
 import { exportEquipmentChecklistPdf } from "@/lib/pdf/equipmentChecklistPdf";
+import {
+  deleteChecklistAttachment,
+  fetchChecklistAttachments,
+  formatFileSize,
+  getChecklistAttachmentUrl,
+  uploadChecklistPdf,
+  validateChecklistPdfFile,
+  type EquipmentChecklistAttachment,
+} from "@/lib/equipmentChecklistAttachments";
 import {
   BUNDLE_CHECKS,
   BUNDLE_FOOTNOTES,
@@ -272,9 +286,15 @@ export function EquipmentChecklistDialog({
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
+  const [attachments, setAttachments] = useState<EquipmentChecklistAttachment[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [loadingAttachments, setLoadingAttachments] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setPendingFiles([]);
     if (existing) {
       setForm({
         ...existing,
@@ -288,8 +308,18 @@ export function EquipmentChecklistDialog({
         bundle_checks: { ...existing.bundle_checks },
         valve_checks: { ...existing.valve_checks },
       });
+      setLoadingAttachments(true);
+      fetchChecklistAttachments(existing.id)
+        .then(setAttachments)
+        .catch((err) => {
+          console.error("Error loading attachments:", err);
+          setAttachments([]);
+        })
+        .finally(() => setLoadingAttachments(false));
     } else {
       setForm(createEmptyChecklist(defaultLocation, currentUserEmail ?? ""));
+      setAttachments([]);
+      setLoadingAttachments(false);
     }
   }, [open, existing, defaultLocation, currentUserEmail]);
 
@@ -335,20 +365,41 @@ export function EquipmentChecklistDialog({
       setSaving(true);
       const payload = checklistToPayload(form, { userId: currentUserId, finalize });
 
-      if (form.id) {
+      let checklistId = form.id;
+      if (checklistId) {
         const { error } = await supabase
           .from(CHECKLIST_TABLE as any)
           .update(payload)
-          .eq("id", form.id);
+          .eq("id", checklistId);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { data: inserted, error } = await supabase
           .from(CHECKLIST_TABLE as any)
           .insert({
             ...payload,
             created_by: currentUserId,
-          });
+          })
+          .select("id")
+          .single();
         if (error) throw error;
+        checklistId = String((inserted as any)?.id ?? "");
+      }
+
+      if (checklistId && pendingFiles.length > 0) {
+        let uploaded = 0;
+        for (const file of pendingFiles) {
+          try {
+            await uploadChecklistPdf(checklistId, file, currentUserId);
+            uploaded += 1;
+          } catch (uploadErr: any) {
+            console.error("Attachment upload error:", uploadErr);
+            toast.error(`Bijlage "${file.name}" kon niet worden geüpload: ${uploadErr?.message || "onbekende fout"}`);
+          }
+        }
+        if (uploaded > 0) {
+          toast.success(`${uploaded} PDF-bijlage${uploaded > 1 ? "n" : ""} gekoppeld.`);
+        }
+        setPendingFiles([]);
       }
 
       toast.success(
@@ -367,10 +418,78 @@ export function EquipmentChecklistDialog({
     }
   };
 
+  const handleSelectFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const valid: File[] = [];
+    for (const file of files) {
+      const err = validateChecklistPdfFile(file);
+      if (err) {
+        toast.error(err);
+      } else {
+        valid.push(file);
+      }
+    }
+    if (!valid.length) return;
+
+    if (!form.id) {
+      setPendingFiles((prev) => [...prev, ...valid]);
+      toast.success(
+        `${valid.length} PDF${valid.length > 1 ? "'s" : ""} klaargezet. Wordt geüpload bij opslaan.`,
+      );
+      return;
+    }
+
+    try {
+      setUploadingPdf(true);
+      const added: EquipmentChecklistAttachment[] = [];
+      for (const file of valid) {
+        const saved = await uploadChecklistPdf(form.id, file, currentUserId);
+        added.push(saved);
+      }
+      setAttachments((prev) => [...prev, ...added]);
+      toast.success(
+        added.length === 1
+          ? `PDF "${added[0].file_name}" gekoppeld aan deze controle.`
+          : `${added.length} PDF's gekoppeld aan deze controle.`,
+      );
+      onSaved();
+    } catch (err: any) {
+      console.error("Upload PDF error:", err);
+      toast.error(err?.message || "PDF uploaden mislukt.");
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const handleOpenAttachment = async (att: EquipmentChecklistAttachment) => {
+    try {
+      const url = await getChecklistAttachmentUrl(att.storage_path);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err: any) {
+      console.error("Open attachment error:", err);
+      toast.error(err?.message || "Kon PDF niet openen.");
+    }
+  };
+
+  const handleDeleteAttachment = async (att: EquipmentChecklistAttachment) => {
+    try {
+      await deleteChecklistAttachment(att);
+      setAttachments((prev) => prev.filter((x) => x.id !== att.id));
+      toast.success(`Bijlage "${att.file_name}" verwijderd.`);
+      onSaved();
+    } catch (err: any) {
+      console.error("Delete attachment error:", err);
+      toast.error(err?.message || "Verwijderen mislukt.");
+    }
+  };
+
   const handleExportPdf = async () => {
     try {
       setExporting(true);
-      await exportEquipmentChecklistPdf(form);
+      await exportEquipmentChecklistPdf(form, attachments);
     } catch (err) {
       console.error("PDF export error:", err);
       toast.error("PDF kon niet worden aangemaakt.");
@@ -762,6 +881,137 @@ export function EquipmentChecklistDialog({
                 </div>
               </section>
             </div>
+
+            {/* Bijlagen (PDF, bv. Ramses_O305 cilinderlijst) */}
+            <section className="rounded-lg border bg-card overflow-hidden">
+              <div className="bg-muted/60 px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <div>
+                    <h3 className="font-semibold text-sm">Gekoppelde PDF-bijlagen</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Bijv. Ramses cilinderlijst (O305) of leverancierscertificaat (max. 15 MB per PDF)
+                    </p>
+                  </div>
+                </div>
+                {canEdit && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      multiple
+                      className="hidden"
+                      onChange={handleSelectFiles}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingPdf}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="gap-1.5 h-9"
+                    >
+                      {uploadingPdf ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Upload className="h-4 w-4" />
+                      )}
+                      PDF toevoegen
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              <div className="p-4 space-y-2">
+                {loadingAttachments ? (
+                  <p className="text-xs text-muted-foreground">Bijlagen laden…</p>
+                ) : attachments.length === 0 && pendingFiles.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">
+                    Nog geen PDF-bijlagen gekoppeld aan deze controle.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText className="h-4 w-4 text-red-600 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{att.file_name}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {formatFileSize(att.file_size)}
+                              {att.created_at
+                                ? ` · ${new Date(att.created_at).toLocaleDateString("nl-NL")}`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 gap-1 text-xs"
+                            onClick={() => handleOpenAttachment(att)}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Openen
+                          </Button>
+                          {canEdit && !isFinalized && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              title="Bijlage verwijderen"
+                              onClick={() => handleDeleteAttachment(att)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {pendingFiles.map((file, idx) => (
+                      <div
+                        key={`${file.name}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-md border border-dashed border-amber-500/50 bg-amber-500/5 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText className="h-4 w-4 text-amber-600 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{file.name}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {formatFileSize(file.size)} · Wordt geüpload bij opslaan
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          title="Uit wachtrij verwijderen"
+                          onClick={() =>
+                            setPendingFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {isFinalized && canEdit && (
+                  <p className="text-[11px] text-muted-foreground pt-1">
+                    Definitieve controles zijn vergrendeld (ALCOA+): je kunt nog wel ondersteunende PDF&apos;s toevoegen, maar gekoppelde bijlagen kunnen niet meer worden verwijderd.
+                  </p>
+                )}
+              </div>
+            </section>
           </div>
 
           <DialogFooter className="flex-col sm:flex-row gap-2 pt-3 border-t">
@@ -773,7 +1023,9 @@ export function EquipmentChecklistDialog({
               className="gap-1.5 sm:mr-auto"
             >
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Download PDF
+              {attachments.length > 0
+                ? `Download PDF (+${attachments.length} bijlage${attachments.length > 1 ? "n" : ""})`
+                : "Download PDF"}
             </Button>
 
             {!readOnly && (

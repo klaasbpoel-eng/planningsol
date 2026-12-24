@@ -39,6 +39,7 @@ import {
   Download,
   FileDown,
   Lock,
+  Paperclip,
   Pencil,
   Plus,
   Search,
@@ -52,6 +53,10 @@ import {
   exportBlankEquipmentChecklistPdf,
   exportEquipmentChecklistPdf,
 } from "@/lib/pdf/equipmentChecklistPdf";
+import {
+  fetchAllChecklistAttachments,
+  type EquipmentChecklistAttachment,
+} from "@/lib/equipmentChecklistAttachments";
 import {
   CHECKLIST_DOC_CODE,
   CHECKLIST_TABLE,
@@ -98,6 +103,9 @@ function EquipmentChecklistContent({
   const canFinalize = isAdmin || role === "supervisor";
 
   const [items, setItems] = useState<EquipmentChecklist[]>([]);
+  const [attachmentsByChecklist, setAttachmentsByChecklist] = useState<
+    Record<string, EquipmentChecklistAttachment[]>
+  >({});
   const [loading, setLoading] = useState(true);
   const [tableMissing, setTableMissing] = useState(false);
 
@@ -133,6 +141,18 @@ function EquipmentChecklistContent({
         throw error;
       }
       setItems(((data as any[]) || []).map(rowToChecklist));
+      try {
+        const allAtts = await fetchAllChecklistAttachments();
+        const grouped: Record<string, EquipmentChecklistAttachment[]> = {};
+        for (const att of allAtts) {
+          if (!grouped[att.checklist_id]) grouped[att.checklist_id] = [];
+          grouped[att.checklist_id].push(att);
+        }
+        setAttachmentsByChecklist(grouped);
+      } catch (attErr) {
+        console.warn("Kon bijlagen niet laden:", attErr);
+        setAttachmentsByChecklist({});
+      }
     } catch (err) {
       console.error("Error fetching equipment checklists:", err);
       toast.error("Kon cilindercontroles niet laden.");
@@ -394,6 +414,7 @@ function EquipmentChecklistContent({
           filtered.map((item) => {
             const nc = countNonConform(item);
             const serial = item.cylinder_serial_number || item.bundle_serial_number || item.valve_serial_number;
+            const atts = attachmentsByChecklist[item.id] ?? [];
             return (
               <Card key={item.id}>
                 <CardContent className="p-4 space-y-2.5">
@@ -413,15 +434,23 @@ function EquipmentChecklistContent({
                     {serial && <div>Serienr.: {serial}</div>}
                     {item.quantity != null && <div>Aantal: {item.quantity} st.</div>}
                   </div>
-                  {nc > 0 && (
-                    <Badge
-                      variant="outline"
-                      className="border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 gap-1"
-                    >
-                      <AlertTriangle className="h-3 w-3" />
-                      {nc} niet conform
-                    </Badge>
-                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {nc > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 gap-1"
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        {nc} niet conform
+                      </Badge>
+                    )}
+                    {atts.length > 0 && (
+                      <Badge variant="outline" className="gap-1 text-muted-foreground">
+                        <Paperclip className="h-3 w-3" />
+                        {atts.length} PDF
+                      </Badge>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 pt-1">
                     <Button
                       variant="outline"
@@ -438,7 +467,7 @@ function EquipmentChecklistContent({
                       variant="outline"
                       size="sm"
                       className="h-10 gap-1.5"
-                      onClick={() => exportEquipmentChecklistPdf(item)}
+                      onClick={() => exportEquipmentChecklistPdf(item, atts)}
                     >
                       <Download className="h-3.5 w-3.5" />
                       PDF
@@ -510,6 +539,7 @@ function EquipmentChecklistContent({
               ) : (
                 filtered.map((item) => {
                   const nc = countNonConform(item);
+                  const atts = attachmentsByChecklist[item.id] ?? [];
                   const serial =
                     item.cylinder_serial_number ||
                     item.bundle_serial_number ||
@@ -554,7 +584,21 @@ function EquipmentChecklistContent({
                           <span className="text-xs text-muted-foreground">0</span>
                         )}
                       </TableCell>
-                      <TableCell>{renderStatusBadge(item)}</TableCell>
+                      <TableCell>
+                        <div className="inline-flex items-center gap-1.5">
+                          {renderStatusBadge(item)}
+                          {atts.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 px-1.5 text-[11px] text-muted-foreground"
+                              title={atts.map((a) => a.file_name).join(", ")}
+                            >
+                              <Paperclip className="h-3 w-3" />
+                              {atts.length}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
@@ -578,8 +622,12 @@ function EquipmentChecklistContent({
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
-                            title={`Download ${CHECKLIST_DOC_CODE} PDF`}
-                            onClick={() => exportEquipmentChecklistPdf(item)}
+                            title={
+                              atts.length > 0
+                                ? `Download ${CHECKLIST_DOC_CODE} + ${atts.length} bijlage(n) als PDF`
+                                : `Download ${CHECKLIST_DOC_CODE} PDF`
+                            }
+                            onClick={() => exportEquipmentChecklistPdf(item, atts)}
                           >
                             <Download className="h-3.5 w-3.5" />
                           </Button>
