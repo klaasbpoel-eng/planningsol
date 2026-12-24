@@ -323,6 +323,21 @@ export function EquipmentChecklistDialog({
     }
   }, [open, existing, defaultLocation, currentUserEmail]);
 
+  // Zorg dat Radix na het sluiten van gestapelde Dialog + AlertDialog nooit
+  // `pointer-events: none` op document.body laat hangen (waardoor de pagina lijkt vast te lopen).
+  useEffect(() => {
+    if (open || confirmFinalizeOpen) return;
+    const timer = window.setTimeout(() => {
+      if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        if (document.body.style.pointerEvents === "none") {
+          document.body.style.pointerEvents = "";
+        }
+        document.body.removeAttribute("data-scroll-locked");
+      }
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [open, confirmFinalizeOpen]);
+
   const isFinalized = form.status === "afgerond";
   const readOnly = isFinalized || !canEdit;
   const nonConformCount = countNonConform(form);
@@ -407,9 +422,16 @@ export function EquipmentChecklistDialog({
           ? `Controle definitief afgerond (${form.qc_decision === "vrijgegeven" ? "Vrijgegeven" : "Afgekeurd"}).`
           : "Controle opgeslagen als concept.",
       );
-      setConfirmFinalizeOpen(false);
       onSaved();
-      onOpenChange(false);
+      if (confirmFinalizeOpen) {
+        // Sluit eerst de AlertDialog en daarna pas de parent Dialog zodat Radix de body-lock netjes vrijgeeft.
+        setConfirmFinalizeOpen(false);
+        window.setTimeout(() => {
+          onOpenChange(false);
+        }, 120);
+      } else {
+        onOpenChange(false);
+      }
     } catch (err: any) {
       console.error("Error saving equipment checklist:", err);
       toast.error(err?.message || "Opslaan mislukt.");
@@ -1064,7 +1086,12 @@ export function EquipmentChecklistDialog({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={confirmFinalizeOpen} onOpenChange={setConfirmFinalizeOpen}>
+      <AlertDialog
+        open={confirmFinalizeOpen}
+        onOpenChange={(nextOpen) => {
+          if (!saving) setConfirmFinalizeOpen(nextOpen);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Formulier definitief afronden?</AlertDialogTitle>
@@ -1076,7 +1103,13 @@ export function EquipmentChecklistDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Annuleren</AlertDialogCancel>
-            <AlertDialogAction disabled={saving} onClick={() => saveRecord(true)}>
+            <AlertDialogAction
+              disabled={saving}
+              onClick={(e) => {
+                e.preventDefault();
+                void saveRecord(true);
+              }}
+            >
               {saving ? "Afronden..." : "Bevestigen & vergrendelen"}
             </AlertDialogAction>
           </AlertDialogFooter>
