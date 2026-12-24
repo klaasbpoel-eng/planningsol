@@ -689,13 +689,13 @@ export async function getSupabaseHealthCheck(): Promise<HealthCheckItem[]> {
             const lastSyncAt: string | null = matchingSuccessLog?.timestamp || null
 
             try {
-                // Count rows via HEAD/0-0 Prefer: count=exact
-                const countRes = await fetch(`${sbConfig.url}/rest/v1/${encodeURIComponent(table)}?select=*`, {
+                // Count rows via HEAD + Prefer: count=estimated to avoid full table scans (Disk IO)
+                const countRes = await fetch(`${sbConfig.url}/rest/v1/${encodeURIComponent(table)}`, {
+                    method: 'HEAD',
                     headers: {
                         apikey: sbConfig.key,
                         Authorization: `Bearer ${sbConfig.key}`,
-                        Range: '0-0',
-                        Prefer: 'count=exact'
+                        Prefer: 'count=estimated'
                     }
                 })
 
@@ -714,8 +714,9 @@ export async function getSupabaseHealthCheck(): Promise<HealthCheckItem[]> {
                     (m) => (m.targetColumn || m.sourceColumn || '').toLowerCase() === 'datum'
                 )
                 const orderCol = hasDatumCol ? 'Datum.desc.nullslast' : 'created_at.desc'
+                const selectCols = hasDatumCol ? 'Datum,created_at' : 'created_at'
                 const latestRes = await fetch(
-                    `${sbConfig.url}/rest/v1/${encodeURIComponent(table)}?select=*&limit=1&order=${orderCol}`,
+                    `${sbConfig.url}/rest/v1/${encodeURIComponent(table)}?select=${selectCols}&limit=1&order=${orderCol}`,
                     {
                         headers: {
                             apikey: sbConfig.key,

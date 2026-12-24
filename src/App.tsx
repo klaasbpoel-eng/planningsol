@@ -21,6 +21,7 @@ const ProductionPlanningPage = lazy(() => import("./pages/ProductionPlanningPage
 const InternalOrdersPage = lazy(() => import("./pages/InternalOrdersPage"));
 const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
 const WeeklyKickoffPage = lazy(() => import("./pages/WeeklyKickoffPage"));
+const EquipmentChecklistPage = lazy(() => import("./pages/EquipmentChecklistPage"));
 const BarcodeGenerator = lazy(() =>
   import("@/components/barcode/BarcodeGenerator").then((m) => ({ default: m.BarcodeGenerator }))
 );
@@ -71,6 +72,7 @@ const App = () => (
                     <Route path="/interne-bestellingen" element={<InternalOrdersPage />} />
                     <Route path="/toolbox" element={<ToolboxPage />} />
                     <Route path="/weekaftrap" element={<WeeklyKickoffPage />} />
+                    <Route path="/cilindercontrole" element={<EquipmentChecklistPage />} />
                     <Route path="/barcode" element={<BarcodeGenerator />} />
                     <Route path="/vrijgaves" element={<VrijgavesPage />} />
                     <Route path="/dagoverzicht" element={<Navigate to="/" replace />} />

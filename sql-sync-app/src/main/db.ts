@@ -581,15 +581,31 @@ export async function createSupabaseTable(
             console.log('EXECUTING TABLE CREATION / VERIFICATION:', queryText)
             await client.query(queryText)
 
-            // Ensure all columns exist even if the table already existed
+            // Fetch existing column metadata once so we never run redundant ALTER TABLE rewrites
+            // (ALTER COLUMN TYPE with USING rewrites the entire table & all indexes, draining Disk IO).
+            const existingColsRes = await client.query<{ column_name: string; data_type: string }>(
+                `SELECT column_name, data_type
+                 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = $1`,
+                [cleanTable]
+            )
+            const existingCols = new Map(
+                existingColsRes.rows.map((r) => [r.column_name.toLowerCase(), r.data_type.toLowerCase()])
+            )
+
+            // Ensure all columns exist and Datum/date columns are timestamptz only when needed
             for (const col of uniqueCols) {
                 const escapedCol = col.name.replace(/"/g, '""')
+                const currentType = existingCols.get(col.name.toLowerCase())
                 try {
-                    await client.query(
-                        `ALTER TABLE public."${escapedTable}" ADD COLUMN IF NOT EXISTS "${escapedCol}" ${mapType(col.type)};`
-                    )
-
-                    if (col.name.toLowerCase() === 'datum' || col.type === 'date') {
+                    if (!currentType) {
+                        await client.query(
+                            `ALTER TABLE public."${escapedTable}" ADD COLUMN IF NOT EXISTS "${escapedCol}" ${mapType(col.type)};`
+                        )
+                    } else if (
+                        (col.name.toLowerCase() === 'datum' || col.type === 'date') &&
+                        currentType !== 'timestamp with time zone'
+                    ) {
                         try {
                             await client.query(
                                 `ALTER TABLE public."${escapedTable}" ALTER COLUMN "${escapedCol}" TYPE TIMESTAMP WITH TIME ZONE USING "${escapedCol}"::text::timestamp with time zone;`

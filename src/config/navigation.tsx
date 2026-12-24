@@ -92,6 +92,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { id: "omgevingsvergunning", path: "/pgs-register?tab=vergunning", label: "Omgevingsvergunning", icon: Scale, requiresPGSRegister: true, keywords: ["vergunning", "omgevingsvergunning", "gemeente", "omgevingsdienst", "voorraad", "adr", "limiet"] },
       { id: "toolbox", path: "/toolbox", label: "Toolbox", icon: BookOpen, keywords: ["veiligheid", "instructie", "training", "toolbox"] },
       { id: "weekaftrap", path: "/weekaftrap", label: "Weekaftrap", icon: ClipboardCheck, keywords: ["weekaftrap", "overleg", "dagstart", "iso", "gmp", "toolbox", "productieoverleg"] },
+      { id: "cilindercontrole", path: "/cilindercontrole", label: "Cilindercontrole", icon: ClipboardCheck, keywords: ["re.sol.053.97.9", "controle", "checklist", "cilinders", "bundels", "afsluiters", "qc", "vrijgave"] },
     ],
   },
   {
