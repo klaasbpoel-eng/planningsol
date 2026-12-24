@@ -807,3 +807,114 @@ export async function deleteStaleRowsDirectPg(
         return { handled: false }
     }
 }
+
+/**
+ * Resolves the effective PostgreSQL connection string (keeping the project ref aligned with sbConfig.url).
+ */
+function resolveEffectivePgConnString(connectionString: string, sbConfig?: { url: string; key: string }): string {
+    let effectiveConnString = (connectionString || '').trim()
+    if (!effectiveConnString) return ''
+    if (sbConfig?.url) {
+        const urlMatch = sbConfig.url.match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i)
+        const connMatch = effectiveConnString.match(/postgres\.([a-z0-9-]+):/i)
+        if (urlMatch && connMatch && urlMatch[1].toLowerCase() !== connMatch[1].toLowerCase()) {
+            effectiveConnString = effectiveConnString.replace(
+                `postgres.${connMatch[1]}:`,
+                `postgres.${urlMatch[1]}:`
+            )
+        }
+    }
+    return effectiveConnString
+}
+
+/**
+ * Opens a direct PostgreSQL client reusable across all batches of a single sync job.
+ * Returns null if no connection string is configured or the connection cannot be established.
+ */
+export async function openDirectPgClient(
+    connectionString: string,
+    sbConfig?: { url: string; key: string }
+): Promise<Client | null> {
+    const effectiveConnString = resolveEffectivePgConnString(connectionString, sbConfig)
+    if (!effectiveConnString) return null
+    const client = new Client({
+        connectionString: effectiveConnString,
+        ssl: { rejectUnauthorized: false },
+        connectionTimeoutMillis: 15000
+    })
+    try {
+        await client.connect()
+        return client
+    } catch (err: any) {
+        console.warn('Direct PG client unavailable, falling back to PostgREST:', err?.message || err)
+        try {
+            await client.end()
+        } catch {
+            // ignore
+        }
+        return null
+    }
+}
+
+/**
+ * Diff-only upsert via direct PostgreSQL using `IS DISTINCT FROM` guards.
+ * Unchanged rows cause ZERO heap writes, ZERO index updates, ZERO WAL, and ZERO autovacuum churn —
+ * eliminating massive Disk IO waste when syncing full tables like Productie and Voorraad hourly.
+ */
+export async function upsertBatchDiffOnlyDirectPg(
+    client: Client,
+    tableName: string,
+    rows: Record<string, any>[],
+    pkCols: string[],
+    ignoreDuplicates: boolean
+): Promise<{ handled: boolean; affectedRows?: number; errorCode?: string; error?: string }> {
+    const cleanTable = (tableName || '').trim()
+    if (!cleanTable || rows.length === 0 || pkCols.length === 0) {
+        return { handled: false }
+    }
+
+    const colSet = new Set<string>()
+    for (const r of rows) {
+        for (const k of Object.keys(r)) {
+            if (k && k.trim()) colSet.add(k)
+        }
+    }
+    const allCols = Array.from(colSet)
+    if (allCols.length === 0) return { handled: false }
+
+    const pkLowerSet = new Set(pkCols.map((p) => p.toLowerCase()))
+    const allColsLower = new Set(allCols.map((c) => c.toLowerCase()))
+    if (!pkCols.every((pk) => allColsLower.has(pk.toLowerCase()))) {
+        return { handled: false }
+    }
+
+    const escIdent = (ident: string) => `"${ident.replace(/"/g, '""')}"`
+    const tbl = `public.${escIdent(cleanTable)}`
+    const colList = allCols.map(escIdent).join(', ')
+    const conflictCols = pkCols.map(escIdent).join(', ')
+    const updateCols = allCols.filter(
+        (c) => !pkLowerSet.has(c.toLowerCase()) && c.toLowerCase() !== 'id' && c.toLowerCase() !== 'created_at'
+    )
+
+    const conflictClause =
+        ignoreDuplicates || updateCols.length === 0
+            ? `ON CONFLICT (${conflictCols}) DO NOTHING`
+            : `ON CONFLICT (${conflictCols}) DO UPDATE SET ${updateCols
+                  .map((c) => `${escIdent(c)} = EXCLUDED.${escIdent(c)}`)
+                  .join(', ')} WHERE ${updateCols
+                  .map((c) => `${tbl}.${escIdent(c)} IS DISTINCT FROM EXCLUDED.${escIdent(c)}`)
+                  .join(' OR ')}`
+
+    const sqlText = `INSERT INTO ${tbl} (${colList}) SELECT ${colList} FROM jsonb_populate_recordset(NULL::${tbl}, $1::jsonb) ${conflictClause}`
+
+    try {
+        const res = await client.query(sqlText, [JSON.stringify(rows)])
+        return { handled: true, affectedRows: res.rowCount ?? 0 }
+    } catch (err: any) {
+        return {
+            handled: false,
+            errorCode: err?.code,
+            error: err?.message || String(err)
+        }
+    }
+}

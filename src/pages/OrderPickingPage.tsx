@@ -86,7 +86,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
 
   const planning = useQuery({
     queryKey: ["planning-ramses"],
-    refetchInterval: 60_000,
+    refetchInterval: 5 * 60_000,
     queryFn: async () => {
       const rows: PlanningLine[] = [];
       const batchSize = 1000;
@@ -115,7 +115,7 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
 
   const picks = useQuery({
     queryKey: picksKey,
-    refetchInterval: 30_000,
+    refetchInterval: 2 * 60_000,
     queryFn: async () => {
       const ids = new Set<string>();
       const batchSize = 500;

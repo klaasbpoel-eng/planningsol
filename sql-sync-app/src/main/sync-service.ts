@@ -7,7 +7,7 @@ if (https.globalAgent && https.globalAgent.options) {
     https.globalAgent.options.rejectUnauthorized = false
 }
 import { getSettings, addSyncLog, pullSavedQueriesFromCloud, updateQuerySyncMetadata, SavedQuery } from './store'
-import { connectToDatabase, executeQueryWithMeta, inferColumnsFromRowsAndMeta, createSupabaseTable, deleteStaleRowsDirectPg, normalizeEuropeanDatesInRows } from './db'
+import { connectToDatabase, executeQueryWithMeta, inferColumnsFromRowsAndMeta, createSupabaseTable, deleteStaleRowsDirectPg, openDirectPgClient, upsertBatchDiffOnlyDirectPg, normalizeEuropeanDatesInRows } from './db'
 
 export interface SyncProgress {
     queryId: string
@@ -308,12 +308,14 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             }).join(',')
         }
 
-        // 4. Automatically create or verify the target table in Supabase if it doesn't exist yet (or if connectionString is set)
+        // 4. Automatically create the target table in Supabase only if it doesn't exist yet.
+        // Avoid running DDL/RLS/NOTIFY on every scheduled sync (reduces catalog churn & Disk IO).
+        // If a new column is later added, the upsert error handler below repairs the schema once.
         const existingTables = await fetchSupabaseTables(sbConfig)
         const tableExists = existingTables.some((t) => t === queryDef.targetTable)
         const inferredColumns = inferColumnsFromRowsAndMeta(finalRowsToSync, metaColumns, queryDef.columnMappings)
 
-        if (inferredColumns.length > 0 && (!tableExists || sbConfig.connectionString)) {
+        if (inferredColumns.length > 0 && !tableExists) {
             const createRes = await createSupabaseTable(
                 sbConfig.connectionString || '',
                 queryDef.targetTable,
@@ -321,7 +323,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
                 targetPrimaryKey,
                 sbConfig
             )
-            if (!createRes.success && !tableExists) {
+            if (!createRes.success) {
                 throw new Error(`Kon nieuwe tabel "${queryDef.targetTable}" niet automatisch aanmaken in Supabase: ${createRes.error}`)
             }
         }
@@ -356,11 +358,20 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
         const totalRows = finalRowsToSync.length
         const totalBatches = Math.ceil(totalRows / BATCH_SIZE)
         let syncedCount = 0
+        let changedRowsCount = 0
+        let usedDiffOnlyPg = false
         const startTime = Date.now()
         const pkColumnsList = targetPrimaryKey
             ? targetPrimaryKey.split(',').map((p: string) => p.trim()).filter((p: string) => p)
             : []
 
+        // Open one reusable direct PG client for diff-only upserts (skips unchanged rows -> 0 Disk IO writes)
+        let diffPgClient =
+            pkColumnsList.length > 0 && sbConfig.connectionString
+                ? await openDirectPgClient(sbConfig.connectionString, sbConfig)
+                : null
+
+        try {
         for (let i = 0; i < totalRows; i += BATCH_SIZE) {
             if (jobState.abort) {
                 throw new Error('Sync was canceled by user')
@@ -401,6 +412,38 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             while (attempt < 3 && !batchSuccess) {
                 attempt++
                 try {
+                    // Prefer diff-only direct PG upsert so unchanged historical rows cause ZERO writes / WAL
+                    if (diffPgClient && pkColumnsList.length > 0) {
+                        const pgRes = await upsertBatchDiffOnlyDirectPg(
+                            diffPgClient,
+                            queryDef.targetTable,
+                            chunk,
+                            pkColumnsList,
+                            queryDef.syncStrategy === 'append'
+                        )
+                        if (pgRes.handled) {
+                            usedDiffOnlyPg = true
+                            changedRowsCount += pgRes.affectedRows ?? 0
+                            batchSuccess = true
+                            break
+                        }
+                        if (pgRes.errorCode === '42703' || pgRes.errorCode === '42P01') {
+                            // Schema mismatch (new column or table): repair schema once and fall through to retry
+                            await createSupabaseTable(
+                                sbConfig.connectionString || '',
+                                queryDef.targetTable,
+                                inferredColumns,
+                                targetPrimaryKey,
+                                sbConfig
+                            )
+                        } else {
+                            // Disable direct PG for remaining batches in this job if connection/cast failed
+                            console.warn('Diff-only PG upsert fell back to PostgREST:', pgRes.error)
+                            try { await diffPgClient.end() } catch { /* ignore */ }
+                            diffPgClient = null
+                        }
+                    }
+
                     const { error } = await supabase.from(queryDef.targetTable).upsert(chunk, upsertOptions)
                     if (error) {
                         lastErr = error
@@ -463,6 +506,12 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             jobState.progress = progress
 
             broadcast('sync:progress', progress)
+        }
+        } finally {
+            if (diffPgClient) {
+                try { await diffPgClient.end() } catch { /* ignore */ }
+                diffPgClient = null
+            }
         }
 
         // 6. HardSync deletions if strategy is hardSync
@@ -536,6 +585,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
 
         // 8. Add Log
         const durationMs = Date.now() - jobStartMs
+        const changeInfo = usedDiffOnlyPg ? `, ${changedRowsCount.toLocaleString('nl-NL')} gewijzigd/nieuw` : ''
         addSyncLog({
             queryId,
             name: queryDef.name,
@@ -544,7 +594,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             status: 'success',
             rowsSynced: syncedCount,
             durationMs,
-            message: `${syncedCount.toLocaleString('nl-NL')} rijen gesynchroniseerd naar ${queryDef.targetTable} (${(durationMs / 1000).toFixed(1)}s)`
+            message: `${syncedCount.toLocaleString('nl-NL')} rijen gecontroleerd voor ${queryDef.targetTable}${changeInfo} (${(durationMs / 1000).toFixed(1)}s)`
         })
 
         runningJobs.delete(queryId)
