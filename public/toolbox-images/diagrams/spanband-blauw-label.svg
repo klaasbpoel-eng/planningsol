@@ -41,8 +41,8 @@
       <text x="256" y="218" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#BFDBFE">(direct vastzetten)</text>
       <text x="90" y="252" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#DBEAFE">STF = 350 daN</text>
       <text x="256" y="252" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#BFDBFE">(neersjorren)</text>
-      <rect x="90" y="274" width="318" height="40" rx="6" fill="#DC2626"/>
-      <text x="249" y="300" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="900" fill="#fff">NIET VOOR HIJSEN! / NOT FOR LIFTING</text>
+      <rect x="76" y="274" width="346" height="40" rx="6" fill="#DC2626"/>
+      <text x="249" y="299" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="900" fill="#fff">NIET VOOR HIJSEN! / NOT FOR LIFTING</text>
 
       <!-- Callout under label -->
       <rect x="44" y="366" width="410" height="42" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/>

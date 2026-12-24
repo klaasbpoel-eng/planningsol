@@ -92,6 +92,93 @@ describe("DryIceQuickEntryBar", () => {
     );
     expect(onCreated).toHaveBeenCalledTimes(1);
   });
+
+  it("auto-selects matching packaging and default wheels when choosing quick quantities", async () => {
+    const packagingOptions = [
+      { id: "eps-5", name: "EPS Verpakking 5KG", capacity_kg: "5" },
+      { id: "con-120", name: "Kunststof container 120KG", capacity_kg: "120" },
+      { id: "con-200", name: "Kunststof container 200KG", capacity_kg: "200" },
+      { id: "con-360", name: "Kunststof container 360KG", capacity_kg: "360" },
+    ];
+
+    render(
+      <DryIceQuickEntryBar
+        productTypes={[{ id: "pt-9", name: "Pellets 9mm" }]}
+        packagingOptions={packagingOptions}
+        orders={[
+          {
+            customer_id: "cust-sol",
+            customer_name: "SOL",
+            quantity_kg: 120,
+            product_type_id: "pt-9",
+            packaging_id: null,
+            scheduled_date: "2026-12-17",
+          },
+        ]}
+        onCreated={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(apiMocks.getProfileByUserId).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /SOL/i }));
+    fireEvent.click(screen.getByRole("button", { name: "200" }));
+    fireEvent.click(screen.getByRole("button", { name: /Opslaan/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.createDryIceOrder).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quantity_kg: 200,
+          packaging_id: "con-200",
+          container_has_wheels: true,
+        })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "360" }));
+    fireEvent.click(screen.getByRole("button", { name: /Opslaan/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.createDryIceOrder).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quantity_kg: 360,
+          packaging_id: "con-360",
+          container_has_wheels: false,
+        })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    fireEvent.click(screen.getByRole("button", { name: /Opslaan/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.createDryIceOrder).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quantity_kg: 5,
+          packaging_id: "eps-5",
+          box_count: 1,
+          container_has_wheels: null,
+        })
+      );
+    });
+
+    // Switch back to 200 then 20 (no exact packaging match) -> clears 200KG container
+    fireEvent.click(screen.getByRole("button", { name: "200" }));
+    fireEvent.click(screen.getByRole("button", { name: "20" }));
+    fireEvent.click(screen.getByRole("button", { name: /Opslaan/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.createDryIceOrder).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quantity_kg: 20,
+          packaging_id: null,
+          container_has_wheels: null,
+        })
+      );
+    });
+  });
 });
 
 describe("InlineDryIceKgEditor", () => {

@@ -50,7 +50,7 @@
       <text x="276" y="355" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="900" fill="#fff">PRP = Basis (altijd aan)</text>
       <text x="276" y="378" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#E0F2FE">Schoon terrein · goed onderhoud · PEOPLE!</text>
 
-      <text x="276" y="424" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#004B86">Allerbelangrijkste basis = MENSEN (bewust werken, niet op automaat!)</text>
+      <text x="276" y="424" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#004B86">Allerbelangrijkste basis = MENSEN (bewust werken, niet op automaat!)</text>
 
       <!-- Right: 3x3 Risk matrix Kans x Gevolg -->
       <rect x="540" y="108" width="386" height="316" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" filter="url(#sh)"/>

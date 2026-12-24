@@ -64,12 +64,12 @@
 
       <!-- Upright with gas port -->
       <rect x="514" y="158" width="180" height="242" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
-      <text x="604" y="182" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">MÉT aparte gaskant</text>
+      <text x="604" y="179" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">MÉT aparte gaskant</text>
       <!-- Cylinder upright -->
-      <rect x="576" y="210" width="56" height="122" rx="18" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
-      <rect x="579" y="280" width="50" height="49" rx="12" fill="#62B5E5"/>
-      <line x1="604" y1="210" x2="604" y2="322" stroke="#475569" stroke-width="4"/>
-      <path d="M 618 206 L 618 190 L 642 190" stroke="#15803D" stroke-width="3" fill="none" marker-end="url(#arrGreen)"/>
+      <rect x="576" y="214" width="56" height="120" rx="18" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
+      <rect x="579" y="282" width="50" height="49" rx="12" fill="#62B5E5"/>
+      <line x1="604" y1="214" x2="604" y2="324" stroke="#475569" stroke-width="4"/>
+      <path d="M 618 210 L 618 196 L 642 196" stroke="#15803D" stroke-width="3" fill="none" marker-end="url(#arrGreen)"/>
       <text x="604" y="356" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">RECHTOP</text>
       <text x="604" y="376" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#0F172A">Spoelen via de gaskant</text>
       <text x="604" y="391" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" fill="#475569">(bijv. CO₂ koeltechn.)</text>

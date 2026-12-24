@@ -40,13 +40,16 @@ import {
   loadDryIceEntryPreferences,
   parseDryIceKgInput,
   resolveDefaultProductTypeId,
+  resolvePackagingForQuantity,
   saveDryIceEntryPreferences,
+  shouldKeepPackagingForQuantity,
   type DryIceOrderSummaryLike,
+  type DryIcePackagingOptionLike,
 } from "@/lib/dryIceQuickEntry";
 
 interface DryIceQuickEntryBarProps {
   productTypes: { id: string; name: string }[];
-  packagingOptions: { id: string; name: string }[];
+  packagingOptions: DryIcePackagingOptionLike[];
   orders: DryIceOrderSummaryLike[];
   selectedLocationFilter?: "all" | "sol_emmen" | "sol_tilburg";
   onCreated: () => void;
@@ -87,6 +90,7 @@ export function DryIceQuickEntryBar({
     savedPrefs.alreadyCompleted ?? true
   );
   const lastSubmitRef = useRef<{ sig: string; at: number } | null>(null);
+  const didAutoMatchInitialRef = useRef(false);
   const [location, setLocation] = useState<"sol_emmen" | "sol_tilburg">(
     selectedLocationFilter !== "all" ? selectedLocationFilter : "sol_emmen"
   );
@@ -150,6 +154,21 @@ export function DryIceQuickEntryBar({
     }
   }, [productTypes, defaultProductTypeId, productTypeId]);
 
+  // Auto-match initial saved/default quantity when packaging options load and no packaging is set yet
+  useEffect(() => {
+    if (didAutoMatchInitialRef.current || packagingOptions.length === 0) return;
+    didAutoMatchInitialRef.current = true;
+    const initialKg = parseDryIceKgInput(quantityInput);
+    const match = resolvePackagingForQuantity(initialKg, packagingOptions);
+    if (!packagingId && match) {
+      setPackagingId(match.packagingId);
+      setBoxCountInput(match.boxCount ? String(match.boxCount) : "1");
+      setContainerHasWheels(match.defaultHasWheels);
+    } else if (packagingId && containerHasWheels === null && match && match.packagingId === packagingId && match.defaultHasWheels !== null) {
+      setContainerHasWheels(match.defaultHasWheels);
+    }
+  }, [packagingOptions, packagingId, quantityInput, containerHasWheels]);
+
   const quickCustomers = useMemo(() => extractQuickCustomers(orders, 5), [orders]);
 
   const selectedPackaging = packagingOptions.find((p) => p.id === packagingId);
@@ -160,11 +179,32 @@ export function DryIceQuickEntryBar({
   const parsedQuantityKg = parseDryIceKgInput(quantityInput);
   const parsedBoxCount = Math.max(1, parseInt(boxCountInput, 10) || 1);
 
+  const syncPackagingForQuantity = (kg: number | null) => {
+    const match = resolvePackagingForQuantity(kg, packagingOptions);
+    if (match) {
+      setPackagingId(match.packagingId);
+      setBoxCountInput(match.boxCount ? String(match.boxCount) : "1");
+      setContainerHasWheels(match.defaultHasWheels);
+      return;
+    }
+    const currentPkg = packagingOptions.find((p) => p.id === packagingId);
+    if (currentPkg && !shouldKeepPackagingForQuantity(kg, currentPkg)) {
+      setPackagingId("");
+      setBoxCountInput("1");
+      setContainerHasWheels(null);
+    }
+  };
+
+  const applyQuantityInput = (rawValue: string) => {
+    setQuantityInput(rawValue);
+    syncPackagingForQuantity(parseDryIceKgInput(rawValue));
+  };
+
   const adjustQuantity = (delta: number) => {
     haptic("light");
     const base = parsedQuantityKg ?? 0;
     const next = Math.max(1, Math.round((base + delta) * 100) / 100);
-    setQuantityInput(formatDryIceKgInput(next));
+    applyQuantityInput(formatDryIceKgInput(next));
   };
 
   const applyQuickCustomer = (preset: (typeof quickCustomers)[number]) => {
@@ -177,14 +217,28 @@ export function DryIceQuickEntryBar({
     ) {
       setProductTypeId(preset.lastProductTypeId);
     }
-    if (
-      preset.lastPackagingId &&
-      packagingOptions.some((pkg) => pkg.id === preset.lastPackagingId)
-    ) {
-      setPackagingId(preset.lastPackagingId);
-    }
     if (preset.lastQuantityKg > 0) {
       setQuantityInput(formatDryIceKgInput(preset.lastQuantityKg));
+    }
+    const hasValidPresetPackaging =
+      preset.lastPackagingId &&
+      packagingOptions.some((pkg) => pkg.id === preset.lastPackagingId);
+    const match = resolvePackagingForQuantity(
+      preset.lastQuantityKg > 0 ? preset.lastQuantityKg : parsedQuantityKg,
+      packagingOptions
+    );
+    if (hasValidPresetPackaging) {
+      setPackagingId(preset.lastPackagingId!);
+      setContainerHasWheels(
+        match && match.packagingId === preset.lastPackagingId ? match.defaultHasWheels : null
+      );
+      if (match && match.packagingId === preset.lastPackagingId && match.boxCount) {
+        setBoxCountInput(String(match.boxCount));
+      }
+    } else if (match) {
+      setPackagingId(match.packagingId);
+      setBoxCountInput(match.boxCount ? String(match.boxCount) : "1");
+      setContainerHasWheels(match.defaultHasWheels);
     }
     setTimeout(() => {
       kgInputRef.current?.focus();
@@ -415,7 +469,7 @@ export function DryIceQuickEntryBar({
                       inputMode="decimal"
                       value={quantityInput}
                       onFocus={(e) => e.target.select()}
-                      onChange={(e) => setQuantityInput(e.target.value)}
+                      onChange={(e) => applyQuantityInput(e.target.value)}
                       placeholder="kg"
                       className="h-10 pr-8 text-center font-semibold text-base bg-background"
                     />
@@ -522,7 +576,7 @@ export function DryIceQuickEntryBar({
                       type="button"
                       onClick={() => {
                         haptic("light");
-                        setQuantityInput(String(kg));
+                        applyQuantityInput(String(kg));
                       }}
                       className={cn(
                         "h-11 md:h-8 min-w-[2.75rem] rounded-md px-2 text-xs font-semibold border transition-all shrink-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

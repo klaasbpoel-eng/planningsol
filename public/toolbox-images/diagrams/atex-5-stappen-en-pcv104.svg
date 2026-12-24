@@ -78,31 +78,31 @@
       <!-- Bottom Left: Beslisboom afblazen -->
       <rect x="32" y="262" width="520" height="186" rx="12" fill="#FFFFFF" stroke="#F26B43" stroke-width="2.5" filter="url(#sh)"/>
       <text x="54" y="292" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#B83D18">Beslisboom: via welke klep blaas je af?</text>
-      <rect x="54" y="310" width="224" height="118" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
-      <circle cx="84" cy="336" r="12" fill="#15803D"/>
-  <path d="M 78.6 336 L 82.8 340.56 L 89.76 331.92" stroke="#fff" stroke-width="2.64" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="106" y="342" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#14532D">Minder dan 4%</text>
-      <text x="72" y="370" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">Brandbaar gas verdund</text>
-      <text x="72" y="396" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#14532D">→ Gewone aflaat: V120</text>
-      <text x="72" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#475569">Daarna V120 weer sluiten.</text>
+      <rect x="50" y="310" width="212" height="118" rx="10" fill="#ECFDF3" stroke="#15803D" stroke-width="2"/>
+      <circle cx="76" cy="336" r="12" fill="#15803D"/>
+  <path d="M 70.6 336 L 74.8 340.56 L 81.76 331.92" stroke="#fff" stroke-width="2.64" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="96" y="341" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#14532D">Minder dan 4%</text>
+      <text x="66" y="370" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Brandbaar gas verdund</text>
+      <text x="66" y="396" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#14532D">→ Gewone aflaat: V120</text>
+      <text x="66" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#475569">Daarna V120 weer sluiten.</text>
 
-      <rect x="298" y="310" width="234" height="118" rx="10" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
-      <circle cx="328" cy="336" r="12" fill="#DC2626"/>
-  <path d="M 323.44 331.44 L 332.56 340.56 M 332.56 331.44 L 323.44 340.56" stroke="#fff" stroke-width="2.64" stroke-linecap="round"/>
-      <text x="350" y="342" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#7F1D1D">Meer dan 4% of zuiver</text>
-      <text x="316" y="370" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#7F1D1D">NOOIT via gewone V120!</text>
-      <text x="316" y="396" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="800" fill="#7F1D1D">→ Reduceer PCV104</text>
-      <text x="316" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#7F1D1D">Waterstof geeft onzichtbare vlam!</text>
+      <rect x="276" y="310" width="260" height="118" rx="10" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <circle cx="302" cy="336" r="12" fill="#DC2626"/>
+  <path d="M 297.44 331.44 L 306.56 340.56 M 306.56 331.44 L 297.44 340.56" stroke="#fff" stroke-width="2.64" stroke-linecap="round"/>
+      <text x="322" y="341" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">Meer dan 4% of zuiver</text>
+      <text x="292" y="370" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="600" fill="#7F1D1D">NOOIT via gewone V120!</text>
+      <text x="292" y="396" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#7F1D1D">→ Reduceer PCV104</text>
+      <text x="292" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" fill="#7F1D1D">Waterstof geeft onzichtbare vlam!</text>
 
       <!-- Bottom Right: Analysevolgorde -->
       <rect x="574" y="262" width="354" height="186" rx="12" fill="#EAF2F8" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
-      <text x="596" y="292" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Vaste analysevolgorde (≤ 10 bar)</text>
-      <rect x="596" y="308" width="310" height="36" rx="8" fill="#FFFFFF" stroke="#B7D1E6"/>
-      <text x="612" y="331" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">1. Water (ppm H₂O) — Shaw</text>
-      <rect x="596" y="352" width="310" height="36" rx="8" fill="#FFFFFF" stroke="#B7D1E6"/>
-      <text x="612" y="375" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">2. CO₂ (ppm) — meetbuisje</text>
-      <rect x="596" y="396" width="310" height="36" rx="8" fill="#FFF2EE" stroke="#F26B43"/>
-      <text x="612" y="419" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#B83D18">3. Pas daarna Zuurstof (O₂) — Teledyne!</text>
+      <text x="590" y="292" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#004B86">Vaste analysevolgorde (≤ 10 bar)</text>
+      <rect x="590" y="308" width="322" height="36" rx="8" fill="#FFFFFF" stroke="#B7D1E6"/>
+      <text x="606" y="331" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">1. Water (ppm H₂O) — Shaw</text>
+      <rect x="590" y="352" width="322" height="36" rx="8" fill="#FFFFFF" stroke="#B7D1E6"/>
+      <text x="606" y="375" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">2. CO₂ (ppm) — meetbuisje</text>
+      <rect x="590" y="396" width="322" height="36" rx="8" fill="#FFF2EE" stroke="#F26B43"/>
+      <text x="606" y="419" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="800" fill="#B83D18">3. Pas daarna Zuurstof (O₂) — Teledyne!</text>
       
   <!-- Footer -->
   <text x="928" y="476" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>

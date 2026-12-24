@@ -26,7 +26,7 @@
   <rect x="576" y="0" width="240" height="8" fill="#62B5E5"/>
   <rect x="816" y="0" width="144" height="8" fill="#F26B43"/>
   <!-- Header -->
-  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="23" font-weight="800" fill="#004B86">Pesten, ongewenst gedrag of te hoge werkdruk: je staat er niet alleen voor</text>
+  <text x="32" y="44" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="800" fill="#004B86">Wie bel ik bij pesten, agressie of hoge werkdruk?</text>
   <text x="32" y="68" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="500" fill="#475569">Kies met wie jij het fijnste praat — alle gesprekken bij vertrouwenspersonen zijn geheim</text>
   <rect x="810" y="24" width="118" height="32" rx="16" fill="#EAF2F8" stroke="#B7D1E6" stroke-width="1.5"/>
   <text x="869" y="45" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#004B86">PSA</text>
@@ -40,7 +40,7 @@
       <text x="177" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Bij te hoge werkdruk</text><text x="177" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">of ruzie in het team</text>
       <rect x="54" y="268" width="246" height="36" rx="8" fill="#004B86"/>
       <text x="177" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">Direct bespreken</text>
-      <text x="177" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">We verdelen het werk samen.</text>
+      <text x="177" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">We verdelen het werk samen.</text>
       
       <rect x="338" y="114" width="286" height="234" rx="14" fill="#EDF7FD" stroke="#0369A1" stroke-width="2.5" filter="url(#sh)"/>
       <circle cx="481" cy="148" r="18" fill="#0369A1"/>
@@ -49,7 +49,7 @@
       <text x="481" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Als je het liever niet met</text><text x="481" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">je baas bespreekt</text>
       <rect x="358" y="268" width="246" height="36" rx="8" fill="#0369A1"/>
       <text x="481" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">HR Manager SOL NL</text>
-      <text x="481" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">100% vertrouwelijk gesprek.</text>
+      <text x="481" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">100% vertrouwelijk gesprek.</text>
       
       <rect x="642" y="114" width="286" height="234" rx="14" fill="#F0FDFA" stroke="#0F766E" stroke-width="2.5" filter="url(#sh)"/>
       <circle cx="785" cy="148" r="18" fill="#0F766E"/>
@@ -58,7 +58,7 @@
       <text x="785" y="234" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">Onafhankelijk, buiten</text><text x="785" y="252" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">SOL Nederland</text>
       <rect x="662" y="268" width="246" height="36" rx="8" fill="#0F766E"/>
       <text x="785" y="292" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15.5" font-weight="800" fill="#fff">030-2572914</text>
-      <text x="785" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">Laura Möhlman (arbodienst)</text><text x="785" y="340" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="undefined">Spreek boodschap in!</text>
+      <text x="785" y="324" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">Laura Möhlman (arbodienst)</text><text x="785" y="340" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">Spreek boodschap in!</text>
       
 
       <rect x="34" y="366" width="894" height="40" rx="8" fill="#FFFFFF" stroke="#F26B43" stroke-width="2"/>

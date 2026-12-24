@@ -19,6 +19,7 @@ interface Props {
   section: SectionData;
   index: number;
   interactive?: boolean;
+  presentationMode?: boolean;
   onChecklistChange?: (sectionId: string, checkedItems: boolean[]) => void;
   onQuizAnswer?: (sectionId: string, answers: number[]) => void;
 }
@@ -117,7 +118,7 @@ function extractPlainTextForSpeech(section: SectionData): string {
   return "";
 }
 
-export function ToolboxSectionRenderer({ section, index, interactive = false, onChecklistChange, onQuizAnswer }: Props) {
+export function ToolboxSectionRenderer({ section, index, interactive = false, presentationMode = false, onChecklistChange, onQuizAnswer }: Props) {
   const [quizAnswers, setQuizAnswers] = useState<number[]>([]);
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [checkedItems, setCheckedItems] = useState<boolean[]>([]);
@@ -161,7 +162,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
     switch (section.section_type) {
       case "text":
         return (
-          <div className="sol-toolbox-prose max-w-none">
+          <div className={cn("sol-toolbox-prose max-w-none", presentationMode && "text-[1.06rem] leading-relaxed")}>
             {renderTextContent(section.content)}
           </div>
         );
@@ -171,23 +172,38 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
           <div className="space-y-2">
             {section.content && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setZoomOpen(true)}
-                  className="group relative block w-full overflow-hidden rounded-xl border border-border bg-white p-2 shadow-sm transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-sol-blue"
-                  aria-label={`Afbeelding vergroten: ${section.title || "Schema"}`}
-                >
-                  <img
-                    src={section.content}
-                    alt={section.title || "Afbeelding"}
-                    className="w-full max-h-[480px] object-contain mx-auto"
-                    loading="lazy"
-                  />
-                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 group-hover:bg-sol-blue group-hover:text-white transition-colors">
-                    <ZoomIn className="h-3.5 w-3.5" />
-                    Klik of tik om groot te bekijken
-                  </span>
-                </button>
+                <figure className="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => setZoomOpen(true)}
+                    className="group relative block w-full bg-white p-3 sm:p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-sol-blue"
+                    aria-label={`Afbeelding vergroten: ${section.title || "Schema"}`}
+                  >
+                    <img
+                      src={section.content}
+                      alt={section.title || "Afbeelding"}
+                      className={cn(
+                        "w-full object-contain mx-auto transition-transform duration-300 group-hover:scale-[1.01]",
+                        presentationMode ? "max-h-[60vh]" : "max-h-[520px]"
+                      )}
+                      loading="lazy"
+                    />
+                  </button>
+                  <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                      <ImageIcon className="h-3.5 w-3.5 text-[#004B86]" />
+                      {section.title || "Praktijkschema / infographic"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoomOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-medium text-[#004B86] hover:bg-[#004B86] hover:text-white hover:border-[#004B86] transition-colors"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5" />
+                      Groot bekijken
+                    </button>
+                  </figcaption>
+                </figure>
                 <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
                   <DialogContent className="w-[96vw] max-w-6xl max-h-[92vh] overflow-auto bg-white text-slate-900 p-4 sm:p-6">
                     <DialogTitle className="text-base font-bold text-[#004B86] mb-3 pr-8">
@@ -427,14 +443,18 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
   const isSupervisorSection = !!section.title && /voor de supervisor/i.test(section.title);
 
   return (
-    <div className="animate-fade-in-up" style={{ animationDelay: `${index * 40}ms` }}>
+    <section id={`toolbox-section-${section.id}`} className="animate-fade-in-up scroll-mt-6" style={{ animationDelay: `${index * 30}ms` }}>
       {section.title && (
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-          <div className={cn(
-            "flex items-center gap-2.5 border-l-4 pl-3.5 py-0.5 min-w-0",
-            isSupervisorSection ? "border-slate-700 dark:border-sol-sky" : "border-sol-blue"
-          )}>
-            <span className="inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded bg-sol-blue/10 text-sol-blue dark:text-sol-sky text-xs font-bold tabular-nums shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2.5 border-b border-border/80">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={cn(
+                "inline-flex items-center justify-center h-6 min-w-7 px-2 rounded-full text-xs font-bold tabular-nums shrink-0",
+                isSupervisorSection
+                  ? "bg-slate-800 text-white dark:bg-sol-sky dark:text-sol-navy"
+                  : "bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky"
+              )}
+            >
               {String(index + 1).padStart(2, "0")}
             </span>
             {isSupervisorSection ? (
@@ -442,7 +462,14 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
             ) : (
               sectionIcons[section.section_type]
             )}
-            <h3 className="text-lg font-bold text-sol-blue dark:text-sol-sky leading-snug">{section.title}</h3>
+            <h3
+              className={cn(
+                "font-bold text-sol-blue dark:text-sol-sky leading-snug tracking-tight",
+                presentationMode ? "text-xl sm:text-2xl" : "text-lg"
+              )}
+            >
+              {section.title}
+            </h3>
           </div>
           {canSpeak && (
             <Button
@@ -460,6 +487,6 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, on
         </div>
       )}
       {renderContent()}
-    </div>
+    </section>
   );
 }

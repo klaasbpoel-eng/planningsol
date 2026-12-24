@@ -345,7 +345,7 @@ function ToolboxPageContent({
 
             return (
               <Card key={toolbox.id} className="overflow-hidden flex flex-col h-full border border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 group cursor-pointer" onClick={() => openViewer(toolbox)}>
-                <div className="relative h-44 w-full overflow-hidden bg-sol-blue">
+                <div className="relative aspect-video w-full overflow-hidden bg-sol-blue">
                   {(toolbox.cover_image_url || toolbox.thumbnail_url) ? (
                     <>
                       <img
@@ -429,6 +429,12 @@ function ToolboxPageContent({
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {toolbox.estimated_duration_minutes} min
+                      </span>
+                    )}
+                    {toolbox.validity_months && (
+                      <span className="flex items-center gap-1">
+                        <ShieldCheck className="h-3 w-3" />
+                        {toolbox.validity_months} mnd geldig
                       </span>
                     )}
                   </CardDescription>

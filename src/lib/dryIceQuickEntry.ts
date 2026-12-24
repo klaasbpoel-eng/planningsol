@@ -54,6 +54,84 @@ export interface BuildDryIceOrderPayloadInput {
   parentOrderId?: string | null;
 }
 
+export interface DryIcePackagingOptionLike {
+  id: string;
+  name: string;
+  capacity_kg?: number | string | null;
+}
+
+export interface PackagingMatchResult {
+  packagingId: string;
+  boxCount: number | null;
+  defaultHasWheels: boolean | null;
+}
+
+/**
+ * Extract numeric capacity in kg from a dry-ice packaging option.
+ */
+export function getPackagingCapacityKg(pkg: DryIcePackagingOptionLike): number | null {
+  if (pkg.capacity_kg !== undefined && pkg.capacity_kg !== null && pkg.capacity_kg !== "") {
+    const parsed = Number(pkg.capacity_kg);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const match = pkg.name.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+  if (!match) return null;
+  const parsed = Number(match[1].replace(",", "."));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * Resolve the matching packaging option for an exact dry-ice weight (e.g. 200 kg -> 200KG container).
+ * Returns default wheel setting for known container sizes (120/200 -> true, 360 -> false).
+ */
+export function resolvePackagingForQuantity(
+  quantityKg: number | null,
+  packagingOptions: DryIcePackagingOptionLike[]
+): PackagingMatchResult | null {
+  if (!quantityKg || quantityKg <= 0 || packagingOptions.length === 0) return null;
+
+  const exact = packagingOptions.find((pkg) => {
+    const cap = getPackagingCapacityKg(pkg);
+    return cap !== null && Math.abs(cap - quantityKg) < 0.001;
+  });
+  if (!exact) return null;
+
+  const lowerName = exact.name.toLowerCase();
+  const isEps = lowerName.includes("eps");
+  const isKunststof = lowerName.includes("kunststof");
+
+  let defaultHasWheels: boolean | null = null;
+  if (isKunststof) {
+    if (Math.abs(quantityKg - 120) < 0.001 || Math.abs(quantityKg - 200) < 0.001) {
+      defaultHasWheels = true;
+    } else if (Math.abs(quantityKg - 360) < 0.001) {
+      defaultHasWheels = false;
+    }
+  }
+
+  return {
+    packagingId: exact.id,
+    boxCount: isEps ? 1 : null,
+    defaultHasWheels,
+  };
+}
+
+/**
+ * Decide whether an already selected fixed-capacity packaging should stay selected
+ * for a quantity that has no exact single-unit match (keeps exact multiples like 240 kg = 2x 120 kg).
+ */
+export function shouldKeepPackagingForQuantity(
+  quantityKg: number | null,
+  currentPackaging: DryIcePackagingOptionLike | undefined
+): boolean {
+  if (!currentPackaging) return false;
+  const cap = getPackagingCapacityKg(currentPackaging);
+  if (cap === null) return true;
+  if (!quantityKg || quantityKg <= 0) return false;
+  const ratio = quantityKg / cap;
+  return ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 0.001;
+}
+
 /**
  * Parse a numeric dry-ice weight input string (supporting Dutch commas).
  */

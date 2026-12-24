@@ -52,9 +52,9 @@
       <text x="282" y="200" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" fill="#475569">Hier NIET op krimpen!</text>
 
       <!-- Safe heating arrow -->
-      <line x1="340" y1="264" x2="254" y2="264" stroke="#15803D" stroke-width="3" marker-end="url(#arrGreen)"/>
-      <text x="348" y="259" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">Krimp op de</text>
-      <text x="348" y="276" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#14532D">zijkant / onderkant</text>
+      <line x1="312" y1="264" x2="250" y2="264" stroke="#15803D" stroke-width="3" marker-end="url(#arrGreen)"/>
+      <text x="320" y="259" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="800" fill="#14532D">Krimp op de</text>
+      <text x="320" y="276" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="800" fill="#14532D">zijkant / onderkant</text>
       <text x="254" y="390" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#475569">Zo trekt de klant het seal in één keer open.</text>
 
       <!-- Right: Safety rules -->
@@ -70,9 +70,9 @@
 
       <rect x="498" y="264" width="428" height="140" rx="12" fill="#EAF2F8" stroke="#004B86" stroke-width="2" filter="url(#sh)"/>
       <text x="524" y="296" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="16" font-weight="800" fill="#004B86">Na gebruik &amp; keuring</text>
-      <text x="524" y="324" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Zet het pistool altijd in de <tspan font-weight="800">vaste houder</tspan> (kop omhoog)</text>
-      <text x="524" y="350" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Eerst helemaal laten <tspan font-weight="800">afkoelen</tspan> vóór opbergen</text>
-      <text x="524" y="376" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Max. <tspan font-weight="800">2000 W</tspan> + geldige jaarlijkse keuring</text>
+      <text x="524" y="324" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• Zet pistool altijd in de <tspan font-weight="800">vaste houder</tspan> (kop omhoog)</text>
+      <text x="524" y="350" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• Eerst helemaal laten <tspan font-weight="800">afkoelen</tspan> vóór opbergen</text>
+      <text x="524" y="376" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">• Max. <tspan font-weight="800">2000 W</tspan> + geldige jaarlijkse keuring</text>
       
   <!-- Footer -->
   <text x="928" y="426" text-anchor="end" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">SOL Nederland · Praktijkschema</text>

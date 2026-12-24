@@ -46,7 +46,7 @@
       <text x="56" y="284" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">2. Laat eerst de druk weg (aflaat of noodknop)</text>
       <text x="56" y="312" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">3. Wacht op afstand tot het sissen stopt</text>
       <text x="56" y="340" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">4. Controleer O-ring / afsluiter</text>
-      <text x="56" y="372" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" font-weight="800" fill="#B83D18">Let op: 2-comp. mengsel gelekt? Hele rek opnieuw vullen!</text>
+      <text x="56" y="372" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.8" font-weight="800" fill="#B83D18">Let op: 2-comp. mengsel gelekt? Hele rek opnieuw vullen!</text>
 
       <!-- Right: ROOD = CALAMITEIT -->
       <rect x="492" y="180" width="434" height="214" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5" filter="url(#sh)"/>

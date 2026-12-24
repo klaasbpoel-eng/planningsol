@@ -7,7 +7,10 @@ import {
   generateDryIceOrderNumber,
   parseDryIceKgInput,
   resolveDefaultProductTypeId,
+  resolvePackagingForQuantity,
   saveDryIceEntryPreferences,
+  shouldKeepPackagingForQuantity,
+  type DryIcePackagingOptionLike,
   type QuickCustomerPreset,
 } from "@/lib/dryIceQuickEntry";
 import {
@@ -72,7 +75,7 @@ export function CreateDryIceOrderDialog({
   const [showDetails, setShowDetails] = useState(false);
 
   const [productTypes, setProductTypes] = useState<{ id: string; name: string }[]>([]);
-  const [packagingOptions, setPackagingOptions] = useState<{ id: string; name: string }[]>([]);
+  const [packagingOptions, setPackagingOptions] = useState<DryIcePackagingOptionLike[]>([]);
 
   const selectedPackaging = packagingOptions.find(p => p.id === packagingId);
   const isEpsPackaging = selectedPackaging?.name.toLowerCase().includes("eps");
@@ -157,6 +160,24 @@ export function CreateDryIceOrderDialog({
   const parsedQuantityKg = parseDryIceKgInput(quantityInput);
   const quantityKg = parsedQuantityKg ?? 0;
   const parsedBoxCount = Math.max(1, parseInt(boxCountInput, 10) || 1);
+
+  const applyQuantityInput = (rawValue: string) => {
+    setQuantityInput(rawValue);
+    const nextKg = parseDryIceKgInput(rawValue);
+    const match = resolvePackagingForQuantity(nextKg, packagingOptions);
+    if (match) {
+      setPackagingId(match.packagingId);
+      setBoxCountInput(match.boxCount ? String(match.boxCount) : "1");
+      setContainerHasWheels(match.defaultHasWheels);
+      return;
+    }
+    const currentPkg = packagingOptions.find((p) => p.id === packagingId);
+    if (currentPkg && !shouldKeepPackagingForQuantity(nextKg, currentPkg)) {
+      setPackagingId("");
+      setBoxCountInput("1");
+      setContainerHasWheels(null);
+    }
+  };
 
   const handleCreate = async (keepOpen = false) => {
     if (!currentProfileId) {
@@ -320,6 +341,28 @@ export function CreateDryIceOrderDialog({
                       if (preset.lastQuantityKg > 0) {
                         setQuantityInput(formatDryIceKgInput(preset.lastQuantityKg));
                       }
+                      const hasValidPresetPackaging =
+                        preset.lastPackagingId &&
+                        packagingOptions.some((pkg) => pkg.id === preset.lastPackagingId);
+                      const match = resolvePackagingForQuantity(
+                        preset.lastQuantityKg > 0 ? preset.lastQuantityKg : parsedQuantityKg,
+                        packagingOptions
+                      );
+                      if (hasValidPresetPackaging) {
+                        setPackagingId(preset.lastPackagingId!);
+                        setContainerHasWheels(
+                          match && match.packagingId === preset.lastPackagingId
+                            ? match.defaultHasWheels
+                            : null
+                        );
+                        if (match && match.packagingId === preset.lastPackagingId && match.boxCount) {
+                          setBoxCountInput(String(match.boxCount));
+                        }
+                      } else if (match) {
+                        setPackagingId(match.packagingId);
+                        setBoxCountInput(match.boxCount ? String(match.boxCount) : "1");
+                        setContainerHasWheels(match.defaultHasWheels);
+                      }
                       if (preset.lastProductTypeId && productTypes.some((pt) => pt.id === preset.lastProductTypeId)) {
                         setProductTypeId(preset.lastProductTypeId);
                       }
@@ -358,7 +401,7 @@ export function CreateDryIceOrderDialog({
                 aria-label="5 kg minder"
                 onClick={() => {
                   haptic("light");
-                  setQuantityInput(formatDryIceKgInput(Math.max(1, quantityKg - 5)));
+                  applyQuantityInput(formatDryIceKgInput(Math.max(1, quantityKg - 5)));
                 }}
                 disabled={quantityKg <= 1}
               >
@@ -370,7 +413,7 @@ export function CreateDryIceOrderDialog({
                   inputMode="decimal"
                   value={quantityInput}
                   onFocus={(e) => e.target.select()}
-                  onChange={(e) => setQuantityInput(e.target.value)}
+                  onChange={(e) => applyQuantityInput(e.target.value)}
                   className="h-11 text-center text-lg font-semibold bg-background pr-8"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">kg</span>
@@ -383,7 +426,7 @@ export function CreateDryIceOrderDialog({
                 aria-label="5 kg meer"
                 onClick={() => {
                   haptic("light");
-                  setQuantityInput(formatDryIceKgInput(quantityKg + 5));
+                  applyQuantityInput(formatDryIceKgInput(quantityKg + 5));
                 }}
               >
                 <Plus className="h-4 w-4" />
@@ -394,7 +437,7 @@ export function CreateDryIceOrderDialog({
                 <button
                   key={n}
                   type="button"
-                  onClick={() => { haptic("light"); setQuantityInput(String(n)); }}
+                  onClick={() => { haptic("light"); applyQuantityInput(String(n)); }}
                   className={cn(
                     "h-8 min-w-[2.75rem] rounded-md px-2 text-sm font-medium transition-all shrink-0",
                     "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",

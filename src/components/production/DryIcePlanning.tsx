@@ -64,6 +64,7 @@ interface ProductType {
 interface Packaging {
   id: string;
   name: string;
+  capacity_kg?: number | string | null;
 }
 
 interface DryIceOrder {

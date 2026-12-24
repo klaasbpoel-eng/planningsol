@@ -66,13 +66,13 @@
       <rect x="673" y="154" width="20" height="22" rx="3" fill="#64748B" stroke="#0F172A" stroke-width="2"/>
       <rect x="653" y="236" width="60" height="72" rx="14" fill="#62B5E5" opacity="0.85"/>
       <text x="683" y="210" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">GAS</text>
-      <text x="683" y="276" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#00325B">Vloeistof</text>
+      <text x="683" y="276" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="10" font-weight="800" fill="#00325B">Vloeistof</text>
       <!-- Half full vs full -->
       <rect x="786" y="172" width="66" height="140" rx="22" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/>
       <rect x="809" y="154" width="20" height="22" rx="3" fill="#64748B" stroke="#0F172A" stroke-width="2"/>
       <rect x="789" y="200" width="60" height="108" rx="14" fill="#62B5E5" opacity="0.95"/>
       <text x="819" y="191" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F172A">GAS</text>
-      <text x="819" y="262" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="800" fill="#00325B">Vloeistof</text>
+      <text x="819" y="262" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="10" font-weight="800" fill="#00325B">Vloeistof</text>
       <!-- Scale bar underneath -->
       <rect x="628" y="316" width="110" height="14" rx="4" fill="#475569"/>
       <rect x="764" y="316" width="110" height="14" rx="4" fill="#004B86"/>

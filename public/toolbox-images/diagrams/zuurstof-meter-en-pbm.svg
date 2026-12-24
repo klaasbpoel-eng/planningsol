@@ -50,7 +50,7 @@
       <text x="480" y="236" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#14532D">Normale buitenlucht = 21%</text>
 
       <!-- Left card: Cilinders PBM -->
-      <rect x="44" y="258" width="286" height="162" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
+      <rect x="44" y="258" width="286" height="168" rx="12" fill="#FFFFFF" stroke="#B7D1E6" stroke-width="2" filter="url(#sh)"/>
       <rect x="44" y="258" width="286" height="38" rx="12" fill="#004B86"/>
       <rect x="44" y="280" width="286" height="16" fill="#004B86"/>
       <text x="187" y="283" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Gasvormige cilinders</text>
@@ -58,21 +58,21 @@
       <text x="76" y="341" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13" fill="#475569">(lange mouwen)</text>
       <text x="64" y="366" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Schone lederen handschoenen</text>
       <text x="64" y="391" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Veiligheidsschoenen</text>
-      <text x="64" y="411" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#004B86">Alles 100% vet- en olievrij!</text>
+      <text x="64" y="413" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#004B86">Alles 100% vet- en olievrij!</text>
 
       <!-- Middle card: Dewars PBM -->
-      <rect x="346" y="258" width="286" height="162" rx="12" fill="#FFFFFF" stroke="#62B5E5" stroke-width="2" filter="url(#sh)"/>
+      <rect x="346" y="258" width="286" height="168" rx="12" fill="#FFFFFF" stroke="#62B5E5" stroke-width="2" filter="url(#sh)"/>
       <rect x="346" y="258" width="286" height="38" rx="12" fill="#0369A1"/>
       <rect x="346" y="280" width="286" height="16" fill="#0369A1"/>
       <text x="489" y="283" text-anchor="middle" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Dewars (vloeibare O₂)</text>
-      <text x="366" y="322" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Gelaatsscherm + gehoorbesch.</text>
-      <text x="366" y="348" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Brandvertragende lange mouwen</text>
-      <text x="366" y="374" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Cryogene handschoenen (kou!)</text>
-      <text x="366" y="400" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#0F172A">• Alleen op steen/beton vullen</text>
-      <text x="366" y="416" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#7F1D1D">Nooit op asfalt of hout!</text>
+      <text x="366" y="320" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Gelaatsscherm + gehoorbesch.</text>
+      <text x="366" y="344" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Brandvertragende lange mouwen</text>
+      <text x="366" y="368" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Cryogene handschoenen (kou!)</text>
+      <text x="366" y="392" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A">• Alleen op steen/beton vullen</text>
+      <text x="366" y="413" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="12" font-weight="700" fill="#7F1D1D">Nooit op asfalt of hout!</text>
 
       <!-- Right card: NOOIT -->
-      <rect x="648" y="258" width="268" height="162" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
+      <rect x="648" y="258" width="268" height="168" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" filter="url(#sh)"/>
       <circle cx="682" cy="286" r="13" fill="#DC2626"/>
   <path d="M 677.06 281.06 L 686.94 290.94 M 686.94 281.06 L 677.06 290.94" stroke="#fff" stroke-width="2.86" stroke-linecap="round"/>
       <text x="704" y="292" font-family="'Noto Sans', 'Inter', Arial, sans-serif" font-size="15" font-weight="800" fill="#7F1D1D">NOOIT DOEN!</text>

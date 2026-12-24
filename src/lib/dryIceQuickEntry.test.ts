@@ -3,8 +3,11 @@ import {
   buildDryIceOrderPayload,
   extractQuickCustomers,
   formatDryIceKgInput,
+  getPackagingCapacityKg,
   parseDryIceKgInput,
   resolveDefaultProductTypeId,
+  resolvePackagingForQuantity,
+  shouldKeepPackagingForQuantity,
 } from "./dryIceQuickEntry";
 
 describe("dryIceQuickEntry", () => {
@@ -102,5 +105,48 @@ describe("dryIceQuickEntry", () => {
     expect(payload.container_has_wheels).toBeNull();
     expect(payload.status).toBe("completed");
     expect(payload.scheduled_date).toBe("2026-12-17");
+  });
+
+  it("matches exact packaging options by capacity_kg or name fallback and wheel defaults", () => {
+    const options = [
+      { id: "eps-5", name: "EPS Verpakking 5KG", capacity_kg: "5" },
+      { id: "eps-15", name: "EPS Verpakking 15KG", capacity_kg: 15 },
+      { id: "eps-22", name: "EPS Verpakking 22KG", capacity_kg: "22" },
+      { id: "con-120", name: "Kunststof container 120KG", capacity_kg: "120" },
+      { id: "con-200", name: "Kunststof container 200KG", capacity_kg: null },
+      { id: "con-360", name: "Kunststof container 360KG", capacity_kg: "360" },
+      { id: "bulk", name: "Bulk (onverpakt)", capacity_kg: null },
+    ];
+
+    expect(getPackagingCapacityKg(options[0])).toBe(5);
+    expect(getPackagingCapacityKg(options[4])).toBe(200);
+    expect(getPackagingCapacityKg(options[6])).toBeNull();
+
+    expect(resolvePackagingForQuantity(200, options)).toEqual({
+      packagingId: "con-200",
+      boxCount: null,
+      defaultHasWheels: true,
+    });
+    expect(resolvePackagingForQuantity(120, options)).toEqual({
+      packagingId: "con-120",
+      boxCount: null,
+      defaultHasWheels: true,
+    });
+    expect(resolvePackagingForQuantity(360, options)).toEqual({
+      packagingId: "con-360",
+      boxCount: null,
+      defaultHasWheels: false,
+    });
+    expect(resolvePackagingForQuantity(5, options)).toEqual({
+      packagingId: "eps-5",
+      boxCount: 1,
+      defaultHasWheels: null,
+    });
+    expect(resolvePackagingForQuantity(20, options)).toBeNull();
+
+    // Keep exact multiples and generic packaging, clear mismatched fixed-capacity containers
+    expect(shouldKeepPackagingForQuantity(240, options[3])).toBe(true);
+    expect(shouldKeepPackagingForQuantity(20, options[4])).toBe(false);
+    expect(shouldKeepPackagingForQuantity(20, options[6])).toBe(true);
   });
 });
