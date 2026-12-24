@@ -10,6 +10,14 @@ import {
   type ItalyProductsConfig,
 } from "@/lib/fillPlanItaly";
 
+// Gedeelde listeners zodat álle gemounte rapport-/grafiekcomponenten direct meeschakelen
+// zodra de lijst "Extern besteld" wordt opgeslagen (zonder pagina-refresh).
+const italyConfigListeners = new Set<(next: ItalyProductsConfig) => void>();
+
+function notifyItalyConfigListeners(next: ItalyProductsConfig) {
+  italyConfigListeners.forEach((listener) => listener(next));
+}
+
 export function readLocalItalyConfig(): ItalyProductsConfig {
   try {
     if (typeof window === "undefined") return DEFAULT_ITALY_PRODUCTS_CONFIG;
@@ -60,6 +68,14 @@ export function useItalyProductsSetting() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Blijf live synchroon met updates uit andere componenten/dialogen in hetzelfde tabblad
+  useEffect(() => {
+    italyConfigListeners.add(setConfig);
+    return () => {
+      italyConfigListeners.delete(setConfig);
+    };
+  }, []);
 
   useEffect(() => {
     if (!queryClient) return;
@@ -115,6 +131,7 @@ export function useItalyProductsSetting() {
       setConfig(next);
       writeLocalItalyConfig(next);
       queryClient?.setQueryData(["app_settings", ITALY_PRODUCTS_SETTING_KEY], next);
+      notifyItalyConfigListeners(next);
 
       try {
         const { error } = await supabase.from("app_settings").upsert(
