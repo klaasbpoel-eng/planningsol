@@ -70,6 +70,10 @@ export const safe = (s: unknown) =>
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[•·]/g, "-")
+    .replace(/≤/g, "<=")
+    .replace(/≥/g, ">=")
+    .replace(/→/g, "->")
+    .replace(/…/g, "...")
     .replace(/[^\x20-\xFF\n]/g, "");
 
 /** Kleurt een cel groen/rood op basis van een "+x" / "-x" tekst. */
@@ -338,6 +342,133 @@ export class SolReport {
       doc.text(safe(subtitle), this.pageW - MARGIN, y, { align: "right" });
     }
     this.y = y + 5;
+  }
+
+  /** Genummerde sectiekop op een vaste positie en breedte (voor 2-koloms indeling). */
+  sectionAt(x: number, y: number, w: number, title: string, subtitle?: string) {
+    const { doc } = this;
+    this.sectionNo += 1;
+    this.fill(SOL.blue);
+    doc.rect(x, y - 3.4, 1.1, 4.3, "F");
+    this.font("bold", 10.5);
+    this.text(SOL.navy);
+    doc.text(`${this.sectionNo}. ${safe(title)}`, x + 3.2, y);
+    if (subtitle) {
+      this.font("normal", 7.2);
+      this.text(SOL.muted);
+      doc.text(safe(subtitle), x + w, y, { align: "right" });
+    }
+    return y + 4.5;
+  }
+
+  /** Gemarkeerd directiekader met linker accentbalk en vette kop. */
+  calloutBox(
+    title: string,
+    body: string,
+    opts?: { x?: number; y?: number; width?: number; accent?: RGB; bg?: RGB; bodySize?: number },
+  ): number {
+    const { doc } = this;
+    const x = opts?.x ?? MARGIN;
+    const w = opts?.width ?? this.contentW;
+    const startY = opts?.y ?? this.y;
+    const bodySize = opts?.bodySize ?? 8.2;
+    this.font("normal", bodySize);
+    const bodyLines = doc.splitTextToSize(safe(body), w - 9) as string[];
+    const h = 9 + bodyLines.length * (bodySize * 0.44);
+    if (opts?.y === undefined) this.ensure(h + 2);
+    const y = opts?.y ?? this.y;
+    this.fill(opts?.bg ?? ([239, 246, 252] as RGB));
+    this.draw(SOL.border);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(x, y, w, h, 1.3, 1.3, "FD");
+    this.fill(opts?.accent ?? SOL.blue);
+    doc.rect(x, y, 1.5, h, "F");
+    this.font("bold", 8.2);
+    this.text(SOL.navy);
+    doc.text(safe(title), x + 5, y + 5);
+    this.font("normal", bodySize);
+    this.text(SOL.text);
+    doc.text(bodyLines, x + 5, y + 9.2);
+    if (opts?.y === undefined) this.y = y + h + 4;
+    return y + h;
+  }
+
+  /** Gestructureerde kernpunten met vetgedrukte kop per punt. */
+  titledBullets(items: { lead: string; text: string }[], opts?: { columns?: 1 | 2; lineSize?: number }) {
+    const { doc } = this;
+    const cols = opts?.columns ?? 1;
+    const size = opts?.lineSize ?? 8.1;
+    const lineH = size * 0.44;
+    const filtered = items.filter((i) => i.text);
+    if (cols === 2 && filtered.length >= 2) {
+      const gap = 8;
+      const colW = (this.contentW - gap) / 2;
+      for (let i = 0; i < filtered.length; i += 2) {
+        const pair = filtered.slice(i, i + 2);
+        const heights = pair.map((it) => {
+          this.font("normal", size);
+          const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), colW - 4.2) as string[];
+          return Math.max(1, allLines.length) * lineH + 2.2;
+        });
+        const rowH = Math.max(...heights);
+        this.ensure(rowH + 1);
+        pair.forEach((it, ci) => {
+          const cx = MARGIN + ci * (colW + gap);
+          const cy = this.y;
+          this.fill(SOL.accent);
+          doc.circle(cx + 1.1, cy - 0.9, 0.7, "F");
+          this.font("bold", size);
+          this.text(SOL.navy);
+          const leadStr = safe(`${it.lead}: `);
+          const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), colW - 4.2) as string[];
+          if (allLines.length === 1) {
+            doc.text(leadStr, cx + 3.8, cy);
+            const lw = doc.getTextWidth(leadStr);
+            this.font("normal", size);
+            this.text(SOL.text);
+            doc.text(safe(it.text), cx + 3.8 + lw, cy);
+          } else {
+            doc.text(leadStr, cx + 3.8, cy);
+            const lw = doc.getTextWidth(leadStr);
+            this.font("normal", size);
+            this.text(SOL.text);
+            const firstPart = allLines[0].startsWith(leadStr)
+              ? allLines[0].slice(leadStr.length)
+              : allLines[0];
+            doc.text(firstPart, cx + 3.8 + lw, cy);
+            if (allLines.length > 1) {
+              doc.text(allLines.slice(1), cx + 3.8, cy + lineH);
+            }
+          }
+        });
+        this.y += rowH;
+      }
+      this.y += 2;
+      return;
+    }
+    filtered.forEach((it) => {
+      const leadStr = safe(`${it.lead}: `);
+      this.font("normal", size);
+      const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), this.contentW - 6) as string[];
+      this.ensure(allLines.length * lineH + 2);
+      this.fill(SOL.accent);
+      doc.circle(MARGIN + 1.1, this.y - 0.9, 0.7, "F");
+      this.font("bold", size);
+      this.text(SOL.navy);
+      doc.text(leadStr, MARGIN + 4, this.y);
+      const lw = doc.getTextWidth(leadStr);
+      this.font("normal", size);
+      this.text(SOL.text);
+      const firstPart = allLines[0].startsWith(leadStr)
+        ? allLines[0].slice(leadStr.length)
+        : allLines[0];
+      doc.text(firstPart, MARGIN + 4 + lw, this.y);
+      if (allLines.length > 1) {
+        doc.text(allLines.slice(1), MARGIN + 4, this.y + lineH);
+      }
+      this.y += allLines.length * lineH + 1.8;
+    });
+    this.y += 2;
   }
 
   /** Rij met kerncijferkaarten. */
@@ -625,10 +756,17 @@ export class SolReport {
       this.draw(SOL.border);
       doc.setLineWidth(0.2);
       doc.line(MARGIN, this.pageH - 10, this.pageW - MARGIN, this.pageH - 10);
-      this.font("normal", 7.5);
+      this.font("normal", this.pageW < 230 ? 7 : 7.5);
       this.text(SOL.muted);
-      doc.text("SOL Nederland B.V.  |  SOL Group - a breath of life  |  Intern gebruik", MARGIN, this.pageH - 6);
-      doc.text(`Gegenereerd op ${fmtDateTime(this.generatedAt)} via SOL Planner`, this.pageW / 2, this.pageH - 6, { align: "center" });
+      const isNarrow = this.pageW < 230;
+      const leftFooter = isNarrow
+        ? "SOL Nederland B.V.  |  Intern gebruik"
+        : "SOL Nederland B.V.  |  SOL Group - a breath of life  |  Intern gebruik";
+      const midFooter = isNarrow
+        ? `${fmtDateTime(this.generatedAt)} via SOL Planner`
+        : `Gegenereerd op ${fmtDateTime(this.generatedAt)} via SOL Planner`;
+      doc.text(leftFooter, MARGIN, this.pageH - 6);
+      doc.text(midFooter, this.pageW / 2, this.pageH - 6, { align: "center" });
       doc.text(`Pagina ${p} van ${pageCount}`, this.pageW - MARGIN, this.pageH - 6, { align: "right" });
     }
   }
@@ -649,7 +787,9 @@ export function niceMax(v: number): number {
   if (v <= 0) return 10;
   const exp = Math.pow(10, Math.floor(Math.log10(v)));
   const f = v / exp;
-  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  // Alleen schaalstappen die in 4 strakke grid-intervallen te verdelen zijn
+  const steps = [1, 1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.6, 4, 4.8, 6, 8, 10];
+  const nice = steps.find((s) => f <= s) ?? 10;
   return nice * exp;
 }
 

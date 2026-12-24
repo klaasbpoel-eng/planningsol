@@ -1219,9 +1219,32 @@ export function ProductionReports({
                     effPrevTo.setFullYear(dateRange.from.getFullYear() - 1);
                     const wdPrev = countWorkdays(comparisonRange.from, comparisonRange.to.getTime() > effPrevTo.getTime() ? effPrevTo : comparisonRange.to);
 
+                    const curGasFiltered = gasTypeDistributionData.filter(includeType);
+                    const prevGasFiltered = previousGasTypeDistributionData.filter(includeType);
                     const prevGasMap = new Map(
-                      previousGasTypeDistributionData.filter(includeType).map((g) => [g.gas_type_name, Number(g.total_cylinders) || 0]),
+                      prevGasFiltered.map((g) => [g.gas_type_name, Number(g.total_cylinders) || 0]),
                     );
+                    const seenGasNames = new Set(curGasFiltered.map((g) => g.gas_type_name));
+                    const mergedGasTypes = [
+                      ...curGasFiltered.map((g) => ({
+                        name: g.gas_type_name,
+                        emmenCount: gasTypeLocCounts[g.gas_type_name]?.emmen ?? 0,
+                        tilburgCount: gasTypeLocCounts[g.gas_type_name]?.tilburg ?? 0,
+                        count: Number(g.total_cylinders) || 0,
+                        prevCount: prevGasMap.get(g.gas_type_name) ?? 0,
+                      })),
+                      // Voeg ook gastypen toe die wel in de vergelijkingsperiode voorkwamen maar nu 0 zijn,
+                      // zodat het totaal van vorig jaar op elke PDF-pagina exact aansluit.
+                      ...prevGasFiltered
+                        .filter((g) => !seenGasNames.has(g.gas_type_name))
+                        .map((g) => ({
+                          name: g.gas_type_name,
+                          emmenCount: 0,
+                          tilburgCount: 0,
+                          count: 0,
+                          prevCount: Number(g.total_cylinders) || 0,
+                        })),
+                    ];
                     const { generateOverviewReportPDF } = await import("@/lib/pdf/productionReportPdf");
                     await generateOverviewReportPDF({
                       location,
@@ -1253,13 +1276,7 @@ export function ProductionReports({
                       workdaysCount: wd,
                       monthlySeries: monthlyOverviewSeries,
                       dailyLocationSeries,
-                      gasTypes: gasTypeDistributionData.filter(includeType).map((g) => ({
-                        name: g.gas_type_name,
-                        emmenCount: gasTypeLocCounts[g.gas_type_name]?.emmen ?? 0,
-                        tilburgCount: gasTypeLocCounts[g.gas_type_name]?.tilburg ?? 0,
-                        count: Number(g.total_cylinders) || 0,
-                        prevCount: prevGasMap.get(g.gas_type_name) ?? 0,
-                      })),
+                      gasTypes: mergedGasTypes,
                       sizes: gasCategoryDistributionData.map((s) => ({
                         size: s.category_name,
                         count: Number(s.total_cylinders) || 0,
