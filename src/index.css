@@ -113,22 +113,22 @@ All colors MUST be HSL.
     --secondary-foreground: 206 100% 24%;
 
     --muted: 206 20% 94%;
-    --muted-foreground: 208 10% 44%;
+    --muted-foreground: 208 14% 38%;
 
     /* Calm SOL Sky-tinted interactive hover/focus surface for buttons, menus & selects */
     --accent: 204 45% 93%;
     --accent-foreground: 206 100% 24%;
 
-    --destructive: 0 78% 55%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 87 71% 44%;
+    --success: 136 56% 28%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 43 100% 45%;
+    --warning: 36 96% 29%;
     --warning-foreground: 0 0% 100%;
 
-    --dryice: 188 62% 41%;
+    --dryice: 188 70% 28%;
     --dryice-foreground: 0 0% 100%;
 
     --border: 206 18% 86%;
@@ -180,17 +180,17 @@ All colors MUST be HSL.
     --accent: 208 34% 20%;
     --accent-foreground: 204 20% 96%;
 
-    --destructive: 0 70% 48%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 86% 69%;
+    --destructive-foreground: 208 55% 8%;
 
-    --success: 87 62% 46%;
-    --success-foreground: 0 0% 100%;
+    --success: 142 56% 48%;
+    --success-foreground: 208 55% 8%;
 
     --warning: 43 92% 48%;
     --warning-foreground: 208 55% 10%;
 
-    --dryice: 188 62% 45%;
-    --dryice-foreground: 0 0% 100%;
+    --dryice: 188 68% 52%;
+    --dryice-foreground: 208 55% 8%;
 
     --border: 208 26% 22%;
     --input: 208 26% 22%;
@@ -215,10 +215,11 @@ All colors MUST be HSL.
   html {
     /* Standard 100% (16px) root so every Tailwind rem token renders at its true designed size and respects browser zoom */
     font-size: 100%;
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 4.5rem;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   body {

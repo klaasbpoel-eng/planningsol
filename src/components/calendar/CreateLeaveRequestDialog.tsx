@@ -648,7 +648,7 @@ export function CreateLeaveRequestDialog({
                           aria-label="Begintijd"
                           value={startTime}
                           onChange={(e) => setStartTime(e.target.value)}
-                          className="flex-1 bg-transparent text-sm focus:outline-none"
+                          className="flex-1 bg-transparent text-sm focus-visible:outline-none"
                         />
                       </div>
                     </div>
@@ -665,7 +665,7 @@ export function CreateLeaveRequestDialog({
                           aria-label="Eindtijd"
                           value={endTime}
                           onChange={(e) => setEndTime(e.target.value)}
-                          className="flex-1 bg-transparent text-sm focus:outline-none"
+                          className="flex-1 bg-transparent text-sm focus-visible:outline-none"
                         />
                       </div>
                     </div>

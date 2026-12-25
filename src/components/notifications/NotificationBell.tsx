@@ -134,7 +134,7 @@ export function NotificationBell({ variant = "header" }: { variant?: "default" |
         >
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-sol-coral text-[10px] font-bold text-white ring-2 ring-sol-blue dark:ring-[#0b233b]">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#BE4016] text-[10px] font-bold text-white ring-2 ring-sol-blue dark:ring-[#0b233b]">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

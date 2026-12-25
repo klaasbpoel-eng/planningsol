@@ -105,6 +105,19 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      opacity: {
+        "8": "0.08",
+        "12": "0.12",
+        "14": "0.14",
+        "16": "0.16",
+        "18": "0.18",
+        "65": "0.65",
+        "75": "0.75",
+        "85": "0.85",
+      },
+      boxShadow: {
+        xs: "0 1px 2px 0 rgb(0 43 79 / 0.06)",
+      },
       keyframes: {
         "accordion-down": {
           from: {

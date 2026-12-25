@@ -162,7 +162,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-50 w-full sol-header-surface text-white shadow-[0_2px_10px_rgba(0,43,79,0.18)]">
-      <div className={cn("container h-14 sm:h-15", layoutWidth === "full" && "max-w-none", "flex items-center justify-between gap-2 overflow-x-hidden")}>
+      <div className={cn("container h-14 sm:h-[3.75rem]", layoutWidth === "full" && "max-w-none", "flex items-center justify-between gap-2 overflow-x-hidden")}>
         {/* Left side - Official SOLGROUP corporate wordmark + Planner product lockup */}
         <div className="flex items-center gap-3 shrink-0">
           <Link
@@ -199,7 +199,7 @@ export function Header({
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "h-9 gap-1.5 px-2.5 lg:px-3 text-sm font-medium transition-colors duration-150",
+                  "h-9 gap-1.5 px-2.5 lg:px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150",
                   isActive(HOME_ITEM)
                     ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
                     : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -220,7 +220,7 @@ export function Header({
                   variant="ghost"
                   size="sm"
                   className={cn(
-                    "h-9 gap-1.5 px-2.5 text-sm font-medium transition-colors duration-150",
+                    "h-9 gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150",
                     isActive(shortcut)
                       ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
                       : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -243,7 +243,7 @@ export function Header({
                       variant="ghost"
                       size="sm"
                       className={cn(
-                        "h-9 gap-1.5 px-3 text-sm font-medium transition-colors duration-150",
+                        "h-9 gap-1.5 px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150",
                         groupActive
                           ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
                           : "text-white/80 hover:bg-white/10 hover:text-white"

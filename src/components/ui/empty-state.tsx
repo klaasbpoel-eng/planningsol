@@ -1,5 +1,5 @@
 import * as React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   Snowflake,
   Cylinder,
   Search,
-  FileX,
   Inbox,
   Bell,
   type LucideIcon,
@@ -47,79 +46,79 @@ const variantConfig: Record<
     icon: CalendarX2,
     defaultTitle: "Geen items gepland",
     defaultDescription: "Er zijn geen verlofaanvragen of taken voor deze periode.",
-    colors: "from-primary/20 to-primary/5 text-primary",
+    colors: "bg-primary/10 border-primary/20 text-primary",
   },
   tasks: {
     icon: ClipboardList,
     defaultTitle: "Geen taken",
     defaultDescription: "Er zijn nog geen taken toegewezen.",
-    colors: "from-blue-500/20 to-blue-500/5 text-blue-500",
+    colors: "bg-sol-blue/10 border-sol-blue/20 text-sol-blue dark:bg-sol-sky/15 dark:border-sol-sky/25 dark:text-sol-sky",
   },
   orders: {
     icon: Package,
     defaultTitle: "Geen orders",
     defaultDescription: "Er zijn geen orders voor deze periode.",
-    colors: "from-amber-500/20 to-amber-500/5 text-amber-500",
+    colors: "bg-warning/10 border-warning/25 text-warning",
   },
   customers: {
     icon: Users,
     defaultTitle: "Geen klanten",
     defaultDescription: "Er zijn nog geen klanten toegevoegd.",
-    colors: "from-emerald-500/20 to-emerald-500/5 text-emerald-500",
+    colors: "bg-success/10 border-success/25 text-success",
   },
   dryice: {
     icon: Snowflake,
     defaultTitle: "Geen droogijs orders",
     defaultDescription: "Er zijn geen droogijs orders voor deze datum.",
-    colors: "from-dryice/20 to-dryice/5 text-dryice",
+    colors: "bg-dryice/10 border-dryice/25 text-dryice",
   },
   gascylinder: {
     icon: Cylinder,
     defaultTitle: "Geen gascilinder orders",
     defaultDescription: "Er zijn geen gascilinder orders voor deze datum.",
-    colors: "from-sol-blue/20 to-sol-blue/5 text-sol-blue dark:from-sol-sky/20 dark:to-sol-sky/5 dark:text-sol-sky",
+    colors: "bg-sol-blue/10 border-sol-blue/20 text-sol-blue dark:bg-sol-sky/15 dark:border-sol-sky/25 dark:text-sol-sky",
   },
   search: {
     icon: Search,
     defaultTitle: "Geen resultaten",
     defaultDescription: "Probeer andere zoektermen of filters.",
-    colors: "from-muted-foreground/20 to-muted-foreground/5 text-muted-foreground",
+    colors: "bg-muted border-border text-muted-foreground",
   },
   notifications: {
     icon: Bell,
     defaultTitle: "Geen notificaties",
     defaultDescription: "Je bent helemaal bij!",
-    colors: "from-sol-sky/20 to-sol-sky/5 text-sol-blue dark:text-sol-sky",
+    colors: "bg-sol-sky/15 border-sol-sky/30 text-sol-blue dark:text-sol-sky",
   },
   generic: {
     icon: Inbox,
     defaultTitle: "Geen gegevens",
     defaultDescription: "Er zijn nog geen gegevens beschikbaar.",
-    colors: "from-muted-foreground/20 to-muted-foreground/5 text-muted-foreground",
+    colors: "bg-muted border-border text-muted-foreground",
   },
 };
 
 const sizeConfig = {
   sm: {
     container: "py-6",
-    iconContainer: "w-12 h-12",
-    icon: "w-6 h-6",
+    iconContainer: "w-11 h-11 rounded-xl",
+    icon: "w-5 h-5",
     title: "text-sm",
     description: "text-xs",
   },
   md: {
     container: "py-10",
-    iconContainer: "w-16 h-16",
-    icon: "w-8 h-8",
+    iconContainer: "w-14 h-14 rounded-2xl",
+    icon: "w-6 h-6",
     title: "text-base",
     description: "text-sm",
   },
   lg: {
-    container: "py-16",
-    iconContainer: "w-20 h-20",
-    icon: "w-10 h-10",
+    container: "py-14",
+    iconContainer: "w-16 h-16 rounded-2xl",
+    icon: "w-7 h-7",
     title: "text-lg",
-    description: "text-base",
+    description: "text-sm",
   },
 };
 
@@ -134,96 +133,44 @@ const EmptyState = React.memo(function EmptyState({
   const config = variantConfig[variant];
   const sizes = sizeConfig[size];
   const Icon = config.icon;
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
       className={cn(
         "flex flex-col items-center justify-center text-center",
         sizes.container,
         className
       )}
     >
-      {/* Illustrated icon with background */}
-      <div className="relative mb-4">
-        {/* Background glow */}
-        <div
-          className={cn(
-            "absolute inset-0 rounded-full bg-gradient-to-br blur-xl opacity-50",
-            config.colors
-          )}
-        />
-        
-        {/* Decorative rings */}
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
-          className="absolute inset-0 rounded-full border-2 border-current opacity-10 scale-150"
-        />
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.4 }}
-          className="absolute inset-0 rounded-full border border-current opacity-5 scale-[2]"
-        />
-        
-        {/* Icon container */}
-        <motion.div
-          initial={{ scale: 0.5 }}
-          animate={{ scale: 1 }}
-          transition={{ 
-            type: "spring",
-            stiffness: 200,
-            damping: 15,
-            delay: 0.1
-          }}
-          className={cn(
-            "relative rounded-full bg-gradient-to-br flex items-center justify-center",
-            config.colors,
-            sizes.iconContainer
-          )}
-        >
-          <Icon className={cn(sizes.icon, "opacity-80")} />
-        </motion.div>
+      {/* Crisp bordered SOL icon tile */}
+      <div
+        className={cn(
+          "mb-4 flex items-center justify-center border shadow-xs",
+          config.colors,
+          sizes.iconContainer
+        )}
+        aria-hidden="true"
+      >
+        <Icon className={sizes.icon} strokeWidth={1.75} />
       </div>
 
       {/* Title */}
-      <motion.h3
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.2 }}
-        className={cn(
-          "font-semibold text-foreground mb-1",
-          sizes.title
-        )}
-      >
+      <h3 className={cn("font-semibold font-display text-foreground mb-1", sizes.title)}>
         {title || config.defaultTitle}
-      </motion.h3>
+      </h3>
 
       {/* Description */}
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.3 }}
-        className={cn(
-          "text-muted-foreground max-w-[280px]",
-          sizes.description
-        )}
-      >
+      <p className={cn("text-muted-foreground max-w-[300px] leading-relaxed", sizes.description)}>
         {description || config.defaultDescription}
-      </motion.p>
+      </p>
 
       {/* Action button */}
       {action && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="mt-4"
-        >
+        <div className="mt-4">
           <Button
             onClick={action.onClick}
             size={size === "sm" ? "sm" : "default"}
@@ -231,7 +178,7 @@ const EmptyState = React.memo(function EmptyState({
           >
             {action.label}
           </Button>
-        </motion.div>
+        </div>
       )}
     </motion.div>
   );

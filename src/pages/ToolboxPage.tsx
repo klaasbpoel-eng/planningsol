@@ -380,7 +380,7 @@ function ToolboxPageContent({
                       {toolbox.category}
                     </Badge>
                     {toolbox.is_mandatory && (
-                      <Badge className="bg-sol-coral hover:bg-[#e05d35] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
+                      <Badge className="bg-[#BE4016] hover:bg-[#A63612] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
                         <AlertTriangle className="h-3 w-3 mr-1" /> Verplicht
                       </Badge>
                     )}

@@ -23,15 +23,22 @@ describe("gedeelde navigatie", () => {
     expect(getNavigationGroups(false).map(group => group.label)).toEqual(["Planning", "Aanvragen", "Veiligheid"]);
   });
 
-  it("plaatst PGS-register en Toolbox onder Veiligheid, en voegt Omgevingsvergunning toe bij PGS-rechten", () => {
+  it("plaatst PGS-register, Toolbox, Weekaftrap en Cilindercontrole onder Veiligheid, en voegt Omgevingsvergunning toe bij PGS-rechten", () => {
     const veiligheidBasis = getNavigationGroups(false, false).find(group => group.label === "Veiligheid");
-    expect(veiligheidBasis?.items.map(item => item.path)).toEqual(["/pgs-register", "/toolbox"]);
+    expect(veiligheidBasis?.items.map(item => item.path)).toEqual([
+      "/pgs-register",
+      "/toolbox",
+      "/weekaftrap",
+      "/cilindercontrole",
+    ]);
 
     const veiligheidMetPgs = getNavigationGroups(false, true).find(group => group.label === "Veiligheid");
     expect(veiligheidMetPgs?.items.map(item => item.path)).toEqual([
       "/pgs-register",
       "/pgs-register?tab=vergunning",
       "/toolbox",
+      "/weekaftrap",
+      "/cilindercontrole",
     ]);
   });
 

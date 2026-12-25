@@ -4,11 +4,11 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const cardVariants = cva(
-  "rounded-xl border border-border/85 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,75,134,0.04),0_2px_8px_-2px_rgba(0,75,134,0.05)]",
+  "rounded-xl border border-border/85 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,75,134,0.05),0_2px_8px_-2px_rgba(0,75,134,0.06)] dark:shadow-none dark:border-border",
   {
     variants: {
       interactive: {
-        true: "transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_4px_14px_-2px_rgba(0,75,134,0.12)] hover:border-primary/35 cursor-pointer",
+        true: "transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_4px_14px_-2px_rgba(0,75,134,0.12)] dark:hover:shadow-none hover:border-primary/40 dark:hover:border-primary/50 cursor-pointer",
         false: "",
       },
     },

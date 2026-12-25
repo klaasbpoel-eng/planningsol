@@ -88,7 +88,7 @@ export function RichTextEditor({ content, onChange, placeholder }: Props) {
         content: normalizeContent(content),
         editorProps: {
             attributes: {
-                class: "prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[180px] px-3 py-2",
+                class: "prose prose-sm dark:prose-invert max-w-none focus-visible:outline-none min-h-[180px] px-3 py-2",
             },
         },
         onUpdate: ({ editor }) => {
@@ -121,7 +121,7 @@ export function RichTextEditor({ content, onChange, placeholder }: Props) {
     const charCount = editor.storage.characterCount?.characters() ?? 0;
 
     return (
-        <div className="border rounded-md overflow-hidden bg-card">
+        <div className="border rounded-md overflow-hidden bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ring-offset-background">
             {/* Toolbar */}
             <div className="flex items-center gap-0.5 px-2 py-1 border-b bg-muted/30 flex-wrap">
 

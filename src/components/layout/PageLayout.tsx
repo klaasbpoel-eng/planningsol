@@ -157,7 +157,7 @@ export function PageLayout({
             </div>
           )}
           {title && !adminArea && (
-            <div className="mb-4 sm:mb-5 pb-3.5 border-b border-border/80">
+            <div className="mb-4 sm:mb-5 pb-3.5 border-b border-border">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gradient flex items-center gap-2.5 leading-tight">
@@ -179,7 +179,7 @@ export function PageLayout({
           {children}
         </main>
         </div>
-        <footer className="print:hidden border-t border-border/70 bg-card/70 mt-auto pb-16 md:pb-0">
+        <footer className="print:hidden border-t border-border bg-card/85 mt-auto pb-16 md:pb-0">
           <div className={`container ${wide ? "max-w-none" : ""} py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground`}>
             <div className="flex items-center gap-2.5">
               <img src={siteLogo} alt="SOL Group" className="h-5 w-auto opacity-90" />

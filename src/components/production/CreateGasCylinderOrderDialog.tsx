@@ -398,7 +398,7 @@ export function CreateGasCylinderOrderDialog({
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Gastype</Label>
               <button
                 onClick={() => setShowAllGases(!showAllGases)}
-                className="text-xs text-primary hover:underline focus:outline-none"
+                className="text-xs text-primary hover:underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 type="button"
               >
                 {showAllGases ? "Locatie filter" : "Toon alles"}

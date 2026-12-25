@@ -42,7 +42,10 @@ describe("eigen rollen", () => {
   });
 
   it("verbergt gekozen menu-onderdelen en lege groepen", () => {
-    const groups = filterNavigationForRole(getNavigationGroups(false), { ...planner, hiddenMenuItems: ["pgs", "toolbox", "barcode"] });
+    const groups = filterNavigationForRole(getNavigationGroups(false), {
+      ...planner,
+      hiddenMenuItems: ["pgs", "toolbox", "weekaftrap", "cilindercontrole", "barcode"],
+    });
     expect(groups.map((g) => g.id)).toEqual(["planning", "aanvragen"]);
     expect(groups[0].items.map((i) => i.id)).toEqual(["kalender", "productie", "orderpicken"]);
   });

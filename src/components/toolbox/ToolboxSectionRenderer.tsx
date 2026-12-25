@@ -366,7 +366,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, pr
               return (
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-sm">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                    <Badge className={passed ? "bg-emerald-600 hover:bg-emerald-600 text-white border-none px-2.5 py-1" : "bg-sol-coral hover:bg-sol-coral text-white border-none px-2.5 py-1"}>
+                    <Badge className={passed ? "bg-emerald-700 hover:bg-emerald-700 text-white border-none px-2.5 py-1" : "bg-[#BE4016] hover:bg-[#BE4016] text-white border-none px-2.5 py-1"}>
                       Score: {correctCount} / {questions.length} ({pct}%)
                     </Badge>
                     <span className="text-sm font-medium text-foreground">

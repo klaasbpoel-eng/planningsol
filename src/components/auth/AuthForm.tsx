@@ -146,7 +146,7 @@ export function AuthForm() {
                     <p className="text-sm font-semibold text-white leading-snug">
                       {pillar.title}
                     </p>
-                    <p className="text-xs text-white/75 leading-relaxed">
+                    <p className="text-xs text-white/85 leading-relaxed">
                       {pillar.detail}
                     </p>
                   </div>
@@ -155,7 +155,7 @@ export function AuthForm() {
             })}
           </ul>
 
-          <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-xs text-white/70">
+          <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-xs text-white/80">
             <span>SOL Group · Industrial &amp; Medical Gases</span>
             <span>Emmen · Tilburg</span>
           </div>

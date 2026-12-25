@@ -114,6 +114,7 @@ export function ThemeToggle({ className, variant = "default" }: ThemeToggleProps
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleMode(opt.id)}
                   className={cn(
                     "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
@@ -140,6 +141,7 @@ export function ThemeToggle({ className, variant = "default" }: ThemeToggleProps
                 <button
                   key={preset.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => update({ preset: preset.id })}
                   className={cn(
                     "w-full flex items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors",
@@ -177,6 +179,7 @@ export function ThemeToggle({ className, variant = "default" }: ThemeToggleProps
                 <button
                   key={bg.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => update({ backdrop: bg.id })}
                   className={cn(
                     "rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors",

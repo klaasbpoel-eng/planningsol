@@ -20,8 +20,14 @@ interface StatCardProps {
 
 const ACCENT_SURFACE: Record<"blue" | "sky" | "coral", string> = {
   blue: "border-sol-blue/20 dark:border-sol-sky/25",
-  sky: "border-sol-sky/30 dark:border-sol-sky/25",
-  coral: "border-sol-coral/25 dark:border-sol-coral/30",
+  sky: "border-sol-sky/35 dark:border-sol-sky/25",
+  coral: "border-sol-coral/30 dark:border-sol-coral/35",
+};
+
+const ACCENT_BAR: Record<"blue" | "sky" | "coral", string> = {
+  blue: "bg-sol-blue dark:bg-sol-sky",
+  sky: "bg-sol-sky",
+  coral: "bg-sol-coral",
 };
 
 export function StatCard({
@@ -41,16 +47,17 @@ export function StatCard({
 
   const getTrendIcon = () => {
     if (!trend || !hasBaseline) return null;
-    if (!isMeaningful) return <Minus className="h-3 w-3" />;
-    if (trendValue > 0) return <TrendingUp className="h-3 w-3" />;
-    return <TrendingDown className="h-3 w-3" />;
+    if (!isMeaningful) return <Minus className="h-3 w-3" aria-hidden="true" />;
+    if (trendValue > 0) return <TrendingUp className="h-3 w-3" aria-hidden="true" />;
+    return <TrendingDown className="h-3 w-3" aria-hidden="true" />;
   };
 
-  const getTrendColor = () => {
-    if (!trend || !hasBaseline) return "text-muted-foreground";
-    if (!isMeaningful) return "text-muted-foreground";
-    if (trendValue > 0) return "text-success";
-    return "text-destructive";
+  const getTrendPillClass = () => {
+    if (!trend || !hasBaseline || !isMeaningful) {
+      return "bg-muted text-muted-foreground";
+    }
+    if (trendValue > 0) return "bg-success/10 text-success";
+    return "bg-destructive/10 text-destructive";
   };
 
   const formatTrendValue = () => {
@@ -63,31 +70,32 @@ export function StatCard({
   };
 
   return (
-    <Card className={cn("bg-card transition-colors duration-150 hover:border-primary/35 overflow-hidden", ACCENT_SURFACE[accentColor], cardBgColor, className)}>
-      <CardContent className="pt-4 pb-3.5 px-4 sm:px-5 flex items-start justify-between gap-3">
+    <Card className={cn("relative bg-card transition-colors duration-150 hover:border-primary/40 overflow-hidden", ACCENT_SURFACE[accentColor], cardBgColor, className)}>
+      <div className={cn("h-0.5 w-full", ACCENT_BAR[accentColor])} aria-hidden="true" />
+      <CardContent className="pt-4 pb-4 px-4 sm:px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-          <div className="flex items-baseline gap-2 flex-wrap mt-1.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+          <div className="flex items-center gap-2 flex-wrap mt-1.5">
             <p className="text-2xl sm:text-[1.75rem] font-bold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
             {trend && hasBaseline && (
-              <div
+              <span
                 className={cn(
-                  "flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
-                  getTrendColor()
+                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
+                  getTrendPillClass()
                 )}
               >
                 {getTrendIcon()}
                 <span>{formatTrendValue()}</span>
-              </div>
+              </span>
             )}
           </div>
           {trend && (
-            <p className="text-xs text-muted-foreground/85 mt-1.5">
+            <p className="text-xs text-muted-foreground mt-1.5">
               {hasBaseline ? trend.label : "Geen vergelijkingsbasis"}
             </p>
           )}
         </div>
-        <div className={cn("p-2 rounded-lg shrink-0", iconBgColor)}>
+        <div className={cn("p-2.5 rounded-lg shrink-0", iconBgColor)}>
           {icon}
         </div>
       </CardContent>
