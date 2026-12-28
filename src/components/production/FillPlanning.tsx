@@ -65,6 +65,7 @@ import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog
 import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
 import { MinStockDialog, type MinStockSelectableItem } from "@/components/production/MinStockDialog";
 import { SubstitutionsBanner } from "@/components/production/SubstitutionsBanner";
+import { SurplusRackAdvisorDialog } from "@/components/production/SurplusRackAdvisorDialog";
 import {
   DEFAULT_LEAD_TIME_CONFIG,
   hasCustomLeadTime,
@@ -345,6 +346,7 @@ export function FillPlanning() {
   const [minStockDialogOpen, setMinStockDialogOpen] = useState(false);
   const [minStockInitialSearch, setMinStockInitialSearch] = useState("");
   const [leadTimeDialogOpen, setLeadTimeDialogOpen] = useState(false);
+  const [surplusDialogOpen, setSurplusDialogOpen] = useState(false);
   const [leadTimeInitialSearch, setLeadTimeInitialSearch] = useState("");
   const [interchangeableDialogOpen, setInterchangeableDialogOpen] =
     useState(false);
@@ -838,6 +840,16 @@ export function FillPlanning() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSurplusDialogOpen(true)}
+                title="Krijg advies welke mix je het beste in vrijgekomen cilinderbakken (bijv. retour van keur) kunt vullen"
+                className="min-h-10 sm:min-h-9 h-9 border-sol-blue/30 bg-sol-blue/[0.06] text-sol-blue hover:bg-sol-blue/[0.12] dark:border-sol-sky/35 dark:bg-sol-sky/10 dark:text-sol-sky gap-1.5 text-xs font-semibold touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
+              >
+                <Cylinder className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Bakken-advies</span>
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -2012,6 +2024,13 @@ export function FillPlanning() {
             toast.info(`${summary} opgeslagen in deze browser`);
           }
         }}
+      />
+      <SurplusRackAdvisorDialog
+        open={surplusDialogOpen}
+        onOpenChange={setSurplusDialogOpen}
+        inputs={data?.fillPlanInputs}
+        initialLocation={loc}
+        italyConfig={italyConfig}
       />
       <InterchangeableDialog
         open={interchangeableDialogOpen}
