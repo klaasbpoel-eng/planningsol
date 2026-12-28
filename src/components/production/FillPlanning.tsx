@@ -844,11 +844,11 @@ export function FillPlanning() {
                 variant="outline"
                 size="sm"
                 onClick={() => setSurplusDialogOpen(true)}
-                title="Krijg advies welke mix je het beste in vrijgekomen cilinderbakken (bijv. retour van keur) kunt vullen"
+                title="Complete lijst van meest urgent naar minst urgent om direct te zien wat je het beste kunt vullen"
                 className="min-h-10 sm:min-h-9 h-9 border-sol-blue/30 bg-sol-blue/[0.06] text-sol-blue hover:bg-sol-blue/[0.12] dark:border-sol-sky/35 dark:bg-sol-sky/10 dark:text-sol-sky gap-1.5 text-xs font-semibold touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
               >
                 <Cylinder className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Bakken-advies</span>
+                <span>Vulprioriteit</span>
               </Button>
               <Button
                 variant="outline"

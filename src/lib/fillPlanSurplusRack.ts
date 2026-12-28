@@ -3,6 +3,7 @@ import {
   isItalyOrderedProduct,
   type ItalyProductsConfig,
 } from "@/lib/fillPlanItaly";
+import { buildSpecificMinStockKey } from "@/lib/fillPlanMinStock";
 import {
   CYLINDERS_PER_2L_300BAR_RACK,
   CYLINDERS_PER_FILL_RACK,
@@ -12,7 +13,10 @@ import {
   isLiquidContainer,
   type FillPlanProductInput,
 } from "@/lib/fillPlanning";
-import { cleanFillProductName } from "@/lib/fillPlanPresentation";
+import {
+  cleanFillProductName,
+  formatPackageBadge,
+} from "@/lib/fillPlanPresentation";
 
 export type SurplusRackStrategy = "coverage" | "spread";
 export type SurplusPressure = "200" | "300";
@@ -534,4 +538,380 @@ export function computeSurplusRackAdvice(
     alternative,
     effectiveRackSize,
   };
+}
+
+export type UrgencyLevel = "kritiek" | "krap" | "let_op" | "ok";
+
+export interface UrgencyFillItem {
+  key: string;
+  /** Sleutel om Productie-rijen exact op vestiging + product + inhoud + druk te koppelen. */
+  fillMatchKey: string;
+  /** Aantal varianten (bv. standaard + actief geïnt.) dat dezelfde Productie-sleutel deelt. */
+  sharedFillVariantCount: number;
+  /** Totaal vandaag in Productie geboekt als meerdere varianten dezelfde sleutel delen (niet dubbelgeteld). */
+  sharedProductionFills: number;
+  product: string;
+  /** Oorspronkelijke productnaam uit Voorraad/Afname (incl. eventuele variant-aanduiding). */
+  rawProduct: string;
+  /** Korte Nederlandse verpakkings-/ventielomschrijving, bv. "5 L · actief geïnt.". */
+  packageBadge: string;
+  /** Extra bronomgeving-omschrijving als TypeVerpakking meer detail bevat dan alleen "Cylinders"/"Bundles". */
+  packageDetail: string | null;
+  family: string;
+  packageType: string;
+  location: string;
+  capacityLiters: number;
+  pressure: SurplusPressure;
+  isBundle: boolean;
+  rackSize: number | null;
+  stepSize: number;
+  stockNow: number;
+  extraFilledToday: number;
+  effectiveStock: number;
+  demand12w: number;
+  weeklyDemand: number;
+  dailyDemand: number;
+  workdayDailyDemand: number;
+  activeDays12w: number | null;
+  coverageDays: number;
+  coverageWorkdays: number;
+  coverageAfterOneStep: number;
+  urgencyLevel: UrgencyLevel;
+  eligible: boolean;
+  ineligibleReason?: string;
+}
+
+export interface UrgencyFillListResult {
+  urgent: UrgencyFillItem[];
+  ineligible: UrgencyFillItem[];
+  counts: Record<UrgencyLevel, number>;
+}
+
+/** Maakt een eenduidige koppelsleutel op vestiging, genormaliseerde naam, inhoud en druk. */
+export function buildProductionDetailKey(input: {
+  location: string;
+  product: string;
+  capacityLiters: number;
+  pressure: SurplusPressure;
+}): string {
+  const loc = input.location.toLowerCase().includes("tilburg")
+    ? "tilburg"
+    : input.location.toLowerCase().includes("emmen")
+      ? "emmen"
+      : input.location.trim().toLowerCase();
+  const prod = normalizeProductMatchKey(input.product);
+  const cap = Math.round(input.capacityLiters || 0);
+  return `${loc}__${prod}__${cap}__${input.pressure}`;
+}
+
+/**
+ * Aggregeert gevulde aantallen uit `Productie` per vestiging + product + inhoud + druk,
+ * zodat de volledige lijst 50L/20L/10L en 200/300 bar strikt gescheiden houdt.
+ */
+export function computeProductionFillsByDetailKey(
+  rows: ProductionFillRow[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const row of rows) {
+    const prod = String(row.Product ?? "").trim();
+    const loc = String(row.Locatie ?? "").trim();
+    if (!prod || !loc) continue;
+    const cap = Math.round(Number(row.Capaciteit) || 0);
+    if (cap <= 0) continue;
+    const rowDrukNum =
+      row.Druk == null || row.Druk === "" ? null : Number(row.Druk);
+    const pressure: SurplusPressure =
+      rowDrukNum === 300 || is300BarProduct({ product: prod }) ? "300" : "200";
+    const qty = Number(row.Aantal) || 0;
+    if (qty <= 0) continue;
+
+    const key = buildProductionDetailKey({
+      location: loc,
+      product: prod,
+      capacityLiters: cap,
+      pressure,
+    });
+    if (!key) continue;
+    out[key] = (out[key] || 0) + Math.round(qty);
+  }
+  return out;
+}
+
+function classifyUrgency(coverageDays: number): UrgencyLevel {
+  if (coverageDays < 14) return "kritiek";
+  if (coverageDays < 21) return "krap";
+  if (coverageDays < 35) return "let_op";
+  return "ok";
+}
+
+export interface UrgencyFillListOptions {
+  location?: "Alle" | "Emmen" | "Tilburg";
+  packageFilter?: "Cilinders" | "Bundels" | "Alle";
+  extraFilledByKey?: Record<string, number>;
+  italyConfig?: ItalyProductsConfig;
+}
+
+/**
+ * Bouwt één complete, van meest urgent naar minst urgent gesorteerde lijst
+ * over alle producten, inhouden en drukken heen — zonder eerst handmatig te filteren.
+ */
+export function computeUrgencyFillList(
+  inputs: FillPlanProductInput[],
+  options: UrgencyFillListOptions = {},
+): UrgencyFillListResult {
+  const locFilter = options.location ?? "Alle";
+  const packageFilter = options.packageFilter ?? "Cilinders";
+  const italyConfig = options.italyConfig ?? DEFAULT_ITALY_PRODUCTS_CONFIG;
+
+  const grouped = new Map<
+    string,
+    {
+      product: string;
+      rawProduct: string;
+      family: string;
+      packageType: string;
+      location: string;
+      capacityLiters: number;
+      pressure: SurplusPressure;
+      isBundle: boolean;
+      packSize: number;
+      stockRaw: number;
+      demand12wRaw: number;
+      activeDaysMap: boolean[] | null;
+    }
+  >();
+
+  for (const item of inputs) {
+    if (isLiquidContainer(item)) continue;
+    if (!item.product || item.product === "Onbekend") continue;
+    if (isExcludedFillPlanProduct(item.product, item.packageType)) continue;
+    if (locFilter !== "Alle" && item.location !== locFilter) continue;
+    if (packageFilter === "Cilinders" && item.isBundle) continue;
+    if (packageFilter === "Bundels" && !item.isBundle) continue;
+
+    const pressure = getPressureTag(item);
+    // 300 bar wordt alleen in Emmen gevuld; voorkom ruis bij Tilburg-overzicht
+    if (pressure === "300" && item.location === "Tilburg") continue;
+
+    const cap = Math.round(
+      item.isBundle
+        ? item.displayCapacityLiters || item.capacityPerUnit || 0
+        : item.capacityPerUnit || item.displayCapacityLiters || 0,
+    );
+    if (cap <= 0) continue;
+
+    // Gebruik dezelfde variant-/ventielsleutel als Minimumvoorraad & Vulplanning
+    // zodat bv. standaard vs. Actief geïntegreerd / Pin-index / Stijgbuis losse rijen blijven.
+    const key = buildSpecificMinStockKey({
+      location: item.location,
+      product: item.product,
+      packageType: item.packageType || "",
+      capacityPerUnit: item.capacityPerUnit,
+      displayCapacityLiters: item.displayCapacityLiters,
+      isBundle: item.isBundle,
+    });
+
+    let rec = grouped.get(key);
+    if (!rec) {
+      rec = {
+        product: cleanFillProductName(item.product),
+        rawProduct: item.product,
+        family: detectGasFamily(item.product),
+        packageType: item.packageType || "",
+        location: item.location,
+        capacityLiters: cap,
+        pressure,
+        isBundle: item.isBundle,
+        packSize: item.isBundle ? Math.max(1, item.packSize || 1) : 1,
+        stockRaw: 0,
+        demand12wRaw: 0,
+        activeDaysMap: item.weekdayBuckets12w ? new Array(60).fill(false) : null,
+      };
+      grouped.set(key, rec);
+    } else if (
+      (item.packageType || "").length > rec.packageType.length &&
+      rec.packageType.toLowerCase() === "cylinders"
+    ) {
+      rec.packageType = item.packageType || rec.packageType;
+    }
+
+    rec.stockRaw += Math.max(0, item.startStock || 0);
+    rec.demand12wRaw += (item.weekdayTotals12w || []).reduce(
+      (s, v) => s + (v || 0),
+      0,
+    );
+
+    if (item.weekdayBuckets12w) {
+      if (!rec.activeDaysMap) rec.activeDaysMap = new Array(60).fill(false);
+      for (let d = 0; d < 5; d++) {
+        for (let w = 0; w < 12; w++) {
+          if ((item.weekdayBuckets12w[d]?.[w] || 0) >= 0.25) {
+            rec.activeDaysMap[d * 12 + w] = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Tel hoeveel varianten dezelfde Productie-sleutel delen (Productie heeft geen TypeVerpakking),
+  // zodat een vulling vandaag nooit dubbel wordt geteld over bv. standaard + actief geïnt.
+  const variantCountByFillKey = new Map<string, number>();
+  for (const rec of grouped.values()) {
+    const fk = buildProductionDetailKey({
+      location: rec.location,
+      product: rec.product,
+      capacityLiters: rec.capacityLiters,
+      pressure: rec.pressure,
+    });
+    variantCountByFillKey.set(fk, (variantCountByFillKey.get(fk) || 0) + 1);
+  }
+
+  const all: UrgencyFillItem[] = [];
+
+  for (const [key, rec] of grouped.entries()) {
+    const unitDiv = rec.isBundle && rec.packSize > 1 ? rec.packSize : 1;
+    const stockNow = Math.max(0, Math.round(rec.stockRaw / unitDiv));
+    const demand12wExact = rec.demand12wRaw / unitDiv;
+    const demand12w = Math.round(demand12wExact);
+    const weeklyDemand = demand12wExact / 12;
+    const dailyDemand = demand12wExact / 84;
+    const workdayDailyDemand = demand12wExact / 60;
+
+    const rackSize = rec.isBundle
+      ? null
+      : fillRackSize({
+          product: rec.product,
+          packageType:
+            rec.pressure === "300" ? `${rec.packageType} 300 bar` : rec.packageType,
+          capacityPerUnit: rec.capacityLiters,
+          displayCapacityLiters: rec.capacityLiters,
+          isBundle: false,
+        });
+    const stepSize = rackSize ?? 1;
+
+    const fillMatchKey = buildProductionDetailKey({
+      location: rec.location,
+      product: rec.product,
+      capacityLiters: rec.capacityLiters,
+      pressure: rec.pressure,
+    });
+    const sharedFillVariantCount = variantCountByFillKey.get(fillMatchKey) || 1;
+    const hasUniqueOverride =
+      options.extraFilledByKey &&
+      Object.prototype.hasOwnProperty.call(options.extraFilledByKey, key);
+    const rawSharedFill = Math.max(
+      0,
+      Math.round(options.extraFilledByKey?.[fillMatchKey] || 0),
+    );
+    const extraFilledToday = hasUniqueOverride
+      ? Math.max(0, Math.round(options.extraFilledByKey?.[key] || 0))
+      : sharedFillVariantCount === 1
+        ? rawSharedFill
+        : 0;
+    const sharedProductionFills =
+      sharedFillVariantCount > 1 ? rawSharedFill : 0;
+
+    const effectiveStock = stockNow + extraFilledToday;
+    const activeDays12w = rec.activeDaysMap
+      ? rec.activeDaysMap.filter(Boolean).length
+      : null;
+
+    const coverageDays =
+      dailyDemand > 0 ? effectiveStock / dailyDemand : Infinity;
+    const coverageWorkdays =
+      workdayDailyDemand > 0 ? effectiveStock / workdayDailyDemand : Infinity;
+    const coverageAfterOneStep =
+      dailyDemand > 0 ? (effectiveStock + stepSize) / dailyDemand : Infinity;
+
+    const packageBadge = formatPackageBadge(
+      {
+        product: rec.rawProduct,
+        packageType: rec.packageType,
+        displayCapacityLiters: rec.capacityLiters,
+        isBundle: rec.isBundle,
+      },
+      { omitPressure: true },
+    );
+    const trimmedPkg = rec.packageType.replace(/\s+/g, " ").trim();
+    const isGenericPkg =
+      !trimmedPkg ||
+      /^(?:cylinders?|cilinders?|bundles?|bundels?)$/i.test(trimmedPkg);
+    const packageDetail = isGenericPkg ? null : trimmedPkg;
+
+    let eligible = true;
+    let ineligibleReason: string | undefined;
+
+    if (isItalyOrderedProduct(rec.product, italyConfig)) {
+      eligible = false;
+      ineligibleReason = "Extern besteld (geen eigen vulling)";
+    } else if (!rec.isBundle && isHydrogenSpecialtyMix(rec.product, rec.packageType)) {
+      eligible = false;
+      ineligibleReason = "RVS-/waterstofmengsel (andere afsluiter)";
+    } else if (demand12wExact <= 0.4) {
+      eligible = false;
+      ineligibleReason = "Geen afname in 12 weken";
+    } else if (activeDays12w !== null && activeDays12w < 3) {
+      eligible = false;
+      ineligibleReason = `Incidenteel (${activeDays12w}× in 12w · +${stepSize} = ~${Math.round(coverageAfterOneStep)} d)`;
+    } else if (coverageAfterOneStep > 120 && weeklyDemand < 5) {
+      eligible = false;
+      ineligibleReason = `Lage omloop (${weeklyDemand.toFixed(1).replace(".", ",")}/wk · +${stepSize} = ~${Math.round(coverageAfterOneStep)} d)`;
+    }
+
+    all.push({
+      key,
+      fillMatchKey,
+      sharedFillVariantCount,
+      sharedProductionFills,
+      product: rec.product,
+      rawProduct: rec.rawProduct,
+      packageBadge,
+      packageDetail,
+      family: rec.family,
+      packageType: rec.packageType,
+      location: rec.location,
+      capacityLiters: rec.capacityLiters,
+      pressure: rec.pressure,
+      isBundle: rec.isBundle,
+      rackSize,
+      stepSize,
+      stockNow,
+      extraFilledToday,
+      effectiveStock,
+      demand12w,
+      weeklyDemand,
+      dailyDemand,
+      workdayDailyDemand,
+      activeDays12w,
+      coverageDays,
+      coverageWorkdays,
+      coverageAfterOneStep,
+      urgencyLevel: classifyUrgency(coverageDays),
+      eligible,
+      ineligibleReason,
+    });
+  }
+
+  const urgent = all
+    .filter((i) => i.eligible)
+    .sort((a, b) => {
+      if (Math.abs(a.coverageDays - b.coverageDays) > 0.05) {
+        return a.coverageDays - b.coverageDays;
+      }
+      return b.weeklyDemand - a.weeklyDemand;
+    });
+
+  const ineligible = all
+    .filter((i) => !i.eligible)
+    .sort((a, b) => b.demand12w - a.demand12w || a.product.localeCompare(b.product, "nl"));
+
+  const counts: Record<UrgencyLevel, number> = {
+    kritiek: 0,
+    krap: 0,
+    let_op: 0,
+    ok: 0,
+  };
+  for (const item of urgent) counts[item.urgencyLevel]++;
+
+  return { urgent, ineligible, counts };
 }
