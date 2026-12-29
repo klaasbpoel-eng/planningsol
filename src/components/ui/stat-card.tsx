@@ -19,14 +19,14 @@ interface StatCardProps {
 }
 
 const ACCENT_SURFACE: Record<"blue" | "sky" | "coral", string> = {
-  blue: "border-sol-blue/20 dark:border-sol-sky/25",
-  sky: "border-sol-sky/35 dark:border-sol-sky/25",
-  coral: "border-sol-coral/30 dark:border-sol-coral/35",
+  blue: "border-border border-l-2 border-l-[#f2ca48]",
+  sky: "border-border border-l-2 border-l-[#8bb8e8]",
+  coral: "border-border border-l-2 border-l-sol-coral",
 };
 
 const ACCENT_BAR: Record<"blue" | "sky" | "coral", string> = {
-  blue: "bg-sol-blue dark:bg-sol-sky",
-  sky: "bg-sol-sky",
+  blue: "bg-[#1c4a81] dark:bg-sol-sky",
+  sky: "bg-[#8bb8e8]",
   coral: "bg-sol-coral",
 };
 
@@ -74,7 +74,7 @@ export function StatCard({
       <div className={cn("h-0.5 w-full", ACCENT_BAR[accentColor])} aria-hidden="true" />
       <CardContent className="pt-4 pb-4 px-4 sm:px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.03em] text-[#1c4a81] dark:text-sol-sky">{label}</p>
           <div className="flex items-center gap-2 flex-wrap mt-1.5">
             <p className="text-2xl sm:text-[1.75rem] font-bold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
             {trend && hasBaseline && (

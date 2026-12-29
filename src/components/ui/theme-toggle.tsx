@@ -48,7 +48,7 @@ export function ThemeToggle({ className, variant = "default" }: ThemeToggleProps
         size="sm"
         aria-label="Weergave en thema instellen"
         className={cn(
-          "h-8 px-2.5 text-white/85 hover:bg-white/12 hover:text-white relative overflow-hidden transition-colors duration-150",
+          "h-8 px-2.5 text-[#565656] hover:bg-muted hover:text-[#1c4a81] dark:text-white/85 dark:hover:bg-white/12 dark:hover:text-white relative overflow-hidden transition-colors duration-150",
           className,
         )}
       >

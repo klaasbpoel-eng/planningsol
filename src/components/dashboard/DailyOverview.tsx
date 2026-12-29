@@ -554,12 +554,15 @@ export function DailyOverview() {
                       aria-pressed={tile.active}
                       onClick={tile.onClick}
                       title={tile.active ? "Filter opheffen" : `Alleen ${tile.label.toLowerCase()} tonen`}
-                      className={cn("rounded-md border bg-card p-2 text-left sm:p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", tile.active && "border-primary bg-primary/10")}
+                      className={cn(
+                        "rounded-[3px] border border-l-2 border-l-[#f2ca48] bg-card p-2.5 text-left sm:p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        tile.active && "border-primary border-l-primary bg-[#f2ca48]/18 dark:bg-primary/15",
+                      )}
                     >
-                      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                        {Icon && <Icon className={cn("h-4 w-4", meta!.text)} />}{tile.label}
+                      <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.03em] text-[#1c4a81] dark:text-sol-sky">
+                        {Icon && <Icon className={cn("h-3.5 w-3.5", meta!.text)} />}{tile.label}
                       </span>
-                      <span className="mt-1 block text-xl font-semibold leading-tight tabular-nums sm:text-2xl">{tile.value}</span>
+                      <span className="mt-1 block text-xl font-bold leading-tight tabular-nums text-foreground sm:text-2xl">{tile.value}</span>
                     </button>
                   );
                 })}
@@ -623,7 +626,7 @@ export function DailyOverview() {
               </div>
               {location !== "Alle" && (
                 <p className="text-xs text-muted-foreground print:hidden">
-                  Vestiging {location} geldt voor vuladvies, droogijs en afwezigheid. Ambulanceritten en taken hebben geen vestiging en blijven zichtbaar.
+                  Vestiging {location} geldt voor vulprioriteit, droogijs en afwezigheid. Ambulanceritten en taken hebben geen vestiging en blijven zichtbaar.
                 </p>
               )}
 

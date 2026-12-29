@@ -27,16 +27,16 @@ export function MobileBottomNav() {
               to={item.path}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium touch-manipulation transition-colors duration-150",
+                "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium touch-manipulation transition-colors duration-150",
                 active
-                  ? "text-sol-blue font-semibold dark:text-sol-sky"
+                  ? "text-[#1c4a81] font-bold dark:text-[#f2ca48] after:absolute after:inset-x-4 after:top-0 after:h-[2.5px] after:bg-[#f2ca48]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span
                 className={cn(
-                  "flex items-center justify-center rounded-full px-3 py-0.5 transition-colors duration-150",
-                  active && "bg-sol-blue/12 dark:bg-sol-sky/18"
+                  "flex items-center justify-center rounded-[3px] px-3 py-0.5 transition-colors duration-150",
+                  active && "bg-[#1c4a81]/10 dark:bg-white/10"
                 )}
               >
                 <Icon className="h-4 w-4" />

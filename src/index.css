@@ -83,127 +83,132 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* Official SOL Group corporate palette (extracted from SOL template.pptx)
-       Primary Blue #004B86 | Deep Navy #002B4F | Sky Blue #62B5E5 | Coral #F26B43
-       Green #78BE20 | Teal #289AAB | Amber #E6A400 | Charcoal #424242 | Slate #74787B */
-    --sol-blue: 206 100% 26%;
-    --sol-navy: 207 100% 15%;
-    --sol-sky: 202 72% 64%;
-    --sol-coral: 14 87% 60%;
-    --plant-emmen: 206 100% 26%;
-    --plant-tilburg: 202 72% 58%;
-    --report-current: 206 100% 26%;
-    --report-previous: 205 22% 68%;
-    --report-emmen: 206 100% 26%;
-    --report-tilburg: 202 72% 58%;
+    /* Official SOL Group corporate web palette (extracted live from https://www.solgroup.com/en)
+       Corporate UI Navy #1c4a81 | Logo Cobalt #00548d | Submenu Navy #004277 | Signature Gold #f2ca48
+       Vivisol Green #78be20 | Biotech Sky #8bb8e8 | Surface #ffffff / #f2f2f2 | Gray #565656 / #9f9f9f */
+    --sol-blue: 213 64% 31%;
+    --sol-cobalt: 204 100% 28%;
+    --sol-navy: 206 100% 23%;
+    --sol-gold: 46 87% 62%;
+    --sol-sky: 211 65% 68%;
+    --sol-coral: 14 82% 56%;
+    --plant-emmen: 213 64% 31%;
+    --plant-tilburg: 204 82% 44%;
+    --report-current: 213 64% 31%;
+    --report-previous: 210 16% 66%;
+    --report-emmen: 213 64% 31%;
+    --report-tilburg: 204 82% 44%;
 
-    --background: 208 28% 97%;
-    --foreground: 210 28% 14%;
+    --background: 0 0% 95.3%;
+    --foreground: 215 28% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 28% 14%;
+    --card-foreground: 215 28% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 28% 14%;
+    --popover-foreground: 215 28% 12%;
 
-    --primary: 206 100% 26%;
+    --primary: 213 64% 31%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 204 42% 94%;
-    --secondary-foreground: 206 100% 24%;
+    --secondary: 210 22% 93%;
+    --secondary-foreground: 213 64% 28%;
 
-    --muted: 206 20% 94%;
-    --muted-foreground: 208 14% 38%;
+    --muted: 0 0% 93.5%;
+    --muted-foreground: 0 0% 34%;
 
-    /* Calm SOL Sky-tinted interactive hover/focus surface for buttons, menus & selects */
-    --accent: 204 45% 93%;
-    --accent-foreground: 206 100% 24%;
+    /* Subtle SOL tinted interactive hover/focus surface */
+    --accent: 212 38% 93%;
+    --accent-foreground: 213 64% 28%;
 
-    --destructive: 0 72% 45%;
+    --destructive: 344 74% 38%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 136 56% 28%;
+    --success: 90 66% 32%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 36 96% 29%;
+    --warning: 35 100% 36%;
     --warning-foreground: 0 0% 100%;
 
-    --dryice: 188 70% 28%;
+    --dryice: 196 76% 30%;
     --dryice-foreground: 0 0% 100%;
 
-    --border: 206 18% 86%;
-    --input: 206 18% 86%;
-    --ring: 202 72% 64%;
+    --border: 210 10% 88%;
+    --input: 210 10% 86%;
+    --ring: 213 64% 31%;
 
-    --radius: 0.5rem;
+    /* Crisp architectural SOL Group geometry */
+    --radius: 0.25rem;
 
-    --sidebar-background: 206 100% 26%;
+    --sidebar-background: 213 64% 31%;
     --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 202 72% 64%;
-    --sidebar-primary-foreground: 206 100% 16%;
-    --sidebar-accent: 206 85% 33%;
+    --sidebar-primary: 46 87% 62%;
+    --sidebar-primary-foreground: 215 35% 12%;
+    --sidebar-accent: 213 62% 26%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 206 75% 34%;
-    --sidebar-ring: 202 72% 64%;
+    --sidebar-border: 206 100% 23%;
+    --sidebar-ring: 46 87% 62%;
   }
 
   .dark {
-    --sol-blue: 206 100% 26%;
-    --sol-navy: 208 55% 11%;
-    --sol-sky: 202 72% 64%;
-    --sol-coral: 14 87% 62%;
-    --plant-emmen: 202 72% 64%;
-    --plant-tilburg: 188 55% 48%;
-    --report-current: 202 72% 64%;
-    --report-previous: 205 14% 52%;
-    --report-emmen: 202 72% 64%;
-    --report-tilburg: 188 55% 45%;
+    --sol-blue: 213 64% 36%;
+    --sol-cobalt: 204 92% 42%;
+    --sol-navy: 213 56% 11%;
+    --sol-gold: 46 87% 62%;
+    --sol-sky: 211 72% 70%;
+    --sol-coral: 14 84% 62%;
+    --plant-emmen: 211 72% 70%;
+    --plant-tilburg: 195 62% 52%;
+    --report-current: 211 72% 70%;
+    --report-previous: 210 14% 52%;
+    --report-emmen: 211 72% 70%;
+    --report-tilburg: 195 62% 50%;
 
-    --background: 208 42% 9%;
-    --foreground: 204 20% 95%;
+    --background: 213 44% 8%;
+    --foreground: 210 20% 95%;
 
-    --card: 208 38% 13%;
-    --card-foreground: 204 20% 95%;
+    --card: 213 38% 12%;
+    --card-foreground: 210 20% 95%;
 
-    --popover: 208 38% 13%;
-    --popover-foreground: 204 20% 95%;
+    --popover: 213 38% 12%;
+    --popover-foreground: 210 20% 95%;
 
-    --primary: 202 72% 60%;
-    --primary-foreground: 208 55% 10%;
+    --primary: 211 72% 66%;
+    --primary-foreground: 213 55% 9%;
 
-    --secondary: 208 32% 19%;
-    --secondary-foreground: 204 20% 95%;
+    --secondary: 213 30% 18%;
+    --secondary-foreground: 210 20% 95%;
 
-    --muted: 208 30% 17%;
-    --muted-foreground: 206 12% 64%;
+    --muted: 213 28% 16%;
+    --muted-foreground: 210 12% 66%;
 
-    --accent: 208 34% 20%;
-    --accent-foreground: 204 20% 96%;
+    --accent: 213 32% 19%;
+    --accent-foreground: 210 20% 96%;
 
-    --destructive: 0 86% 69%;
-    --destructive-foreground: 208 55% 8%;
+    --destructive: 348 82% 68%;
+    --destructive-foreground: 213 55% 8%;
 
-    --success: 142 56% 48%;
-    --success-foreground: 208 55% 8%;
+    --success: 92 58% 52%;
+    --success-foreground: 213 55% 8%;
 
-    --warning: 43 92% 48%;
-    --warning-foreground: 208 55% 10%;
+    --warning: 46 88% 56%;
+    --warning-foreground: 213 55% 9%;
 
-    --dryice: 188 68% 52%;
-    --dryice-foreground: 208 55% 8%;
+    --dryice: 195 68% 54%;
+    --dryice-foreground: 213 55% 8%;
 
-    --border: 208 26% 22%;
-    --input: 208 26% 22%;
-    --ring: 202 72% 64%;
+    --border: 213 24% 21%;
+    --input: 213 24% 22%;
+    --ring: 46 87% 62%;
 
-    --sidebar-background: 208 48% 10%;
-    --sidebar-foreground: 204 20% 95%;
-    --sidebar-primary: 202 72% 64%;
-    --sidebar-primary-foreground: 208 55% 10%;
-    --sidebar-accent: 208 36% 17%;
-    --sidebar-accent-foreground: 204 20% 95%;
-    --sidebar-border: 208 30% 19%;
-    --sidebar-ring: 202 72% 64%;
+    --sidebar-background: 213 48% 10%;
+    --sidebar-foreground: 210 20% 95%;
+    --sidebar-primary: 46 87% 62%;
+    --sidebar-primary-foreground: 213 55% 10%;
+    --sidebar-accent: 213 36% 17%;
+    --sidebar-accent-foreground: 210 20% 95%;
+    --sidebar-border: 213 30% 19%;
+    --sidebar-ring: 46 87% 62%;
   }
 }
 
@@ -407,41 +412,94 @@ All colors MUST be HSL.
   }
 
   .gradient-primary {
-    background: linear-gradient(135deg, hsl(206 100% 26%) 0%, hsl(204 88% 36%) 65%, hsl(202 72% 64%) 100%);
+    background: linear-gradient(135deg, #1c4a81 0%, #00548d 68%, #8bb8e8 100%);
   }
 
   .gradient-accent {
-    background: linear-gradient(135deg, hsl(14 87% 60%) 0%, hsl(24 90% 58%) 100%);
+    background: linear-gradient(135deg, #f2ca48 0%, #e5b828 100%);
   }
 
   .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image: linear-gradient(180deg, hsl(206 46% 94% / 0.65) 0%, hsl(var(--background)) 200px);
+    background-image: none;
   }
 
   .dark .gradient-mesh {
     background-color: hsl(var(--background));
-    background-image: linear-gradient(180deg, hsl(208 50% 13% / 0.85) 0%, hsl(var(--background)) 220px);
+    background-image: none;
   }
 
   .text-gradient {
-    color: hsl(var(--sol-navy));
+    color: hsl(var(--sol-blue));
   }
 
   .dark .text-gradient {
     color: hsl(var(--foreground));
   }
 
+  /* Authentic solgroup.com white architectural sticky header (deep navy in dark mode) */
   .sol-header-surface {
-    background: linear-gradient(180deg, hsl(206 100% 27%) 0%, hsl(206 100% 23%) 100%);
+    background-color: #ffffff;
   }
 
   .dark .sol-header-surface {
-    background: linear-gradient(180deg, hsl(208 62% 14%) 0%, hsl(208 66% 11%) 100%);
+    background-color: #0b1828;
+  }
+
+  /* Corporate SOL Group navy surface (#1c4a81) for brand hero cards & auth banners */
+  .sol-navy-surface {
+    background-color: #1c4a81;
+  }
+
+  .dark .sol-navy-surface {
+    background-color: #0b1828;
   }
 
   .sol-accent-bar {
-    background: linear-gradient(90deg, hsl(var(--sol-blue)) 0%, hsl(var(--sol-blue)) 58%, hsl(var(--sol-sky)) 58%, hsl(var(--sol-sky)) 91%, hsl(var(--sol-coral)) 91%, hsl(var(--sol-coral)) 100%);
+    background: linear-gradient(
+      90deg,
+      #1c4a81 0%,
+      #1c4a81 68%,
+      #8bb8e8 68%,
+      #8bb8e8 86%,
+      #f2ca48 86%,
+      #f2ca48 100%
+    );
+  }
+
+  /* Official solgroup.com stepped double-line ornament (.deco: 20px top bar over 40px bottom bar) */
+  .sol-deco {
+    display: inline-block;
+    position: relative;
+    width: 2.25rem;
+    height: 6px;
+    flex-shrink: 0;
+  }
+  .sol-deco::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 50%;
+    height: 2px;
+    background-color: hsl(var(--sol-gold));
+  }
+  .sol-deco::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background-color: hsl(var(--sol-gold));
+  }
+  .sol-deco-primary::before,
+  .sol-deco-primary::after {
+    background-color: hsl(var(--sol-blue));
+  }
+  .dark .sol-deco-primary::before,
+  .dark .sol-deco-primary::after {
+    background-color: hsl(var(--sol-sky));
   }
 
   .shimmer {
@@ -1156,15 +1214,13 @@ All colors MUST be HSL.
 :root[data-sol-backdrop="motif"] .gradient-mesh {
   background-color: hsl(var(--background));
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72' viewBox='0 0 120 72'%3E%3Cpolygon points='60,6 112,36 60,66 8,36' fill='none' stroke='%23004B86' stroke-opacity='0.055' stroke-width='1.1'/%3E%3Cpolyline points='44,24 64,36 52,44 64,52' fill='none' stroke='%2362B5E5' stroke-opacity='0.075' stroke-width='1.3'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, hsl(204 54% 93% / 0.72) 0%, hsl(var(--background)) 260px);
-  background-repeat: repeat, no-repeat;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='76' viewBox='0 0 128 76'%3E%3Cpolygon points='64,6 118,38 64,70 10,38' fill='none' stroke='%231c4a81' stroke-opacity='0.055' stroke-width='1.1'/%3E%3Cline x1='46' y1='35' x2='66' y2='35' stroke='%23f2ca48' stroke-opacity='0.22' stroke-width='1.5'/%3E%3Cline x1='46' y1='40' x2='82' y2='40' stroke='%231c4a81' stroke-opacity='0.08' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: repeat;
 }
 
 .dark[data-sol-backdrop="motif"] .gradient-mesh {
   background-color: hsl(var(--background));
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72' viewBox='0 0 120 72'%3E%3Cpolygon points='60,6 112,36 60,66 8,36' fill='none' stroke='%2362B5E5' stroke-opacity='0.065' stroke-width='1.1'/%3E%3Cpolyline points='44,24 64,36 52,44 64,52' fill='none' stroke='%2362B5E5' stroke-opacity='0.085' stroke-width='1.3'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, hsl(208 58% 14% / 0.85) 0%, hsl(var(--background)) 280px);
-  background-repeat: repeat, no-repeat;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='76' viewBox='0 0 128 76'%3E%3Cpolygon points='64,6 118,38 64,70 10,38' fill='none' stroke='%238bb8e8' stroke-opacity='0.065' stroke-width='1.1'/%3E%3Cline x1='46' y1='35' x2='66' y2='35' stroke='%23f2ca48' stroke-opacity='0.20' stroke-width='1.5'/%3E%3Cline x1='46' y1='40' x2='82' y2='40' stroke='%238bb8e8' stroke-opacity='0.09' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: repeat;
 }

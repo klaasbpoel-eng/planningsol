@@ -478,7 +478,7 @@ function titledFindingsForSet(
   const follower = leader === s.tilburg ? s.emmen : s.tilburg;
   out.push({
     lead: "Vestigingsverdeling",
-    text: `${leader.label} levert ${fmt(leader.totalCylinders)} cilinders (${fmtShare(leader.totalCylinders, grand)}) en ${follower.label} ${fmt(follower.totalCylinders)} (${fmtShare(follower.totalCylinders, grand)}) over ${fmt(s.total.cylinderOrders)} regels (gem. ${fmt(s.total.avgCylindersPerOrder, 1)}/regel).`,
+    text: `${leader.label} levert ${fmt(leader.totalCylinders)} cil. (${fmtShare(leader.totalCylinders, grand)}) en ${follower.label} ${fmt(follower.totalCylinders)} (${fmtShare(follower.totalCylinders, grand)}) over ${fmt(s.total.cylinderOrders)} regels (gem. ${fmt(s.total.avgCylindersPerOrder, 1)}/regel).`,
   });
   if (pressureSplit && pressureSplit.p300 > 0 && (!pressureFilter || pressureFilter === "all")) {
     const pTot = pressureSplit.p200 + pressureSplit.p300;
@@ -545,9 +545,9 @@ function drawSplitLocationPressure(
   }
 
   const gap = 8;
-  const leftW = 156;
+  const leftW = 152;
   const rightW = r.contentW - leftW - gap;
-  const secY = r.y;
+  const secY = r.beginSectionRow(46);
   const lY = r.sectionAt(MARGIN, secY, leftW, "Overzicht per locatie", "Kengetallen in periode");
   const rY = r.sectionAt(MARGIN + leftW + gap, secY, rightW, "Drukverdeling (200 vs. 300 bar)", "300 bar: 100% Emmen");
 
@@ -585,7 +585,7 @@ function drawSplitLocationPressure(
       margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 18, bottom: 11 },
       head: [head],
       body: lBody,
-      styles: { font: "helvetica", fontSize: 7.1, cellPadding: { top: 1.0, bottom: 1.0, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+      styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.55, bottom: 1.55, left: 1.6, right: 1.6 }, textColor: SOL.text, halign: "right" },
       columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 32 }, 3: { fontStyle: "bold" } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -615,7 +615,7 @@ function drawSplitLocationPressure(
         ["300 bar", fmt(p300), fmtShare(p300, pTot), prevP300 > 0 ? fmt(prevP300) : "-", prevP300 > 0 ? fmtPct(pctChange(p300, prevP300)) : "-"],
         ["Totaal", fmt(pTot), "100,0%", prevPTot > 0 ? fmt(prevPTot) : "-", prevPTot > 0 ? fmtPct(pctChange(pTot, prevPTot)) : "-"],
       ],
-      styles: { font: "helvetica", fontSize: 7.1, cellPadding: { top: 1.05, bottom: 1.05, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+      styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.6, bottom: 1.6, left: 1.6, right: 1.6 }, textColor: SOL.text, halign: "right" },
       columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 17 }, 1: { fontStyle: "bold" } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -775,9 +775,12 @@ export async function generateMonthlyReportPDF(rawInput: MonthlyReportPdfInput):
   }
   r.titledBullets(findings, { columns: 1, lineSize: 8.1 });
 
+  // ── Pagina 2: Overzicht per locatie, Drukverdeling & Cilindergrootte ──
+  r.addPage();
   r.section("Overzicht per locatie", "Kengetallen in de rapportageperiode", 30);
   locationOverviewTable(r, input, { cmpLabel: cmpShort, showDryIce: input.toggles.dryIce, showAvg: input.toggles.avgPerOrder });
   pressureTable(r, input.pressureSplit, input.pressureFilter, cmpShort);
+  if (input.toggles.sizeDistribution) sizeTable(r, input, false);
 
   const monthNotes = [
     SOURCE_NOTE,
@@ -786,12 +789,11 @@ export async function generateMonthlyReportPDF(rawInput: MonthlyReportPdfInput):
     exclusionNote(input.hideDigital, input.hideExternal, input.pressureFilter),
   ];
 
-  // ── Pagina 2: Detailtabellen zonder gesplitste tabellen ──
-  const hasDetail = input.toggles.gasTypes || input.toggles.sizeDistribution || input.toggles.topCustomers;
-  if (hasDetail) {
+  // ── Pagina 3: Gastypeverdeling, Topklanten & Toelichting ──
+  const hasPage3Detail = input.toggles.gasTypes || input.toggles.topCustomers;
+  if (hasPage3Detail) {
     r.addPage();
     if (input.toggles.gasTypes) gasTypeTable(r, input, 12, cmpShort, true);
-    if (input.toggles.sizeDistribution) sizeTable(r, input, true);
     if (input.toggles.topCustomers) customerTable(r, input, 10, input.toggles.dryIce, true);
   }
   r.notes("Toelichting en definities", monthNotes);
@@ -860,29 +862,39 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
   r.calloutBox(
     `Kernboodschap ${year}`,
     buildExecutiveHeadline(input, String(prevYear), input.pressureSplit, input.pressureFilter, `jaar ${year}`),
-    { accent: SOL.blue, bodySize: 7.8 },
+    { accent: SOL.blue, bodySize: 8.5 },
   );
 
   const findings = titledFindingsForSet(input, String(prevYear), input.pressureSplit, input.pressureFilter);
   const months = (input.total.monthlyBreakdown ?? []).filter((x) => x.month <= lastMonth);
-  if (months.length) {
-    const best = months.reduce((a, b) => (b.cylinders > a.cylinders ? b : a));
-    findings.push({
-      lead: "Maandpiek",
-      text: `Drukste maand was ${MONTHS_FULL[best.month - 1]} met ${fmt(best.cylinders)} cilinders.`,
-    });
-  }
-  if (showTargets) {
+  const bestMonth = months.length ? months.reduce((a, b) => (b.cylinders > a.cylinders ? b : a)) : null;
+  if (bestMonth && showTargets && findings.length >= 5) {
     const expected = ytdMode ? tgtTotal * (dayOfYear(toD) / daysInYear(year)) : tgtTotal;
     const real = input.total.totalCylinders;
     findings.push({
-      lead: `Doelstelling ${year}`,
-      text: `${fmtShare(real, tgtTotal)} van jaardoel (${fmt(tgtTotal)}) gerealiseerd${ytdMode ? `; t.o.v. tijdspro-rata ${real >= expected ? "op/boven" : "onder"} schema (${fmtSigned(Math.round(real - expected))} cil.)` : ""}.`,
+      lead: `Doelstelling ${year} & piek`,
+      text: `${fmtShare(real, tgtTotal)} van jaardoel (${fmt(tgtTotal)})${ytdMode ? `, ${fmtSigned(Math.round(real - expected))} cil. t.o.v. schema` : ""}. Piekmaand: ${MONTHS_FULL[bestMonth.month - 1]} (${fmt(bestMonth.cylinders)} cil.).`,
     });
+  } else {
+    if (bestMonth) {
+      findings.push({
+        lead: "Maandpiek",
+        text: `Drukste maand was ${MONTHS_FULL[bestMonth.month - 1]} met ${fmt(bestMonth.cylinders)} cilinders.`,
+      });
+    }
+    if (showTargets) {
+      const expected = ytdMode ? tgtTotal * (dayOfYear(toD) / daysInYear(year)) : tgtTotal;
+      const real = input.total.totalCylinders;
+      findings.push({
+        lead: `Doelstelling ${year}`,
+        text: `${fmtShare(real, tgtTotal)} van jaardoel (${fmt(tgtTotal)}) gerealiseerd${ytdMode ? `; t.o.v. tijdspro-rata ${real >= expected ? "op/boven" : "onder"} schema (${fmtSigned(Math.round(real - expected))} cil.)` : ""}.`,
+      });
+    }
   }
-  r.titledBullets(findings, { columns: 2, lineSize: 7.1 });
-  r.y += 1.5;
+  r.titledBullets(findings, { columns: findings.length > 4 ? 3 : 2, lineSize: 7.85 });
 
+  // ── Pagina 2: Overzicht per locatie, Drukverdeling & Kwartaaloverzicht ──
+  r.addPage();
   drawSplitLocationPressure(r, input, {
     cmpLabel: String(prevYear),
     showDryIce: input.toggles.dryIce,
@@ -891,86 +903,13 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
     pressureFilter: input.pressureFilter,
   });
 
-  const yearNotes = [
-    SOURCE_NOTE,
-    ytdMode
-      ? `Year-to-date: beide jaren worden vergeleken tot en met dezelfde kalenderdag (${toD.getDate()} ${MONTHS_FULL[toD.getMonth()]}). De lopende maand is daardoor onvolledig.`
-      : "Volledig kalenderjaar: alle maanden van het gekozen jaar zijn meegenomen.",
-    showTargets ? `Doelstellingen ${year}: Emmen ${fmt(tgtE)}, Tilburg ${fmt(tgtT)} cilinders (maanddoel = jaardoel / 12).` : "",
-    exclusionNote(input.hideDigital, input.hideExternal, input.pressureFilter),
-  ];
-
-  // ── Pagina 2: Maandverloop & Kwartaaloverzicht ──
-  if (input.toggles.monthly && months.length) {
-    r.addPage();
-    const hasPrev = !!input.prevTotal?.monthlyBreakdown?.length;
-    r.section("Cilinders per maand", hasPrev ? `${year} (donker) vs ${prevYear} (licht)` : String(year), 72);
-    const mv = (k: ProdLocationKPI | null | undefined) => months.map((mm) => k?.monthlyBreakdown?.find((x) => x.month === mm.month)?.cylinders ?? 0);
-    const series = hasPrev
-      ? [
-          { label: `Emmen ${prevYear}`, color: SOL.blueTint, values: mv(input.prevEmmen) },
-          { label: `Emmen ${year}`, color: SOL.blue, values: mv(input.emmen) },
-          { label: `Tilburg ${prevYear}`, color: SOL.lightBlueTint, values: mv(input.prevTilburg) },
-          { label: `Tilburg ${year}`, color: SOL.lightBlue, values: mv(input.tilburg) },
-        ]
-      : [
-          { label: `Emmen ${year}`, color: SOL.blue, values: mv(input.emmen) },
-          { label: `Tilburg ${year}`, color: SOL.lightBlue, values: mv(input.tilburg) },
-        ];
-    r.barChart({ height: 47, categories: months.map((mm) => MONTHS_SHORT[mm.month - 1]), series });
-    r.y -= 2;
-
-    const head = ["", ...months.map((mm) => MONTHS_SHORT[mm.month - 1]), "Totaal"];
-    type Kind = "cur" | "prev" | "delta" | "target";
-    const rows: { kind: Kind; total: boolean; cells: string[] }[] = [];
-    const block = (label: string, cur: ProdLocationKPI, prev: ProdLocationKPI | null | undefined, isTotal: boolean, target: number) => {
-      const c = mv(cur);
-      const p = mv(prev);
-      const cs = c.reduce((a, b) => a + b, 0);
-      const ps = p.reduce((a, b) => a + b, 0);
-      rows.push({ kind: "cur", total: isTotal, cells: [`${label} ${year}`, ...c.map((v) => fmt(v)), fmt(cs)] });
-      if (hasPrev) {
-        rows.push({ kind: "prev", total: isTotal, cells: [`${label} ${prevYear}`, ...p.map((v) => fmt(v)), fmt(ps)] });
-        rows.push({ kind: "delta", total: isTotal, cells: ["Verschil %", ...c.map((v, i) => fmtPct(pctChange(v, p[i]))), fmtPct(pctChange(cs, ps))] });
-      }
-      if (showTargets && target > 0) {
-        const mt = target / 12;
-        rows.push({ kind: "target", total: isTotal, cells: ["Realisatie doel", ...c.map((v) => fmtShare(v, mt)), fmtShare(cs, (target * months.length) / 12)] });
-      }
-    };
-    block("Emmen", input.emmen, input.prevEmmen, false, tgtE);
-    block("Tilburg", input.tilburg, input.prevTilburg, false, tgtT);
-    block("Totaal", input.total, input.prevTotal, true, tgtTotal);
-    autoTable(r.doc, r.tableDefaults({
-      head: [head],
-      body: rows.map((x) => x.cells),
-      alternateRowStyles: {},
-      styles: { font: "helvetica", fontSize: 7.2, cellPadding: { top: 0.95, bottom: 0.95, left: 1.1, right: 1.1 }, textColor: SOL.text, halign: "right" },
-      columnStyles: { 0: { halign: "left", cellWidth: 30, fontStyle: "bold" }, [head.length - 1]: { fontStyle: "bold", fillColor: SOL.panel } },
-      didParseCell: (d) => {
-        if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
-        if (d.section !== "body") return;
-        const row = rows[d.row.index];
-        if (row.total) d.cell.styles.fillColor = SOL.totalRow;
-        if (row.kind === "prev" || row.kind === "target") {
-          d.cell.styles.textColor = SOL.muted;
-          if (d.column.index === 0) d.cell.styles.fontStyle = "normal";
-        }
-        if (row.kind === "delta") {
-          d.cell.styles.fontSize = 7;
-          if (d.column.index === 0) { d.cell.styles.fontStyle = "italic"; d.cell.styles.textColor = SOL.muted; }
-          else d.cell.styles.textColor = signColor(d.cell.raw);
-        }
-        if (row.kind === "cur" && row.total) d.cell.styles.fontStyle = "bold";
-      },
-    }));
-    r.afterTable(4.5);
-
-    // Kwartaaloverzicht (compact side-by-side)
-    const eVals = mv(input.emmen);
-    const tVals = mv(input.tilburg);
-    const peVals = mv(input.prevEmmen);
-    const ptVals = mv(input.prevTilburg);
+  if (months.length >= 3) {
+    const mvQ = (k: ProdLocationKPI | null | undefined) => months.map((mm) => k?.monthlyBreakdown?.find((x) => x.month === mm.month)?.cylinders ?? 0);
+    const hasPrevQ = !!input.prevTotal?.monthlyBreakdown?.length;
+    const eVals = mvQ(input.emmen);
+    const tVals = mvQ(input.tilburg);
+    const peVals = mvQ(input.prevEmmen);
+    const ptVals = mvQ(input.prevTilburg);
     const quarters = computeQuarterlySeries(
       months.map((mm, i) => ({
         month: mm.month,
@@ -980,23 +919,23 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
         prevTotal: peVals[i] + ptVals[i],
       })),
     );
-    if (quarters.length >= 2 && r.y + 34 <= r.bottomLimit) {
+    if (quarters.length >= 2) {
       const gap = 8;
-      const leftW = 162;
+      const leftW = 156;
       const rightW = r.contentW - leftW - gap;
-      const qSecY = r.y + 1;
+      const qSecY = r.beginSectionRow(46);
       const qY = r.sectionAt(MARGIN, qSecY, leftW, "Kwartaaloverzicht", `Aandeel en groei t.o.v. ${prevYear}`);
       const qTot = quarters.reduce((s, q) => s + q.total, 0);
       const qPrev = quarters.reduce((s, q) => s + q.prevTotal, 0);
-      const qBody = quarters.map((q) => [q.label, fmt(q.emmen), fmt(q.tilburg), fmt(q.total), hasPrev ? fmt(q.prevTotal) : "-", hasPrev ? fmtPct(pctChange(q.total, q.prevTotal)) : "-", fmtShare(q.total, qTot)]);
-      qBody.push(["Totaal", fmt(quarters.reduce((s, q) => s + q.emmen, 0)), fmt(quarters.reduce((s, q) => s + q.tilburg, 0)), fmt(qTot), hasPrev ? fmt(qPrev) : "-", hasPrev ? fmtPct(pctChange(qTot, qPrev)) : "-", "100,0%"]);
+      const qBody = quarters.map((q) => [q.label, fmt(q.emmen), fmt(q.tilburg), fmt(q.total), hasPrevQ ? fmt(q.prevTotal) : "-", hasPrevQ ? fmtPct(pctChange(q.total, q.prevTotal)) : "-", fmtShare(q.total, qTot)]);
+      qBody.push(["Totaal", fmt(quarters.reduce((s, q) => s + q.emmen, 0)), fmt(quarters.reduce((s, q) => s + q.tilburg, 0)), fmt(qTot), hasPrevQ ? fmt(qPrev) : "-", hasPrevQ ? fmtPct(pctChange(qTot, qPrev)) : "-", "100,0%"]);
       autoTable(r.doc, r.tableDefaults({
         startY: qY,
         pageBreak: "avoid",
-        margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 18, bottom: 11 },
+        margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 21, bottom: FOOTER_SPACE },
         head: [["Kwartaal", "Emmen", "Tilburg", `Totaal ${year}`, String(prevYear), "Verschil %", "Aandeel"]],
         body: qBody,
-        styles: { font: "helvetica", fontSize: 7.2, cellPadding: { top: 1.0, bottom: 1.0, left: 1.4, right: 1.4 }, textColor: SOL.text, halign: "right" },
+        styles: { font: "helvetica", fontSize: 7.7, cellPadding: { top: 1.75, bottom: 1.75, left: 1.6, right: 1.6 }, textColor: SOL.text, halign: "right" },
         columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 22 }, 3: { fontStyle: "bold" } },
         didParseCell: (d) => {
           if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -1023,11 +962,87 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
           y: qY,
           width: rightW,
           accent: SOL.blue,
-          bodySize: 7.4,
+          bodySize: 7.9,
           minHeight: Math.max(0, qEnd - qY),
         },
       );
+      r.y = Math.max(qEnd, r.y) + 5;
     }
+  }
+
+  const yearNotes = [
+    SOURCE_NOTE,
+    ytdMode
+      ? `Year-to-date: beide jaren worden vergeleken tot en met dezelfde kalenderdag (${toD.getDate()} ${MONTHS_FULL[toD.getMonth()]}). De lopende maand is daardoor onvolledig.`
+      : "Volledig kalenderjaar: alle maanden van het gekozen jaar zijn meegenomen.",
+    showTargets ? `Doelstellingen ${year}: Emmen ${fmt(tgtE)}, Tilburg ${fmt(tgtT)} cilinders (maanddoel = jaardoel / 12).` : "",
+    exclusionNote(input.hideDigital, input.hideExternal, input.pressureFilter),
+  ];
+
+  // ── Pagina 3: Maandverloop (Grafiek + Tabel met royale ruimte) ──
+  if (input.toggles.monthly && months.length) {
+    r.addPage();
+    const hasPrev = !!input.prevTotal?.monthlyBreakdown?.length;
+    r.section("Cilinders per maand", hasPrev ? `${year} (donker) vs ${prevYear} (licht)` : String(year), 72);
+    const mv = (k: ProdLocationKPI | null | undefined) => months.map((mm) => k?.monthlyBreakdown?.find((x) => x.month === mm.month)?.cylinders ?? 0);
+    const series = hasPrev
+      ? [
+          { label: `Emmen ${prevYear}`, color: SOL.blueTint, values: mv(input.prevEmmen) },
+          { label: `Emmen ${year}`, color: SOL.blue, values: mv(input.emmen) },
+          { label: `Tilburg ${prevYear}`, color: SOL.lightBlueTint, values: mv(input.prevTilburg) },
+          { label: `Tilburg ${year}`, color: SOL.lightBlue, values: mv(input.tilburg) },
+        ]
+      : [
+          { label: `Emmen ${year}`, color: SOL.blue, values: mv(input.emmen) },
+          { label: `Tilburg ${year}`, color: SOL.lightBlue, values: mv(input.tilburg) },
+        ];
+    r.barChart({ height: 55, categories: months.map((mm) => MONTHS_SHORT[mm.month - 1]), series });
+
+    const head = ["", ...months.map((mm) => MONTHS_SHORT[mm.month - 1]), "Totaal"];
+    type Kind = "cur" | "prev" | "delta" | "target";
+    const rows: { kind: Kind; total: boolean; cells: string[] }[] = [];
+    const block = (label: string, cur: ProdLocationKPI, prev: ProdLocationKPI | null | undefined, isTotal: boolean, target: number) => {
+      const c = mv(cur);
+      const p = mv(prev);
+      const cs = c.reduce((a, b) => a + b, 0);
+      const ps = p.reduce((a, b) => a + b, 0);
+      rows.push({ kind: "cur", total: isTotal, cells: [`${label} ${year}`, ...c.map((v) => fmt(v)), fmt(cs)] });
+      if (hasPrev) {
+        rows.push({ kind: "prev", total: isTotal, cells: [`${label} ${prevYear}`, ...p.map((v) => fmt(v)), fmt(ps)] });
+        rows.push({ kind: "delta", total: isTotal, cells: ["Verschil %", ...c.map((v, i) => fmtPct(pctChange(v, p[i]))), fmtPct(pctChange(cs, ps))] });
+      }
+      if (showTargets && target > 0) {
+        const mt = target / 12;
+        rows.push({ kind: "target", total: isTotal, cells: ["Realisatie doel", ...c.map((v) => fmtShare(v, mt)), fmtShare(cs, (target * months.length) / 12)] });
+      }
+    };
+    block("Emmen", input.emmen, input.prevEmmen, false, tgtE);
+    block("Tilburg", input.tilburg, input.prevTilburg, false, tgtT);
+    block("Totaal", input.total, input.prevTotal, true, tgtTotal);
+    autoTable(r.doc, r.tableDefaults({
+      head: [head],
+      body: rows.map((x) => x.cells),
+      alternateRowStyles: {},
+      styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 1.4, bottom: 1.4, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+      columnStyles: { 0: { halign: "left", cellWidth: 30, fontStyle: "bold" }, [head.length - 1]: { fontStyle: "bold", fillColor: SOL.panel } },
+      didParseCell: (d) => {
+        if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
+        if (d.section !== "body") return;
+        const row = rows[d.row.index];
+        if (row.total) d.cell.styles.fillColor = SOL.totalRow;
+        if (row.kind === "prev" || row.kind === "target") {
+          d.cell.styles.textColor = SOL.muted;
+          if (d.column.index === 0) d.cell.styles.fontStyle = "normal";
+        }
+        if (row.kind === "delta") {
+          d.cell.styles.fontSize = 7.2;
+          if (d.column.index === 0) { d.cell.styles.fontStyle = "italic"; d.cell.styles.textColor = SOL.muted; }
+          else d.cell.styles.textColor = signColor(d.cell.raw);
+        }
+        if (row.kind === "cur" && row.total) d.cell.styles.fontStyle = "bold";
+      },
+    }));
+    r.afterTable(5.5);
   }
 
   // ── Pagina 3: Gastypeverdeling + Side-by-side Cilindergrootte & Topklanten ──
@@ -1038,9 +1053,9 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
     const hasCust = input.toggles.topCustomers && input.total.topCustomers.length > 0;
     if (hasSizes && hasCust) {
       const gap = 8;
-      const leftW = 122;
+      const leftW = 120;
       const rightW = r.contentW - leftW - gap;
-      const secY = r.y + 1;
+      const secY = r.beginSectionRow(52);
       const ly = r.sectionAt(MARGIN, secY, leftW, "Cilindergrootte", "Verdeling Emmen vs. Tilburg");
       const sizes = Array.from(new Set([...input.emmen.sizeDistribution, ...input.tilburg.sizeDistribution].map((x) => x.size)));
       const getSz = (k: ProdLocationKPI, size: string) => k.sizeDistribution.find((x) => x.size === size)?.count ?? 0;
@@ -1106,8 +1121,13 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
           return ` · Gem. groei (${fullTrend[0].year}-${fullTrend[fullTrend.length - 1].year}): ${fmtPct(cagr)}/jr`;
         })()
       : "";
-    r.section("Meerjarentrend", `Volledige kalenderjaren; lopend jaar t/m vandaag${cagrText}`, 62);
+    r.section("Meerjarentrend", `Volledige kalenderjaren; lopend jaar t/m vandaag${cagrText}`, 54);
+    const gap = 8;
+    const chartW = 108;
+    const trendStartY = r.y;
     r.barChart({
+      x: MARGIN,
+      width: chartW,
       height: 44,
       categories: trend.map((t) => (ytdMode && t.year === year && year === now.getFullYear() ? `${t.year} (YTD)` : String(t.year))),
       series: [
@@ -1115,23 +1135,27 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
         { label: "SOL Tilburg", color: SOL.lightBlue, values: trend.map((t) => t.tilburg) },
       ],
     });
-    r.y -= 2;
+    const chartEndY = r.y;
     const body = trend.map((t, i) => {
       const prev = i > 0 ? trend[i - 1] : null;
       const running = ytdMode && t.year === year && year === now.getFullYear();
       return [running ? `${t.year} (lopend)` : String(t.year), fmt(t.emmen), fmt(t.tilburg), fmt(t.total), running ? "lopend jaar" : prev ? fmtPct(pctChange(t.total, prev.total)) : "-", fmtShare(t.emmen, t.total), fmtShare(t.tilburg, t.total)];
     });
     autoTable(r.doc, r.tableDefaults({
-      head: [["Jaar", "Emmen", "Tilburg", "Totaal", "Groei t.o.v. vorig jaar", "Aandeel Emmen", "Aandeel Tilburg"]],
+      startY: trendStartY + 1.5,
+      pageBreak: "avoid",
+      margin: { left: MARGIN + chartW + gap, right: MARGIN, top: 21, bottom: FOOTER_SPACE },
+      head: [["Jaar", "Emmen", "Tilburg", "Totaal", "Groei", "Emmen %", "Tilburg %"]],
       body,
-      styles: { font: "helvetica", fontSize: 7.4, cellPadding: { top: 1.15, bottom: 1.15, left: 1.8, right: 1.8 }, textColor: SOL.text, halign: "right" },
-      columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 28 }, 3: { fontStyle: "bold" } },
+      styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 1.6, bottom: 1.6, left: 1.6, right: 1.6 }, textColor: SOL.text, halign: "right" },
+      columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 25 }, 3: { fontStyle: "bold" } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
         if (d.section === "body" && d.column.index === 4) d.cell.styles.textColor = signColor(d.cell.raw);
       },
     }));
-    r.afterTable(4.5);
+    const tblEndY = ((r.doc as any).lastAutoTable?.finalY ?? trendStartY) as number;
+    r.y = Math.max(chartEndY, tblEndY + 3.5);
   }
 
   // Strategische jaarconclusies (2 gestructureerde kaarten naast elkaar met gepaarde hoogte)
@@ -1647,7 +1671,7 @@ export async function generateOverviewReportPDF(
   } else if (input.prevCylinders > 0) {
     headlineBody = `De totale productie veranderde met ${fmtPct(cylDelta)} (${fmtSigned(input.cylinders - input.prevCylinders)} cilinders) naar ${fmt(input.cylinders)} stuks ten opzichte van ${input.comparisonLabel} (gem. ${fmt(input.avgPerWorkday)} cilinders per werkdag ma-vr).`;
   }
-  r.calloutBox("Kernboodschap voor de directie", headlineBody, { accent: SOL.blue, bodySize: 8.4 });
+  r.calloutBox("Kernboodschap voor de directie", headlineBody, { accent: SOL.blue, bodySize: 8.7 });
 
   const execItems: { lead: string; text: string }[] = [];
   if (isAll && input.cylinders > 0) {
@@ -1699,15 +1723,17 @@ export async function generateOverviewReportPDF(
       text: `${custLeadText}${showDryIce && input.dryIceKg > 0 ? ` Droogijs Emmen: ${fmt(input.dryIceKg)} kg (${fmt(input.dryIceOrders)} orders${dryStatusCaveat ? ", *statusachterstand" : ""}).` : ""}`,
     });
   }
-  r.titledBullets(execItems, { columns: 2, lineSize: 7.6 });
-  r.y += 1.0;
+  r.titledBullets(execItems, { columns: execItems.length > 4 ? 3 : 2, lineSize: 7.85 });
 
-  // 3. Vestigingen & Drukverdeling (SIDE-BY-SIDE op Pagina 1 — elimineert vrijwel lege pagina 2!)
+  // ══════════════════════════════════════════════════════════════════════════
+  // PAGINA 2 — VESTIGINGSPRESTATIES, DRUKKLASSE & DAGSPREIDING
+  // ══════════════════════════════════════════════════════════════════════════
+  r.addPage();
   if (isAll && hasPressureSplit && input.pressureSplit) {
     const gap = 8;
-    const leftW = 159;
+    const leftW = 156;
     const rightW = r.contentW - leftW - gap;
-    const secY = r.y + 1;
+    const secY = r.beginSectionRow(48);
     const leftStart = r.sectionAt(MARGIN, secY, leftW, "Prestaties per vestiging", `Groei t.o.v. ${cmpShort}`);
     const rightStart = r.sectionAt(MARGIN + leftW + gap, secY, rightW, "Drukverdeling (200 vs. 300 bar)", "300 bar: 100% Emmen");
 
@@ -1807,12 +1833,12 @@ export async function generateOverviewReportPDF(
     const footY = Math.max(leftEndY, rightEndY) + 3.2;
     r.font("italic", 6.8);
     r.text(SOL.muted);
-    r.doc.text("* Dgn / Gem./d op basis van alle actieve kalenderdagen (>0 cil., incl. zaterdag). Zie p. 5 voor aansluiting met ma-vr werkdagen.", MARGIN, footY);
+    r.doc.text("* Dgn / Gem./d op basis van alle actieve kalenderdagen (>0 cil., incl. zaterdag). Zie de toelichting achteraan voor aansluiting met ma-vr werkdagen.", MARGIN, footY);
     if (top300Products.length > 0) {
       const top300Line = `Top 300 bar: ${top300Products.slice(0, 2).map((x) => `${safe(x.name)} (${fmt(x.count)})`).join(", ")}`;
       r.doc.text(r.doc.splitTextToSize(top300Line, rightW)[0] as string, MARGIN + leftW + gap, footY);
     }
-    r.y = footY + 4;
+    r.y = footY + 5.5;
   } else {
     if (isAll) {
       r.section("Prestaties per vestiging", `Verdeling, dagproductie en groei t.o.v. ${cmpShort}`, 32);
@@ -1865,10 +1891,104 @@ export async function generateOverviewReportPDF(
     }
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // PAGINA 2 — CAPACITEITSBENUTTING, DAGDRUKTE & PIEKBELASTING (ZONDER SPLIT)
-  // ══════════════════════════════════════════════════════════════════════════
+  // Dagbelasting & Piekdagen op Pagina 2 + Weekdaggrafiek op Pagina 3
   if (dailyStats && dailyStats.weekdays.some((w) => w.combinedTotal > 0)) {
+    const gap = 8;
+    const leftW = 152;
+    const rightW = r.contentW - leftW - gap;
+    const secY = r.beginSectionRow(46);
+    const leftTblY = r.sectionAt(MARGIN, secY, leftW, "Dagbelasting & spreiding", "Actieve dagen (>0 cil.)");
+    const rightTblY = r.sectionAt(MARGIN + leftW + gap, secY, rightW, "Top 5 piekdagen", "Hoogste dagoutput");
+
+    const siteSummaries = isAll
+      ? [dailyStats.emmen, dailyStats.tilburg, dailyStats.total]
+      : [input.location === "sol_emmen" ? dailyStats.emmen : dailyStats.tilburg];
+
+    autoTable(
+      r.doc,
+      r.tableDefaults({
+        startY: leftTblY,
+        margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 21, bottom: FOOTER_SPACE },
+        head: [["Vestiging", "Dgn", "Gem.", "P50", "P90", "Drukste dag", "Laagste dag"]],
+        body: siteSummaries.map((s) => [
+          s.label,
+          fmt(s.activeDays),
+          fmt(s.avgPerActiveDay),
+          fmt(s.medianPerActiveDay),
+          fmt(s.p90PerActiveDay),
+          s.peakDate ? `${fmtDate(isoToDate(s.peakDate))} (${fmt(s.peakCount)})` : "-",
+          s.minPositiveDate ? `${fmtDate(isoToDate(s.minPositiveDate))} (${fmt(s.minPositiveCount)})` : "-",
+        ]),
+        styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 1.8, bottom: 1.8, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
+        columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 25 }, 2: { fontStyle: "bold" }, 5: { halign: "left", cellWidth: 31 }, 6: { halign: "left", cellWidth: 30 } },
+        didParseCell: (d) => {
+          if (d.section === "head" && (d.column.index === 0 || d.column.index >= 5)) d.cell.styles.halign = "left";
+          if (d.section === "body" && isAll && d.row.index === 2) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
+        },
+      }),
+    );
+    const lEnd = ((r.doc as any).lastAutoTable?.finalY ?? leftTblY) as number;
+
+    const peakHead = isAll
+      ? ["#", "Datum", "Dag", "Emmen", "Tilburg", "Totaal", "Regels"]
+      : ["#", "Datum", "Dag", "Cilinders", "Regels"];
+    autoTable(
+      r.doc,
+      r.tableDefaults({
+        startY: rightTblY,
+        margin: { left: MARGIN + leftW + gap, right: MARGIN, top: 21, bottom: FOOTER_SPACE },
+        head: [peakHead],
+        body: dailyStats.topPeakDays.map((p, i) =>
+          isAll
+            ? [String(i + 1), fmtDate(isoToDate(p.date)), p.weekdayShort, fmt(p.emmen), fmt(p.tilburg), fmt(p.total), p.totalOrders > 0 ? fmt(p.totalOrders) : "-"]
+            : [String(i + 1), fmtDate(isoToDate(p.date)), p.weekdayShort, fmt(p.total), p.totalOrders > 0 ? fmt(p.totalOrders) : "-"],
+        ),
+        styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 1.7, bottom: 1.7, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 7, textColor: SOL.muted },
+          1: { halign: "left", fontStyle: "bold", cellWidth: 21 },
+          2: { halign: "center", cellWidth: 9 },
+          [isAll ? 5 : 3]: { fontStyle: "bold" },
+        },
+        didParseCell: (d) => {
+          if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "center";
+          if (d.section === "head" && d.column.index === 1) d.cell.styles.halign = "left";
+          if (d.section === "head" && d.column.index === 2) d.cell.styles.halign = "center";
+        },
+      }),
+    );
+    const rEnd = ((r.doc as any).lastAutoTable?.finalY ?? rightTblY) as number;
+    r.y = Math.max(lEnd, rEnd) + 6;
+
+    const busiest = dailyStats.busiestWeekday;
+    const quietest = dailyStats.quietestWeekday;
+    const swingPct = busiest && quietest && quietest.combinedAvg > 0
+      ? Math.round(((busiest.combinedAvg - quietest.combinedAvg) / quietest.combinedAvg) * 100)
+      : 0;
+    const p90FactorTotal = dailyStats.total.medianPerActiveDay > 0
+      ? (dailyStats.total.p90PerActiveDay / dailyStats.total.medianPerActiveDay).toFixed(2).replace(".", ",")
+      : "-";
+    const insightParts: string[] = [];
+    if (busiest && quietest && swingPct > 0) {
+      insightParts.push(
+        `Weekdagspreiding: ${busiest.fullLabel} (${fmt(busiest.combinedAvg)} cil./dag) ligt ${swingPct}% boven ${quietest.fullLabel.toLowerCase()} (${fmt(quietest.combinedAvg)} cil./dag).`,
+      );
+    }
+    insightParts.push(
+      `Piekfactor (P90/P50): ${p90FactorTotal}x - op 10% van de productiedagen ligt de belasting boven ${fmt(dailyStats.total.p90PerActiveDay)} cilinders.`,
+    );
+    if (isAll && totalWeekendDays > 0) {
+      insightParts.push(
+        `Weekendbelasting: SOL Tilburg draaide ${tilburgWeekendDays} weekenddagen goed voor ${fmt(weekendCylinders)} cilinders (${fmtShare(weekendCylinders, input.cylinders)}), tegen ${emmenWeekendDays} in Emmen. Voorvullen met extra wisselrekken verlaagt weekendtoeslagen direct.`,
+      );
+    }
+    r.calloutBox("Capaciteitsduiding & actiepotentieel", insightParts, {
+      accent: SOL.accent,
+      bg: [255, 247, 243],
+      bodySize: 8.1,
+    });
+
+    // ── Pagina 3: Drukte per weekdag per vestiging (Grafiek + Tabel met alle ruimte) ──
     r.addPage();
     r.section(
       "Drukte per dag per vestiging",
@@ -1892,11 +2012,10 @@ export async function generateOverviewReportPDF(
         ];
 
     r.barChart({
-      height: 44,
+      height: 58,
       categories: dailyStats.weekdays.map((w) => w.fullLabel),
       series: chartSeries,
     });
-    r.y -= 1.5;
 
     const wdHead = isAll
       ? ["Weekdag", "Dagen", "Emmen (totaal)", "Emmen gem./dag", "Tilburg (totaal)", "Tilburg gem./dag", "Totaal gem./dag", "Aandeel", "Typering"]
@@ -1942,13 +2061,13 @@ export async function generateOverviewReportPDF(
         body: wdBody,
         styles: {
           font: "helvetica",
-          fontSize: 7.7,
-          cellPadding: { top: 1.4, bottom: 1.4, left: 1.8, right: 1.8 },
+          fontSize: 8.0,
+          cellPadding: { top: 2.1, bottom: 2.1, left: 2.0, right: 2.0 },
           textColor: SOL.text,
           halign: "right",
         },
         columnStyles: {
-          0: { halign: "left", fontStyle: "bold", cellWidth: 28 },
+          0: { halign: "left", fontStyle: "bold", cellWidth: 30 },
           [isAll ? 6 : 3]: { fontStyle: "bold" },
           [tagColIdx]: { halign: "center" },
         },
@@ -1963,104 +2082,7 @@ export async function generateOverviewReportPDF(
         },
       }),
     );
-    r.afterTable(4.5);
-
-    // Side-by-side: Dagbelasting (links) & Top 5 piekdagen (rechts) — NOOIT gesplitst over 2 pagina's!
-    const gap = 8;
-    const leftW = 154;
-    const rightW = r.contentW - leftW - gap;
-    const secY = r.y + 0.5;
-    const leftTblY = r.sectionAt(MARGIN, secY, leftW, "Dagbelasting & spreiding", "Actieve dagen (>0 cil.)");
-    const rightTblY = r.sectionAt(MARGIN + leftW + gap, secY, rightW, "Top 5 piekdagen", "Hoogste dagoutput");
-
-    const siteSummaries = isAll
-      ? [dailyStats.emmen, dailyStats.tilburg, dailyStats.total]
-      : [input.location === "sol_emmen" ? dailyStats.emmen : dailyStats.tilburg];
-
-    autoTable(
-      r.doc,
-      r.tableDefaults({
-        startY: leftTblY,
-        margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 18, bottom: FOOTER_SPACE },
-        head: [["Vestiging", "Dgn", "Gem.", "P50", "P90", "Drukste dag", "Laagste dag"]],
-        body: siteSummaries.map((s) => [
-          s.label,
-          fmt(s.activeDays),
-          fmt(s.avgPerActiveDay),
-          fmt(s.medianPerActiveDay),
-          fmt(s.p90PerActiveDay),
-          s.peakDate ? `${fmtDate(isoToDate(s.peakDate))} (${fmt(s.peakCount)})` : "-",
-          s.minPositiveDate ? `${fmtDate(isoToDate(s.minPositiveDate))} (${fmt(s.minPositiveCount)})` : "-",
-        ]),
-        styles: { font: "helvetica", fontSize: 7.4, cellPadding: { top: 1.6, bottom: 1.6, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
-        columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 25 }, 2: { fontStyle: "bold" }, 5: { halign: "left", cellWidth: 32 }, 6: { halign: "left", cellWidth: 31 } },
-        didParseCell: (d) => {
-          if (d.section === "head" && (d.column.index === 0 || d.column.index >= 5)) d.cell.styles.halign = "left";
-          if (d.section === "body" && isAll && d.row.index === 2) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
-        },
-      }),
-    );
-    const lEnd = ((r.doc as any).lastAutoTable?.finalY ?? leftTblY) as number;
-
-    const peakHead = isAll
-      ? ["#", "Datum", "Dag", "Emmen", "Tilburg", "Totaal", "Regels"]
-      : ["#", "Datum", "Dag", "Cilinders", "Regels"];
-    autoTable(
-      r.doc,
-      r.tableDefaults({
-        startY: rightTblY,
-        margin: { left: MARGIN + leftW + gap, right: MARGIN, top: 18, bottom: FOOTER_SPACE },
-        head: [peakHead],
-        body: dailyStats.topPeakDays.map((p, i) =>
-          isAll
-            ? [String(i + 1), fmtDate(isoToDate(p.date)), p.weekdayShort, fmt(p.emmen), fmt(p.tilburg), fmt(p.total), p.totalOrders > 0 ? fmt(p.totalOrders) : "-"]
-            : [String(i + 1), fmtDate(isoToDate(p.date)), p.weekdayShort, fmt(p.total), p.totalOrders > 0 ? fmt(p.totalOrders) : "-"],
-        ),
-        styles: { font: "helvetica", fontSize: 7.3, cellPadding: { top: 1.5, bottom: 1.5, left: 1.4, right: 1.4 }, textColor: SOL.text, halign: "right" },
-        columnStyles: {
-          0: { halign: "center", cellWidth: 7, textColor: SOL.muted },
-          1: { halign: "left", fontStyle: "bold", cellWidth: 21 },
-          2: { halign: "center", cellWidth: 9 },
-          [isAll ? 5 : 3]: { fontStyle: "bold" },
-        },
-        didParseCell: (d) => {
-          if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "center";
-          if (d.section === "head" && d.column.index === 1) d.cell.styles.halign = "left";
-          if (d.section === "head" && d.column.index === 2) d.cell.styles.halign = "center";
-        },
-      }),
-    );
-    const rEnd = ((r.doc as any).lastAutoTable?.finalY ?? rightTblY) as number;
-    r.y = Math.max(lEnd, rEnd) + 3.8;
-
-    // Capaciteitsduiding
-    const busiest = dailyStats.busiestWeekday;
-    const quietest = dailyStats.quietestWeekday;
-    const swingPct = busiest && quietest && quietest.combinedAvg > 0
-      ? Math.round(((busiest.combinedAvg - quietest.combinedAvg) / quietest.combinedAvg) * 100)
-      : 0;
-    const p90FactorTotal = dailyStats.total.medianPerActiveDay > 0
-      ? (dailyStats.total.p90PerActiveDay / dailyStats.total.medianPerActiveDay).toFixed(2).replace(".", ",")
-      : "-";
-    const insightParts: string[] = [];
-    if (busiest && quietest && swingPct > 0) {
-      insightParts.push(
-        `Weekdagspreiding: ${busiest.fullLabel} (${fmt(busiest.combinedAvg)} cil./dag) ligt ${swingPct}% boven ${quietest.fullLabel.toLowerCase()} (${fmt(quietest.combinedAvg)} cil./dag).`,
-      );
-    }
-    insightParts.push(
-      `Piekfactor (P90/P50): ${p90FactorTotal}x - op 10% van de productiedagen ligt de belasting boven ${fmt(dailyStats.total.p90PerActiveDay)} cilinders.`,
-    );
-    if (isAll && totalWeekendDays > 0) {
-      insightParts.push(
-        `Weekendbelasting: SOL Tilburg draaide ${tilburgWeekendDays} weekenddagen goed voor ${fmt(weekendCylinders)} cilinders (${fmtShare(weekendCylinders, input.cylinders)}), terwijl Emmen ${emmenWeekendDays} weekenddagen draaide. Voorvullen op vrijdag/maandag met extra wisselrekken verlaagt weekendtoeslagen direct.`,
-      );
-    }
-    r.calloutBox("Capaciteitsduiding & actiepotentieel", insightParts, {
-      accent: SOL.accent,
-      bg: [255, 247, 243],
-      bodySize: 7.7,
-    });
+    r.afterTable(6);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -2082,7 +2104,7 @@ export async function generateOverviewReportPDF(
       : [{ label: `Productie ${fromYear}`, color: SOL.blue, values: input.monthlySeries.map((m) => m.total) }];
 
     r.barChart({
-      height: 58,
+      height: 47,
       categories: input.monthlySeries.map((m) => m.label),
       series,
     });
@@ -2142,14 +2164,14 @@ export async function generateOverviewReportPDF(
         },
       }),
     );
-    r.afterTable(6);
+    r.afterTable(4.5);
 
     const quarters = computeQuarterlySeries(input.monthlySeries);
     if (quarters.length >= 2) {
       const gap = 8;
-      const leftW = 162;
+      const leftW = 158;
       const rightW = r.contentW - leftW - gap;
-      const secY = r.y + 1;
+      const secY = r.beginSectionRow(38);
       const leftTblY = r.sectionAt(MARGIN, secY, leftW, "Kwartaaloverzicht", `Aandeel en groei t.o.v. ${cmpShort}`);
       const qHead = isAll
         ? ["Kwartaal", "SOL Emmen", "SOL Tilburg", `Totaal ${fromYear}`, cmpShort, "Verschil %", "Aandeel"]
@@ -2319,9 +2341,9 @@ export async function generateOverviewReportPDF(
   const topCust = sortedCust.slice(0, 10);
   if (topSizes.length > 0 || topCust.length > 0) {
     const gap = 9;
-    const leftW = 128;
+    const leftW = 124;
     const rightW = r.contentW - leftW - gap;
-    const secY = r.y + 1;
+    const secY = r.beginSectionRow(52);
 
     if (topSizes.length > 0) {
       const ly = r.sectionAt(MARGIN, secY, leftW, "Cilinderformaten (L)", `Top ${topSizes.length} + verdeling naar segment`);
@@ -2454,7 +2476,7 @@ export async function generateOverviewReportPDF(
       : "Stem kwartaalprognoses structureel af met de top-3 externe klanten.",
   });
 
-  r.insightCards(recCards, { bodySize: 7.25 });
+  r.insightCards(recCards, { bodySize: 7.75 });
 
   // 12. Droogijsproductie (compact)
   if (showDryIce && input.dryIceOrders > 0) {
@@ -2494,8 +2516,26 @@ export async function generateOverviewReportPDF(
     }
   }
 
-  // 13. Besliskader / Prioriteitenmatrix
-  r.section("Besliskader & voorgestelde prioriteiten", "Concreet opvolgvoorstel voor het managementoverleg", 32);
+  const notesList = [
+    SOURCE_NOTE,
+    input.isYtd
+      ? `Year-to-date: ${periodText(input.fromDate, input.toDate)} wordt vergeleken met exact dezelfde kalenderperiode vorig jaar (${periodText(input.prevFromDate, input.prevToDate)}).`
+      : `Vergelijkingsperiode: ${periodText(input.prevFromDate, input.prevToDate)} (${input.comparisonLabel}).`,
+    dailyStats
+      ? `Aansluiting dagproductie: '${fmt(input.avgPerWorkday)} cil./werkdag' rekent met ${fmt(input.workdaysCount)} werkdagen (ma-vr); '${fmt(dailyStats.total.avgPerActiveDay)} cil./actieve dag' rekent met alle ${fmt(dailyStats.total.activeDays)} dagen met >0 productie (incl. ${totalWeekendDays} weekenddagen).`
+      : "",
+    input.digitalCount || input.physicalCount
+      ? `Verdeling fysiek/digitaal (alle geregistreerde gassoorten): fysiek ${fmt(input.physicalCount ?? 0)} (${fmtShare(input.physicalCount ?? 0, (input.physicalCount ?? 0) + (input.digitalCount ?? 0))}) vs digitaal ${fmt(input.digitalCount ?? 0)} (${fmtShare(input.digitalCount ?? 0, (input.physicalCount ?? 0) + (input.digitalCount ?? 0))}).`
+      : "",
+    exclusionNote(input.hideDigital, input.hideExternal),
+  ];
+
+  // Houd Besliskader + Toelichting samen zodat het colofon nooit los op een vervolgpagina belandt
+  r.section(
+    "Besliskader & voorgestelde prioriteiten",
+    "Concreet opvolgvoorstel voor het managementoverleg",
+    48 + r.notesHeight(notesList),
+  );
   const prioBody: string[][] = [
     [
       "Hoog",
@@ -2555,21 +2595,7 @@ export async function generateOverviewReportPDF(
       },
     }),
   );
-  r.afterTable(5);
-
-  const notesList = [
-    SOURCE_NOTE,
-    input.isYtd
-      ? `Year-to-date: ${periodText(input.fromDate, input.toDate)} wordt vergeleken met exact dezelfde kalenderperiode vorig jaar (${periodText(input.prevFromDate, input.prevToDate)}).`
-      : `Vergelijkingsperiode: ${periodText(input.prevFromDate, input.prevToDate)} (${input.comparisonLabel}).`,
-    dailyStats
-      ? `Aansluiting dagproductie: '${fmt(input.avgPerWorkday)} cil./werkdag' rekent met ${fmt(input.workdaysCount)} werkdagen (ma-vr); '${fmt(dailyStats.total.avgPerActiveDay)} cil./actieve dag' rekent met alle ${fmt(dailyStats.total.activeDays)} dagen met >0 productie (incl. ${totalWeekendDays} weekenddagen).`
-      : "",
-    input.digitalCount || input.physicalCount
-      ? `Verdeling fysiek/digitaal (alle geregistreerde gassoorten): fysiek ${fmt(input.physicalCount ?? 0)} (${fmtShare(input.physicalCount ?? 0, (input.physicalCount ?? 0) + (input.digitalCount ?? 0))}) vs digitaal ${fmt(input.digitalCount ?? 0)} (${fmtShare(input.digitalCount ?? 0, (input.physicalCount ?? 0) + (input.digitalCount ?? 0))}).`
-      : "",
-    exclusionNote(input.hideDigital, input.hideExternal),
-  ];
+  r.afterTable(5.5);
   r.notes("Toelichting, bronnen en definities", notesList);
 
   const pressureSlug =

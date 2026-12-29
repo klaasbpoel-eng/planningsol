@@ -32,21 +32,21 @@ export const DEFAULT_APPEARANCE: AppearancePrefs = {
 export const PRESET_OPTIONS: PresetOption[] = [
   {
     id: "sol-group",
-    label: "SOL Group",
-    description: "Officiële huisstijl: SOL Blue, Sky Blue en subtiele koraal-accenten.",
-    swatches: ["#004B86", "#62B5E5", "#F06E3C"],
+    label: "SOL Group (solgroup.com)",
+    description: "Officiële solgroup.com huisstijl: Corporate Navy, Logo Cobalt en SOL Goudgeel.",
+    swatches: ["#1C4A81", "#00548D", "#F2CA48"],
   },
   {
     id: "sol-pure",
     label: "Puur blauw",
     description: "Rustig monogram-palet uit het logo: diepblauw, sky-blue en koel zilvergrijs.",
-    swatches: ["#004B86", "#00284A", "#62B5E5"],
+    swatches: ["#1C4A81", "#00548D", "#8BB8E8"],
   },
   {
     id: "sol-contrast",
     label: "Hoog contrast",
     description: "Scherpere randen en dieper tekstcontrast voor de werkvloer of fel daglicht.",
-    swatches: ["#003566", "#0F2238", "#E05A2B"],
+    swatches: ["#0F2E56", "#0A1929", "#F2CA48"],
   },
 ];
 

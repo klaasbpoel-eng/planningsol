@@ -112,16 +112,16 @@ describe("Vandaag-scherm", () => {
     db.fillInputs = [{ key: "e", product: "Argon", packageType: "Cilinders", location: "Emmen", capacityPerUnit: 50, displayCapacityLiters: 50, isBundle: false, packSize: 1, startStock: 0, weekdayTotals12w: [120, 120, 120, 120, 120], customerSchedules: [] }];
     open();
     expect(await screen.findByRole("heading", { name: "Vandaag, 14 december 2026 · Wk 51" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Vuladvies" })).toBeInTheDocument();
-    expect(screen.getByRole("article", { name: "Vuladvies Emmen 2026-12-14" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Vulprioriteit" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Vulprioriteit Emmen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open (0)" })).toBeInTheDocument();
     expect(screen.queryByText(/Voortgang vandaag/)).not.toBeInTheDocument();
   });
-  it("toont geen vuladvies zonder het bestaande kijkrecht", async () => {
+  it("toont geen vulprioriteit zonder het bestaande kijkrecht", async () => {
     db.canFill = false;
     open("/?dag=2026-12-14");
     expect(await screen.findByText("Sanquin Groningen")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Vuladvies" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Vulprioriteit" })).not.toBeInTheDocument();
   });
   it("toont in de kop de dag die in beeld staat als er vandaag niets is gepland", async () => {
     open();

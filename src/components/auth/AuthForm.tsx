@@ -5,8 +5,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, ArrowLeft, Factory, ShieldCheck, Truck } from "lucide-react";
-import siteLogo from "@/assets/site_logo.png";
-import solGroupWhiteLogo from "@/assets/sol_group_white.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 
 type FormMode = "login" | "signup" | "forgot-password";
 
@@ -102,9 +101,9 @@ export function AuthForm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center gradient-mesh p-4 sm:p-6">
-      <div className="w-full max-w-[900px] overflow-hidden rounded-2xl border border-border/85 bg-card shadow-[0_12px_40px_-12px_rgba(0,43,79,0.2)] grid md:grid-cols-[1.05fr_1fr]">
+      <div className="w-full max-w-[900px] overflow-hidden rounded-[3px] border border-border/85 bg-card shadow-[0_12px_40px_-12px_rgba(28,74,129,0.22)] grid md:grid-cols-[1.05fr_1fr]">
         {/* Left corporate SOL Group brand panel */}
-        <div className="hidden md:flex flex-col justify-between sol-header-surface text-white p-8 lg:p-10 relative overflow-hidden">
+        <div className="hidden md:flex flex-col justify-between sol-navy-surface text-white p-8 lg:p-10 relative overflow-hidden">
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.07]"
             style={{
@@ -115,17 +114,14 @@ export function AuthForm() {
             aria-hidden="true"
           />
           <div className="relative z-10 space-y-6">
-            <img
-              src={solGroupWhiteLogo}
-              alt="SOL Group — a breath of life"
-              className="h-9 w-auto"
-            />
+            <SolGroupBrand variant="white" className="h-10 w-auto" />
             <div className="space-y-2 pt-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sol-sky">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#f2ca48]">
                 SOL Nederland B.V.
               </p>
-              <h1 className="text-2xl font-bold font-display tracking-tight text-white leading-snug">
-                SOL Planner
+              <h1 className="text-2xl font-bold font-display uppercase tracking-[0.02em] text-white leading-snug flex items-center gap-2.5">
+                <span>SOL Planner</span>
+                <span className="sol-deco" aria-hidden="true" />
               </h1>
               <p className="text-sm text-white/80 leading-relaxed max-w-sm">
                 Operationeel portaal voor productieplanning, logistiek en
@@ -164,19 +160,15 @@ export function AuthForm() {
 
         {/* Right form panel */}
         <div className="flex flex-col justify-between bg-card">
-          <div className="md:hidden sol-header-surface px-6 py-5 text-white">
-            <img
-              src={solGroupWhiteLogo}
-              alt="SOL Group — a breath of life"
-              className="h-7 w-auto"
-            />
+          <div className="md:hidden sol-navy-surface px-6 py-5 text-white">
+            <SolGroupBrand variant="white" compact />
           </div>
           <div className="md:hidden h-[3px] w-full sol-accent-bar" aria-hidden="true" />
 
           <div className="p-6 sm:p-8 lg:p-10 flex-1 flex flex-col justify-center">
             <div className="mb-6 space-y-2">
               <div className="hidden md:flex items-center gap-2.5 mb-4">
-                <img src={siteLogo} alt="SOL" className="h-7 w-auto" />
+                <SolGroupBrand variant="adaptive" compact />
                 <span className="h-4 w-px bg-border" aria-hidden="true" />
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Medewerkersportaal

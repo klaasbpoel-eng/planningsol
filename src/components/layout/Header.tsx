@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link, useLocation } from "react-router-dom";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import solGroupWhiteLogo from "@/assets/sol_group_white.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 import { getPermissionsForRole, type AppRole } from "@/hooks/useUserPermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -28,17 +28,17 @@ import { useCurrentCustomRole } from "@/hooks/useCustomRole";
 import { effectivePermissions, filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "bg-sol-coral/12 text-orange-900 dark:text-orange-200 border-sol-coral/35",
-  supervisor: "bg-sol-sky/15 text-sol-blue dark:text-sol-sky border-sol-sky/35",
+  admin: "bg-[#f2ca48]/25 text-[#1c4a81] dark:text-[#f2ca48] border-[#f2ca48]/60",
+  supervisor: "bg-sol-sky/18 text-sol-blue dark:text-sol-sky border-sol-sky/40",
   operator: "bg-primary/10 text-primary border-primary/30",
   user: "bg-muted text-muted-foreground border-border",
 };
 
 const HEADER_ROLE_DOT: Record<string, string> = {
-  admin: "bg-sol-coral",
-  supervisor: "bg-sol-sky",
-  operator: "bg-emerald-400",
-  user: "bg-white/60",
+  admin: "bg-[#f2ca48]",
+  supervisor: "bg-[#8bb8e8]",
+  operator: "bg-[#78be20]",
+  user: "bg-[#9f9f9f]",
 };
 
 const isMacPlatform = () =>
@@ -161,25 +161,24 @@ export function Header({
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full sol-header-surface text-white shadow-[0_2px_10px_rgba(0,43,79,0.18)]">
-      <div className={cn("container h-14 sm:h-[3.75rem]", layoutWidth === "full" && "max-w-none", "flex items-center justify-between gap-2 overflow-x-hidden")}>
-        {/* Left side - Official SOLGROUP corporate wordmark + Planner product lockup */}
-        <div className="flex items-center gap-3 shrink-0">
+    <header className="sticky top-0 z-50 w-full sol-header-surface text-foreground border-b border-[#dcdcdc] dark:border-border shadow-[0_1px_4px_rgba(0,0,0,0.05)]">
+      {/* SOL Group architectural crown bar: Corporate Navy (#1c4a81) -> Biotech Sky (#8bb8e8) -> SOL Gold (#f2ca48) */}
+      <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
+
+      <div className={cn("container h-14 sm:h-[3.85rem]", layoutWidth === "full" && "max-w-none", "flex items-center justify-between gap-2 overflow-x-hidden")}>
+        {/* Left side - Official SOLGROUP corporate wordmark + pipe divider + PLANNER */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             to="/"
-            className="group flex items-center gap-2.5 rounded-md py-1 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sol-sky focus-visible:ring-offset-2 focus-visible:ring-offset-sol-blue"
+            className="group flex items-center gap-2.5 rounded-[3px] py-1 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <img
-              src={solGroupWhiteLogo}
-              alt="SOL Group — a breath of life"
-              className="h-7 sm:h-8 w-auto select-none transition-opacity duration-150 group-hover:opacity-90"
-            />
-            <span className="h-5 w-px bg-white/25" aria-hidden="true" />
+            <SolGroupBrand variant="adaptive" />
+            <span className="h-6 w-px bg-[#9f9f9f]/70 dark:bg-white/25" aria-hidden="true" />
             <div className="flex items-center gap-2">
-              <span className="text-sm sm:text-base font-bold font-display text-white tracking-tight">
+              <span className="text-xs sm:text-[13px] font-bold font-display uppercase tracking-[0.07em] text-[#1c4a81] dark:text-white">
                 Planner
               </span>
-              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/95">
+              <span className="hidden 2xl:inline-flex items-center gap-1.5 rounded-[3px] border border-[#dcdcdc] bg-[#f4f5f7] px-2 py-0.5 text-[11px] font-semibold text-[#565656] dark:border-white/20 dark:bg-white/10 dark:text-white/90">
                 <span
                   className={cn("h-1.5 w-1.5 rounded-full", HEADER_ROLE_DOT[role] || HEADER_ROLE_DOT.user)}
                   aria-hidden="true"
@@ -190,93 +189,100 @@ export function Header({
           </Link>
         </div>
 
-
-        {/* Desktop navigation: Vandaag + 1-click operational shortcuts + group dropdowns */}
+        {/* Desktop navigation: solgroup.com pipe-divided uppercase links with #1c4a81 active state & #f2ca48 bar */}
         {!isMobile && (
-          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1" aria-label="Hoofdmenu">
-            <Link to={HOME_ITEM.path} aria-current={isActive(HOME_ITEM) ? "page" : undefined}>
+          <nav className="hidden md:flex items-center" aria-label="Hoofdmenu">
+            <Link
+              to={HOME_ITEM.path}
+              aria-current={isActive(HOME_ITEM) ? "page" : undefined}
+              className="relative flex items-center"
+            >
               <Button
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "h-9 gap-1.5 px-2.5 lg:px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150",
+                  "relative h-9 rounded-none gap-1.5 px-2.5 lg:px-3.5 text-[12.5px] uppercase tracking-[0.03em] whitespace-nowrap transition-colors duration-150 hover:bg-transparent",
                   isActive(HOME_ITEM)
-                    ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
-                    : "text-white/80 hover:bg-white/10 hover:text-white"
+                    ? "text-[#1c4a81] dark:text-[#f2ca48] font-bold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-[2.5px] after:bg-[#f2ca48]"
+                    : "text-[#565656] font-medium hover:text-black dark:text-slate-300 dark:hover:text-white"
                 )}
               >
-                <HOME_ITEM.icon className="h-4 w-4" aria-hidden="true" />
+                <HOME_ITEM.icon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{HOME_ITEM.label}</span>
               </Button>
             </Link>
+
             {directShortcuts.map((shortcut) => (
-              <Link
-                key={`direct-${shortcut.id}`}
-                to={shortcut.path}
-                aria-current={isActive(shortcut) ? "page" : undefined}
-                className="hidden xl:inline-flex"
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    "h-9 gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150",
-                    isActive(shortcut)
-                      ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
-                      : "text-white/80 hover:bg-white/10 hover:text-white"
-                  )}
+              <span key={`direct-${shortcut.id}`} className="hidden 2xl:inline-flex items-center">
+                <span className="h-3.5 w-px bg-[#9f9f9f]/75 dark:bg-white/20" aria-hidden="true" />
+                <Link
+                  to={shortcut.path}
+                  aria-current={isActive(shortcut) ? "page" : undefined}
+                  className="relative inline-flex items-center"
                 >
-                  <shortcut.icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{shortcut.label}</span>
-                </Button>
-              </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "relative h-9 rounded-none gap-1.5 px-2.5 lg:px-3.5 text-[12.5px] uppercase tracking-[0.03em] whitespace-nowrap transition-colors duration-150 hover:bg-transparent",
+                      isActive(shortcut)
+                        ? "text-[#1c4a81] dark:text-[#f2ca48] font-bold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-[2.5px] after:bg-[#f2ca48]"
+                        : "text-[#565656] font-medium hover:text-black dark:text-slate-300 dark:hover:text-white"
+                    )}
+                  >
+                    <shortcut.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{shortcut.label}</span>
+                  </Button>
+                </Link>
+              </span>
             ))}
-            {directShortcuts.length > 0 && (
-              <span className="hidden xl:inline-block h-4 w-px bg-white/20 mx-1" aria-hidden="true" />
-            )}
+
             {navigationGroups.map((group) => {
               const groupActive = group.items.some(isActive);
               return (
-                <DropdownMenu key={group.id}>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        "h-9 gap-1.5 px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150",
-                        groupActive
-                          ? "bg-white/16 text-white font-semibold ring-1 ring-white/20 hover:bg-white/20 hover:text-white"
-                          : "text-white/80 hover:bg-white/10 hover:text-white"
-                      )}
-                    >
-                      <group.icon className="h-4 w-4" aria-hidden="true" />
-                      <span>{group.label}</span>
-                      <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-60">
-                    <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">{group.label}</DropdownMenuLabel>
-                    {groupBySection(group.items).flatMap((section) => [
-                      section.title ? (
-                        <DropdownMenuLabel key={`sectie-${section.title}`} className="pt-2 pb-0.5 text-xs font-normal text-muted-foreground">
-                          {section.title}
-                        </DropdownMenuLabel>
-                      ) : null,
-                      ...section.items.map((item) => (
-                      <DropdownMenuItem key={item.path} asChild>
-                        <Link
-                          to={item.path}
-                          aria-current={isActive(item) ? "page" : undefined}
-                          className={cn("flex items-center gap-2 cursor-pointer", isActive(item) && "text-primary font-semibold")}
-                        >
-                          <item.icon className="h-4 w-4" />
-                          {item.label}
-                        </Link>
-                      </DropdownMenuItem>
-                      )),
-                    ])}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <span key={group.id} className="inline-flex items-center">
+                  <span className="h-3.5 w-px bg-[#9f9f9f]/75 dark:bg-white/20" aria-hidden="true" />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "relative h-9 rounded-none gap-1.5 px-2.5 lg:px-3.5 text-[12.5px] uppercase tracking-[0.03em] whitespace-nowrap transition-colors duration-150 hover:bg-transparent",
+                          groupActive
+                            ? "text-[#1c4a81] dark:text-[#f2ca48] font-bold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-[2.5px] after:bg-[#f2ca48]"
+                            : "text-[#565656] font-medium hover:text-black dark:text-slate-300 dark:hover:text-white"
+                        )}
+                      >
+                        <group.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{group.label}</span>
+                        <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-60 border-t-2 border-t-[#f2ca48]">
+                      <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">{group.label}</DropdownMenuLabel>
+                      {groupBySection(group.items).flatMap((section) => [
+                        section.title ? (
+                          <DropdownMenuLabel key={`sectie-${section.title}`} className="pt-2 pb-0.5 text-xs font-normal text-muted-foreground">
+                            {section.title}
+                          </DropdownMenuLabel>
+                        ) : null,
+                        ...section.items.map((item) => (
+                        <DropdownMenuItem key={item.path} asChild>
+                          <Link
+                            to={item.path}
+                            aria-current={isActive(item) ? "page" : undefined}
+                            className={cn("flex items-center gap-2 cursor-pointer", isActive(item) && "text-primary font-bold")}
+                          >
+                            <item.icon className="h-4 w-4" />
+                            {item.label}
+                          </Link>
+                        </DropdownMenuItem>
+                        )),
+                      ])}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
               );
             })}
           </nav>
@@ -288,12 +294,12 @@ export function Header({
             <Button
               variant="ghost"
               size="sm"
-              className="hidden md:flex items-center gap-2 h-8 px-2.5 border border-white/20 bg-white/10 text-white/90 hover:bg-white/16 hover:text-white transition-colors duration-150"
+              className="hidden md:flex items-center gap-2 h-8 px-2.5 border border-[#dcdcdc] bg-[#f4f5f7] text-[#565656] hover:border-[#1c4a81]/40 hover:bg-[#ededed] hover:text-[#1c4a81] dark:border-white/20 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/16 dark:hover:text-white transition-colors duration-150"
               onClick={openCommandPalette}
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="text-xs">Zoeken</span>
-              <kbd className="pointer-events-none ml-1 hidden lg:inline-flex h-5 select-none items-center gap-0.5 rounded border border-white/25 bg-white/10 px-1.5 font-mono text-[11px] font-medium text-white/90">
+              <span className="text-xs font-medium">Zoeken</span>
+              <kbd className="pointer-events-none ml-1 hidden lg:inline-flex h-5 select-none items-center gap-0.5 rounded-[2px] border border-[#d0d4da] bg-white px-1.5 font-mono text-[11px] font-medium text-[#565656] dark:border-white/25 dark:bg-white/10 dark:text-white/90">
                 {isMacPlatform() ? "⌘K" : "Ctrl K"}
               </kbd>
             </Button>
@@ -305,7 +311,7 @@ export function Header({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-white/80 hover:bg-white/12 hover:text-white transition-colors duration-150"
+                  className="h-8 w-8 text-[#565656] hover:bg-muted hover:text-[#1c4a81] dark:text-white/80 dark:hover:bg-white/12 dark:hover:text-white transition-colors duration-150"
                   aria-label="Hulp, sneltoetsen en begrippen"
                   title="Hulp & sneltoetsen"
                 >
@@ -353,19 +359,19 @@ export function Header({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-9 gap-2 px-2 text-white hover:bg-white/12 hover:text-white shrink-0 transition-colors duration-150"
+                    className="h-9 gap-2 px-2 text-[#565656] hover:bg-muted hover:text-[#1c4a81] dark:text-white dark:hover:bg-white/12 dark:hover:text-white shrink-0 transition-colors duration-150"
                     aria-label="Accountmenu"
                   >
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white text-xs font-bold uppercase shrink-0">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#1c4a81]/20 bg-[#1c4a81] text-white dark:border-white/25 dark:bg-white/15 text-xs font-bold uppercase shrink-0">
                       {userEmail.charAt(0)}
                     </span>
-                    <span className="hidden xl:inline max-w-[140px] truncate text-xs font-medium text-white/90">
+                    <span className="hidden xl:inline max-w-[140px] truncate text-xs font-semibold text-[#565656] dark:text-white/90">
                       {userEmail.split("@")[0]}
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-white/75" aria-hidden="true" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#9f9f9f] dark:text-white/75" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuContent align="end" className="w-60 border-t-2 border-t-[#f2ca48]">
                   <DropdownMenuLabel className="font-normal space-y-1">
                     <p className="text-xs font-semibold text-foreground truncate">{userEmail}</p>
                     <div className="flex items-center gap-1.5">
@@ -419,7 +425,7 @@ export function Header({
                 size="sm"
                 onClick={handleLogout}
                 aria-label="Uitloggen"
-                className="text-white/90 hover:bg-white/12 hover:text-white shrink-0"
+                className="text-[#565656] hover:bg-muted hover:text-[#1c4a81] dark:text-white/90 dark:hover:bg-white/12 dark:hover:text-white shrink-0"
               >
                 <LogOut className="h-4 w-4 mr-2" />
                 <span className="hidden xl:inline">Uitloggen</span>
@@ -431,21 +437,20 @@ export function Header({
           {isMobile && (
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-white hover:bg-white/12 hover:text-white p-2" aria-label="Open navigatiemenu">
+                <Button variant="ghost" size="sm" className="text-[#1c4a81] hover:bg-muted dark:text-white dark:hover:bg-white/12 p-2" aria-label="Open navigatiemenu">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[290px] p-0 flex flex-col">
-                <SheetHeader className="p-4 sol-header-surface text-white border-b border-white/15">
+                <SheetHeader className="p-4 bg-[#1c4a81] text-white border-b-2 border-b-[#f2ca48]">
                   <div className="flex items-center gap-2.5">
-                    <img src={solGroupWhiteLogo} alt="SOL Group" className="h-6 w-auto" />
-                    <span className="h-4 w-px bg-white/25" aria-hidden="true" />
-                    <SheetTitle className="text-left text-sm font-semibold text-white">
+                    <SolGroupBrand variant="white" compact />
+                    <span className="h-4 w-px bg-white/30" aria-hidden="true" />
+                    <SheetTitle className="text-left text-xs font-bold uppercase tracking-[0.07em] text-white">
                       Planner
                     </SheetTitle>
                   </div>
                 </SheetHeader>
-                <div className="h-[3px] w-full sol-accent-bar shrink-0" aria-hidden="true" />
                 <div className="flex-1 overflow-y-auto">
                   <MobileNav />
                 </div>
@@ -454,8 +459,6 @@ export function Header({
           )}
         </div>
       </div>
-      {/* SOL Group signature 3-color hairline: Blue -> Sky -> Coral */}
-      <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
     </header>
   );
 }

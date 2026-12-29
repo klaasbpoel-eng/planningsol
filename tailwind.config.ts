@@ -19,7 +19,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Inter"', '"Noto Sans"', "Arial", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Noto Sans"', '"Inter"', "Arial", "ui-sans-serif", "system-ui", "sans-serif"],
         display: ['"Noto Sans"', '"Inter"', "Arial", "ui-sans-serif", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Consolas", "monospace"],
       },
@@ -55,6 +55,9 @@ export default {
         },
         sol: {
           blue: "hsl(var(--sol-blue))",
+          cobalt: "hsl(var(--sol-cobalt))",
+          navy: "hsl(var(--sol-navy))",
+          gold: "hsl(var(--sol-gold))",
           sky: "hsl(var(--sol-sky))",
           coral: "hsl(var(--sol-coral))",
           teal: "hsl(var(--dryice))",

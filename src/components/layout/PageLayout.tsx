@@ -10,7 +10,7 @@ import { WifiOff, Wifi } from "lucide-react";
 import { ADMIN_PATHS, NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
-import siteLogo from "@/assets/site_logo.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 
 // Breadcrumb labels come from the shared menu so names match everywhere.
 const ROUTE_LABELS: Record<string, string> = Object.fromEntries(
@@ -119,15 +119,65 @@ export function PageLayout({
 
         <div className={adminArea ? "flex-1 flex flex-col md:flex-row w-full min-w-0" : "contents"}>
         {adminArea && <AdminSidebar />}
+
+        {/* Full-bleed architectural white page-title band on standard pages (alternates cleanly with #f3f3f3 workspace) */}
+        {!adminArea && (title || autoBreadcrumbs.length >= 2) && (
+          <div className="w-full bg-card border-b border-border print:hidden">
+            <div className={`container ${wide ? "max-w-none" : ""} py-3.5 sm:py-4`}>
+              {autoBreadcrumbs.length >= 2 && (
+                <Breadcrumb className={title ? "mb-2" : ""}>
+                  <BreadcrumbList className="text-xs">
+                    {autoBreadcrumbs.map((crumb, i) => (
+                      <span key={i} className="inline-flex items-center gap-1.5">
+                        {i > 0 && <BreadcrumbSeparator />}
+                        <BreadcrumbItem>
+                          {crumb.href ? (
+                            <BreadcrumbLink asChild>
+                              <Link to={crumb.href}>{crumb.label}</Link>
+                            </BreadcrumbLink>
+                          ) : (
+                            <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                          )}
+                        </BreadcrumbItem>
+                      </span>
+                    ))}
+                  </BreadcrumbList>
+                </Breadcrumb>
+              )}
+              {title && (
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0 border-l-[3px] border-l-[#f2ca48] pl-3">
+                    <h1 className="text-lg sm:text-xl font-bold uppercase tracking-[0.02em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
+                      {titleIcon && (
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#1c4a81]/18 bg-[#1c4a81]/[0.07] text-[#1c4a81] dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky [&>svg]:h-4 [&>svg]:w-4">
+                          {titleIcon}
+                        </span>
+                      )}
+                      <span>{title}</span>
+                      <span className="sol-deco" aria-hidden="true" />
+                    </h1>
+                    {description && (
+                      <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm max-w-3xl leading-relaxed">
+                        {description}
+                      </p>
+                    )}
+                  </div>
+                  {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         <main
           id="main-content"
           className={
             adminArea
               ? `flex-1 min-w-0 w-full px-4 sm:px-6 lg:px-8 pt-4 pb-20 md:py-6 ${wide ? "" : "max-w-[1500px] mx-auto"} ${className}`
-              : `flex-1 w-full container pt-3 pb-20 sm:py-5 lg:py-6 ${wide ? "max-w-none" : ""} ${className}`
+              : `flex-1 w-full container pt-4 pb-20 sm:py-5 lg:py-6 ${wide ? "max-w-none" : ""} ${className}`
           }
         >
-          {autoBreadcrumbs.length >= 2 && (
+          {adminArea && autoBreadcrumbs.length >= 2 && (
             <Breadcrumb className="mb-3 print:hidden">
               <BreadcrumbList className="text-xs">
                 {autoBreadcrumbs.map((crumb, i) => (
@@ -149,48 +199,40 @@ export function PageLayout({
           )}
           {title && adminArea && (
             <div className="mb-5 sm:mb-6 pb-4 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground leading-tight">{title}</h1>
+              <div className="min-w-0 border-l-[3px] border-l-[#f2ca48] pl-3">
+                <h1 className="text-xl sm:text-2xl font-bold uppercase tracking-[0.02em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
+                  <span>{title}</span>
+                  <span className="sol-deco" aria-hidden="true" />
+                </h1>
                 {description && <p className="text-muted-foreground mt-1 text-sm max-w-3xl leading-relaxed">{description}</p>}
               </div>
               {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
             </div>
           )}
-          {title && !adminArea && (
-            <div className="mb-4 sm:mb-5 pb-3.5 border-b border-border">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gradient flex items-center gap-2.5 leading-tight">
-                    {titleIcon && (
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sol-blue/15 bg-sol-blue/[0.08] text-sol-blue dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky [&>svg]:h-4 [&>svg]:w-4">
-                        {titleIcon}
-                      </span>
-                    )}
-                    <span>{title}</span>
-                  </h1>
-                  {description && (
-                    <p className="text-muted-foreground mt-1 text-sm max-w-3xl leading-relaxed">{description}</p>
-                  )}
-                </div>
-                {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>}
-              </div>
-            </div>
-          )}
           {children}
         </main>
         </div>
-        <footer className="print:hidden border-t border-border bg-card/85 mt-auto pb-16 md:pb-0">
-          <div className={`container ${wide ? "max-w-none" : ""} py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground`}>
-            <div className="flex items-center gap-2.5">
-              <img src={siteLogo} alt="SOL Group" className="h-5 w-auto opacity-90" />
-              <span className="h-3.5 w-px bg-border" aria-hidden="true" />
-              <span className="font-medium text-foreground/80">SOL Planner</span>
-              <span className="hidden sm:inline text-muted-foreground">· SOL Nederland B.V.</span>
+
+        {/* Authentic solgroup.com #1c4a81 Corporate Navy Footer with white lockup & 40x2px #f2ca48 golden underline */}
+        <footer className="print:hidden bg-[#1c4a81] dark:bg-[#081320] text-white border-t border-[#004277] mt-auto pb-16 md:pb-0">
+          <div className={`container ${wide ? "max-w-none" : ""} py-4 flex flex-wrap items-center justify-between gap-4 text-xs`}>
+            <div className="flex flex-wrap items-center gap-3">
+              <SolGroupBrand variant="white" compact />
+              <span className="h-4 w-px bg-white/30" aria-hidden="true" />
+              <div className="flex flex-col gap-1">
+                <span className="font-bold uppercase tracking-[0.06em] text-white">
+                  SOL Planner
+                  <span className="font-normal normal-case tracking-normal text-white/80 ml-1.5 hidden sm:inline">
+                    · SOL Nederland B.V.
+                  </span>
+                </span>
+                <span className="block h-[2px] w-10 bg-[#f2ca48]" aria-hidden="true" />
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="font-medium text-sol-blue/80 dark:text-sol-sky/90 tracking-wide">a breath of life</span>
-              <span aria-hidden="true">·</span>
-              <span>Emmen · Tilburg</span>
+            <div className="flex items-center gap-2.5 text-[11.5px] uppercase tracking-[0.05em] text-white/85">
+              <span>Emmen</span>
+              <span className="h-3 w-px bg-white/35" aria-hidden="true" />
+              <span>Tilburg</span>
             </div>
           </div>
         </footer>

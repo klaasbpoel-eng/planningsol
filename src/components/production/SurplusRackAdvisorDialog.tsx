@@ -39,6 +39,8 @@ interface SurplusRackAdvisorDialogProps {
   onOpenChange: (open: boolean) => void;
   inputs?: FillPlanProductInput[];
   initialLocation?: LocFilter;
+  initialPackageFilter?: "Cilinders" | "Bundels" | "Alle";
+  initialUrgencyFilter?: UrgencyLevel | "alle";
   italyConfig?: ItalyProductsConfig;
 }
 
@@ -106,22 +108,24 @@ export function SurplusRackAdvisorDialog({
   onOpenChange,
   inputs = [],
   initialLocation = "Alle",
+  initialPackageFilter = "Cilinders",
+  initialUrgencyFilter = "alle",
   italyConfig,
 }: SurplusRackAdvisorDialogProps) {
   const [location, setLocation] = useState<LocFilter>("Alle");
   const [packageFilter, setPackageFilter] = useState<"Cilinders" | "Bundels" | "Alle">(
-    "Cilinders",
+    initialPackageFilter,
   );
-  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyLevel | "alle">("alle");
+  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyLevel | "alle">(initialUrgencyFilter);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setLocation(initialLocation);
-    setPackageFilter("Cilinders");
-    setUrgencyFilter("alle");
+    setPackageFilter(initialPackageFilter);
+    setUrgencyFilter(initialUrgencyFilter);
     setSearch("");
-  }, [open, initialLocation]);
+  }, [open, initialLocation, initialPackageFilter, initialUrgencyFilter]);
 
   const fullList = useMemo(
     () =>
@@ -329,24 +333,26 @@ export function SurplusRackAdvisorDialog({
                               <span className="font-medium text-foreground">{item.product}</span>
                               <Badge
                                 variant="outline"
-                                className="text-xs px-1.5 py-0 font-normal"
+                                className={cn(
+                                  "text-xs px-1.5 py-0 font-normal",
+                                  item.isBundle &&
+                                    "border-sol-coral/35 bg-sol-coral/10 font-medium text-[#b5411f] dark:border-sol-coral/40 dark:bg-sol-coral/20 dark:text-[#fdba74]",
+                                )}
                                 title={item.packageDetail || undefined}
                               >
                                 {item.packageBadge}
                               </Badge>
-                              {!item.isBundle && (
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "text-xs px-1.5 py-0 font-semibold",
-                                    item.pressure === "300"
-                                      ? "border-sol-blue/35 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/40 dark:bg-sol-sky/15 dark:text-sol-sky"
-                                      : "text-muted-foreground",
-                                  )}
-                                >
-                                  {item.pressure} bar
-                                </Badge>
-                              )}
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-xs px-1.5 py-0 font-semibold",
+                                  item.pressure === "300"
+                                    ? "border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {item.pressure} bar
+                              </Badge>
                               {location === "Alle" && (
                                 <Badge variant="outline" className="text-xs px-1.5 py-0 text-muted-foreground">
                                   {item.location}

@@ -4,7 +4,7 @@ import { PageTransition } from "@/components/ui/page-transition";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Home } from "lucide-react";
-import solGroupWhiteLogo from "@/assets/sol_group_white.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 
 const NotFound = () => {
   const location = useLocation();
@@ -17,9 +17,9 @@ const NotFound = () => {
     <PageTransition>
       <div className="flex min-h-screen items-center justify-center gradient-mesh px-4">
         <Card className="w-full max-w-md overflow-hidden border-border/85 shadow-lg text-center">
-          <div className="sol-header-surface px-6 py-4 flex items-center justify-between text-white">
-            <img src={solGroupWhiteLogo} alt="SOL Group" className="h-6 w-auto" />
-            <span className="text-xs font-semibold text-white/85">SOL Planner</span>
+          <div className="sol-navy-surface px-6 py-4 flex items-center justify-between text-white">
+            <SolGroupBrand variant="white" compact />
+            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-white/85">SOL Planner</span>
           </div>
           <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
           <CardContent className="pt-8 pb-8 px-6 space-y-5">

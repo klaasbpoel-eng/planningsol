@@ -128,13 +128,13 @@ export function NotificationBell({ variant = "header" }: { variant?: "default" |
           className={cn(
             "relative h-8 w-8 p-0 transition-colors duration-150",
             variant === "header"
-              ? "text-white/85 hover:bg-white/12 hover:text-white"
+              ? "text-[#565656] hover:bg-muted hover:text-[#1c4a81] dark:text-white/85 dark:hover:bg-white/12 dark:hover:text-white"
               : "text-primary hover:bg-primary/10 hover:text-primary"
           )}
         >
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#BE4016] text-[10px] font-bold text-white ring-2 ring-sol-blue dark:ring-[#0b233b]">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#95124B] text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#0b1828]">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

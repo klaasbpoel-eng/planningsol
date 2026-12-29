@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandedLoader } from "@/components/ui/branded-loader";
 import { PageTransition } from "@/components/ui/page-transition";
-import solGroupWhiteLogo from "@/assets/sol_group_white.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -62,13 +62,9 @@ const ResetPasswordPage = () => {
     <PageTransition>
       <div className="min-h-screen flex items-center justify-center gradient-mesh p-4">
         <Card className="w-full max-w-md overflow-hidden border-border/85 shadow-lg">
-          <div className="sol-header-surface px-6 py-5 flex items-center justify-between text-white">
-            <img
-              src={solGroupWhiteLogo}
-              alt="SOL Group — a breath of life"
-              className="h-7 w-auto"
-            />
-            <span className="text-xs font-semibold text-white/85">SOL Planner</span>
+          <div className="sol-navy-surface px-6 py-5 flex items-center justify-between text-white">
+            <SolGroupBrand variant="white" compact />
+            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-white/85">SOL Planner</span>
           </div>
           <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
 

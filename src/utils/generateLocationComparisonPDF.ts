@@ -109,7 +109,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
   }).init();
 
   // ════════════════════════════════════════════════════════════════════════
-  // PAGINA 1 — Banner, Kerncijfers, Managementsamenvatting & Maandgrafiek
+  // PAGINA 1 — Banner, Kerncijfers & Managementsamenvatting (luchtig directieblad)
   // ════════════════════════════════════════════════════════════════════════
   r.corporateBanner(
     "Locatievergelijking Productie",
@@ -188,7 +188,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       headline = `Het totaal veranderde met ${fmtPct(totDelta)} (${fmtSigned(grandTotal - prevTotal)} cil.) naar ${fmt(grandTotal)}: SOL Emmen ${fmtPct(eDelta)}, SOL Tilburg ${fmtPct(tDelta)}${p300Delta != null ? `, 300 bar ${fmtPct(p300Delta)}` : ""}.`;
     }
   }
-  r.calloutBox("Kernboodschap Emmen vs. Tilburg", headline, { accent: SOL.blue, bodySize: 8.1 });
+  r.calloutBox("Kernboodschap Emmen vs. Tilburg", headline, { accent: SOL.blue, bodySize: 8.6 });
 
   const bullets: { lead: string; text: string }[] = [];
   if (months.length) {
@@ -201,7 +201,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
   if (hasPressure && pressureSplit) {
     const pTot = pressureSplit.p200 + pressureSplit.p300;
     bullets.push({
-      lead: "300 bar-concentratie",
+      lead: "300 bar-concentratie (Emmen)",
       text: `${fmt(pressureSplit.p300)} cilinders (${fmtShare(pressureSplit.p300, pTot)}) zijn gevuld op 300 bar (100% Emmen)${p300Delta != null ? `, ${fmtPct(p300Delta)} t.o.v. ${prevYear}` : ""}.`,
     });
   }
@@ -224,11 +224,14 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       });
     }
   }
-  r.titledBullets(bullets, { columns: 2, lineSize: 7.7 });
+  r.titledBullets(bullets, { columns: 2, lineSize: 8.1 });
 
+  // ════════════════════════════════════════════════════════════════════════
+  // PAGINA 2 — Maandgrafiek + Maandoverzicht per locatie op één overzichtspagina
+  // ════════════════════════════════════════════════════════════════════════
+  r.addPage();
   if (months.length) {
-    r.section("Cilinders per maand", cmp ? `${year} (donker) vs ${prevYear} (licht)` : String(year), 42);
-    const availH = Math.max(36, r.bottomLimit - r.y - 12);
+    r.section("Cilinders per maand", cmp ? `${year} (donker) vs ${prevYear} (licht)` : String(year), 62);
     const chartSeries = cmp
       ? [
           { label: `Emmen ${prevYear}`, color: SOL.blueTint, values: months.map((_, i) => prevMonths[i]?.emmen ?? 0) },
@@ -241,16 +244,12 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
           { label: `Tilburg ${year}`, color: SOL.lightBlue, values: months.map((m) => m.tilburg) },
         ];
     r.barChart({
-      height: Math.min(52, availH),
+      height: 54,
       categories: months.map((m) => m.monthName),
       series: chartSeries,
     });
   }
 
-  // ════════════════════════════════════════════════════════════════════════
-  // PAGINA 2 — Maandoverzicht, Cumulatief, Drukverdeling & Strategische Duiding
-  // ════════════════════════════════════════════════════════════════════════
-  r.addPage();
   r.section("Maandoverzicht per locatie", "Aantallen gevulde cilinders", 50);
 
   const monthHead = ["", ...months.map((m) => m.monthName), "Totaal"];
@@ -285,7 +284,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       head: [monthHead],
       body: rows.map((x) => x.cells),
       alternateRowStyles: {},
-      styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.25, bottom: 1.25, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+      styles: { font: "helvetica", fontSize: 7.8, cellPadding: { top: 1.65, bottom: 1.65, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
       columnStyles: { 0: { halign: "left", cellWidth: 28, fontStyle: "bold" }, [monthHead.length - 1]: { fontStyle: "bold", fillColor: SOL.panel } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -316,10 +315,14 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       },
     }),
   );
-  r.afterTable(4.5);
+  r.afterTable(5.5);
 
+  // ════════════════════════════════════════════════════════════════════════
+  // PAGINA 3 — Cumulatief verloop, Drukverdeling & Strategische duiding
+  // ════════════════════════════════════════════════════════════════════════
+  r.addPage();
   if (months.length) {
-    r.section("Cumulatief verloop", "Opgeteld volume t/m maand", 34);
+    r.section("Cumulatief verloop", "Opgeteld volume t/m maand", 38);
     let ce = 0, ct = 0, cep = 0, ctp = 0;
     const cumRows = months.map((m, i) => {
       ce += m.emmen;
@@ -345,7 +348,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         head: [["", ...cumRows.map((x) => x.m)]],
         body: cumBody,
         headStyles: { fillColor: SOL.navy, textColor: SOL.white, fontStyle: "bold" },
-        styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.25, bottom: 1.25, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+        styles: { font: "helvetica", fontSize: 7.8, cellPadding: { top: 1.65, bottom: 1.65, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
         columnStyles: { 0: { halign: "left", cellWidth: 28, fontStyle: "bold" } },
         didParseCell: (d) => {
           if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -386,7 +389,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       r.tableDefaults({
         head: [pHead],
         body: pBody,
-        styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.3, bottom: 1.3, left: 2, right: 2 }, textColor: SOL.text, halign: "right" },
+        styles: { font: "helvetica", fontSize: 8.0, cellPadding: { top: 1.9, bottom: 1.9, left: 2.2, right: 2.2 }, textColor: SOL.text, halign: "right" },
         columnStyles: cmp
           ? { 0: { halign: "left", fontStyle: "bold", cellWidth: 26 }, 1: { fontStyle: "bold", cellWidth: 24 }, 2: { cellWidth: 20 }, 3: { cellWidth: 26 }, 4: { cellWidth: 24 }, 5: { halign: "left" } }
           : { 0: { halign: "left", fontStyle: "bold", cellWidth: 26 }, 1: { fontStyle: "bold", cellWidth: 24 }, 2: { cellWidth: 20 }, 3: { halign: "left" } },
@@ -397,7 +400,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         },
       }),
     );
-    r.afterTable(4);
+    r.afterTable(5.5);
   }
 
   // Strategische duiding Emmen vs. Tilburg
@@ -412,13 +415,13 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging (${fmtShare(tilburgTotal, grandTotal)} Tilburg vs. ${fmtShare(emmenTotal, grandTotal)} Emmen).`,
         "Advies: gebruik de maand- en gastypetabellen om productverdeling en voorraadbuffers gericht per vestiging bij te sturen.",
       ];
-  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNotes, { accent: SOL.accent, bg: [255, 247, 243], bodySize: 7.5 });
+  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNotes, { accent: SOL.accent, bg: [255, 247, 243], bodySize: 8.2 });
 
   // ════════════════════════════════════════════════════════════════════════
-  // PAGINA 3 — Gastypeverdeling per locatie + Toelichting
+  // PAGINA 4 — Gastypeverdeling per locatie + Toelichting
   // ════════════════════════════════════════════════════════════════════════
   r.addPage();
-  const TOP_N = 20;
+  const TOP_N = 14;
   r.section(
     "Gastypeverdeling per locatie",
     `Top ${Math.min(TOP_N, gasTypes.length)} van ${gasTypes.length} gastypen, gesorteerd op volume`,
