@@ -12,6 +12,7 @@ import {
   computeMedian,
   computePercentile,
   fillRackSize,
+  is300BarProduct,
   isExcludedFillPlanProduct,
   type CustomerScheduleInput,
   type FillPlanProductInput,
@@ -226,7 +227,7 @@ export function buildSpecificMinStockKey(item: {
 }): string {
   const loc = (item.location || "").trim().toLowerCase();
   const combined = `${item.product || ""} ${item.packageType || ""}`;
-  const is300 = /300\s*bar/i.test(combined);
+  const is300 = is300BarProduct(item);
   const prod = cleanFillProductName(item.product || "")
     .replace(/\b(?:200|300)\s*bar\b/gi, "")
     .replace(/\boff[-\s]?sh(?:ore)?\.?\b/gi, "")

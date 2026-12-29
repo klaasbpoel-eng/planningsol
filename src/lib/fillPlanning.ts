@@ -42,10 +42,27 @@ const OXYGEN_GAS_PREFIX =
   /^(?:alisol\s+)?zuurstof(?!\s+medicinaal\s+vloeib)\b/i;
 const MEDICAL_OXYGEN_GAS_PREFIX = /^zuurstof\s+medicinaal\s+gasv/i;
 
+/**
+ * Zuurstof 3.5 bundels bestaan alleen in 200 bar (eventuele '300bar'-etikettering in Afname
+ * hoort bij de reguliere 200 bar bundelvoorraad en mag geen aparte 300 bar-regel met voorraad 0 aanmaken).
+ */
+export function isNonExistent300BarBundle(input: {
+  product?: string;
+  packageType?: string;
+  isBundle?: boolean;
+}): boolean {
+  const combined = `${input.product || ""} ${input.packageType || ""}`;
+  const isBundle =
+    Boolean(input.isBundle) || /\bbund(?:le|el)s?\b|\bpakket/i.test(combined);
+  return isBundle && /\bzuurstof\s+3[.,]5\b/i.test(combined);
+}
+
 export function is300BarProduct(input: {
   product?: string;
   packageType?: string;
+  isBundle?: boolean;
 }): boolean {
+  if (isNonExistent300BarBundle(input)) return false;
   return /300\s*bar/i.test(`${input.product || ""} ${input.packageType || ""}`);
 }
 

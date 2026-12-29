@@ -7,6 +7,7 @@ import {
   computeMedian,
   is300BarProduct,
   isExcludedFillPlanProduct,
+  isNonExistent300BarBundle,
   isInterBranchTransferCustomer,
   type CustomerScheduleInput,
   type FillPlanDay,
@@ -791,10 +792,17 @@ export function useGasFlowPredictor(enabled = true) {
             ? Math.min(1.35, Math.max(0.75, (ly.target4w / 4) / (ly.base12w / 12)))
             : 1.0;
 
+        const normalizedProduct = isNonExistent300BarBundle({ product, packageType, isBundle: meta.isBundle })
+          ? product.replace(/\s*300\s*bar\b/gi, "").replace(/\s+/g, " ").trim()
+          : product;
+        const normalizedPackageType = isNonExistent300BarBundle({ product, packageType, isBundle: meta.isBundle })
+          ? "Bundles"
+          : packageType;
+
         const candidate: FillPlanProductInput = {
           key: fKey,
-          product,
-          packageType,
+          product: normalizedProduct,
+          packageType: normalizedPackageType,
           location,
           capacityPerUnit,
           displayCapacityLiters: meta.displayCapacityLiters,

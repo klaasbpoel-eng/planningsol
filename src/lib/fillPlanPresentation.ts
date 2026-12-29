@@ -1,5 +1,6 @@
 import {
   fillRackSize,
+  is300BarProduct,
   isFillRackCylinder,
   isLiquidContainer,
   type FillPlanDay,
@@ -373,12 +374,13 @@ export function formatFillCalculationTooltip(
 export function detectFillPlanPressure(item: {
   product: string;
   packageType?: string;
+  isBundle?: boolean;
 }): 200 | 300 | null {
   const combined = `${item.product ?? ""} ${item.packageType ?? ""}`;
   if (isLiquidContainer(item) || /vloeib|liquid|droogijs/i.test(combined)) {
     return null;
   }
-  if (/300\s*b(?:ar)?\b/i.test(combined)) return 300;
+  if (is300BarProduct(item)) return 300;
   return 200;
 }
 
@@ -394,7 +396,7 @@ export function formatPackageBadge(
 ): string {
   const cap = formatLiters(item.displayCapacityLiters);
   const combined = `${item.product} ${item.packageType}`;
-  const is300 = /300\s*bar/i.test(combined);
+  const is300 = is300BarProduct(item);
   const show300Tag = is300 && !options?.omitPressure;
   const isOffshore = /\boff[-\s]?sh(?:ore)?\.?\b|\bdnv\b/i.test(combined);
   const isQuad = /\bquad\b/i.test(combined);

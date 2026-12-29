@@ -4,9 +4,11 @@ import {
   computeMedian,
   computeWinsorizedEwma,
   filterFillPlan,
+  is300BarProduct,
   type FillPlanProductInput,
 } from "./fillPlanning";
-import { buildMinStockKey } from "./fillPlanMinStock";
+import { buildMinStockKey, buildSpecificMinStockKey } from "./fillPlanMinStock";
+import { detectFillPlanPressure, formatPackageBadge } from "./fillPlanPresentation";
 import { buildLeadTimeKey, DEFAULT_LEAD_TIME_CONFIG } from "./fillPlanLeadTime";
 
 const BASE_TODAY = new Date(2026, 10, 20); // Friday 20 Nov 2026
@@ -420,7 +422,7 @@ describe("vulrekken van 16 cilinders", () => {
       makeInput({
         key: "o2-bundel-300-tilburg",
         location: "Tilburg",
-        product: "Zuurstof 3.5 in bundles 300bar",
+        product: "Argon 5.0 in Bundles 300bar",
         packageType: "Bundel 300 Bar",
         capacityPerUnit: 50,
         displayCapacityLiters: 800,
@@ -479,7 +481,7 @@ describe("vulrekken van 16 cilinders", () => {
     expect(plan.fillPlanByDay[4].items.find((i) => i.product === o2Emmen.product)?.tilburgTransport).toBe(90);
 
     const bundleEmmen = plan.fillPlan.find(
-      (p) => p.product === "Zuurstof 3.5 in bundles 300bar",
+      (p) => p.product === "Argon 5.0 in Bundles 300bar",
     )!;
     expect(bundleEmmen.location).toBe("Emmen");
     expect(bundleEmmen.perDay.map((d) => d.tilburgTransport)).toEqual([0, 0, 1, 0, 1]);
@@ -1054,5 +1056,38 @@ describe("vulrekken van 16 cilinders", () => {
 
     expect(plan.fillPlan[0].perDay[0].expectedDemand).toBe(5);
     expect(plan.fillPlan[0].perDay[1].expectedDemand).toBe(5);
+  });
+
+  it("behandelt Zuurstof 3.5 bundels altijd als 200 bar en koppelt een 300bar-label uit Afname aan dezelfde 200 bar bundelvoorraad", () => {
+    const o2Bundle300 = {
+      location: "Tilburg",
+      product: "Zuurstof 3.5 in bundles 300bar",
+      packageType: "Bundel 300 Bar ",
+      capacityPerUnit: 800,
+      displayCapacityLiters: 800,
+      isBundle: true,
+    };
+    const o2Bundle200 = {
+      location: "Tilburg",
+      product: "Zuurstof 3.5 in Bundles",
+      packageType: "Bundles",
+      capacityPerUnit: 800,
+      displayCapacityLiters: 800,
+      isBundle: true,
+    };
+
+    expect(is300BarProduct(o2Bundle300)).toBe(false);
+    expect(detectFillPlanPressure(o2Bundle300)).toBe(200);
+    expect(formatPackageBadge(o2Bundle300)).toBe("800 L bundel");
+    expect(buildSpecificMinStockKey(o2Bundle300)).toBe(buildSpecificMinStockKey(o2Bundle200));
+
+    // Andere echte 300 bar bundels (zoals Argon 5.0) blijven ongewijzigd 300 bar
+    expect(
+      is300BarProduct({
+        product: "Argon 5.0 in Bundles 300bar",
+        packageType: "Bundel 300 Bar",
+        isBundle: true,
+      }),
+    ).toBe(true);
   });
 });
