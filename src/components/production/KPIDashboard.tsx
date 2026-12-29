@@ -86,6 +86,27 @@ interface ProductieStats {
 interface SparklineData {
   week: string;
   value: number;
+  startDate: string;
+  endDate: string;
+}
+
+const NL_MONTHS_SHORT = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+
+function formatShortNlDate(isoDate: string): string {
+  const [, m, d] = isoDate.split("-").map(Number);
+  if (!m || !d) return isoDate;
+  return `${d} ${NL_MONTHS_SHORT[m - 1] ?? ""}`;
+}
+
+function includesWinterHoliday(startIso: string, endIso: string): boolean {
+  const d = new Date(`${startIso}T12:00:00`);
+  const end = new Date(`${endIso}T12:00:00`);
+  while (d.getTime() <= end.getTime()) {
+    const md = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (md === "12-25" || md === "12-26" || md === "01-01") return true;
+    d.setDate(d.getDate() + 1);
+  }
+  return false;
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -159,6 +180,8 @@ function computeWeeklySparkline(
     return {
       week: `W${i + 1}`,
       value: weekRows.reduce((sum, r) => sum + (r.Aantal || 0), 0),
+      startDate: startStr,
+      endDate: endStr,
     };
   });
 }
@@ -389,16 +412,49 @@ export function KPIDashboard({
   };
 
   const anomalies = useMemo(() => {
-    const currentWeekValue =
-      weeklyData.length > 0 ? weeklyData[weeklyData.length - 1]?.value || 0 : 0;
-    return analyzeAnomalies(
-      [{ label: "Cilinders deze week", current: currentWeekValue, historical: historicalWeeklyData }],
+    const currentWeek = weeklyData.length > 0 ? weeklyData[weeklyData.length - 1] : undefined;
+    const prevWeeks = weeklyData.slice(0, -1);
+    const currentWeekValue = currentWeek?.value || 0;
+    const analyzed = analyzeAnomalies(
+      [{ label: "Laatste 7 dagen", current: currentWeekValue, historical: historicalWeeklyData }],
       { sensitivityThreshold: 1.8, minDataPoints: 3 }
     );
-  }, [weeklyData, historicalWeeklyData]);
+    const first = analyzed[0];
+    if (!first || !currentWeek) return analyzed;
+
+    const baselineMean =
+      first.result.baselineMean !== undefined ? Math.round(first.result.baselineMean) : null;
+    const locationLabel =
+      location === "sol_emmen"
+        ? "SOL Emmen"
+        : location === "sol_tilburg"
+          ? "SOL Tilburg"
+          : "alle vestigingen";
+    const rangeLabel = `${formatShortNlDate(currentWeek.startDate)} – ${formatShortNlDate(currentWeek.endDate)}`;
+    const prevRangeLabel =
+      prevWeeks.length >= 2
+        ? `${formatShortNlDate(prevWeeks[0].startDate)} – ${formatShortNlDate(prevWeeks[prevWeeks.length - 1].endDate)}`
+        : null;
+    const holidayNote = includesWinterHoliday(currentWeek.startDate, currentWeek.endDate)
+      ? " · let op: bevat feestdag"
+      : "";
+
+    const detail =
+      baselineMean !== null
+        ? `${formatNumber(currentWeekValue, 0)} cilinders vs. gem. ${formatNumber(baselineMean, 0)} per 7 dagen${prevRangeLabel ? ` (${prevRangeLabel})` : ""} · ${locationLabel}${holidayNote}`
+        : undefined;
+
+    return [
+      {
+        label: `Laatste 7 dagen (${rangeLabel})`,
+        detail,
+        result: first.result,
+      },
+    ];
+  }, [weeklyData, historicalWeeklyData, location]);
 
   const activeAnomalies = anomalies.filter((a) => a.result.isAnomaly);
-  const volumeAnomaly = anomalies.find((a) => a.label === "Cilinders deze week")?.result;
+  const volumeAnomaly = anomalies[0]?.result;
 
   if (embedded) {
     const tone = (value: number | null) => (value === null || !isMeaningful(value) ? "neutral" : value > 0 ? "up" : "down");

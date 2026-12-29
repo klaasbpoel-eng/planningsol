@@ -36,7 +36,7 @@ export function AnomalyAlertBadge({ anomaly, compact = false, className }: Anoma
       case "medium":
         return "bg-warning/15 text-warning border-warning/30";
       case "low":
-        return "bg-blue-500/15 text-blue-500 border-blue-500/30";
+        return "bg-sol-blue/10 text-sol-blue border-sol-blue/30 dark:bg-sol-sky/15 dark:text-sol-sky dark:border-sol-sky/30";
       default:
         return "bg-muted text-muted-foreground";
     }
@@ -60,7 +60,7 @@ export function AnomalyAlertBadge({ anomaly, compact = false, className }: Anoma
     <Badge
       variant="outline"
       className={cn(
-        "gap-1 text-[10px] font-medium transition-all",
+        "gap-1 text-xs font-medium transition-all",
         getSeverityClasses(),
         compact ? "px-1.5 py-0" : "px-2 py-0.5",
         className
@@ -92,7 +92,7 @@ export function AnomalyAlertBadge({ anomaly, compact = false, className }: Anoma
 }
 
 interface AnomalyAlertsPanelProps {
-  anomalies: { label: string; result: AnomalyResult }[];
+  anomalies: { label: string; detail?: string; result: AnomalyResult }[];
   className?: string;
   onInvestigate?: () => void;
 }
@@ -108,38 +108,47 @@ export function AnomalyAlertsPanel({ anomalies, className, onInvestigate }: Anom
   return (
     <div
       className={cn(
-        "rounded-lg border p-3",
+        "rounded-lg border p-3.5",
         highSeverity.length > 0
           ? "bg-destructive/5 border-destructive/20"
           : mediumSeverity.length > 0
           ? "bg-warning/5 border-warning/20"
-          : "bg-blue-500/5 border-blue-500/20",
+          : "bg-sol-blue/5 border-sol-blue/20 dark:bg-sol-sky/10 dark:border-sol-sky/25",
         className
       )}
     >
-      <div className="flex items-center gap-2 mb-2">
-        <Sparkles className="h-4 w-4 text-primary" />
-        <span className="text-sm font-medium">Productie-anomalieën</span>
-        <Badge variant="secondary" className="ml-auto text-xs">
+      <div className="flex items-center gap-2 mb-1.5">
+        <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+        <span className="text-sm font-semibold text-foreground">Productie-anomalieën</span>
+        <Badge variant="secondary" className="ml-auto text-xs tabular-nums">
           {activeAnomalies.length} {activeAnomalies.length === 1 ? "alert" : "alerts"}
         </Badge>
       </div>
-      <p className="text-xs text-muted-foreground mb-2">
-        Statistisch ongebruikelijke {activeAnomalies.length === 1 ? "afwijking" : "afwijkingen"} t.o.v. de afgelopen weken.
+      <p className="text-xs text-muted-foreground mb-2.5">
+        Opvallende afwijking in de laatste 7 dagen vergeleken met het gemiddelde van de 7 weken ervoor.
       </p>
       <div className="space-y-1.5">
         {activeAnomalies.map((anomaly, index) => (
           <div
             key={index}
-            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm bg-background/50 rounded px-2 py-1.5"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 bg-background/70 border border-border/60 rounded-md px-3 py-2"
           >
-            <span className="text-muted-foreground min-w-0 flex-1 break-words">{anomaly.label}</span>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-medium text-foreground break-words">
+                {anomaly.label}
+              </p>
+              {anomaly.detail && (
+                <p className="text-xs text-muted-foreground tabular-nums break-words">
+                  {anomaly.detail}
+                </p>
+              )}
+            </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs">
+              <span className="text-sm font-semibold tabular-nums text-foreground">
                 {anomaly.result.percentDeviation > 0 ? "+" : ""}
                 {anomaly.result.percentDeviation}%
               </span>
-              <AnomalyAlertBadge anomaly={anomaly.result} compact />
+              <AnomalyAlertBadge anomaly={anomaly.result} />
             </div>
           </div>
         ))}

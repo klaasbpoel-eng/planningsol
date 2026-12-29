@@ -6,6 +6,8 @@ export interface AnomalyResult {
   severity: "low" | "medium" | "high" | null;
   message: string | null;
   percentDeviation: number;
+  currentValue?: number;
+  baselineMean?: number;
 }
 
 /**
@@ -30,6 +32,7 @@ export function detectAnomaly(
       severity: null,
       message: null,
       percentDeviation: 0,
+      currentValue,
     };
   }
 
@@ -57,6 +60,8 @@ export function detectAnomaly(
       severity: null,
       message: null,
       percentDeviation,
+      currentValue,
+      baselineMean: mean,
     };
   }
 
@@ -83,6 +88,8 @@ export function detectAnomaly(
     severity,
     message,
     percentDeviation,
+    currentValue,
+    baselineMean: mean,
   };
 }
 
