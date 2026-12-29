@@ -1,17 +1,16 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Trophy, TrendingUp, TrendingDown, Minus, RefreshCw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { TrendingUp, TrendingDown, Minus, RefreshCw, Building2 } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
 import { FadeIn } from "@/components/ui/fade-in";
 import { CustomerListSkeleton } from "@/components/ui/skeletons";
-import { format, differenceInDays, subDays } from "date-fns";
+import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
-import { normalizeKlant } from "@/lib/customerNormalize";
+import { classifyReportCustomer, normalizeKlant, type CustomerEntityKind } from "@/lib/customerNormalize";
 import { reportChange } from "@/lib/reportPresentation";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
@@ -19,6 +18,7 @@ import { fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 interface CustomerData {
   customer_id: string | null;
   customer_name: string;
+  entity_kind: CustomerEntityKind;
   total_cylinders: number;
   total_dry_ice_kg: number;
   previousCylinders: number;
@@ -55,7 +55,8 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   pressureFilter = "all",
 }: TopCustomersWidgetProps) {
   const { config: italyConfig } = useItalyProductsSetting();
-  const [customers, setCustomers] = useState<CustomerData[]>([]);
+  const [allCustomers, setAllCustomers] = useState<CustomerData[]>([]);
+  const [externalOnly, setExternalOnly] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,6 +132,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     for (const [k, v] of current.labels) labels.set(k, v);
     return Array.from(current.totals.entries())
       .map(([key, cylinders]) => {
+        const displayName = labels.get(key) || key;
         const prevCylinders = previous.totals.get(key) || 0;
         const changePercent =
           prevCylinders > 0
@@ -140,7 +142,8 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
             : 0;
         return {
           customer_id: null,
-          customer_name: labels.get(key) || key,
+          customer_name: displayName,
+          entity_kind: classifyReportCustomer(displayName),
           total_cylinders: cylinders,
           total_dry_ice_kg: 0,
           previousCylinders: prevCylinders,
@@ -150,8 +153,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
           deltaAbs: cylinders - prevCylinders,
         };
       })
-      .sort((a, b) => b.total_cylinders - a.total_cylinders)
-      .slice(0, 5);
+      .sort((a, b) => b.total_cylinders - a.total_cylinders);
   };
 
   const fetchCustomersByYear = async () => {
@@ -170,7 +172,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
       fetchProductieByCustomer(fmt(prevYearStart), fmt(prevYearSameDay), locationFilter, digitalNames),
     ]);
 
-    setCustomers(buildCustomerList(current, previous));
+    setAllCustomers(buildCustomerList(current, previous));
   };
 
   const fetchCustomersByDateRange = async (range: DateRange) => {
@@ -189,7 +191,7 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
       fetchProductieByCustomer(prevFromDate, prevToDate, locationFilter, digitalNames),
     ]);
 
-    setCustomers(buildCustomerList(current, previous));
+    setAllCustomers(buildCustomerList(current, previous));
   };
 
   const getTrendIcon = useCallback((change: number) => {
@@ -198,14 +200,37 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
     return <Minus className="h-3 w-3 text-muted-foreground" />;
   }, []);
 
-  const getMedalColor = useCallback((index: number) => {
+  const getRankBadgeClass = useCallback((index: number) => {
     switch (index) {
-      case 0: return "text-muted-foreground";
-      case 1: return "text-muted-foreground";
-      case 2: return "text-muted-foreground";
-      default: return "text-muted-foreground";
+      case 0:
+        return "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950";
+      case 1:
+        return "bg-sol-sky/20 text-sol-blue dark:bg-sol-sky/25 dark:text-sol-sky";
+      case 2:
+        return "bg-sol-teal/15 text-sol-teal";
+      default:
+        return "bg-muted text-muted-foreground";
     }
   }, []);
+
+  const externalPool = useMemo(
+    () => allCustomers.filter((c) => c.entity_kind === "extern"),
+    [allCustomers],
+  );
+  const hasNonExternal = useMemo(
+    () => allCustomers.some((c) => c.entity_kind !== "extern"),
+    [allCustomers],
+  );
+  const activePool = useMemo(
+    () => (externalOnly && externalPool.length > 0 ? externalPool : allCustomers),
+    [externalOnly, externalPool, allCustomers],
+  );
+  const customers = useMemo(() => activePool.slice(0, 5), [activePool]);
+  const poolTotalCylinders = useMemo(
+    () => activePool.reduce((sum, c) => sum + (Number(c.total_cylinders) || 0), 0),
+    [activePool],
+  );
+  const maxTopCylinders = customers[0]?.total_cylinders || 1;
 
   if (loading) {
     return <CustomerListSkeleton />;
@@ -214,30 +239,68 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
   return (
     <FadeIn show={!loading}>
       <Card className={cn(
-        " transition-all duration-300",
+        "h-full shadow-sm transition-all duration-300",
         isRefreshing && "animate-pulse ring-2 ring-primary/30"
       )}>
         <CardHeader className="pb-2">
-          <CardDescription className="flex items-center gap-2 flex-wrap">
-            <span className="text-base font-medium text-foreground">Top 5 klanten</span>
-            <span>{dateRange
-              ? `${format(dateRange.from, "d MMM", { locale: nl })} - ${format(dateRange.to, "d MMM yyyy", { locale: nl })}`
-              : `${new Date().getFullYear()} t/m vandaag`
-            }</span>
-            {location !== "all" && (
-              <Badge variant="outline" className="text-[10px] py-0">
-                {location === "sol_emmen" ? "Emmen" : "Tilburg"}
-              </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardDescription className="flex items-center gap-2 flex-wrap">
+              <span className="text-base font-semibold text-foreground">
+                {externalOnly && externalPool.length > 0 ? "Top 5 externe klanten" : "Top 5 klanten"}
+              </span>
+              <span className="text-xs">
+                {dateRange
+                  ? `${format(dateRange.from, "d MMM", { locale: nl })} – ${format(dateRange.to, "d MMM yyyy", { locale: nl })}`
+                  : `${new Date().getFullYear()} t/m vandaag`}
+              </span>
+              {location !== "all" && (
+                <Badge variant="outline" className="text-[10px] py-0 gap-1">
+                  <Building2 className="h-2.5 w-2.5" />
+                  {location === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg"}
+                </Badge>
+              )}
+            </CardDescription>
+            {hasNonExternal && externalPool.length > 0 && (
+              <div
+                role="group"
+                aria-label="Klantselectie top 5"
+                className="inline-flex items-center rounded-md border bg-slate-100/90 p-0.5 dark:bg-muted/50"
+              >
+                <button
+                  type="button"
+                  aria-pressed={externalOnly}
+                  onClick={() => setExternalOnly(true)}
+                  className={cn(
+                    "h-6 rounded-[4px] px-2 text-xs font-medium transition-colors",
+                    externalOnly
+                      ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  Externe klanten
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!externalOnly}
+                  onClick={() => setExternalOnly(false)}
+                  className={cn(
+                    "h-6 rounded-[4px] px-2 text-xs font-medium transition-colors",
+                    !externalOnly
+                      ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  Incl. intern
+                </button>
+              </div>
             )}
-            {dateRange && (
-              <Badge variant="outline" className="text-[10px] py-0 bg-primary/5">
-                Gefilterd
-              </Badge>
-            )}
-          </CardDescription>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-sm text-muted-foreground">Gerangschikt op cilinders · verschil t.o.v. {dateRange ? getComparisonRange(dateRange.from, dateRange.to).label : "dezelfde periode vorig jaar"}.</p>
+        <CardContent className="space-y-2.5">
+          <p className="text-xs text-muted-foreground">
+            Gerangschikt op cilinders · aandeel binnen {externalOnly && externalPool.length > 0 ? "externe klanten" : "totaal"} · verschil t.o.v.{" "}
+            {dateRange ? getComparisonRange(dateRange.from, dateRange.to).label : "dezelfde periode vorig jaar"}.
+          </p>
           {error ? (
             <div className="text-center py-4 space-y-2">
               <p className="text-sm text-destructive">{error}</p>
@@ -251,51 +314,94 @@ export const TopCustomersWidget = React.memo(function TopCustomersWidget({
               Geen klantdata beschikbaar
             </p>
           ) : (
-            customers.map((customer, index) => (
-              <div
-                key={customer.customer_id || customer.customer_name}
-                className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className={`font-bold text-lg ${getMedalColor(index)}`}>
-                    #{index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm break-words">{customer.customer_name}</p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{formatNumber(customer.total_cylinders, 0)} cil.</span>
-                      {customer.total_dry_ice_kg > 0 && (
-                        <>
-                          <span>•</span>
-                          <span>{formatNumber(customer.total_dry_ice_kg, 0)} kg</span>
-                        </>
+            customers.map((customer, index) => {
+              const sharePct =
+                poolTotalCylinders > 0 ? (customer.total_cylinders / poolTotalCylinders) * 100 : 0;
+              const barPct = Math.max(3, (customer.total_cylinders / maxTopCylinders) * 100);
+              return (
+                <div
+                  key={customer.customer_id || customer.customer_name}
+                  className="space-y-1.5 rounded-lg border border-border/60 bg-muted/25 p-2.5 hover:bg-muted/45 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={cn(
+                          "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+                          getRankBadgeClass(index),
+                        )}
+                      >
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-medium text-sm truncate">{customer.customer_name}</p>
+                          {customer.entity_kind === "intern" && (
+                            <Badge variant="outline" className="h-4 px-1 text-[10px] border-sol-teal/40 text-sol-teal bg-sol-teal/10">
+                              Intern (SOL)
+                            </Badge>
+                          )}
+                          {customer.entity_kind === "verzamel" && (
+                            <Badge variant="outline" className="h-4 px-1 text-[10px] text-muted-foreground">
+                              Verzamel
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                          <span className="font-medium text-foreground">{formatNumber(customer.total_cylinders, 0)} cil.</span>
+                          <span>·</span>
+                          <span>{formatNumber(sharePct, 1)}% aandeel</span>
+                          {customer.total_dry_ice_kg > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>{formatNumber(customer.total_dry_ice_kg, 0)} kg</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 shrink-0">
+                      <div className="flex items-center gap-1">
+                        {customer.previousCylinders > 0 ? (
+                          getTrendIcon(customer.changePercent)
+                        ) : (
+                          <Minus className="h-3 w-3 text-muted-foreground" />
+                        )}
+                        <Badge
+                          variant={
+                            customer.previousCylinders === 0
+                              ? "outline"
+                              : customer.changePercent >= 0
+                                ? "default"
+                                : "destructive"
+                          }
+                          className="text-xs tabular-nums"
+                        >
+                          {reportChange(customer.total_cylinders, customer.previousCylinders)}
+                        </Badge>
+                      </div>
+                      {customer.previousCylinders > 0 && (
+                        <span
+                          className={cn(
+                            "text-[11px] tabular-nums",
+                            customer.deltaAbs >= 0 ? "text-success" : "text-destructive",
+                          )}
+                        >
+                          {customer.deltaAbs >= 0 ? "+" : ""}
+                          {formatNumber(customer.deltaAbs, 0)} cil.
+                        </span>
                       )}
                     </div>
                   </div>
-                </div>
-                <div className="flex flex-col items-end gap-0.5">
-                  <div className="flex items-center gap-1">
-                  {customer.previousCylinders > 0 ? getTrendIcon(customer.changePercent) : <Minus className="h-3 w-3 text-muted-foreground" />}
-                  <Badge
-                    variant={customer.previousCylinders === 0 ? "outline" : customer.changePercent >= 0 ? "default" : "destructive"}
-                    className="text-xs"
-                  >
-                    {reportChange(customer.total_cylinders, customer.previousCylinders)}
-                  </Badge>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-sol-blue/80 dark:bg-sol-sky/80 transition-all"
+                      style={{ width: `${barPct}%` }}
+                    />
                   </div>
-                  {customer.previousCylinders > 0 && (
-                    <span
-                      className={cn(
-                        "text-[10px] tabular-nums",
-                        customer.deltaAbs >= 0 ? "text-success" : "text-destructive",
-                      )}
-                    >
-                      {customer.deltaAbs >= 0 ? "+" : ""}{formatNumber(customer.deltaAbs, 0)} cil.
-                    </span>
-                  )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </CardContent>
       </Card>

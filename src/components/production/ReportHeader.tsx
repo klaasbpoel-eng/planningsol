@@ -252,6 +252,8 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
   );
 }
 
+export type ReportKpiAccent = "blue" | "sky" | "teal" | "coral" | "amber";
+
 interface ReportKpiTileProps {
   label: string;
   value: ReactNode;
@@ -259,22 +261,62 @@ interface ReportKpiTileProps {
   change?: string;
   changeTone?: "up" | "down" | "neutral";
   note?: ReactNode;
+  accent?: ReportKpiAccent;
   children?: ReactNode;
 }
 
-export function ReportKpiTile({ label, value, change, changeTone = "neutral", note, children }: ReportKpiTileProps) {
+const KPI_ACCENT_BORDER: Record<ReportKpiAccent, string> = {
+  blue: "border-t-sol-blue dark:border-t-sol-sky",
+  sky: "border-t-sol-sky",
+  teal: "border-t-sol-teal",
+  coral: "border-t-sol-coral",
+  amber: "border-t-amber-500",
+};
+
+export function ReportKpiTile({
+  label,
+  value,
+  change,
+  changeTone = "neutral",
+  note,
+  accent = "blue",
+  children,
+}: ReportKpiTileProps) {
   return (
-    <div className="rounded-md border bg-card p-4" data-report-kpi>
+    <div
+      className={cn(
+        "rounded-lg border border-border/80 border-t-[2.5px] bg-card p-4 shadow-xs transition-colors",
+        KPI_ACCENT_BORDER[accent],
+      )}
+      data-report-kpi
+    >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-muted-foreground" data-kpi="label">{label}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" data-kpi="label">
+          {label}
+        </p>
         {change && (
-          <span data-kpi="change" className={cn("text-sm font-medium tabular-nums", changeTone === "up" && "text-success", changeTone === "down" && "text-destructive", changeTone === "neutral" && "text-muted-foreground")}>
+          <span
+            data-kpi="change"
+            className={cn(
+              "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+              changeTone === "up" &&
+                "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+              changeTone === "down" && "bg-destructive/12 text-destructive dark:bg-destructive/20",
+              changeTone === "neutral" && "bg-muted text-muted-foreground",
+            )}
+          >
             {change}
           </span>
         )}
       </div>
-      <p className="mt-1 text-2xl font-semibold tabular-nums leading-tight" data-kpi="value">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground tabular-nums" data-kpi="note">{note}</p>}
+      <p className="mt-1.5 font-display text-2xl font-bold tabular-nums leading-tight text-foreground" data-kpi="value">
+        {value}
+      </p>
+      {note && (
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground tabular-nums" data-kpi="note">
+          {note}
+        </p>
+      )}
       {children}
     </div>
   );

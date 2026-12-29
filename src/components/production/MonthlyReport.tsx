@@ -31,11 +31,13 @@ import { nl } from "date-fns/locale";
 import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/utils";
+import { getGasColor } from "@/constants/gasColors";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useYearlyTargetsSetting } from "@/hooks/useYearlyTargetsSetting";
 import { reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
-import { groupByCustomer } from "@/lib/customerNormalize";
+import { classifyReportCustomer, groupByCustomer } from "@/lib/customerNormalize";
 import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
@@ -126,8 +128,10 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
   });
   const [toggles, setToggles] = useState<SectionToggles>(loadToggles);
   const { config: italyConfig } = useItalyProductsSetting();
+  const { getTargetsForYear } = useYearlyTargetsSetting();
   const [showSettings, setShowSettings] = useState(false);
   const [trendMode, setTrendMode] = useState<"prev_month" | "prev_year" | "ytd">("prev_month");
+  const [externalCustomersOnly, setExternalCustomersOnly] = useState(true);
 
   useEffect(() => {
     localStorage.setItem(TOGGLES_STORAGE_KEY, JSON.stringify(toggles));
@@ -222,7 +226,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     }
     const gasTypes = Array.from(typeMap.entries())
       .sort((a, b) => b[1] - a[1])
-      .map(([name, count]) => ({ name, color: "#3b82f6", count }));
+      .map(([name, count]) => ({ name, color: getGasColor(name), count }));
 
     // Size distribution grouped by Capaciteit
     const sizeMap = new Map<string, number>();
@@ -313,8 +317,7 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     });
     const mergedCustomers = Array.from(customerMap.entries())
       .map(([name, data]) => ({ name, ...data }))
-      .sort((a, b) => b.cylinders - a.cylinders)
-      .slice(0, 5);
+      .sort((a, b) => b.cylinders - a.cylinders);
 
     // Merge gas type distribution
     const gasMap = new Map<string, { color: string; count: number }>();
@@ -551,14 +554,14 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
     const isEmmenCol = data.location === "sol_emmen";
     const isTilburgCol = data.location === "sol_tilburg";
     const cardAccent = isEmmenCol
-      ? "border-t-[3px] border-t-sol-coral bg-card"
+      ? "border-t-[3px] border-t-sol-blue bg-card dark:border-t-sol-sky"
       : isTilburgCol
-        ? "border-t-[3px] border-t-sol-blue bg-card dark:border-t-sol-sky"
+        ? "border-t-[3px] border-t-sol-sky bg-card"
         : "border-t-[3px] border-t-sol-teal bg-slate-50/75 dark:bg-muted/20";
     const dotClass = isEmmenCol
-      ? "bg-sol-coral"
+      ? "bg-sol-blue dark:bg-sol-sky"
       : isTilburgCol
-        ? "bg-sol-blue dark:bg-sol-sky"
+        ? "bg-sol-sky"
         : "bg-sol-teal";
 
     return (
@@ -717,32 +720,62 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
         {/* Top Customers */}
         {toggles.topCustomers && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              <Users className="h-3 w-3" />
-              Top 5 klanten
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                <Users className="h-3 w-3" />
+                {externalCustomersOnly ? "Top 5 externe klanten" : "Top 5 klanten (alle)"}
+              </div>
+              <button
+                type="button"
+                onClick={() => setExternalCustomersOnly((prev) => !prev)}
+                className="text-[11px] font-medium text-sol-blue hover:underline dark:text-sol-sky"
+              >
+                {externalCustomersOnly ? "Incl. intern" : "Alleen extern"}
+              </button>
             </div>
             <div className="space-y-1">
-              {data.topCustomers.length > 0 ? data.topCustomers.slice(0, 5).map((c, i) => {
-                const isNew = prevData && prevData.topCustomers.length > 0 ? !prevData.topCustomers.some(p => p.name === c.name) : false;
-                return (
-                  <div key={c.name} className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/30">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <span className={`font-bold w-4 text-center ${i === 0 ? "text-muted-foreground" : i === 1 ? "text-muted-foreground" : i === 2 ? "text-muted-foreground" : "text-muted-foreground"}`}>
-                        {i + 1}
+              {(() => {
+                const extFiltered = data.topCustomers.filter((c) => classifyReportCustomer(c.name) === "extern");
+                const visible = externalCustomersOnly && extFiltered.length > 0 ? extFiltered.slice(0, 5) : data.topCustomers.slice(0, 5);
+                if (visible.length === 0) {
+                  return <p className="text-xs text-muted-foreground italic px-2">Geen data</p>;
+                }
+                return visible.map((c, i) => {
+                  const kind = classifyReportCustomer(c.name);
+                  const isNew = prevData && prevData.topCustomers.length > 0 ? !prevData.topCustomers.some((p) => p.name === c.name) : false;
+                  return (
+                    <div key={c.name} className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/30">
+                      <span className="flex items-center gap-1.5 truncate">
+                        <span
+                          className={cnReport(
+                            "font-bold w-4 text-center tabular-nums",
+                            i === 0 ? "text-sol-blue dark:text-sol-sky" : "text-muted-foreground",
+                          )}
+                        >
+                          {i + 1}
+                        </span>
+                        <span className="truncate">{c.name}</span>
+                        {kind === "intern" && (
+                          <Badge variant="outline" className="text-[9px] h-4 px-1 border-sol-teal/40 text-sol-teal bg-sol-teal/10 font-normal shrink-0">
+                            Intern
+                          </Badge>
+                        )}
+                        {kind === "verzamel" && (
+                          <Badge variant="outline" className="text-[9px] h-4 px-1 text-muted-foreground font-normal shrink-0">
+                            Verzamel
+                          </Badge>
+                        )}
+                        {isNew && kind === "extern" && (
+                          <Badge variant="outline" className="text-[10px] h-4 px-1 border-success/50 text-success bg-success/10 font-normal shrink-0">
+                            Nieuw
+                          </Badge>
+                        )}
                       </span>
-                      <span className="truncate">{c.name}</span>
-                      {isNew && (
-                        <Badge variant="outline" className="text-[10px] h-4 px-1 border-success/50 text-success bg-success/10 font-normal shrink-0">
-                          Nieuw
-                        </Badge>
-                      )}
-                    </span>
-                    <span className="font-mono font-medium shrink-0 ml-2">{formatNumber(c.cylinders, 0)}</span>
-                  </div>
-                );
-              }) : (
-                <p className="text-xs text-muted-foreground italic px-2">Geen data</p>
-              )}
+                      <span className="font-mono font-medium tabular-nums shrink-0 ml-2">{formatNumber(c.cylinders, 0)}</span>
+                    </div>
+                  );
+                });
+              })()}
             </div>
           </div>
         )}
@@ -855,10 +888,10 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="min-w-0">
-                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-sol-coral" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-sol-blue dark:text-sol-sky" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0">
-                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sol-blue dark:text-sol-sky" totalCylinders={totalData?.totalCylinders} />
+                <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sol-sky" totalCylinders={totalData?.totalCylinders} />
               </div>
               <div className="min-w-0">
                 <LocationColumn data={totalData} prevData={prevTotalData} color="text-sol-teal" />
@@ -867,12 +900,10 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
 
             {/* Doelstelling voortgang: maand + YTD */}
             {(() => {
-              try {
-                const year = parseInt(selectedMonth.substring(0, 4));
-                const monthIndex = parseInt(selectedMonth.substring(5, 7));
-                const stored = localStorage.getItem(`yearly-targets-${year}`);
-                const t = stored ? JSON.parse(stored) : null;
-                if (!t || (t.emmen === 0 && t.tilburg === 0)) return null;
+              const year = parseInt(selectedMonth.substring(0, 4));
+              const monthIndex = parseInt(selectedMonth.substring(5, 7));
+              const t = getTargetsForYear(year);
+              if (!t || (t.emmen === 0 && t.tilburg === 0)) return null;
 
                 const isYtdMode = trendMode === "ytd";
 
@@ -946,7 +977,6 @@ export function MonthlyReport({ hideDigital = false, hideExternal = false, press
                     )}
                   </div>
                 );
-              } catch { return null; }
             })()}
           </>
         ) : (

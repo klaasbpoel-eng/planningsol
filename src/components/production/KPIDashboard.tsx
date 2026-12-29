@@ -33,6 +33,7 @@ import { AnomalyAlertBadge, AnomalyAlertsPanel } from "./AnomalyAlertBadge";
 import { ReportKpiTile } from "./ReportHeader";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useYearlyTargetsSetting } from "@/hooks/useYearlyTargetsSetting";
 import { normalizeKlant } from "@/lib/customerNormalize";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { fetchCachedProductieDailyAgg, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
@@ -58,6 +59,8 @@ interface KPIDashboardProps {
   defaultOpen?: boolean;
   /** Compacte rij kerncijfers binnen een rapport, zonder eigen kaart of inklapknop. */
   embedded?: boolean;
+  /** Toon uitsluitend de anomalie-waarschuwing (slaat zware periode-queries over wanneer het ouder-rapport de KPI's al berekent). */
+  anomaliesOnly?: boolean;
   /** Tegels van het rapport zelf die vóór de tegels van dit onderdeel in dezelfde rij komen. */
   leadingTiles?: React.ReactNode;
 }
@@ -198,9 +201,11 @@ export function KPIDashboard({
   onNavigateToReports,
   defaultOpen = true,
   embedded = false,
+  anomaliesOnly = false,
   leadingTiles,
 }: KPIDashboardProps) {
   const { config: italyConfig } = useItalyProductsSetting();
+  const { getTargetsForYear } = useYearlyTargetsSetting();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [currentStats, setCurrentStats] = useState<ProductieStats | null>(null);
   const [previousStats, setPreviousStats] = useState<ProductieStats | null>(null);
@@ -251,6 +256,18 @@ export function KPIDashboard({
             !isProductionProductExcluded(r.Product, excludedNames, hideExternal, italyConfig) &&
             matchesPressureFilter(r, pressureFilter),
         );
+
+      if (anomaliesOnly) {
+        const sparklineEnd = dateRange
+          ? new Date(Math.min(dateRange.to.getTime(), Date.now()))
+          : new Date();
+        const rawRecentRows = await fetchRecentSparklineRows(sparklineEnd);
+        const recentRows = filterDigital(rawRecentRows);
+        const sparkline = computeWeeklySparkline(recentRows, sparklineEnd, locationParam);
+        setWeeklyData(sparkline);
+        setHistoricalWeeklyData(sparkline.slice(0, -1).map((w) => w.value));
+        return;
+      }
 
       if (dateRange) {
         const fromStr = toLocalDateString(dateRange.from);
@@ -319,7 +336,7 @@ export function KPIDashboard({
     } finally {
       setLoading(false);
     }
-  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital, hideExternal, italyConfig, pressureFilter]);
+  }, [location, dateRange, currentYear, fetchPeriodAgg, fetchRecentSparklineRows, hideDigital, hideExternal, italyConfig, pressureFilter, anomaliesOnly]);
 
   useEffect(() => {
     fetchKPIData();
@@ -455,6 +472,18 @@ export function KPIDashboard({
 
   const activeAnomalies = anomalies.filter((a) => a.result.isAnomaly);
   const volumeAnomaly = anomalies[0]?.result;
+
+  if (anomaliesOnly) {
+    if (loading || activeAnomalies.length === 0) return null;
+    return (
+      <details className="rounded-lg border border-sol-coral/35 bg-sol-coral/[0.06] px-4 py-2.5 text-sm">
+        <summary className="cursor-pointer font-medium text-foreground">
+          {activeAnomalies.length} {activeAnomalies.length === 1 ? "afwijking" : "afwijkingen"} in de recente 7-daagse productie — details bekijken
+        </summary>
+        <AnomalyAlertsPanel anomalies={anomalies} className="mt-3" />
+      </details>
+    );
+  }
 
   if (embedded) {
     const tone = (value: number | null) => (value === null || !isMeaningful(value) ? "neutral" : value > 0 ? "up" : "down");
@@ -779,44 +808,41 @@ export function KPIDashboard({
 
               {/* Jaardoelstelling voortgang */}
               {!isCustomPeriod && (() => {
-                try {
-                  const stored = localStorage.getItem(`yearly-targets-${currentYear}`);
-                  const t = stored ? JSON.parse(stored) : null;
-                  if (!t || (t.emmen === 0 && t.tilburg === 0)) return null;
-                  const totalTarget = (t.emmen || 0) + (t.tilburg || 0);
-                  const rows = [
-                    { label: "SOL Emmen", color: "bg-sol-blue", colorText: "text-sol-blue dark:text-sol-sky", current: currentStats?.emmen_cylinders || 0, target: t.emmen || 0 },
-                    { label: "SOL Tilburg", color: "bg-sol-sky", colorText: "text-sol-blue dark:text-sol-sky", current: currentStats?.tilburg_cylinders || 0, target: t.tilburg || 0 },
-                    { label: "Totaal", color: "bg-sol-coral", colorText: "text-sol-coral", current: currentStats?.total_cylinders || 0, target: totalTarget },
-                  ].filter(r => r.target > 0);
-                  return (
-                    <div className="mt-4 pt-4 border-t border-border/50">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                        <Target className="h-3 w-3" />
-                        Jaardoelstelling {currentYear} — YTD voortgang
-                      </div>
-                      <div className="space-y-2.5">
-                        {rows.map(({ label, color, colorText, current, target }) => {
-                          const pct = Math.min(100, Math.round((current / target) * 100));
-                          return (
-                            <div key={label}>
-                              <div className="flex justify-between text-xs mb-1">
-                                <span className={`font-medium ${colorText}`}>{label}</span>
-                                <span className="text-muted-foreground font-mono">
-                                  {formatNumber(current, 0)} / {formatNumber(target, 0)}
-                                  <span className="ml-2 font-semibold text-foreground">{pct}%</span>
-                                </span>
-                              </div>
-                              <div className="w-full bg-muted/50 rounded-full h-1.5">
-                                <div className={`h-1.5 rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                const t = getTargetsForYear(currentYear);
+                if (!t || (t.emmen === 0 && t.tilburg === 0)) return null;
+                const totalTarget = (t.emmen || 0) + (t.tilburg || 0);
+                const rows = [
+                  { label: "SOL Emmen", color: "bg-sol-blue", colorText: "text-sol-blue dark:text-sol-sky", current: currentStats?.emmen_cylinders || 0, target: t.emmen || 0 },
+                  { label: "SOL Tilburg", color: "bg-sol-sky", colorText: "text-sol-sky", current: currentStats?.tilburg_cylinders || 0, target: t.tilburg || 0 },
+                  { label: "Totaal", color: "bg-sol-teal", colorText: "text-sol-teal", current: currentStats?.total_cylinders || 0, target: totalTarget },
+                ].filter(r => r.target > 0);
+                return (
+                  <div className="mt-4 pt-4 border-t border-border/50">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                      <Target className="h-3 w-3" />
+                      Jaardoelstelling {currentYear} — YTD voortgang
                     </div>
-                  );
-                } catch { return null; }
+                    <div className="space-y-2.5">
+                      {rows.map(({ label, color, colorText, current, target }) => {
+                        const pct = Math.min(100, Math.round((current / target) * 100));
+                        return (
+                          <div key={label}>
+                            <div className="flex justify-between text-xs mb-1">
+                              <span className={`font-medium ${colorText}`}>{label}</span>
+                              <span className="text-muted-foreground font-mono tabular-nums">
+                                {formatNumber(current, 0)} / {formatNumber(target, 0)}
+                                <span className="ml-2 font-semibold text-foreground">{pct}%</span>
+                              </span>
+                            </div>
+                            <div className="w-full bg-muted/50 rounded-full h-1.5">
+                              <div className={`h-1.5 rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
               })()}
 
               {/* Anomaly Alerts Panel — actiegericht via knop naar Rapportage */}

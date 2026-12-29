@@ -61,7 +61,7 @@ export const fmtDateLong = (d: Date) => `${d.getDate()} ${MONTHS_FULL[d.getMonth
 export const fmtDateTime = (d: Date) =>
   `${fmtDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-/** jsPDF-standaardfonts ondersteunen alleen Latin-1: vervang overige tekens. */
+/** jsPDF-standaardfonts ondersteunen Latin-1 (0x20-0xFF), inclusief middelpunt (·) en harde spatie (\u00A0). */
 export const safe = (s: unknown) =>
   String(s ?? "")
     .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080))
@@ -69,12 +69,57 @@ export const safe = (s: unknown) =>
     .replace(/[–—]/g, "-")
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[•·]/g, "-")
-    .replace(/≤/g, "<=")
-    .replace(/≥/g, ">=")
+    .replace(/[•]/g, "\u00B7")
+    .replace(/≤/g, "t/m ")
+    .replace(/≥/g, "vanaf ")
     .replace(/→/g, "->")
     .replace(/…/g, "...")
     .replace(/[^\x20-\xFF\n]/g, "");
+
+/**
+ * Bindt getallen aan eenheden, voorzetsels aan jaartallen/woorden en vestigingsnamen
+ * met een niet-afbrekende markering (\u00A0), zodat regels nooit eindigen met losse
+ * wezen zoals "cil.)." of "t.o.v.\n2025.".
+ */
+export function protectTypography(input: string): string {
+  return safe(input)
+    // SOL + vestiging/entiteit bij elkaar houden
+    .replace(/\bSOL\s+(Emmen|Tilburg|Nederland|Group|NL)\b/g, "SOL\u00A0$1")
+    // Dag + maand bij elkaar houden (bv. "17 december", "1 jan")
+    .replace(
+      /\b(\d{1,2})\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december|jan|feb|mrt|apr|jun|jul|aug|sep|okt|nov|dec)\b/gi,
+      "$1\u00A0$2",
+    )
+    // Getal + eenheid of korte term nooit splitsen over 2 regels (ook bij eenheden eindigend op '.')
+    .replace(
+      /([+-]?\d[\d.,]*)\s+(cilinders|cil\.\/werkdag|cil\.\/dag|cil\.|stuks|regels|orders|werkdagen|werkdgn|weekenddagen|dagen|dgn|maanden|klanten|kg\/ord\.|kg\/order|kg|bar|L)(?![A-Za-z0-9])/g,
+      "$1\u00A0$2",
+    )
+    // Afkortingen en voorzetsels verbinden met het direct volgende woord/getal
+    .replace(/\b(t\.o\.v\.|ca\.|gem\.|incl\.|excl\.|bijv\.|p\.|nr\.)\s+(\S+)/gi, "$1\u00A0$2");
+}
+
+export interface RichRun {
+  text: string;
+  style?: "normal" | "bold" | "italic";
+  color?: RGB;
+}
+
+export interface InsightCardSpec {
+  title: string;
+  accent?: RGB;
+  analysis: string;
+  advice?: string;
+}
+
+interface MeasuredWord {
+  text: string;
+  style: "normal" | "bold" | "italic";
+  color: RGB;
+  width: number;
+  spaceBefore: boolean;
+  spaceWidth: number;
+}
 
 /** Kleurt een cel groen/rood op basis van een "+x" / "-x" tekst. */
 export const signColor = (raw: unknown): RGB => {
@@ -188,6 +233,167 @@ export class SolReport {
   /** Zorgt dat er `needed` mm ruimte is, anders nieuwe pagina. */
   ensure(needed: number) {
     if (this.y + needed > this.bottomLimit) this.addPage();
+  }
+
+  /**
+   * Meet en breekt gemengde tekstsegmenten (vet/normaal/cursief) exact op het werkelijke
+   * lettergewicht af, respecteert harde verbindingen (\u00A0) en balanceert korte slotregels
+   * (optische rag-balans tegen losse slotwoorden).
+   */
+  wrapRichRuns(
+    runs: RichRun[],
+    maxWidth: number,
+    fontSize: number,
+    opts?: { balanceRag?: boolean; defaultColor?: RGB },
+  ): MeasuredWord[][] {
+    const { doc } = this;
+    const defaultColor = opts?.defaultColor ?? SOL.text;
+    const words: MeasuredWord[] = [];
+
+    this.font("normal", fontSize);
+    const baseSpaceW = doc.getTextWidth(" ");
+    let pendingSpace = false;
+
+    for (const run of runs) {
+      if (!run.text) continue;
+      const style = run.style ?? "normal";
+      const color = run.color ?? defaultColor;
+      const protectedText = protectTypography(run.text);
+      // Splits uitsluitend op gewone ASCII-spaties; \u00A0 houdt woorden samen
+      const parts = protectedText.split(/( +)/);
+      this.font(style, fontSize);
+
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^ +$/.test(part)) {
+          pendingSpace = true;
+          continue;
+        }
+        const display = part.replace(/\u00A0/g, " ");
+        const w = doc.getTextWidth(display);
+        if (w <= maxWidth) {
+          words.push({
+            text: display,
+            style,
+            color,
+            width: w,
+            spaceBefore: words.length > 0 && pendingSpace,
+            spaceWidth: baseSpaceW,
+          });
+        } else {
+          // Noodpad voor extreem lange ononderbroken tekst
+          const chunks = doc.splitTextToSize(display, maxWidth) as string[];
+          chunks.forEach((ch, idx) => {
+            words.push({
+              text: ch,
+              style,
+              color,
+              width: doc.getTextWidth(ch),
+              spaceBefore: idx === 0 ? words.length > 0 && pendingSpace : true,
+              spaceWidth: baseSpaceW,
+            });
+          });
+        }
+        pendingSpace = false;
+      }
+    }
+
+    if (words.length === 0) return [];
+
+    const lineWidth = (line: MeasuredWord[]) =>
+      line.reduce((sum, tok, idx) => sum + (idx > 0 && tok.spaceBefore ? tok.spaceWidth : 0) + tok.width, 0);
+
+    const lines: MeasuredWord[][] = [];
+    let current: MeasuredWord[] = [];
+    let currentW = 0;
+
+    for (const tok of words) {
+      const addW = (current.length > 0 && tok.spaceBefore ? tok.spaceWidth : 0) + tok.width;
+      if (current.length > 0 && currentW + addW > maxWidth) {
+        lines.push(current);
+        current = [tok];
+        currentW = tok.width;
+      } else {
+        current.push(tok);
+        currentW += addW;
+      }
+    }
+    if (current.length > 0) lines.push(current);
+
+    // Optische rag-balans: voorkom 1-woord-wezen en extreem korte slotregels
+    if (opts?.balanceRag !== false && lines.length >= 2) {
+      const lastIdx = lines.length - 1;
+      let guard = 0;
+      while (guard < 8) {
+        guard++;
+        const prev = lines[lastIdx - 1];
+        const last = lines[lastIdx];
+        if (prev.length <= 2) break;
+        const prevW = lineWidth(prev);
+        const lastW = lineWidth(last);
+        const minTargetRatio = lines.length === 2 ? 0.30 : 0.20;
+        const isOrphanTail = last.length <= 1 || lastW < maxWidth * minTargetRatio;
+        if (!isOrphanTail) break;
+
+        const candidate = prev[prev.length - 1];
+        // Verplaats geen vetgedrukte kop-label los naar regel 2 als dat de enige lead is
+        if (prev.length === 1 || (lastIdx === 1 && prev.every((w) => w.style === "bold"))) break;
+        const nextLast = [
+          { ...candidate, spaceBefore: false },
+          ...last.map((w, i) => (i === 0 ? { ...w, spaceBefore: true } : w)),
+        ];
+        const nextLastW = lineWidth(nextLast);
+        const nextPrevW = lineWidth(prev.slice(0, -1));
+        // Houd de voorgaande regel altijd optisch langer dan de slotregel (geen zware onderregel)
+        if (nextLastW > maxWidth * 0.96 || nextLastW > nextPrevW * 0.92) break;
+        lines[lastIdx - 1] = prev.slice(0, -1);
+        lines[lastIdx] = nextLast;
+        if (prevW - lastW < maxWidth * 0.22) break;
+      }
+    }
+
+    return lines;
+  }
+
+  /** Tekent vooraf afgebroken rijke tekstregels op een strak basislijnraster. */
+  drawRichLines(lines: MeasuredWord[][], x: number, firstBaselineY: number, lineH: number): number {
+    const { doc } = this;
+    lines.forEach((line, idx) => {
+      const by = firstBaselineY + idx * lineH;
+      let cx = x;
+      line.forEach((tok, tidx) => {
+        if (tidx > 0 && tok.spaceBefore) {
+          cx += tok.spaceWidth;
+        }
+        this.font(tok.style, doc.getFontSize());
+        this.text(tok.color);
+        doc.text(tok.text, cx, by);
+        cx += tok.width;
+      });
+    });
+    return firstBaselineY + Math.max(0, lines.length - 1) * lineH;
+  }
+
+  /** Tekent een enkele gebalanceerde alinea met gecontroleerde regelafstand. */
+  drawParagraph(
+    text: string,
+    x: number,
+    firstBaselineY: number,
+    maxWidth: number,
+    opts?: { fontSize?: number; lineH?: number; color?: RGB; style?: "normal" | "bold" | "italic"; balanceRag?: boolean },
+  ): { lines: number; endY: number } {
+    const fontSize = opts?.fontSize ?? 8;
+    const lineH = opts?.lineH ?? fontSize * 0.46;
+    this.doc.setFontSize(fontSize);
+    const lines = this.wrapRichRuns(
+      [{ text, style: opts?.style ?? "normal", color: opts?.color ?? SOL.text }],
+      maxWidth,
+      fontSize,
+      { balanceRag: opts?.balanceRag ?? true, defaultColor: opts?.color ?? SOL.text },
+    );
+    this.doc.setFontSize(fontSize);
+    this.drawRichLines(lines, x, firstBaselineY, lineH);
+    return { lines: lines.length, endY: firstBaselineY + lines.length * lineH };
   }
 
   private brandBar(h: number) {
@@ -325,23 +531,26 @@ export class SolReport {
     this.y = lineY + 7;
   }
 
-  /** Genummerde sectiekop met optionele toelichting rechts. */
+  /** Genummerde sectiekop met subtiele redactionele onderlijn en toelichting rechts. */
   section(title: string, subtitle?: string, minSpaceAfter = 25) {
     this.ensure(minSpaceAfter + 6);
     const { doc } = this;
     this.sectionNo += 1;
     const y = this.y;
     this.fill(SOL.blue);
-    doc.rect(MARGIN, y - 3.6, 1.2, 4.6, "F");
-    this.font("bold", 11.5);
+    doc.roundedRect(MARGIN, y - 3.6, 1.3, 4.6, 0.5, 0.5, "F");
+    this.font("bold", 11);
     this.text(SOL.navy);
-    doc.text(`${this.sectionNo}. ${safe(title)}`, MARGIN + 3.5, y);
+    doc.text(`${this.sectionNo}. ${safe(title)}`, MARGIN + 3.6, y);
     if (subtitle) {
-      this.font("normal", 8);
+      this.font("normal", 7.8);
       this.text(SOL.muted);
       doc.text(safe(subtitle), this.pageW - MARGIN, y, { align: "right" });
     }
-    this.y = y + 5;
+    this.draw(SOL.border);
+    doc.setLineWidth(0.18);
+    doc.line(MARGIN, y + 1.7, this.pageW - MARGIN, y + 1.7);
+    this.y = y + 5.2;
   }
 
   /** Genummerde sectiekop op een vaste positie en breedte (voor 2-koloms indeling). */
@@ -349,126 +558,279 @@ export class SolReport {
     const { doc } = this;
     this.sectionNo += 1;
     this.fill(SOL.blue);
-    doc.rect(x, y - 3.4, 1.1, 4.3, "F");
-    this.font("bold", 10.5);
+    doc.roundedRect(x, y - 3.3, 1.2, 4.2, 0.45, 0.45, "F");
+    this.font("bold", 10.2);
     this.text(SOL.navy);
-    doc.text(`${this.sectionNo}. ${safe(title)}`, x + 3.2, y);
+    doc.text(`${this.sectionNo}. ${safe(title)}`, x + 3.3, y);
     if (subtitle) {
       this.font("normal", 7.2);
       this.text(SOL.muted);
       doc.text(safe(subtitle), x + w, y, { align: "right" });
     }
-    return y + 4.5;
+    this.draw(SOL.border);
+    doc.setLineWidth(0.18);
+    doc.line(x, y + 1.6, x + w, y + 1.6);
+    return y + 4.8;
   }
 
-  /** Gemarkeerd directiekader met linker accentbalk en vette kop. */
+  /**
+   * Redactioneel directiekader met afgeronde binnen-accentbalk, gebalanceerde alinea's
+   * en ondersteuning voor meerdere losse alinea's (`string[]`) + `minHeight`-uitlijning.
+   */
   calloutBox(
     title: string,
-    body: string,
-    opts?: { x?: number; y?: number; width?: number; accent?: RGB; bg?: RGB; bodySize?: number },
+    body: string | string[],
+    opts?: {
+      x?: number;
+      y?: number;
+      width?: number;
+      accent?: RGB;
+      bg?: RGB;
+      bodySize?: number;
+      minHeight?: number;
+    },
   ): number {
     const { doc } = this;
     const x = opts?.x ?? MARGIN;
     const w = opts?.width ?? this.contentW;
-    const startY = opts?.y ?? this.y;
-    const bodySize = opts?.bodySize ?? 8.2;
-    this.font("normal", bodySize);
-    const bodyLines = doc.splitTextToSize(safe(body), w - 9) as string[];
-    const h = 9 + bodyLines.length * (bodySize * 0.44);
+    const bodySize = opts?.bodySize ?? 8.0;
+    const lineH = bodySize * 0.455;
+    const paragraphs = (Array.isArray(body) ? body : [body]).map((p) => p.trim()).filter(Boolean);
+    const isMulti = paragraphs.length > 1;
+    const padLeft = 5.6;
+    const padRight = 4.6;
+    const bulletIndent = isMulti ? 3.2 : 0;
+    const textW = Math.max(20, w - padLeft - padRight - bulletIndent);
+    const paraGap = isMulti ? 1.35 : 0;
+
+    doc.setFontSize(bodySize);
+    const parsedParas = paragraphs.map((p) => {
+      // Als een alinea begint met "Label: tekst" in een multi-alinea kader, zet het label vet
+      const colonIdx = isMulti ? p.indexOf(": ") : -1;
+      const runs: RichRun[] =
+        colonIdx > 0 && colonIdx <= 34
+          ? [
+              { text: p.slice(0, colonIdx + 2), style: "bold", color: SOL.navy },
+              { text: p.slice(colonIdx + 2), style: "normal", color: SOL.text },
+            ]
+          : [{ text: p, style: "normal", color: SOL.text }];
+      return this.wrapRichRuns(runs, textW, bodySize, { balanceRag: true });
+    });
+
+    const textBlockH = parsedParas.reduce(
+      (sum, lines, idx) => sum + lines.length * lineH + (idx > 0 ? paraGap : 0),
+      0,
+    );
+    const naturalH = 8.4 + textBlockH + 2.2;
+    const h = Math.max(naturalH, opts?.minHeight ?? 0);
+
     if (opts?.y === undefined) this.ensure(h + 2);
     const y = opts?.y ?? this.y;
-    this.fill(opts?.bg ?? ([239, 246, 252] as RGB));
+    const accent = opts?.accent ?? SOL.blue;
+
+    this.fill(opts?.bg ?? ([242, 247, 252] as RGB));
     this.draw(SOL.border);
-    doc.setLineWidth(0.2);
-    doc.roundedRect(x, y, w, h, 1.3, 1.3, "FD");
-    this.fill(opts?.accent ?? SOL.blue);
-    doc.rect(x, y, 1.5, h, "F");
-    this.font("bold", 8.2);
-    this.text(SOL.navy);
-    doc.text(safe(title), x + 5, y + 5);
-    this.font("normal", bodySize);
-    this.text(SOL.text);
-    doc.text(bodyLines, x + 5, y + 9.2);
-    if (opts?.y === undefined) this.y = y + h + 4;
+    doc.setLineWidth(0.22);
+    doc.roundedRect(x, y, w, h, 1.4, 1.4, "FD");
+
+    // Binnenliggende afgeronde accentbalk (voorkomt uitstekende scherpe hoekpunten!)
+    this.fill(accent);
+    doc.roundedRect(x + 1.5, y + 1.8, 1.25, Math.max(2, h - 3.6), 0.55, 0.55, "F");
+
+    // Kicker-titel
+    this.font("bold", 7.4);
+    this.text(accent === SOL.accent ? ([184, 68, 30] as RGB) : SOL.blue);
+    doc.text(safe(title.toUpperCase()), x + padLeft, y + 4.9);
+
+    let cy = y + 8.9;
+    doc.setFontSize(bodySize);
+    parsedParas.forEach((lines, idx) => {
+      if (isMulti) {
+        this.fill(accent);
+        doc.roundedRect(x + padLeft, cy - 1.85, 1.15, 1.15, 0.25, 0.25, "F");
+      }
+      this.drawRichLines(lines, x + padLeft + bulletIndent, cy, lineH);
+      cy += lines.length * lineH + (idx < parsedParas.length - 1 ? paraGap : 0);
+    });
+
+    if (opts?.y === undefined) this.y = y + h + 3.6;
     return y + h;
   }
 
-  /** Gestructureerde kernpunten met vetgedrukte kop per punt. */
+  /**
+   * Gestructureerde kernpunten in Zwitserse 1- of 2-koloms alinea-opmaak:
+   * - Exacte breedtemeting per lettergewicht (vet vs. regulier botst nooit)
+   * - Hangende inspringing met optisch gecentreerd accentblokje
+   * - Gelijke basislijnen, subtiele kolomscheiding en rag-balans zonder wezen
+   */
   titledBullets(items: { lead: string; text: string }[], opts?: { columns?: 1 | 2; lineSize?: number }) {
     const { doc } = this;
     const cols = opts?.columns ?? 1;
-    const size = opts?.lineSize ?? 8.1;
-    const lineH = size * 0.44;
+    const size = opts?.lineSize ?? 7.9;
+    const lineH = size * 0.45;
     const filtered = items.filter((i) => i.text);
+    if (filtered.length === 0) return;
+
+    const markerOffset = 3.5;
+
     if (cols === 2 && filtered.length >= 2) {
-      const gap = 8;
+      const gap = 9;
       const colW = (this.contentW - gap) / 2;
+      const textW = colW - markerOffset - 0.8;
+
       for (let i = 0; i < filtered.length; i += 2) {
         const pair = filtered.slice(i, i + 2);
-        const heights = pair.map((it) => {
-          this.font("normal", size);
-          const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), colW - 4.2) as string[];
-          return Math.max(1, allLines.length) * lineH + 2.2;
-        });
-        const rowH = Math.max(...heights);
+        doc.setFontSize(size);
+        const wrappedPair = pair.map((it) =>
+          this.wrapRichRuns(
+            [
+              { text: `${it.lead}: `, style: "bold", color: SOL.navy },
+              { text: it.text, style: "normal", color: SOL.text },
+            ],
+            textW,
+            size,
+            { balanceRag: true },
+          ),
+        );
+        const maxLines = Math.max(...wrappedPair.map((l) => Math.max(1, l.length)));
+        const rowH = maxLines * lineH + 1.9;
         this.ensure(rowH + 1);
-        pair.forEach((it, ci) => {
+        const rowTopY = this.y;
+
+        // Subtiele verticale middenlijn tussen beide kolommen
+        if (pair.length === 2) {
+          this.draw([232, 238, 245]);
+          doc.setLineWidth(0.16);
+          doc.line(
+            MARGIN + colW + gap / 2,
+            rowTopY - 2.3,
+            MARGIN + colW + gap / 2,
+            rowTopY + maxLines * lineH - 1.2,
+          );
+        }
+
+        wrappedPair.forEach((lines, ci) => {
           const cx = MARGIN + ci * (colW + gap);
-          const cy = this.y;
+          const cy = rowTopY;
           this.fill(SOL.accent);
-          doc.circle(cx + 1.1, cy - 0.9, 0.7, "F");
-          this.font("bold", size);
-          this.text(SOL.navy);
-          const leadStr = safe(`${it.lead}: `);
-          const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), colW - 4.2) as string[];
-          if (allLines.length === 1) {
-            doc.text(leadStr, cx + 3.8, cy);
-            const lw = doc.getTextWidth(leadStr);
-            this.font("normal", size);
-            this.text(SOL.text);
-            doc.text(safe(it.text), cx + 3.8 + lw, cy);
-          } else {
-            doc.text(leadStr, cx + 3.8, cy);
-            const lw = doc.getTextWidth(leadStr);
-            this.font("normal", size);
-            this.text(SOL.text);
-            const firstPart = allLines[0].startsWith(leadStr)
-              ? allLines[0].slice(leadStr.length)
-              : allLines[0];
-            doc.text(firstPart, cx + 3.8 + lw, cy);
-            if (allLines.length > 1) {
-              doc.text(allLines.slice(1), cx + 3.8, cy + lineH);
-            }
-          }
+          doc.roundedRect(cx + 0.3, cy - 1.95, 1.3, 1.3, 0.3, 0.3, "F");
+          doc.setFontSize(size);
+          this.drawRichLines(lines, cx + markerOffset, cy, lineH);
         });
+
         this.y += rowH;
       }
-      this.y += 2;
+      this.y += 1.4;
       return;
     }
+
+    const textW = this.contentW - markerOffset - 1;
     filtered.forEach((it) => {
-      const leadStr = safe(`${it.lead}: `);
-      this.font("normal", size);
-      const allLines = doc.splitTextToSize(safe(`${it.lead}: ${it.text}`), this.contentW - 6) as string[];
-      this.ensure(allLines.length * lineH + 2);
+      doc.setFontSize(size);
+      const lines = this.wrapRichRuns(
+        [
+          { text: `${it.lead}: `, style: "bold", color: SOL.navy },
+          { text: it.text, style: "normal", color: SOL.text },
+        ],
+        textW,
+        size,
+        { balanceRag: true },
+      );
+      const itemH = Math.max(1, lines.length) * lineH + 1.7;
+      this.ensure(itemH + 0.8);
       this.fill(SOL.accent);
-      doc.circle(MARGIN + 1.1, this.y - 0.9, 0.7, "F");
-      this.font("bold", size);
-      this.text(SOL.navy);
-      doc.text(leadStr, MARGIN + 4, this.y);
-      const lw = doc.getTextWidth(leadStr);
-      this.font("normal", size);
-      this.text(SOL.text);
-      const firstPart = allLines[0].startsWith(leadStr)
-        ? allLines[0].slice(leadStr.length)
-        : allLines[0];
-      doc.text(firstPart, MARGIN + 4 + lw, this.y);
-      if (allLines.length > 1) {
-        doc.text(allLines.slice(1), MARGIN + 4, this.y + lineH);
-      }
-      this.y += allLines.length * lineH + 1.8;
+      doc.roundedRect(MARGIN + 0.3, this.y - 1.95, 1.3, 1.3, 0.3, 0.3, "F");
+      doc.setFontSize(size);
+      this.drawRichLines(lines, MARGIN + markerOffset, this.y, lineH);
+      this.y += itemH;
     });
-    this.y += 2;
+    this.y += 1.6;
+  }
+
+  /**
+   * 2-koloms strategische inzicht- & advieskaarten met gepaarde kaarthoogte,
+   * gebalanceerde analyse-alinea en een vast uitgelijnde Advies-strook onderin.
+   */
+  insightCards(cards: InsightCardSpec[], opts?: { gap?: number; bodySize?: number }) {
+    const { doc } = this;
+    const gap = opts?.gap ?? 8;
+    const cardW = (this.contentW - gap) / 2;
+    const bodySize = opts?.bodySize ?? 7.45;
+    const lineH = bodySize * 0.455;
+    const advSize = Math.max(7.1, bodySize - 0.15);
+    const advLineH = advSize * 0.45;
+    const innerX = 5.4;
+    const textW = cardW - innerX - 4.2;
+
+    for (let i = 0; i < cards.length; i += 2) {
+      const pair = cards.slice(i, i + 2);
+      const measured = pair.map((c) => {
+        doc.setFontSize(bodySize);
+        const analysisLines = this.wrapRichRuns(
+          [{ text: c.analysis, style: "normal", color: SOL.text }],
+          textW,
+          bodySize,
+          { balanceRag: true },
+        );
+        doc.setFontSize(advSize);
+        const adviceLines = c.advice
+          ? this.wrapRichRuns(
+              [
+                { text: "Advies: ", style: "bold", color: SOL.navy },
+                { text: c.advice, style: "normal", color: SOL.text },
+              ],
+              textW - 3.6,
+              advSize,
+              { balanceRag: true },
+            )
+          : [];
+        const analysisH = analysisLines.length * lineH;
+        const adviceBoxH = adviceLines.length > 0 ? adviceLines.length * advLineH + 3.1 : 0;
+        const totalH = 8.4 + analysisH + (adviceBoxH > 0 ? adviceBoxH + 2.2 : 1.8);
+        return { card: c, analysisLines, adviceLines, adviceBoxH, totalH };
+      });
+
+      const maxAdvH = Math.max(...measured.map((m) => m.adviceBoxH));
+      const cardH = Math.max(...measured.map((m) => 8.4 + m.analysisLines.length * lineH + (maxAdvH > 0 ? maxAdvH + 2.4 : 2.0)));
+      this.ensure(cardH + 3);
+      const cy = this.y;
+
+      measured.forEach((m, ci) => {
+        const cx = MARGIN + ci * (cardW + gap);
+        const accent = m.card.accent ?? SOL.blue;
+
+        this.fill(SOL.white);
+        this.draw(SOL.border);
+        doc.setLineWidth(0.24);
+        doc.roundedRect(cx, cy, cardW, cardH, 1.4, 1.4, "FD");
+
+        // Binnenliggende linker accentbalk (consistent met KPI-kaarten en callouts)
+        this.fill(accent);
+        doc.roundedRect(cx + 1.5, cy + 1.9, 1.3, Math.max(2, cardH - 3.8), 0.55, 0.55, "F");
+
+        // Titel
+        this.font("bold", 8.1);
+        this.text(SOL.navy);
+        doc.text(safe(m.card.title), cx + innerX, cy + 5.3);
+
+        // Analyse-alinea
+        doc.setFontSize(bodySize);
+        this.drawRichLines(m.analysisLines, cx + innerX, cy + 9.2, lineH);
+
+        // Vaste onderliggende Advies-strook op dezelfde hoogte in beide kolomkaarten
+        if (m.adviceLines.length > 0 && maxAdvH > 0) {
+          const bandY = cy + cardH - maxAdvH - 1.7;
+          const bandW = cardW - innerX - 2.6;
+          this.fill([243, 247, 252]);
+          doc.roundedRect(cx + innerX - 0.8, bandY, bandW + 0.8, maxAdvH, 1.0, 1.0, "F");
+          doc.setFontSize(advSize);
+          this.drawRichLines(m.adviceLines, cx + innerX + 1.4, bandY + 3.45, advLineH);
+        }
+      });
+
+      this.y += cardH + 3.4;
+    }
+    this.y += 1.2;
   }
 
   /** Rij met kerncijferkaarten. */
@@ -477,114 +839,170 @@ export class SolReport {
     const gap = 5;
     const n = Math.max(cards.length, 1);
     const boxW = (this.contentW - gap * (n - 1)) / n;
-    const boxH = 25;
+    const boxH = 24.5;
     this.ensure(boxH + 2);
-    const big = n > 3 ? 15 : 19;
+    const big = n > 3 ? 15 : 18.5;
     cards.forEach((k, i) => {
       const x = MARGIN + i * (boxW + gap);
       const y = this.y;
       this.fill(SOL.white);
       this.draw(SOL.border);
-      doc.setLineWidth(0.3);
+      doc.setLineWidth(0.28);
       doc.roundedRect(x, y, boxW, boxH, 1.5, 1.5, "FD");
       this.fill(k.accent ?? SOL.blue);
-      doc.rect(x, y, 1.6, boxH, "F");
+      doc.roundedRect(x + 1.5, y + 1.9, 1.35, boxH - 3.8, 0.6, 0.6, "F");
 
-      this.font("bold", 7.5);
+      this.font("bold", 7.3);
       this.text(SOL.muted);
-      doc.text(safe(k.label.toUpperCase()), x + 6, y + 6);
+      doc.text(safe(k.label.toUpperCase()), x + 5.8, y + 5.8);
       if (k.corner) {
-        this.font("normal", 7.5);
-        doc.text(safe(k.corner), x + boxW - 4, y + 6, { align: "right" });
+        this.font("normal", 7.3);
+        doc.text(safe(k.corner), x + boxW - 4, y + 5.8, { align: "right" });
       }
       this.font("bold", big);
       this.text(SOL.text);
-      doc.text(safe(k.value), x + 6, y + 15.5);
+      doc.text(safe(k.value), x + 5.8, y + 15.2);
       const vw = doc.getTextWidth(safe(k.value));
       if (k.unit) {
-        this.font("normal", 8);
+        this.font("normal", 7.8);
         this.text(SOL.muted);
-        doc.text(safe(k.unit), x + 6 + vw + 2, y + 15.5);
+        doc.text(safe(k.unit), x + 5.8 + vw + 1.8, y + 15.2);
       }
-      this.font("normal", 8);
+      this.font("normal", 7.8);
       if (k.footnote) {
         this.text(SOL.muted);
-        doc.text(safe(k.footnote), x + 6, y + 21.5);
+        doc.text(safe(k.footnote), x + 5.8, y + 21.1);
       }
       if (k.delta) {
-        this.font("bold", 8);
+        this.font("bold", 7.8);
         this.text(k.deltaValue == null ? SOL.muted : k.deltaValue >= 0 ? SOL.pos : SOL.neg);
-        doc.text(safe(k.delta), x + boxW - 4, y + 21.5, { align: "right" });
+        doc.text(safe(k.delta), x + boxW - 4, y + 21.1, { align: "right" });
       }
     });
-    this.y += boxH + 5;
+    this.y += boxH + 4.4;
   }
 
   /** Horizontale verdelingsbalk (bijv. Emmen/Tilburg). */
   splitBar(parts: { label: string; value: number; color: RGB }[]) {
     const { doc } = this;
     const total = parts.reduce((s, p) => s + p.value, 0);
-    this.ensure(10);
+    this.ensure(11);
     let x = MARGIN;
     parts.forEach((p) => {
       const w = total > 0 ? (p.value / total) * this.contentW : this.contentW / parts.length;
       this.fill(p.color);
-      doc.rect(x, this.y, w, 2.4, "F");
+      doc.rect(x, this.y, w, 2.3, "F");
       x += w;
     });
-    this.font("normal", 7.5);
+    this.font("normal", 7.4);
     this.text(SOL.muted);
     parts.forEach((p, i) => {
       const label = `${p.label} ${fmtShare(p.value, total)}`;
-      if (i === 0) doc.text(safe(label), MARGIN, this.y + 6);
-      else if (i === parts.length - 1) doc.text(safe(label), this.pageW - MARGIN, this.y + 6, { align: "right" });
-      else doc.text(safe(label), this.pageW / 2, this.y + 6, { align: "center" });
+      if (i === 0) doc.text(safe(label), MARGIN, this.y + 5.3);
+      else if (i === parts.length - 1) doc.text(safe(label), this.pageW - MARGIN, this.y + 5.3, { align: "right" });
+      else doc.text(safe(label), this.pageW / 2, this.y + 5.3, { align: "center" });
     });
-    this.y += 12;
+    this.y += 11.2;
   }
 
-  /** Opsomming van bevindingen met accent-bolletjes. */
+  /** Opsomming van bevindingen met accent-blokjes en hangende inspringing. */
   bullets(items: string[]) {
     const { doc } = this;
-    this.font("normal", 9);
+    const size = 8.5;
+    const lineH = size * 0.455;
     items.filter(Boolean).forEach((f) => {
-      const lines = doc.splitTextToSize(safe(f), this.contentW - 6) as string[];
-      this.ensure(lines.length * 4.2 + 2);
+      doc.setFontSize(size);
+      const lines = this.wrapRichRuns([{ text: f, style: "normal", color: SOL.text }], this.contentW - 6, size, {
+        balanceRag: true,
+      });
+      this.ensure(lines.length * lineH + 2);
       this.fill(SOL.accent);
-      doc.circle(MARGIN + 1.2, this.y - 1.1, 0.7, "F");
-      this.text(SOL.text);
-      doc.text(lines, MARGIN + 4, this.y);
-      this.y += lines.length * 4.2 + 1.2;
+      doc.roundedRect(MARGIN + 0.3, this.y - 2.0, 1.3, 1.3, 0.3, 0.3, "F");
+      doc.setFontSize(size);
+      this.drawRichLines(lines, MARGIN + 3.8, this.y, lineH);
+      this.y += lines.length * lineH + 1.5;
     });
-    this.y += 3;
+    this.y += 2.2;
   }
 
-  /** Grijs kader met toelichting/definities. */
+  /**
+   * Redactioneel colofonkader met toelichting, bronnen en definities:
+   * automatisch vetgedrukt trefwoord vóór de eerste dubbele punt, hangende inspringing
+   * en duidelijke alinea-afstand zodat meerregelige noten nooit in elkaar overlopen.
+   */
   notes(title: string, items: string[]) {
     const { doc } = this;
-    this.font("normal", 8);
-    const lines = items.filter(Boolean).map((t) => doc.splitTextToSize(safe(t), this.contentW - 10) as string[]);
-    const h = 9 + lines.reduce((s, l) => s + l.length * 3.6 + 1.2, 0);
-    this.ensure(h + 2);
+    const size = 7.45;
+    const lineH = 3.25;
+    const paraGap = 1.25;
+    const padLeft = 5.6;
+    const bulletIndent = 2.8;
+    const textW = this.contentW - padLeft - bulletIndent - 4.8;
+
+    doc.setFontSize(size);
+    const parsed = items
+      .map((t) => t?.trim())
+      .filter((t): t is string => Boolean(t))
+      .map((item) => {
+        const colonIdx = item.indexOf(": ");
+        const runs: RichRun[] =
+          colonIdx > 0 && colonIdx <= 64
+            ? [
+                { text: item.slice(0, colonIdx + 2), style: "bold", color: SOL.text },
+                { text: item.slice(colonIdx + 2), style: "normal", color: SOL.muted },
+              ]
+            : [{ text: item, style: "normal", color: SOL.muted }];
+        return this.wrapRichRuns(runs, textW, size, { balanceRag: true, defaultColor: SOL.muted });
+      });
+
+    if (parsed.length === 0) return;
+
+    const h =
+      8.6 +
+      parsed.reduce((sum, lines, idx) => sum + lines.length * lineH + (idx > 0 ? paraGap : 0), 0) +
+      1.8;
+    this.ensure(h + 1.5);
+
     this.fill(SOL.panel);
-    doc.roundedRect(MARGIN, this.y, this.contentW, h, 1.5, 1.5, "F");
-    this.font("bold", 8.5);
+    this.draw(SOL.border);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(MARGIN, this.y, this.contentW, h, 1.4, 1.4, "FD");
+    this.fill(SOL.blueTint);
+    doc.roundedRect(MARGIN + 1.5, this.y + 1.8, 1.15, Math.max(2, h - 3.6), 0.5, 0.5, "F");
+
+    this.font("bold", 7.5);
     this.text(SOL.navy);
-    doc.text(safe(title), MARGIN + 5, this.y + 5.5);
-    this.font("normal", 8);
-    this.text(SOL.muted);
-    let ny = this.y + 10;
-    lines.forEach((l) => {
-      doc.text(l, MARGIN + 5, ny);
-      ny += l.length * 3.6 + 1.2;
+    doc.text(safe(title.toUpperCase()), MARGIN + padLeft, this.y + 5.0);
+
+    let ny = this.y + 8.8;
+    doc.setFontSize(size);
+    parsed.forEach((lines, idx) => {
+      this.fill(SOL.blueTint);
+      doc.circle(MARGIN + padLeft + 0.7, ny - 0.9, 0.55, "F");
+      this.drawRichLines(lines, MARGIN + padLeft + bulletIndent, ny, lineH);
+      ny += lines.length * lineH + (idx < parsed.length - 1 ? paraGap : 0);
     });
-    this.y += h + 6;
+
+    this.y += h + 4.5;
   }
 
   /** Hoogte die `notes()` nodig heeft. */
   notesHeight(items: string[]) {
-    this.font("normal", 8);
-    return 9 + items.filter(Boolean).reduce((s, t) => s + (this.doc.splitTextToSize(safe(t), this.contentW - 10) as string[]).length * 3.6 + 1.2, 0);
+    const size = 7.45;
+    const lineH = 3.25;
+    const paraGap = 1.25;
+    const textW = this.contentW - 5.6 - 2.8 - 4.8;
+    this.doc.setFontSize(size);
+    const valid = items.map((t) => t?.trim()).filter((t): t is string => Boolean(t));
+    if (valid.length === 0) return 0;
+    return (
+      8.6 +
+      valid.reduce((sum, item, idx) => {
+        const lines = this.wrapRichRuns([{ text: item, style: "normal" }], textW, size, { balanceRag: true });
+        return sum + lines.length * lineH + (idx > 0 ? paraGap : 0);
+      }, 0) +
+      1.8
+    );
   }
 
   /** Basisinstellingen voor autoTable in SOL-stijl. */

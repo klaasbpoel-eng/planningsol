@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { format } from "date-fns";
 import {
   AlertCircle,
   ChevronDown,
   Cylinder,
-  Minus,
-  Plus,
-  RotateCcw,
   Search,
   X,
 } from "lucide-react";
@@ -30,13 +26,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getGasColor } from "@/constants/gasColors";
-import { supabase } from "@/integrations/supabase/client";
 import type { ItalyProductsConfig } from "@/lib/fillPlanItaly";
 import type { FillPlanProductInput, LocFilter } from "@/lib/fillPlanning";
 import {
-  computeProductionFillsByDetailKey,
   computeUrgencyFillList,
-  type ProductionFillRow,
   type UrgencyLevel,
 } from "@/lib/fillPlanSurplusRack";
 import { cn } from "@/lib/utils";
@@ -51,7 +44,13 @@ interface SurplusRackAdvisorDialogProps {
 
 const URGENCY_META: Record<
   UrgencyLevel,
-  { label: string; range: string; badgeClass: string; activeChipClass: string }
+  {
+    label: string;
+    range: string;
+    badgeClass: string;
+    activeChipClass: string;
+    barClass: string;
+  }
 > = {
   kritiek: {
     label: "Kritiek",
@@ -59,12 +58,14 @@ const URGENCY_META: Record<
     badgeClass: "border-destructive/35 bg-destructive/10 text-destructive",
     activeChipClass:
       "border-destructive bg-destructive text-destructive-foreground",
+    barClass: "bg-destructive",
   },
   krap: {
     label: "Krap",
     range: "14–21 d",
     badgeClass: "border-warning/35 bg-warning/10 text-warning",
     activeChipClass: "border-warning bg-warning text-warning-foreground",
+    barClass: "bg-warning",
   },
   let_op: {
     label: "Let op",
@@ -73,12 +74,14 @@ const URGENCY_META: Record<
       "border-sol-blue/30 bg-sol-blue/10 text-sol-blue dark:border-sol-sky/35 dark:bg-sol-sky/15 dark:text-sol-sky",
     activeChipClass:
       "border-sol-blue bg-sol-blue text-white dark:border-sol-sky dark:bg-sol-sky dark:text-slate-950",
+    barClass: "bg-sol-blue dark:bg-sol-sky",
   },
   ok: {
     label: "Op orde",
     range: "≥ 35 d",
     badgeClass: "border-success/35 bg-success/10 text-success",
     activeChipClass: "border-success bg-success text-success-foreground",
+    barClass: "bg-success",
   },
 };
 
@@ -90,6 +93,12 @@ function fmtDays(days: number): string {
 
 function fmtNum(n: number): string {
   return n.toLocaleString("nl-NL", { maximumFractionDigits: 1 });
+}
+
+/** Balkschaal 0–35 dagen zodat krappe voorraad in één oogopslag opvalt. */
+function coverageBarPct(days: number): number {
+  if (!Number.isFinite(days) || days <= 0) return 0;
+  return Math.max(4, Math.min(100, Math.round((days / 35) * 100)));
 }
 
 export function SurplusRackAdvisorDialog({
@@ -106,88 +115,22 @@ export function SurplusRackAdvisorDialog({
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyLevel | "alle">("alle");
   const [search, setSearch] = useState("");
 
-  // Vandaag in Productie geboekte vullingen (1 lichte query uitsluitend bij openen)
-  const [todayProductionRows, setTodayProductionRows] = useState<ProductionFillRow[]>([]);
-  const [productionStatus, setProductionStatus] = useState<
-    "idle" | "loading" | "loaded" | "error"
-  >("idle");
-  // Handmatige correcties per detail-sleutel (`loc__product__cap__pressure`)
-  const [manualOverrides, setManualOverrides] = useState<Record<string, number>>({});
-
   useEffect(() => {
     if (!open) return;
     setLocation(initialLocation);
     setPackageFilter("Cilinders");
     setUrgencyFilter("alle");
     setSearch("");
-    setManualOverrides({});
   }, [open, initialLocation]);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    const todayIso = format(new Date(), "yyyy-MM-dd");
-
-    async function loadTodayFills() {
-      setProductionStatus("loading");
-      try {
-        const dynamicDb = supabase as unknown as {
-          from: (table: string) => {
-            select: (cols: string) => {
-              gte: (col: string, val: string) => Promise<{
-                data: ProductionFillRow[] | null;
-                error: { message: string } | null;
-              }>;
-            };
-          };
-        };
-        const { data, error } = await dynamicDb
-          .from("Productie")
-          .select("Product,Locatie,Capaciteit,Aantal,Druk,Datum")
-          .gte("Datum", todayIso);
-        if (cancelled) return;
-        if (error) {
-          setTodayProductionRows([]);
-          setProductionStatus("error");
-          return;
-        }
-        setTodayProductionRows(Array.isArray(data) ? data : []);
-        setProductionStatus("loaded");
-      } catch {
-        if (!cancelled) {
-          setTodayProductionRows([]);
-          setProductionStatus("error");
-        }
-      }
-    }
-
-    void loadTodayFills();
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  const productionFillsByKey = useMemo(
-    () => computeProductionFillsByDetailKey(todayProductionRows),
-    [todayProductionRows],
-  );
-
-  const extraFilledByKey = useMemo(
-    () => ({ ...productionFillsByKey, ...manualOverrides }),
-    [productionFillsByKey, manualOverrides],
-  );
-
-  const hasManualOverrides = Object.keys(manualOverrides).length > 0;
 
   const fullList = useMemo(
     () =>
       computeUrgencyFillList(inputs, {
         location,
         packageFilter,
-        extraFilledByKey,
         italyConfig,
       }),
-    [inputs, location, packageFilter, extraFilledByKey, italyConfig],
+    [inputs, location, packageFilter, italyConfig],
   );
 
   const normalizedQuery = search.trim().toLowerCase();
@@ -211,11 +154,6 @@ export function SurplusRackAdvisorDialog({
     });
   }, [fullList.ineligible, normalizedQuery]);
 
-  const setExtraForKey = (itemKey: string, nextVal: number) => {
-    const clamped = Math.max(0, Math.min(999, Math.round(nextVal)));
-    setManualOverrides((prev) => ({ ...prev, [itemKey]: clamped }));
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100vw-1.5rem)] max-w-5xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden sm:rounded-xl">
@@ -228,11 +166,11 @@ export function SurplusRackAdvisorDialog({
             <span>Vulprioriteit — meest urgent bovenaan</span>
           </DialogTitle>
           <DialogDescription>
-            Compleet overzicht over alle inhouden en drukken, direct gesorteerd van laagste naar hoogste voorraaddekking (12-wekenafname). Geen selecties nodig.
+            Compleet overzicht over alle inhouden, drukken en varianten — gesorteerd van laagste naar hoogste voorraaddekking (12-wekenafname).
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-5 pt-3 pb-2.5 border-b border-border/70 bg-muted/25 space-y-2.5 shrink-0">
+        <div className="px-5 pt-3 pb-3 border-b border-border/70 bg-muted/25 space-y-2.5 shrink-0">
           {/* Klikbare urgentietellers */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -348,28 +286,6 @@ export function SurplusRackAdvisorDialog({
               )}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              {productionStatus === "loading"
-                ? "Vandaag gevulde batches uit Productie laden…"
-                : productionStatus === "loaded"
-                  ? "Vandaag in Productie gevulde aantallen tellen mee — pas met +/− direct aan als een batch nog niet gesynct is; de lijst hersorteert live."
-                  : "Pas met 'Vandaag al gevuld' direct aantallen aan als een batch vandaag nog niet gesynct is; de lijst hersorteert live."}
-            </span>
-            {hasManualOverrides && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs gap-1"
-                onClick={() => setManualOverrides({})}
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                Reset correcties
-              </Button>
-            )}
-          </div>
         </div>
 
         {/* Scrollbare lijst */}
@@ -383,16 +299,15 @@ export function SurplusRackAdvisorDialog({
                     <TableHead>Status</TableHead>
                     <TableHead>Product</TableHead>
                     <TableHead className="text-right">Voorraad</TableHead>
-                    <TableHead className="text-center">Vandaag al gevuld</TableHead>
                     <TableHead className="text-right">Afname/wk</TableHead>
-                    <TableHead className="text-right">Dekking</TableHead>
+                    <TableHead className="w-36">Dekking</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Effect 1 rek</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visibleUrgent.map((item, idx) => {
                     const meta = URGENCY_META[item.urgencyLevel];
-                    const hasFill = item.extraFilledToday > 0;
-                    const stepLabel = item.rackSize ? `+${item.stepSize}` : `+${item.stepSize}`;
+                    const stepLabel = `+${item.stepSize}`;
                     return (
                       <TableRow key={item.key}>
                         <TableCell className="text-right text-xs font-semibold text-muted-foreground tabular-nums">
@@ -445,89 +360,37 @@ export function SurplusRackAdvisorDialog({
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="text-right font-semibold tabular-nums text-foreground">
                           {item.stockNow}
-                          {hasFill && (
-                            <span className="block text-xs font-semibold text-sol-blue dark:text-sol-sky">
-                              → {item.effectiveStock}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col items-center gap-1">
-                            <div className="flex items-center justify-center gap-1">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label={`Minder vandaag gevuld voor ${item.product} ${item.packageBadge}`}
-                                className="h-7 w-7"
-                                disabled={item.extraFilledToday <= 0}
-                                onClick={() =>
-                                  setExtraForKey(
-                                    item.key,
-                                    item.extraFilledToday - item.stepSize,
-                                  )
-                                }
-                              >
-                                <Minus className="h-3 w-3" aria-hidden="true" />
-                              </Button>
-                              <input
-                                type="number"
-                                min={0}
-                                max={999}
-                                aria-label={`Vandaag al gevuld voor ${item.product} ${item.packageBadge}`}
-                                value={item.extraFilledToday}
-                                onChange={(e) =>
-                                  setExtraForKey(
-                                    item.key,
-                                    Number(e.target.value) || 0,
-                                  )
-                                }
-                                className="h-7 w-12 rounded-md border border-input bg-background px-1 text-center text-xs font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              />
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                aria-label={`Plus ${item.stepSize} voor ${item.product} ${item.packageBadge}`}
-                                title={
-                                  item.rackSize
-                                    ? `Voeg 1 vol rek (${item.stepSize} cil.) toe`
-                                    : `Voeg 1 ${item.isBundle ? "bundel" : "cilinder"} toe`
-                                }
-                                className="h-7 px-1.5 text-xs font-semibold tabular-nums gap-0.5"
-                                onClick={() =>
-                                  setExtraForKey(
-                                    item.key,
-                                    item.extraFilledToday + item.stepSize,
-                                  )
-                                }
-                              >
-                                <Plus className="h-3 w-3" aria-hidden="true" />
-                                {item.stepSize}
-                              </Button>
-                            </div>
-                            {item.sharedProductionFills > 0 && !hasFill && (
-                              <span
-                                className="text-xs font-medium text-warning whitespace-nowrap tabular-nums"
-                                title="Productie registreert geen ventieltype; vul hieronder per variant het juiste aantal in"
-                              >
-                                {item.sharedProductionFills} in Productie (verdeel)
-                              </span>
-                            )}
-                          </div>
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">
                           {fmtNum(item.weeklyDemand)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums whitespace-nowrap">
-                          <span className="font-semibold text-foreground">
-                            {fmtDays(item.coverageDays)}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {stepLabel} → {fmtDays(item.coverageAfterOneStep)}
-                          </span>
+                        <TableCell>
+                          <div className="space-y-1 min-w-[110px]">
+                            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                              <span className="font-semibold text-foreground">
+                                {fmtDays(item.coverageDays)}
+                              </span>
+                            </div>
+                            <div
+                              className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                              role="progressbar"
+                              aria-label={`Voorraaddekking ${item.product} ${item.packageBadge}`}
+                              aria-valuenow={Math.round(Math.min(35, item.coverageDays))}
+                              aria-valuemin={0}
+                              aria-valuemax={35}
+                            >
+                              <div
+                                className={cn("h-full rounded-full transition-all", meta.barClass)}
+                                style={{ width: `${coverageBarPct(item.coverageDays)}%` }}
+                              />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums whitespace-nowrap text-xs text-muted-foreground">
+                          <span className="font-semibold text-foreground">{stepLabel}</span>
+                          <span> → {fmtDays(item.coverageAfterOneStep)}</span>
                         </TableCell>
                       </TableRow>
                     );
@@ -577,7 +440,7 @@ export function SurplusRackAdvisorDialog({
 
         <DialogFooter className="px-5 py-3 border-t border-border bg-muted/20 shrink-0 flex flex-row items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Gebaseerd op 12-wekenafname (84 kalenderdagen). Controleer fysiek ventiel en keurdatum.
+            Gebaseerd op 12-wekenafname (84 kalenderdagen) en de laatste voorraadsync. Controleer fysiek ventiel en keurdatum.
           </p>
           <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Sluiten

@@ -11,7 +11,7 @@ export function normalizeKlant(raw: string | null | undefined): string {
   s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   s = s.replace(/[&+]/g, " en ");
   s = s.replace(/[.,'`"()\/\\]/g, " ");
-  s = ` ${s} `;
+  s = ` ${s.replace(/\s+/g, " ").trim()} `;
   const suffixes = [
     " b v ", " bv ", " bvba ", " n v ", " nv ", " gmbh ", " ltd ", " sa ",
     " sl ", " srl ", " s a ", " s l ", " s r l ",
@@ -58,4 +58,32 @@ export function groupByCustomer<T>(
     labels.set(key, best);
   }
   return { totals, labels };
+}
+
+export type CustomerEntityKind = "intern" | "verzamel" | "extern";
+
+/**
+ * Classificeert een klantnaam in rapportages als:
+ * - `intern`: eigen voorraad-/depotaanvulling (bv. "SOL Nederland B.V.", "SOL")
+ * - `verzamel`: verzamel-/onbekendcode uit Ramses (bv. "Overige Klanten", "Onbekend")
+ * - `extern`: commerciële klant
+ */
+export function classifyReportCustomer(raw: string | null | undefined): CustomerEntityKind {
+  const norm = normalizeKlant(raw);
+  if (
+    norm === "sol nederland" ||
+    norm === "sol" ||
+    norm === "sol nl" ||
+    /^d\d{1,2}\b/.test(norm)
+  ) {
+    return "intern";
+  }
+  if (norm === "onbekend" || norm.includes("overige klant")) {
+    return "verzamel";
+  }
+  return "extern";
+}
+
+export function isExternalCommercialCustomer(raw: string | null | undefined): boolean {
+  return classifyReportCustomer(raw) === "extern";
 }

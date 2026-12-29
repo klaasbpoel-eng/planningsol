@@ -285,7 +285,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       head: [monthHead],
       body: rows.map((x) => x.cells),
       alternateRowStyles: {},
-      styles: { font: "helvetica", fontSize: 7.7, cellPadding: { top: 1.5, bottom: 1.5, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+      styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.25, bottom: 1.25, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
       columnStyles: { 0: { halign: "left", cellWidth: 28, fontStyle: "bold" }, [monthHead.length - 1]: { fontStyle: "bold", fillColor: SOL.panel } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -316,10 +316,10 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       },
     }),
   );
-  r.afterTable(6);
+  r.afterTable(4.5);
 
   if (months.length) {
-    r.section("Cumulatief verloop", "Opgeteld volume t/m maand", 36);
+    r.section("Cumulatief verloop", "Opgeteld volume t/m maand", 34);
     let ce = 0, ct = 0, cep = 0, ctp = 0;
     const cumRows = months.map((m, i) => {
       ce += m.emmen;
@@ -345,7 +345,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         head: [["", ...cumRows.map((x) => x.m)]],
         body: cumBody,
         headStyles: { fillColor: SOL.navy, textColor: SOL.white, fontStyle: "bold" },
-        styles: { font: "helvetica", fontSize: 7.7, cellPadding: { top: 1.5, bottom: 1.5, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+        styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.25, bottom: 1.25, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
         columnStyles: { 0: { halign: "left", cellWidth: 28, fontStyle: "bold" } },
         didParseCell: (d) => {
           if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
@@ -355,7 +355,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         },
       }),
     );
-    r.afterTable(6);
+    r.afterTable(4.5);
   }
 
   // Drukverdeling (juiste oplopende nummering!)
@@ -366,7 +366,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       .slice(0, 3)
       .map((item) => `${safe(item.name)} (${fmt(item.count)})`)
       .join(", ");
-    r.section("Drukverdeling (200 bar vs. 300 bar)", "Alle 300 bar-vullingen vinden plaats in SOL Emmen", 30);
+    r.section("Drukverdeling (200 bar vs. 300 bar)", "Alle 300 bar-vullingen vinden plaats in SOL Emmen", 28);
     const pHead = cmp
       ? ["Drukklasse", "Cilinders", "Aandeel", `Totaal ${prevYear}`, "Verschil %", "Toelichting / topproducten"]
       : ["Drukklasse", "Cilinders", "Aandeel", "Toelichting / topproducten"];
@@ -386,7 +386,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
       r.tableDefaults({
         head: [pHead],
         body: pBody,
-        styles: { font: "helvetica", fontSize: 7.7, cellPadding: { top: 1.5, bottom: 1.5, left: 2, right: 2 }, textColor: SOL.text, halign: "right" },
+        styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.3, bottom: 1.3, left: 2, right: 2 }, textColor: SOL.text, halign: "right" },
         columnStyles: cmp
           ? { 0: { halign: "left", fontStyle: "bold", cellWidth: 26 }, 1: { fontStyle: "bold", cellWidth: 24 }, 2: { cellWidth: 20 }, 3: { cellWidth: 26 }, 4: { cellWidth: 24 }, 5: { halign: "left" } }
           : { 0: { halign: "left", fontStyle: "bold", cellWidth: 26 }, 1: { fontStyle: "bold", cellWidth: 24 }, 2: { cellWidth: 20 }, 3: { halign: "left" } },
@@ -397,15 +397,22 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         },
       }),
     );
-    r.afterTable(5);
+    r.afterTable(4);
   }
 
   // Strategische duiding Emmen vs. Tilburg
   const shareDiff = emmenTotal > 0 && grandTotal > 0 ? Math.abs(tilburgTotal - emmenTotal) : 0;
-  const siteNote = hasPressure && pressureSplit
-    ? `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging. Door de volledige concentratie van 300 bar (${fmt(pressureSplit.p300)} cil.) in SOL Emmen is de leveringszekerheid van beide locaties afhankelijk van de hoge-drukinstallatie in Emmen. Advies: stem onderhoud, wisselrekken en shuttleritten tussen Emmen en Tilburg expliciet op deze asymmetrie af.`
-    : `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging (${fmtShare(tilburgTotal, grandTotal)} Tilburg vs. ${fmtShare(emmenTotal, grandTotal)} Emmen). Gebruik de maand- en gastypetabellen om productverdeling en voorraadbuffers gericht per vestiging bij te sturen.`;
-  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNote, { accent: SOL.accent, bg: [255, 247, 243], bodySize: 7.7 });
+  const siteNotes: string[] = hasPressure && pressureSplit
+    ? [
+        `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging (${fmtShare(tilburgTotal, grandTotal)} Tilburg vs. ${fmtShare(emmenTotal, grandTotal)} Emmen).`,
+        `Ketenconcentratie 300 bar: alle ${fmt(pressureSplit.p300)} cilinders op 300 bar worden in SOL Emmen gevuld, waardoor beide locaties afhankelijk zijn van deze installatie.`,
+        "Advies: stem preventief onderhoud, wisselrekken en shuttleritten tussen Emmen en Tilburg expliciet op deze asymmetrie af.",
+      ]
+    : [
+        `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging (${fmtShare(tilburgTotal, grandTotal)} Tilburg vs. ${fmtShare(emmenTotal, grandTotal)} Emmen).`,
+        "Advies: gebruik de maand- en gastypetabellen om productverdeling en voorraadbuffers gericht per vestiging bij te sturen.",
+      ];
+  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNotes, { accent: SOL.accent, bg: [255, 247, 243], bodySize: 7.5 });
 
   // ════════════════════════════════════════════════════════════════════════
   // PAGINA 3 — Gastypeverdeling per locatie + Toelichting
@@ -465,13 +472,14 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
 
   const excl = [hideDigital ? "digitale gastypen" : null, hideExternal ? "extern bestelde producten" : null].filter(Boolean);
   r.notes("Toelichting en definities", [
-    "Bron: productieregistratie Ramses, gesynchroniseerd naar SOL Planner. Aantallen betreffen geregistreerde gevulde cilinders. Het locatie-aandeel zegt niets over capaciteit, omzet of efficiency; beide locaties hebben een verschillend productassortiment.",
+    "Bron: productieregistratie Ramses, gesynchroniseerd naar SOL Planner. Aantallen betreffen geregistreerde gevulde cilinders.",
+    "Toelichting locatie-aandeel: het aandeel zegt niets over capaciteit, omzet of efficiency; beide locaties voeren een verschillend productassortiment.",
     ytdMode
       ? `Year-to-date: beide jaren worden vergeleken tot en met dezelfde kalenderdag (${generatedAt.getDate()} ${MONTHS_FULL[generatedAt.getMonth()]}). De lopende maand (${MONTHS_FULL[lastMonth - 1]}) is daardoor onvolledig.`
       : "Volledig kalenderjaar: alle maanden van het gekozen jaar zijn meegenomen.",
     excl.length
-      ? `Uitgesloten van deze rapportage: ${excl.join(" en ")}${pressureFilter && pressureFilter !== "all" ? ` (gefilterd op ${pressureFilter} bar)` : ""}.`
-      : `Alle gastypen (inclusief digitale en externe) zijn meegenomen${pressureFilter && pressureFilter !== "all" ? ` (gefilterd op ${pressureFilter} bar)` : ""}.`,
+      ? `Scope: uitgesloten van deze rapportage zijn ${excl.join(" en ")}${pressureFilter && pressureFilter !== "all" ? ` (gefilterd op ${pressureFilter} bar)` : ""}.`
+      : `Scope: alle gastypen (inclusief digitale en externe) zijn meegenomen${pressureFilter && pressureFilter !== "all" ? ` (gefilterd op ${pressureFilter} bar)` : ""}.`,
   ]);
 
   const pSlug = pressureFilter && pressureFilter !== "all" ? `_${pressureFilter}bar` : "";

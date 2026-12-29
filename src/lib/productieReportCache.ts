@@ -285,6 +285,29 @@ export async function fetchCachedDryIceEfficiency(
   );
 }
 
+/** Dagelijkse droogijsreeks (kg per dag) voor de gecombineerde productiegrafiek. */
+export async function fetchCachedDailyDryIceSeries(
+  fromDate: string,
+  toDate: string,
+  location: string | null,
+  options?: ReportCacheOptions,
+): Promise<{ date: string; dry_ice_kg: number }[]> {
+  if (typeof api?.reports?.getDailyProductionByPeriod !== "function") return [];
+  return fetchWithCacheAndDedup(
+    `api:dailyDryIceSeries:${fromDate}:${toDate}:${location ?? "all"}`,
+    async () => {
+      const rows = (await api.reports.getDailyProductionByPeriod(fromDate, toDate, location, true)) || [];
+      return (rows as any[])
+        .map((r) => ({
+          date: normalizeDatum(String(r?.production_date ?? "")),
+          dry_ice_kg: Number(r?.dry_ice_kg) || 0,
+        }))
+        .filter((r) => Boolean(r.date) && r.dry_ice_kg > 0);
+    },
+    options,
+  );
+}
+
 /** Alle gassoorten inclusief inactieve types (gedeelde metadata voor digitaal/extern-filters). */
 export async function fetchCachedGasTypes(options?: ReportCacheOptions): Promise<any[]> {
   if (typeof api?.gasTypes?.getAllIncludingInactive !== "function") return [];

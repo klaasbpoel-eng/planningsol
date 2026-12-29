@@ -25,7 +25,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn, formatNumber } from "@/lib/utils";
 import { getComparisonRange, mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
-import { normalizeKlant } from "@/lib/customerNormalize";
+import { classifyReportCustomer, normalizeKlant, type CustomerEntityKind } from "@/lib/customerNormalize";
 import { fetchCachedProductieCustomerSegmentsAgg } from "@/lib/productieReportCache";
 import { FadeIn } from "@/components/ui/fade-in";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -49,6 +49,7 @@ interface CustomerSegmentationProps {
 interface CustomerSegment {
   customer_id: string;
   customer_name: string;
+  entity_kind: CustomerEntityKind;
   total_cylinders: number;
   total_dry_ice_kg: number;
   order_count: number;
@@ -67,6 +68,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [externalOnly, setExternalOnly] = useState(true);
   const [isExpanded, setIsExpanded] = useState(true);
 
   const currentYear = year ?? dateRange?.from.getFullYear() ?? new Date().getFullYear();
@@ -168,7 +170,11 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
           }
           churnRisk = daysSinceLast > threshold;
         }
-        return { customer_id: key, customer_name: displayName, total_cylinders: d.total, total_dry_ice_kg: 0,
+        const entityKind = classifyReportCustomer(displayName);
+        if (entityKind !== "extern") {
+          churnRisk = false;
+        }
+        return { customer_id: key, customer_name: displayName, entity_kind: entityKind, total_cylinders: d.total, total_dry_ice_kg: 0,
           order_count: d.count, first_order_date: d.firstDate || "", last_order_date: lastOrderStr,
           avg_order_size: d.count > 0 ? Math.round((d.total/d.count)*10)/10 : 0, tier, trend, churnRisk };
       });
@@ -180,35 +186,49 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
     setLoading(false);
   };
 
+  const scopedCustomers = useMemo(() => {
+    const pool = externalOnly ? customers.filter((c) => c.entity_kind === "extern") : customers;
+    const activePool = pool.length > 0 ? pool : customers;
+    const goldCut = Math.ceil(activePool.length * 0.2);
+    const silverCut = Math.ceil(activePool.length * 0.5);
+    return activePool.map((c, idx) => ({
+      ...c,
+      tier: (idx < goldCut ? "gold" : idx < silverCut ? "silver" : "bronze") as "gold" | "silver" | "bronze",
+    }));
+  }, [customers, externalOnly]);
+
+  const nonExternalCount = useMemo(
+    () => customers.filter((c) => c.entity_kind !== "extern").length,
+    [customers],
+  );
+
   const filteredCustomers = useMemo(() => {
-    if (!searchQuery) return customers;
+    if (!searchQuery) return scopedCustomers;
     const query = searchQuery.toLowerCase();
-    return customers.filter(c =>
-      c.customer_name.toLowerCase().includes(query)
-    );
-  }, [customers, searchQuery]);
+    return scopedCustomers.filter((c) => c.customer_name.toLowerCase().includes(query));
+  }, [scopedCustomers, searchQuery]);
 
   const tierStats = useMemo(() => {
     const stats = { gold: 0, silver: 0, bronze: 0 };
-    customers.forEach(c => {
+    scopedCustomers.forEach((c) => {
       stats[c.tier]++;
     });
     return stats;
-  }, [customers]);
+  }, [scopedCustomers]);
 
   const trendStats = useMemo(() => {
     const stats = { growing: 0, stable: 0, declining: 0, new: 0 };
-    customers.forEach(c => {
+    scopedCustomers.forEach((c) => {
       stats[c.trend]++;
     });
     return stats;
-  }, [customers]);
+  }, [scopedCustomers]);
 
   const totalCylinders = useMemo(() => {
-    return customers.reduce((sum, c) => sum + c.total_cylinders, 0);
-  }, [customers]);
+    return scopedCustomers.reduce((sum, c) => sum + c.total_cylinders, 0);
+  }, [scopedCustomers]);
 
-  const churnCount = useMemo(() => customers.filter(c => c.churnRisk).length, [customers]);
+  const churnCount = useMemo(() => scopedCustomers.filter((c) => c.churnRisk).length, [scopedCustomers]);
 
   const getTierIcon = (tier: string) => {
     switch (tier) {
@@ -296,6 +316,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
               title: "Klantsegmentatie",
               columns: [
                 { header: "Klant", key: "klant", width: 34 },
+                { header: "Type", key: "type", width: 20 },
                 { header: "Cilinders", key: "cilinders", width: 12 },
                 { header: "Droogijs (kg)", key: "droogijs", width: 14 },
                 { header: "Productieregels", key: "regels", width: 16 },
@@ -303,8 +324,13 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                 { header: "Klasse", key: "klasse", width: 10 },
                 { header: "Ontwikkeling", key: "ontwikkeling", width: 14 },
               ],
-              rows: customers.map((customer) => ({
+              rows: scopedCustomers.map((customer) => ({
                 klant: customer.customer_name,
+                type: {
+                  extern: "Extern (commercieel)",
+                  intern: "Intern (SOL voorraad)",
+                  verzamel: "Verzamel / onbekend",
+                }[customer.entity_kind],
                 cilinders: customer.total_cylinders,
                 droogijs: customer.total_dry_ice_kg,
                 regels: customer.order_count,
@@ -322,7 +348,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                 <CardTitle className="text-lg flex items-center gap-2">
                   Klant Segmentatie
                   <Badge variant="outline" className="ml-2 text-xs">
-                    {customers.length} klanten
+                    {scopedCustomers.length} {externalOnly ? "externe klanten" : "klanten"}
                   </Badge>
                   {hideDigital && hasDigitalTypes && (
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border text-muted-foreground bg-muted font-normal">
@@ -357,7 +383,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                   { key: "new" as const, label: "Nieuw", icon: <Sparkles className="h-4 w-4 text-primary" />, cardClass: " border border-primary/20", textClass: "text-primary", barClass: "bg-primary" },
                 ]).map((seg) => {
                   const count = trendStats[seg.key];
-                  const pct = customers.length > 0 ? Math.round((count / customers.length) * 100) : 0;
+                  const pct = scopedCustomers.length > 0 ? Math.round((count / scopedCustomers.length) * 100) : 0;
                   return (
                     <button
                       key={seg.key}
@@ -391,7 +417,7 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                   { key: "bronze" as const, label: "Brons", icon: <Award className="h-4 w-4 text-warning" />, cardClass: " border border-warning/20", textClass: "text-warning", barClass: "bg-warning" },
                 ]).map((tier) => {
                   const count = tierStats[tier.key];
-                  const pct = customers.length > 0 ? Math.round((count / customers.length) * 100) : 0;
+                  const pct = scopedCustomers.length > 0 ? Math.round((count / scopedCustomers.length) * 100) : 0;
                   return (
                     <div key={tier.key} className={`p-3 rounded-lg ${tier.cardClass}`}>
                       <div className="flex items-center justify-between mb-1">
@@ -448,15 +474,51 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                 </div>
               )}
 
-              {/* Search */}
-              <div className="relative mb-4">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Zoek klant..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
+              {/* Search & External/Internal Filter */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Zoek klant..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                {nonExternalCount > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Klantselectie"
+                    className="inline-flex items-center rounded-md border bg-slate-100/90 p-0.5 dark:bg-muted/50 shrink-0"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={externalOnly}
+                      onClick={() => setExternalOnly(true)}
+                      className={cn(
+                        "h-8 rounded-[5px] px-3 text-xs font-medium transition-colors",
+                        externalOnly
+                          ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Externe klanten
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!externalOnly}
+                      onClick={() => setExternalOnly(false)}
+                      className={cn(
+                        "h-8 rounded-[5px] px-3 text-xs font-medium transition-colors",
+                        !externalOnly
+                          ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Incl. intern & verzamel ({customers.length})
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Customer List */}
@@ -474,11 +536,21 @@ export function CustomerSegmentation({ location, refreshKey = 0, year, dateRange
                           )}>
                             <div className="flex items-start justify-between">
                               <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
+                                <div className="flex items-center gap-2 mb-1 flex-wrap">
                                   {getTierIcon(customer.tier)}
                                   <span className="font-medium truncate">
                                     {customer.customer_name}
                                   </span>
+                                  {customer.entity_kind === "intern" && (
+                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-sol-teal/40 text-sol-teal bg-sol-teal/10">
+                                      Intern (SOL)
+                                    </Badge>
+                                  )}
+                                  {customer.entity_kind === "verzamel" && (
+                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                                      Verzamel
+                                    </Badge>
+                                  )}
                                   <Badge
                                     variant={getTrendBadgeVariant(customer.trend)}
                                     className="text-xs h-5 gap-1"

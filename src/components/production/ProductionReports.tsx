@@ -49,6 +49,7 @@ interface CustomerTotalsData {
   customer_name: string;
   total_cylinders: number;
   total_dry_ice_kg: number;
+  entity_kind?: "intern" | "verzamel" | "extern";
 }
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,6 +81,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useYearlyTargetsSetting } from "@/hooks/useYearlyTargetsSetting";
+import { classifyReportCustomer, groupByCustomer } from "@/lib/customerNormalize";
 import { getEffectiveItalyKeys, isItalyOrderedProduct } from "@/lib/fillPlanItaly";
 import { ItalyProductsDialog, type ItalySelectableProduct } from "./ItalyProductsDialog";
 import { ChartSkeleton, StatCardSkeleton } from "@/components/ui/skeletons";
@@ -185,11 +188,31 @@ import {
   type PressureFilter,
 } from "@/lib/productionMetrics";
 import {
+  fetchCachedDailyDryIceSeries,
   fetchCachedDryIceEfficiency,
   fetchCachedGasTypes,
   fetchCachedProductieDailyAgg,
   fetchCachedProductiePeriodAggOrNull,
 } from "@/lib/productieReportCache";
+
+function countWorkdaysInclusive(start: Date, end: Date): number {
+  let count = 0;
+  const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  while (d.getTime() <= last.getTime()) {
+    const day = d.getDay();
+    if (day !== 0 && day !== 6) count++;
+    d.setDate(d.getDate() + 1);
+  }
+  return Math.max(1, count);
+}
+
+function parseCapacityLiters(categoryName: string): number | null {
+  const match = /^(\d+(?:[.,]\d+)?)\s*L$/i.exec(categoryName.trim());
+  if (!match) return null;
+  const val = Number(match[1].replace(",", "."));
+  return Number.isFinite(val) ? val : null;
+}
 
 export function ProductionReports({
   refreshKey = 0,
@@ -228,6 +251,7 @@ export function ProductionReports({
     isSaving: isSavingItaly,
     saveConfig: saveItalyConfig,
   } = useItalyProductsSetting();
+  const { getTargetsForYear } = useYearlyTargetsSetting();
   const [italyDialogOpen, setItalyDialogOpen] = useState(false);
   const [selectableItalyProducts, setSelectableItalyProducts] = useState<ItalySelectableProduct[]>([]);
   const selectedItalyCount = useMemo(
@@ -312,6 +336,7 @@ export function ProductionReports({
     key: string;
     current: DryIceEfficiencyData | null;
     previous: DryIceEfficiencyData | null;
+    dailySeries: { date: string; dry_ice_kg: number }[];
   } | null>(null);
 
   const periodFromIso = format(dateRange.from, "yyyy-MM-dd");
@@ -335,13 +360,16 @@ export function ProductionReports({
         return await fetchCachedDryIceEfficiency(f, t, "sol_emmen", { refreshKey });
       };
 
-      const [allCurrentDailyRows, allPrevDailyRows, allDetailRows, dryIceData, prevDryIceData, gasTypesData] =
+      const [allCurrentDailyRows, allPrevDailyRows, allDetailRows, dryIceData, prevDryIceData, dailyDryIceSeries, gasTypesData] =
         await Promise.all([
           fetchCachedProductieDailyAgg(fromDate, toDate, { refreshKey }),
           fetchCachedProductieDailyAgg(prevFromDate, prevToDate, { refreshKey }),
           fetchCachedProductiePeriodAggOrNull(fromDate, toDate, { refreshKey }),
           getDryIce(fromDate, toDate),
           getDryIce(prevFromDate, prevToDate),
+          isTilburg
+            ? Promise.resolve([])
+            : fetchCachedDailyDryIceSeries(fromDate, toDate, "sol_emmen", { refreshKey }).catch(() => []),
           fetchCachedGasTypes({ refreshKey }),
         ]);
 
@@ -361,6 +389,7 @@ export function ProductionReports({
           key: `${fromDate}:${toDate}:${refreshKey}`,
           current: (dryIceData as any)?.[0] || null,
           previous: (prevDryIceData as any)?.[0] || null,
+          dailySeries: dailyDryIceSeries,
         });
       }
 
@@ -388,15 +417,17 @@ export function ProductionReports({
     let active = true;
     (async () => {
       try {
-        const [dryIceData, prevDryIceData] = await Promise.all([
+        const [dryIceData, prevDryIceData, dailyDryIceSeries] = await Promise.all([
           fetchCachedDryIceEfficiency(rawPeriodPayload.fromDate, rawPeriodPayload.toDate, "sol_emmen", { refreshKey }),
           fetchCachedDryIceEfficiency(rawPeriodPayload.prevFromDate, rawPeriodPayload.prevToDate, "sol_emmen", { refreshKey }),
+          fetchCachedDailyDryIceSeries(rawPeriodPayload.fromDate, rawPeriodPayload.toDate, "sol_emmen", { refreshKey }).catch(() => []),
         ]);
         if (!active) return;
         setRawDryIcePayload({
           key: expectedKey,
           current: (dryIceData as any)?.[0] || null,
           previous: (prevDryIceData as any)?.[0] || null,
+          dailySeries: dailyDryIceSeries,
         });
       } catch (err) {
         console.error("[ProductionReports] Error fetching dry ice data:", err);
@@ -565,10 +596,23 @@ export function ProductionReports({
       }
       dailyLocMap.set(iso, locEntry);
     }
+    const dailyDryIceMap = new Map<string, number>();
+    if (!isTilburg && rawDryIcePayload?.dailySeries) {
+      for (const item of rawDryIcePayload.dailySeries) {
+        if (item.date) {
+          dailyDryIceMap.set(item.date, (dailyDryIceMap.get(item.date) || 0) + (Number(item.dry_ice_kg) || 0));
+        }
+      }
+    }
+    const allDailyDates = Array.from(new Set([...dailyMap.keys(), ...dailyDryIceMap.keys()])).sort((a, b) =>
+      a.localeCompare(b),
+    );
     setDailyProduction(
-      Array.from(dailyMap.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, count]) => ({ production_date: date, cylinder_count: count, dry_ice_kg: 0 })),
+      allDailyDates.map((date) => ({
+        production_date: date,
+        cylinder_count: dailyMap.get(date) || 0,
+        dry_ice_kg: dailyDryIceMap.get(date) || 0,
+      })),
     );
     setDailyLocationSeries(
       Array.from(dailyLocMap.entries())
@@ -686,14 +730,23 @@ export function ProductionReports({
         .sort((a, b) => b.total_cylinders - a.total_cylinders),
     );
 
-    const custMap = new Map<string, number>();
-    for (const row of detailRows) {
-      const name = row.Klant || "Onbekend";
-      custMap.set(name, (custMap.get(name) || 0) + (Number(row.Aantal) || 0));
-    }
+    const groupedCustomers = groupByCustomer(
+      detailRows,
+      (row) => row.Klant || "Onbekend",
+      (row) => Number(row.Aantal) || 0,
+    );
     setCustomerTotals(
-      Array.from(custMap.entries())
-        .map(([name, total]) => ({ customer_id: null, customer_name: name, total_cylinders: total, total_dry_ice_kg: 0 }))
+      Array.from(groupedCustomers.totals.entries())
+        .map(([normKey, total]) => {
+          const displayName = groupedCustomers.labels.get(normKey) || "Onbekend";
+          return {
+            customer_id: null,
+            customer_name: displayName,
+            total_cylinders: total,
+            total_dry_ice_kg: 0,
+            entity_kind: classifyReportCustomer(displayName),
+          };
+        })
         .sort((a, b) => b.total_cylinders - a.total_cylinders),
     );
   }, [rawPeriodPayload, rawDryIcePayload, location, hideDigital, hideExternal, italyConfig, pressureFilter]);
@@ -793,6 +846,7 @@ export function ProductionReports({
   // Chart toggles
   const [showPrevYear, setShowPrevYear] = useState(false);
   const [cumulativeChart, setCumulativeChart] = useState(false);
+  const [chartGranularity, setChartGranularity] = useState<"auto" | "day" | "week" | "month">("auto");
 
   // Detect YTD mode: period starts on Jan 1 of current year and ends today or earlier
   const isYtdMode = useMemo(() => isYearToDateRange(dateRange.from, dateRange.to), [dateRange]);
@@ -802,50 +856,172 @@ export function ProductionReports({
   const reportPeriodYear = dateRange.from.getFullYear();
   const reportPeriodYtd = !(isSameDay(dateRange.from, startOfYear(dateRange.from)) && isSameDay(dateRange.to, endOfYear(dateRange.from)));
 
+  const spanDays = useMemo(
+    () => Math.max(1, differenceInDays(dateRange.to, dateRange.from) + 1),
+    [dateRange.from, dateRange.to],
+  );
+
+  const effectiveGranularity = useMemo<"day" | "week" | "month">(() => {
+    if (chartGranularity !== "auto") return chartGranularity;
+    if (spanDays <= 45) return "day";
+    if (spanDays <= 140) return "week";
+    return "month";
+  }, [chartGranularity, spanDays]);
+
   // Prepare chart data from RPC response
   const ordersPerDay = useMemo(() => {
     return dailyProduction.map((item) => {
       const offset = differenceInDays(new Date(item.production_date), dateRange.from);
       return {
-      date: item.production_date,
-      cylinders: Number(item.cylinder_count) || 0,
-      dryIce: Number(item.dry_ice_kg) || 0,
-      displayDate: format(new Date(item.production_date), "d MMM", { locale: nl }),
-      prevCylinders: offset >= 0 ? (prevDailyByOffset[offset] || 0) : 0,
-    };
+        date: item.production_date,
+        cylinders: Number(item.cylinder_count) || 0,
+        dryIce: Number(item.dry_ice_kg) || 0,
+        displayDate: format(new Date(item.production_date), "d MMM", { locale: nl }),
+        prevCylinders: offset >= 0 ? (prevDailyByOffset[offset] || 0) : 0,
+      };
     });
   }, [dailyProduction, prevDailyByOffset, dateRange.from]);
 
-  // Chart data: cumulative running totals when cumulativeChart is on
+  const selectedYearTargets = getTargetsForYear(dateRange.from.getFullYear());
+  const configuredYearTarget = useMemo(() => {
+    if (!selectedYearTargets) return 0;
+    if (location === "sol_emmen") return selectedYearTargets.emmen || 0;
+    if (location === "sol_tilburg") return selectedYearTargets.tilburg || 0;
+    return (selectedYearTargets.emmen || 0) + (selectedYearTargets.tilburg || 0);
+  }, [selectedYearTargets, location]);
+
+  // Aggregate by day / week / month and optionally accumulate running totals
   const chartData = useMemo(() => {
-    if (!cumulativeChart) return ordersPerDay.map(d => ({ ...d, targetRamp: undefined as number | undefined }));
-    let yearTarget = 0;
-    if (isYtdMode) {
-      try {
-        const yearStr = String(dateRange.from.getFullYear());
-        const stored = localStorage.getItem(`yearly-targets-${yearStr}`);
-        if (stored) {
-          const t = JSON.parse(stored);
-          yearTarget = location === "sol_emmen" ? (t.emmen || 0)
-            : location === "sol_tilburg" ? (t.tilburg || 0)
-            : (t.emmen || 0) + (t.tilburg || 0);
+    let baseSeries: Array<{
+      date: string;
+      endDate: string;
+      displayDate: string;
+      cylinders: number;
+      dryIce: number;
+      prevCylinders: number;
+    }> = [];
+
+    if (effectiveGranularity === "day" || ordersPerDay.length === 0) {
+      baseSeries = ordersPerDay.map((d) => ({
+        ...d,
+        endDate: d.date,
+      }));
+    } else {
+      const currentByIso = new Map<string, { cylinders: number; dryIce: number }>();
+      for (const d of ordersPerDay) {
+        currentByIso.set(d.date, { cylinders: d.cylinders, dryIce: d.dryIce });
+      }
+      const buckets = new Map<
+        string,
+        {
+          date: string;
+          endDate: string;
+          displayDate: string;
+          cylinders: number;
+          dryIce: number;
+          prevCylinders: number;
         }
-      } catch {}
+      >();
+
+      const now = new Date();
+      const effectiveEnd =
+        isYtdMode && dateRange.to.getTime() > now.getTime() ? now : dateRange.to;
+      const startDay = new Date(
+        dateRange.from.getFullYear(),
+        dateRange.from.getMonth(),
+        dateRange.from.getDate(),
+      );
+      const lastDay = new Date(
+        effectiveEnd.getFullYear(),
+        effectiveEnd.getMonth(),
+        effectiveEnd.getDate(),
+      );
+      const multiYear = startDay.getFullYear() !== lastDay.getFullYear();
+
+      const cursor = new Date(startDay);
+      let dayOffset = 0;
+      while (cursor.getTime() <= lastDay.getTime()) {
+        const iso = format(cursor, "yyyy-MM-dd");
+        const cur = currentByIso.get(iso);
+        const prevVal = dayOffset >= 0 && dayOffset < prevDailyByOffset.length ? prevDailyByOffset[dayOffset] || 0 : 0;
+
+        let bucketKey: string;
+        let displayDate: string;
+        if (effectiveGranularity === "week") {
+          const wkStart = startOfWeek(cursor, { weekStartsOn: 1 });
+          bucketKey = format(wkStart, "yyyy-MM-dd");
+          displayDate = `wk ${format(cursor, "I", { locale: nl })}`;
+        } else {
+          bucketKey = format(cursor, "yyyy-MM");
+          displayDate = format(cursor, multiYear ? "MMM yy" : "MMM", { locale: nl });
+        }
+
+        let bucket = buckets.get(bucketKey);
+        if (!bucket) {
+          bucket = {
+            date: iso,
+            endDate: iso,
+            displayDate,
+            cylinders: 0,
+            dryIce: 0,
+            prevCylinders: 0,
+          };
+          buckets.set(bucketKey, bucket);
+        }
+        bucket.endDate = iso;
+        bucket.cylinders += cur?.cylinders || 0;
+        bucket.dryIce += cur?.dryIce || 0;
+        bucket.prevCylinders += prevVal;
+
+        cursor.setDate(cursor.getDate() + 1);
+        dayOffset += 1;
+      }
+      baseSeries = Array.from(buckets.values());
     }
-    // Build prefix sum over ALL calendar days so weekends/holidays are included in prev-year cumulative
+
+    if (!cumulativeChart) {
+      return baseSeries.map((d) => ({ ...d, targetRamp: undefined as number | undefined }));
+    }
+
+    const yearTarget = isYtdMode ? configuredYearTarget : 0;
     const prevPrefix: number[] = [];
-    { let s = 0; for (const v of prevDailyByOffset) { s += v; prevPrefix.push(s); } }
+    {
+      let s = 0;
+      for (const v of prevDailyByOffset) {
+        s += v;
+        prevPrefix.push(s);
+      }
+    }
+    const periodStartIso = format(dateRange.from, "yyyy-MM-dd");
     let cumCyl = 0;
-    return ordersPerDay.map((d, i) => {
+    let cumIce = 0;
+    return baseSeries.map((d) => {
       cumCyl += d.cylinders;
-      // Calendar offset from period start → use ISO string to avoid local/UTC timezone mismatch
-      const periodStartIso = format(dateRange.from, "yyyy-MM-dd");
-      const calOffset = differenceInDays(new Date(d.date), new Date(periodStartIso));
+      cumIce += d.dryIce;
+      const calOffset = differenceInDays(new Date(d.endDate), new Date(periodStartIso));
       const cumPrev = calOffset >= 0 && calOffset < prevPrefix.length ? prevPrefix[calOffset] : 0;
-      const targetRamp = yearTarget > 0 ? Math.round(yearTarget * calendarYearProgress(new Date(d.date + "T00:00:00")).fraction) : undefined;
-      return { ...d, cylinders: cumCyl, prevCylinders: cumPrev, targetRamp };
+      const targetRamp =
+        yearTarget > 0
+          ? Math.round(yearTarget * calendarYearProgress(new Date(d.endDate + "T00:00:00")).fraction)
+          : undefined;
+      return {
+        ...d,
+        cylinders: cumCyl,
+        dryIce: cumIce,
+        prevCylinders: cumPrev,
+        targetRamp,
+      };
     });
-  }, [ordersPerDay, cumulativeChart, isYtdMode, dateRange.from, location, prevDailyByOffset]);
+  }, [
+    ordersPerDay,
+    effectiveGranularity,
+    cumulativeChart,
+    isYtdMode,
+    configuredYearTarget,
+    dateRange.from,
+    dateRange.to,
+    prevDailyByOffset,
+  ]);
 
   // Check if dry ice data is all zeros (hide from chart when irrelevant)
   const hasDryIceData = useMemo(() => {
@@ -887,12 +1063,74 @@ export function ProductionReports({
 
   // Gas category distribution from RPC (already aggregated)
   const gasCategoryDistribution = useMemo(() => {
-    return gasCategoryDistributionData.map(item => ({
-      name: item.category_name,
-      value: Number(item.total_cylinders) || 0,
-      color: "hsl(var(--primary))"
-    }));
+    return gasCategoryDistributionData.map((item) => {
+      const liters = parseCapacityLiters(item.category_name);
+      const color =
+        liters === null
+          ? "#64748b"
+          : liters >= 300
+            ? "#0D9488"
+            : liters <= 10
+              ? "#62B5E5"
+              : "#004B86";
+      return {
+        name: item.category_name,
+        value: Number(item.total_cylinders) || 0,
+        color,
+      };
+    });
   }, [gasCategoryDistributionData]);
+
+  // Portfolio mix (kanaal + verpakkingsgrootte)
+  const portfolioMix = useMemo(() => {
+    let externCyl = 0;
+    let internCyl = 0;
+    let verzamelCyl = 0;
+    let externCount = 0;
+    let internCount = 0;
+    for (const c of customerTotals) {
+      const kind = c.entity_kind ?? classifyReportCustomer(c.customer_name);
+      const qty = Number(c.total_cylinders) || 0;
+      if (kind === "intern") {
+        internCyl += qty;
+        if (qty > 0) internCount += 1;
+      } else if (kind === "verzamel") {
+        verzamelCyl += qty;
+      } else {
+        externCyl += qty;
+        if (qty > 0) externCount += 1;
+      }
+    }
+    const customerTotalCyl = externCyl + internCyl + verzamelCyl;
+
+    let smallCyl = 0;
+    let mediumCyl = 0;
+    let bundleCyl = 0;
+    let otherCapCyl = 0;
+    for (const cat of gasCategoryDistributionData) {
+      const liters = parseCapacityLiters(cat.category_name);
+      const qty = Number(cat.total_cylinders) || 0;
+      if (liters === null) otherCapCyl += qty;
+      else if (liters >= 300) bundleCyl += qty;
+      else if (liters <= 10) smallCyl += qty;
+      else mediumCyl += qty;
+    }
+    const sizeTotalCyl = smallCyl + mediumCyl + bundleCyl + otherCapCyl;
+
+    return {
+      externCyl,
+      internCyl,
+      verzamelCyl,
+      externCount,
+      internCount,
+      customerTotalCyl,
+      smallCyl,
+      mediumCyl,
+      bundleCyl,
+      otherCapCyl,
+      sizeTotalCyl,
+    };
+  }, [customerTotals, gasCategoryDistributionData]);
 
   // Determine which distribution data to show, limiting to top items
   const [showAllDistribution, setShowAllDistribution] = useState(false);
@@ -942,14 +1180,31 @@ export function ProductionReports({
     }
 
     if (activeTab === "klanten") {
+      const kindLabels: Record<"intern" | "verzamel" | "extern", string> = {
+        extern: "Extern (commercieel)",
+        intern: "Intern (SOL voorraad)",
+        verzamel: "Verzamel / onbekend",
+      };
+      const totalCyl = customerTotals.reduce((s, c) => s + (Number(c.total_cylinders) || 0), 0);
       return {
-        title: "Dagelijkse productie",
-        subtitle: `${locLabel} | ${periodLabel}`,
+        title: "Klantoverzicht",
+        subtitle: `${locLabel}${pressureSuffix} | ${periodLabel}`,
         columns: [
-          { header: "Datum", key: "date", width: 14 },
-          { header: "Cilinders", key: "cylinders", width: 12 },
+          { header: "Klant", key: "customer", width: 32 },
+          { header: "Type", key: "kind", width: 22 },
+          { header: "Cilinders", key: "cylinders", width: 14 },
+          { header: "Aandeel %", key: "pct", width: 10 },
         ] as { header: string; key: string; width?: number }[],
-        rows: dailyProduction.map(d => ({ date: d.production_date, cylinders: d.cylinder_count })),
+        rows: customerTotals.map((c) => {
+          const kind = c.entity_kind ?? classifyReportCustomer(c.customer_name);
+          const qty = Number(c.total_cylinders) || 0;
+          return {
+            customer: c.customer_name,
+            kind: kindLabels[kind],
+            cylinders: qty,
+            pct: totalCyl > 0 ? `${formatNumber((qty / totalCyl) * 100, 1)}%` : "0,0%",
+          };
+        }),
         dateRange: { from: dateRange.from, to: dateRange.to },
         location: locLabel,
       };
@@ -998,7 +1253,7 @@ export function ProductionReports({
       dateRange: { from: dateRange.from, to: dateRange.to },
       location: locLabel,
     };
-  }, [activeTab, gasTypeDistributionData, gasCategoryDistributionData, dailyProduction, locationSplit, dateRange, location, hideDigital, hideExternal, pressureFilter]);
+  }, [activeTab, gasTypeDistributionData, gasCategoryDistributionData, customerTotals, locationSplit, dateRange, location, hideDigital, hideExternal, pressureFilter]);
 
   if (loading) {
     return (
@@ -1030,9 +1285,76 @@ export function ProductionReports({
   const cylinderLabel = pressureFilter === "all"
     ? baseCylinderLabel
     : `${baseCylinderLabel} · ${pressureFilter} bar`;
-  const kpiTiles = (
+
+  const nowRef = new Date();
+  const effectivePeriodEnd = dateRange.to.getTime() > nowRef.getTime() ? nowRef : dateRange.to;
+  const elapsedWorkdays = countWorkdaysInclusive(dateRange.from, effectivePeriodEnd);
+  const effectivePrevEndCap = new Date(effectivePeriodEnd);
+  effectivePrevEndCap.setFullYear(comparisonRange.from.getFullYear());
+  const effectivePrevEnd =
+    comparisonRange.to.getTime() > effectivePrevEndCap.getTime() && dateRange.to.getTime() > nowRef.getTime()
+      ? effectivePrevEndCap
+      : comparisonRange.to;
+  const prevWorkdays = countWorkdaysInclusive(comparisonRange.from, effectivePrevEnd);
+
+  const avgPerWorkdayCurrent = Math.round(cylinderValue / elapsedWorkdays);
+  const avgPerWorkdayPrevious = Math.round(previousCylinderValue / prevWorkdays);
+  const workdayTrend = calculateTrend(avgPerWorkdayCurrent, avgPerWorkdayPrevious);
+
+  const avgPerRecord = cylinderStats.total > 0 ? Math.round(cylinderValue / cylinderStats.total) : 0;
+  const pacePct =
+    previousCylinderValue > 0 ? Math.min(250, Math.round((cylinderValue / previousCylinderValue) * 100)) : null;
+  const paceTone: "up" | "down" | "neutral" =
+    pacePct === null ? "neutral" : pacePct >= 100 ? "up" : pacePct < 90 ? "down" : "neutral";
+  const paceLabel =
+    pacePct === null ? undefined : pacePct >= 100 ? "Voor" : pacePct >= 90 ? "Op koers" : "Achter";
+
+  // Run-rate prognose voor lopend jaar (YTD) of lopende kalendermaand (MTD)
+  const isRunningCurrentMonth =
+    isSameMonth(dateRange.from, nowRef) &&
+    isSameYear(dateRange.from, nowRef) &&
+    dateRange.from.getDate() === 1 &&
+    nowRef.getTime() < endOfMonth(nowRef).getTime();
+  const isRunningCurrentYear =
+    isSameYear(dateRange.from, nowRef) &&
+    isSameDay(dateRange.from, startOfYear(nowRef)) &&
+    nowRef.getTime() < endOfYear(nowRef).getTime();
+
+  const runRateProjection = (() => {
+    if (cylinderValue <= 0 || elapsedWorkdays <= 0) return null;
+    if (isRunningCurrentMonth) {
+      const totalMonthWd = countWorkdaysInclusive(startOfMonth(nowRef), endOfMonth(nowRef));
+      const projected = Math.round((cylinderValue / elapsedWorkdays) * totalMonthWd);
+      return {
+        scope: "maand" as const,
+        label: "Maandprognose (werkdagtempo)",
+        projected,
+        elapsedWd: elapsedWorkdays,
+        totalWd: totalMonthWd,
+        targetPct: null as number | null,
+      };
+    }
+    if (isRunningCurrentYear) {
+      const totalYearWd = countWorkdaysInclusive(startOfYear(nowRef), endOfYear(nowRef));
+      const projected = Math.round((cylinderValue / elapsedWorkdays) * totalYearWd);
+      const targetPct =
+        configuredYearTarget > 0 ? Math.round((projected / configuredYearTarget) * 100) : null;
+      return {
+        scope: "jaar" as const,
+        label: "Jaarprognose (werkdagtempo)",
+        projected,
+        elapsedWd: elapsedWorkdays,
+        totalWd: totalYearWd,
+        targetPct,
+      };
+    }
+    return null;
+  })();
+
+  const primaryKpiTiles = (
     <>
       <ReportKpiTile
+        accent="blue"
         label={cylinderLabel}
         value={formatNumber(cylinderValue, 0)}
         change={reportChange(cylinderValue, previousCylinderValue)}
@@ -1041,6 +1363,7 @@ export function ProductionReports({
       />
       {showDryIce && (
         <ReportKpiTile
+          accent="sky"
           label="Droogijs · ordervolume"
           value={<>{formatNumber(dryIceStats.totalKg, 0)} <span className="text-base font-normal text-muted-foreground">kg</span></>}
           change={reportChange(dryIceStats.totalKg, previousPeriodStats.totalDryIce)}
@@ -1050,10 +1373,58 @@ export function ProductionReports({
       )}
     </>
   );
+
+  const extendedKpiTiles = (
+    <>
+      <ReportKpiTile
+        accent="sky"
+        label="Gemiddeld per werkdag"
+        value={formatNumber(avgPerWorkdayCurrent, 0)}
+        change={reportChange(avgPerWorkdayCurrent, avgPerWorkdayPrevious)}
+        changeTone={trendTone(workdayTrend)}
+        note={`cilinders/werkdag (${elapsedWorkdays} wd) · vorig ${formatNumber(avgPerWorkdayPrevious, 0)}`}
+      />
+      <ReportKpiTile
+        accent="blue"
+        label="Externe klanten"
+        value={formatNumber(portfolioMix.externCount, 0)}
+        note={
+          portfolioMix.internCyl > 0
+            ? `gem. ${formatNumber(avgPerRecord, 0)} cil./regel · excl. ${formatNumber(portfolioMix.internCyl, 0)} intern SOL`
+            : `gem. ${formatNumber(avgPerRecord, 0)} cilinders per productieregel`
+        }
+      />
+      <ReportKpiTile
+        accent={paceTone === "down" ? "coral" : "teal"}
+        label="Tempo t.o.v. vergelijking"
+        value={pacePct !== null ? `${pacePct}%` : "—"}
+        change={paceLabel}
+        changeTone={paceTone}
+        note={
+          pacePct !== null
+            ? `${formatNumber(cylinderValue, 0)} vs. ${formatNumber(previousCylinderValue, 0)} (${comparisonRange.label})${
+                configuredYearTarget > 0 && isSameYear(dateRange.from, dateRange.to)
+                  ? ` · jaardoel ${Math.round((cylinderValue / configuredYearTarget) * 100)}%`
+                  : ""
+              }`
+            : "Geen vergelijkbare basis in vorige periode"
+        }
+      />
+    </>
+  );
+
   const locationTotal = locationSplit.emmen + locationSplit.tilburg;
   const emmenPct = locationTotal > 0 ? Math.round((locationSplit.emmen / locationTotal) * 100) : 0;
   const pressureTotal = pressureSplit.p200 + pressureSplit.p300;
   const p300Pct = pressureTotal > 0 ? Math.round((pressureSplit.p300 / pressureTotal) * 1000) / 10 : 0;
+  const bundlePct =
+    portfolioMix.sizeTotalCyl > 0
+      ? Math.round((portfolioMix.bundleCyl / portfolioMix.sizeTotalCyl) * 1000) / 10
+      : 0;
+  const externSharePct =
+    portfolioMix.customerTotalCyl > 0
+      ? Math.round((portfolioMix.externCyl / portfolioMix.customerTotalCyl) * 1000) / 10
+      : 0;
 
   const periodControls = (
     <>
@@ -1139,7 +1510,7 @@ export function ProductionReports({
                 "h-6 rounded-[4px] px-2 text-xs font-medium tabular-nums transition-colors",
                 active
                   ? opt.value === "300"
-                    ? "bg-amber-500 text-white shadow-xs dark:text-slate-950"
+                    ? "bg-amber-500 font-semibold text-slate-950 shadow-xs"
                     : "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
                   : "text-muted-foreground hover:text-foreground",
               )}
@@ -1270,7 +1641,7 @@ export function ProductionReports({
                       dryIceOrders: dryIceStats.total,
                       dryIceCompleted: dryIceStats.completed,
                       dryIcePlanned: dryIceStats.pending,
-                      activeCustomers: customerTotals.length,
+                      activeCustomers: portfolioMix.externCount > 0 ? portfolioMix.externCount : customerTotals.length,
                       avgPerWorkday: Math.round(cylinderValue / wd),
                       prevAvgPerWorkday: Math.round(previousCylinderValue / wdPrev),
                       workdaysCount: wd,
@@ -1309,51 +1680,165 @@ export function ProductionReports({
       {!loadError && <>
         <TabsContent value="overzicht" className="mt-0 space-y-4">
           {showKpis ? (
-            <KPIDashboard embedded leadingTiles={kpiTiles} location={location} refreshKey={refreshKey} dateRange={dateRange} hideDigital={hideDigital} hideExternal={hideExternal} pressureFilter={pressureFilter} />
+            <div className="space-y-3">
+              <div className={cn("grid grid-cols-2 gap-3", showDryIce ? "md:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-4")}>
+                {primaryKpiTiles}
+                {extendedKpiTiles}
+              </div>
+              <KPIDashboard
+                anomaliesOnly
+                location={location}
+                refreshKey={refreshKey}
+                dateRange={dateRange}
+                hideDigital={hideDigital}
+                hideExternal={hideExternal}
+                pressureFilter={pressureFilter}
+              />
+            </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">{kpiTiles}</div>
+            <div className="grid grid-cols-2 gap-3">{primaryKpiTiles}</div>
           )}
-          {(locationTotal > 0 && location === "all") ||
-          (pressureFilter === "all" && pressureSplit.p300 > 0) ||
-          (hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0) ? (
-            <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-              {location === "all" && locationTotal > 0 && (
-                <span>
-                  <span className="font-medium text-foreground">Locaties:</span> Emmen {formatNumber(locationSplit.emmen, 0)} ({emmenPct}%) · Tilburg {formatNumber(locationSplit.tilburg, 0)} ({100 - emmenPct}%)
-                </span>
-              )}
-              {pressureFilter === "all" && pressureSplit.p300 > 0 && (
-                <span>
-                  <span className="font-medium text-foreground">Druk:</span> 200 bar {formatNumber(pressureSplit.p200, 0)} ({formatNumber(100 - p300Pct, 1)}%) ·{" "}
-                  <span className="font-medium text-amber-800 dark:text-amber-300">
-                    300 bar {formatNumber(pressureSplit.p300, 0)} ({formatNumber(p300Pct, 1)}%)
+
+          {/* Managementsamenvatting */}
+          {(cylinderValue > 0 || dryIceStats.totalKg > 0) && (
+            <div className="rounded-lg border border-border/80 border-l-[3px] border-l-sol-blue bg-card px-4 py-3 shadow-xs dark:border-l-sol-sky">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/60">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-sol-blue dark:text-sol-sky">
+                    Managementsamenvatting
                   </span>
-                </span>
-              )}
-              {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.total > 0 && (
-                <span>
-                  <span className="font-medium text-foreground">Soort:</span> fysiek {formatNumber(digitalPhysicalSplit.physical, 0)} ({digitalPhysicalSplit.physicalPercent}%) · digitaal {formatNumber(digitalPhysicalSplit.digital, 0)} ({digitalPhysicalSplit.digitalPercent}%)
-                </span>
-              )}
-            </p>
-          ) : null}
+                </div>
+                {runRateProjection && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sol-teal/30 bg-sol-teal/10 px-2.5 py-0.5 text-xs font-medium text-sol-teal tabular-nums">
+                    {runRateProjection.label}: <strong>~{formatNumber(runRateProjection.projected, 0)} cil.</strong>
+                    {runRateProjection.targetPct !== null && (
+                      <span>({runRateProjection.targetPct}% van jaardoel)</span>
+                    )}
+                  </span>
+                )}
+              </div>
+              <div className="mt-2.5 grid grid-cols-1 gap-2.5 text-xs leading-relaxed text-muted-foreground md:grid-cols-3">
+                <div>
+                  <span className="font-semibold text-foreground">Productietempo: </span>
+                  {formatNumber(cylinderValue, 0)} cilinders ({reportChange(cylinderValue, previousCylinderValue)} t.o.v.{" "}
+                  {comparisonRange.label}), gemiddeld{" "}
+                  <strong className="font-semibold text-foreground">{formatNumber(avgPerWorkdayCurrent, 0)}</strong>{" "}
+                  cil./werkdag.
+                </div>
+                <div>
+                  <span className="font-semibold text-foreground">Vestiging & druk: </span>
+                  {location === "all" && locationTotal > 0 ? (
+                    <>
+                      SOL Emmen <strong className="text-foreground">{emmenPct}%</strong> (
+                      {reportChange(locationSplit.emmen, prevLocationSplit.emmen)}) · SOL Tilburg{" "}
+                      <strong className="text-foreground">{100 - emmenPct}%</strong> (
+                      {reportChange(locationSplit.tilburg, prevLocationSplit.tilburg)})
+                    </>
+                  ) : (
+                    <>{locationLabel}</>
+                  )}
+                  {pressureFilter === "all" && pressureSplit.p300 > 0 && (
+                    <>
+                      {" "}· <span className="font-medium text-amber-800 dark:text-amber-300">300 bar {formatNumber(p300Pct, 1)}%</span>
+                    </>
+                  )}
+                  .
+                </div>
+                <div>
+                  <span className="font-semibold text-foreground">Portfolio-mix: </span>
+                  {portfolioMix.customerTotalCyl > 0 ? (
+                    <>
+                      <strong className="text-foreground">{formatNumber(externSharePct, 1)}%</strong> directe externe
+                      klantorders
+                    </>
+                  ) : (
+                    <>Geen klantuitsplitsing</>
+                  )}
+                  {portfolioMix.sizeTotalCyl > 0 && (
+                    <>
+                      {" "}· bundels (≥300 L) <strong className="text-foreground">{formatNumber(bundlePct, 1)}%</strong>
+                    </>
+                  )}
+                  {hasDigitalTypes && !hideDigital && digitalPhysicalSplit.digital > 0 && (
+                    <> · digitaal {digitalPhysicalSplit.digitalPercent}%</>
+                  )}
+                  .
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Dashboard Grid */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
             {/* Main Chart - Spans 2 cols */}
             <Card className="xl:col-span-2 shadow-sm" id="production-chart">
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-base font-medium">{cumulativeChart ? "Cumulatieve productie" : "Productie per dag"}</CardTitle>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CardTitle className="text-base font-semibold">
+                      {cumulativeChart
+                        ? "Cumulatieve productie"
+                        : effectiveGranularity === "month"
+                          ? "Productie per maand"
+                          : effectiveGranularity === "week"
+                            ? "Productie per week"
+                            : "Productie per dag"}
+                    </CardTitle>
                     {isYtdMode && (
-                      <Badge variant="outline" className="h-5 text-primary border-primary/40">Jaar t/m vandaag</Badge>
+                      <Badge variant="outline" className="h-5 border-sol-blue/35 text-sol-blue dark:border-sol-sky/40 dark:text-sol-sky">
+                        Jaar t/m vandaag
+                      </Badge>
                     )}
                     {cumulativeChart && (
-                      <Badge variant="outline" className="text-[10px] h-5 text-warning border-warning/40">Cumulatief</Badge>
+                      <Badge variant="outline" className="h-5 text-[11px] border-sol-teal/40 text-sol-teal">
+                        Cumulatief
+                      </Badge>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button variant={showDataTable ? "default" : "outline"} size="sm" aria-pressed={showDataTable} onClick={() => setShowDataTable(!showDataTable)}>Tabel</Button>
+                    {spanDays > 14 && (
+                      <div
+                        role="group"
+                        aria-label="Tijdsindeling grafiek"
+                        className="inline-flex items-center rounded-md border bg-slate-100/90 p-0.5 dark:bg-muted/50"
+                      >
+                        {(
+                          [
+                            { value: "day", label: "Dag" },
+                            { value: "week", label: "Week" },
+                            { value: "month", label: "Maand" },
+                          ] as const
+                        ).map((opt) => {
+                          const active = effectiveGranularity === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setChartGranularity(opt.value)}
+                              className={cn(
+                                "h-6 rounded-[4px] px-2 text-xs font-medium transition-colors",
+                                active
+                                  ? "bg-sol-blue text-white shadow-xs dark:bg-sol-sky dark:text-slate-950"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <Button
+                      variant={showDataTable ? "default" : "outline"}
+                      size="sm"
+                      className="h-7 text-xs"
+                      aria-pressed={showDataTable}
+                      onClick={() => setShowDataTable(!showDataTable)}
+                    >
+                      Tabel
+                    </Button>
                     <Button
                       variant={showPrevYear ? "default" : "outline"}
                       size="sm"
@@ -1373,20 +1858,63 @@ export function ProductionReports({
                       Cumulatief
                     </Button>
                     {showDryIce && hasDryIceData ? (
-                      <ToggleGroup type="single" value={productionChartView} onValueChange={(v) => v && setProductionChartView(v as any)} size="sm">
+                      <ToggleGroup
+                        type="single"
+                        value={productionChartView}
+                        onValueChange={(v) => v && setProductionChartView(v as any)}
+                        size="sm"
+                      >
                         <ToggleGroupItem value="both" size="sm" className="h-7 text-xs">Beide</ToggleGroupItem>
                         <ToggleGroupItem value="cylinders" size="sm" className="h-7 text-xs">Cilinders</ToggleGroupItem>
                         <ToggleGroupItem value="dryIce" size="sm" className="h-7 text-xs">Droogijs</ToggleGroupItem>
                       </ToggleGroup>
-                    ) : (
-                      <span className="text-xs text-muted-foreground px-2 h-7 flex items-center">Cilinders</span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
                 {ordersPerDay.length > 0 && showDataTable ? (
-                  <div className="max-h-[400px] overflow-auto"><table className="w-full text-sm"><caption className="text-left pb-3 text-muted-foreground">{cumulativeChart ? "Cumulatief" : "Per dag"} · cilinders · {comparisonRange.label}</caption><thead className="sticky top-0 bg-card"><tr><th className="text-left p-3">Datum</th><th className="text-right p-3">Cilinders</th>{showPrevYear && <><th className="text-right p-3">Vergelijkingsperiode</th><th className="text-right p-3">Verschil (%)</th></>}</tr></thead><tbody>{chartData.map(row => <tr key={row.date} className="border-b"><td className="p-3">{format(new Date(row.date + "T00:00:00"), "d MMM yyyy", { locale: nl })}</td><td className="text-right p-3 tabular-nums">{formatNumber(row.cylinders, 0)}</td>{showPrevYear && <><td className="text-right p-3 tabular-nums">{formatNumber(row.prevCylinders, 0)}</td><td className="text-right p-3 tabular-nums">{reportChange(row.cylinders, row.prevCylinders)}</td></>}</tr>)}</tbody></table></div>
+                  <div className="max-h-[400px] overflow-auto">
+                    <table className="w-full text-sm">
+                      <caption className="text-left pb-3 text-muted-foreground">
+                        {cumulativeChart ? "Cumulatief" : effectiveGranularity === "month" ? "Per maand" : effectiveGranularity === "week" ? "Per week" : "Per dag"} · {comparisonRange.label}
+                      </caption>
+                      <thead className="sticky top-0 bg-card">
+                        <tr>
+                          <th className="text-left p-3">Periode</th>
+                          <th className="text-right p-3">Cilinders</th>
+                          {showDryIce && hasDryIceData && <th className="text-right p-3">Droogijs (kg)</th>}
+                          {showPrevYear && (
+                            <>
+                              <th className="text-right p-3">Vergelijkingsperiode</th>
+                              <th className="text-right p-3">Verschil (%)</th>
+                            </>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chartData.map((row) => (
+                          <tr key={row.date} className="border-b">
+                            <td className="p-3">
+                              {effectiveGranularity === "day"
+                                ? format(new Date(row.date + "T00:00:00"), "d MMM yyyy", { locale: nl })
+                                : row.displayDate}
+                            </td>
+                            <td className="text-right p-3 tabular-nums">{formatNumber(row.cylinders, 0)}</td>
+                            {showDryIce && hasDryIceData && (
+                              <td className="text-right p-3 tabular-nums">{formatNumber(row.dryIce, 0)}</td>
+                            )}
+                            {showPrevYear && (
+                              <>
+                                <td className="text-right p-3 tabular-nums">{formatNumber(row.prevCylinders, 0)}</td>
+                                <td className="text-right p-3 tabular-nums">{reportChange(row.cylinders, row.prevCylinders)}</td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : ordersPerDay.length > 0 ? (
                   <ResponsiveContainer width="100%" height={300}>
                     <ComposedChart data={chartData}>
@@ -1400,52 +1928,132 @@ export function ProductionReports({
                           <stop offset="100%" stopColor="hsl(var(--dryice))" stopOpacity={0.02} />
                         </linearGradient>
                         <linearGradient id="gradientPrevYear" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="hsl(var(--muted-foreground))" stopOpacity={0.25} />
+                          <stop offset="0%" stopColor="hsl(var(--muted-foreground))" stopOpacity={0.22} />
                           <stop offset="100%" stopColor="hsl(var(--muted-foreground))" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                      <XAxis dataKey="displayDate" className="text-xs" tickLine={false} axisLine={false} />
-                      <YAxis className="text-xs" tickFormatter={(value) => formatNumber(value, 0)} tickLine={false} axisLine={false} domain={[0, "auto"]} width={76} />
-                      {/* Weekend shading */}
-                      {chartData.map((item, idx) => {
-                        const d = new Date(item.date);
-                        const day = d.getDay();
-                        if (day === 0 || day === 6) {
-                          return (
-                            <ReferenceArea
-                              key={`weekend-${idx}`}
-                              x1={item.displayDate}
-                              x2={item.displayDate}
-                              fill="hsl(var(--muted))"
-                              fillOpacity={0.5}
-                              stroke="none"
-                            />
-                          );
-                        }
-                        return null;
-                      })}
+                      <XAxis dataKey="displayDate" className="text-xs" tickLine={false} axisLine={false} minTickGap={16} />
+                      {(!hasDryIceData || productionChartView !== "dryIce") && (
+                        <YAxis
+                          yAxisId="cyl"
+                          className="text-xs"
+                          tickFormatter={(value) => formatNumber(value, 0)}
+                          tickLine={false}
+                          axisLine={false}
+                          domain={[0, "auto"]}
+                          width={72}
+                        />
+                      )}
+                      {showDryIce && hasDryIceData && (productionChartView === "both" || productionChartView === "dryIce") && (
+                        <YAxis
+                          yAxisId="ice"
+                          orientation={productionChartView === "dryIce" ? "left" : "right"}
+                          className="text-xs"
+                          tickFormatter={(value) => `${formatNumber(value, 0)} kg`}
+                          tickLine={false}
+                          axisLine={false}
+                          domain={[0, "auto"]}
+                          width={78}
+                        />
+                      )}
+                      {/* Weekend shading only on uncluttered daily ranges */}
+                      {effectiveGranularity === "day" &&
+                        !cumulativeChart &&
+                        chartData.length <= 45 &&
+                        chartData.map((item, idx) => {
+                          const d = new Date(item.date);
+                          const day = d.getDay();
+                          if (day === 0 || day === 6) {
+                            return (
+                              <ReferenceArea
+                                key={`weekend-${idx}`}
+                                yAxisId={hasDryIceData && productionChartView === "dryIce" ? "ice" : "cyl"}
+                                x1={item.displayDate}
+                                x2={item.displayDate}
+                                fill="hsl(var(--muted))"
+                                fillOpacity={0.45}
+                                stroke="none"
+                              />
+                            );
+                          }
+                          return null;
+                        })}
                       <Tooltip
-                        formatter={(value: number, name: string) => [`${formatNumber(value, 0)} cilinders`, name]}
-                        contentStyle={{ borderRadius: "10px", border: "1px solid hsl(var(--border))", boxShadow: "0 4px 16px rgba(0,0,0,0.1)", backgroundColor: "hsl(var(--background))", padding: "10px 14px", fontSize: "13px" }}
+                        formatter={(value: number, name: string) => {
+                          const isIce = String(name).toLowerCase().includes("droogijs");
+                          return [`${formatNumber(value, 0)} ${isIce ? "kg" : "cilinders"}`, name];
+                        }}
+                        contentStyle={{
+                          borderRadius: "10px",
+                          border: "1px solid hsl(var(--border))",
+                          boxShadow: "0 4px 16px rgba(0,0,0,0.1)",
+                          backgroundColor: "hsl(var(--background))",
+                          padding: "10px 14px",
+                          fontSize: "13px",
+                        }}
                         labelStyle={{ fontWeight: 600, marginBottom: 4, color: "hsl(var(--foreground))" }}
                         itemStyle={{ padding: "2px 0" }}
                       />
                       <Legend />
                       {/* Prev year ghost area */}
-                      {showPrevYear && (productionChartView === "both" || productionChartView === "cylinders") && (
-                        <Area type="monotone" dataKey="prevCylinders" name={isYtdMode ? "Cilinders vorig jaar" : "Cilinders vorige periode"} stroke="hsl(var(--muted-foreground))" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradientPrevYear)" dot={false} activeDot={{ r: 3 }} />
+                      {showPrevYear && (!hasDryIceData || productionChartView === "both" || productionChartView === "cylinders") && (
+                        <Area
+                          yAxisId="cyl"
+                          type="monotone"
+                          dataKey="prevCylinders"
+                          name={isYtdMode ? "Cilinders vorig jaar" : "Cilinders vorige periode"}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeWidth={1.5}
+                          strokeDasharray="4 2"
+                          fill="url(#gradientPrevYear)"
+                          dot={false}
+                          activeDot={{ r: 3 }}
+                        />
                       )}
-                      {/* Current year areas */}
-                      {(productionChartView === "both" || productionChartView === "cylinders") && (
-                        <Area type="monotone" dataKey="cylinders" name="Cilinders" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#gradientCylinders)" dot={false} activeDot={{ r: 4, strokeWidth: 2, fill: "hsl(var(--primary))" }} />
+                      {/* Current year cylinders */}
+                      {(!hasDryIceData || productionChartView === "both" || productionChartView === "cylinders") && (
+                        <Area
+                          yAxisId="cyl"
+                          type="monotone"
+                          dataKey="cylinders"
+                          name="Cilinders"
+                          stroke="hsl(var(--primary))"
+                          strokeWidth={2}
+                          fill="url(#gradientCylinders)"
+                          dot={false}
+                          activeDot={{ r: 4, strokeWidth: 2, fill: "hsl(var(--primary))" }}
+                        />
                       )}
-                      {(productionChartView === "both" || productionChartView === "dryIce") && hasDryIceData && (
-                        <Area type="monotone" dataKey="dryIce" name="Droogijs" stroke="hsl(var(--dryice))" strokeWidth={2} fill="url(#gradientDryIce)" dot={false} activeDot={{ r: 4, strokeWidth: 2 }} />
+                      {/* Dry ice on independent right Y-axis (kg) */}
+                      {showDryIce && hasDryIceData && (productionChartView === "both" || productionChartView === "dryIce") && (
+                        <Area
+                          yAxisId="ice"
+                          type="monotone"
+                          dataKey="dryIce"
+                          name="Droogijs (kg)"
+                          stroke="hsl(var(--dryice))"
+                          strokeWidth={2}
+                          fill="url(#gradientDryIce)"
+                          dot={false}
+                          activeDot={{ r: 4, strokeWidth: 2 }}
+                        />
                       )}
                       {/* Target ramp line (cumulative mode only) */}
-                      {cumulativeChart && chartData.some(d => d.targetRamp !== undefined) && (
-                        <Area type="linear" dataKey="targetRamp" name="Doelstelling" stroke="hsl(var(--sol-coral))" strokeWidth={1.75} strokeDasharray="5 3" fill="none" dot={false} activeDot={false} legendType="plainline" />
+                      {cumulativeChart && chartData.some((d) => d.targetRamp !== undefined) && (
+                        <Area
+                          yAxisId="cyl"
+                          type="linear"
+                          dataKey="targetRamp"
+                          name="Jaardoelstelling"
+                          stroke="hsl(var(--sol-teal))"
+                          strokeWidth={1.75}
+                          strokeDasharray="5 3"
+                          fill="none"
+                          dot={false}
+                          activeDot={false}
+                          legendType="plainline"
+                        />
                       )}
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -1571,11 +2179,67 @@ export function ProductionReports({
                   )
                 ) : currentDistributionData.length > 0 ? (
                   <>
-                  <div className="space-y-3 py-2">
-                    {currentDistributionData.map(entry => {
+                  {distributionView === "category" && portfolioMix.sizeTotalCyl > 0 && (
+                    <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-md border bg-muted/30 p-2 text-[11px]">
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <span className="h-2 w-2 rounded-full bg-sol-sky" />
+                          ≤10 L
+                        </span>
+                        <p className="font-semibold tabular-nums text-foreground">
+                          {formatNumber((portfolioMix.smallCyl / portfolioMix.sizeTotalCyl) * 100, 1)}%
+                        </p>
+                      </div>
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <span className="h-2 w-2 rounded-full bg-sol-blue" />
+                          20–50 L
+                        </span>
+                        <p className="font-semibold tabular-nums text-foreground">
+                          {formatNumber((portfolioMix.mediumCyl / portfolioMix.sizeTotalCyl) * 100, 1)}%
+                        </p>
+                      </div>
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <span className="h-2 w-2 rounded-full bg-sol-teal" />
+                          Bundels
+                        </span>
+                        <p className="font-semibold tabular-nums text-foreground">
+                          {formatNumber((portfolioMix.bundleCyl / portfolioMix.sizeTotalCyl) * 100, 1)}%
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-3 py-1">
+                    {currentDistributionData.map((entry) => {
                       const total = currentDistributionData.reduce((sum, item) => sum + item.value, 0);
-                      const share = total > 0 ? entry.value / total * 100 : 0;
-                      return <div key={entry.name} className="space-y-1.5"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-sm"><span className="break-words">{entry.name}</span><span className="tabular-nums font-medium">{formatNumber(entry.value, 0)} <span className="text-muted-foreground font-normal">({formatNumber(share, 1)}%)</span></span></div><div className="h-2 bg-muted rounded overflow-hidden"><div className="h-full bg-primary" style={{ width: `${share}%` }} /></div></div>;
+                      const share = total > 0 ? (entry.value / total) * 100 : 0;
+                      return (
+                        <div key={entry.name} className="space-y-1.5">
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-sm">
+                            <span className="inline-flex items-center gap-2 min-w-0">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                                style={{ backgroundColor: entry.color }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate" title={entry.name}>
+                                {entry.name}
+                              </span>
+                            </span>
+                            <span className="tabular-nums font-medium">
+                              {formatNumber(entry.value, 0)}{" "}
+                              <span className="text-muted-foreground font-normal">({formatNumber(share, 1)}%)</span>
+                            </span>
+                          </div>
+                          <div className="h-2 bg-muted rounded overflow-hidden">
+                            <div
+                              className="h-full rounded transition-all"
+                              style={{ width: `${share}%`, backgroundColor: entry.color }}
+                            />
+                          </div>
+                        </div>
+                      );
                     })}
                   </div>
                   {(distributionView === "type" ? gasTypeDistribution : gasCategoryDistribution).length > MAX_DISTRIBUTION_ITEMS && (
@@ -1587,7 +2251,7 @@ export function ProductionReports({
                       {showAllDistribution ? (
                         <><ChevronUp className="h-3 w-3" />Toon minder</>
                       ) : (
-                        <><ChevronDown className="h-3 w-3" />Toon alle {(distributionView === "type" ? gasTypeDistribution : gasCategoryDistribution).length} types</>
+                        <><ChevronDown className="h-3 w-3" />Toon alle {(distributionView === "type" ? gasTypeDistribution : gasCategoryDistribution).length} items</>
                       )}
                     </Button>
                   )}
@@ -1601,8 +2265,8 @@ export function ProductionReports({
               </CardContent>
             </Card>
 
-            {/* Top 5 Customers widget */}
-            <div className="xl:col-span-3">
+            {/* Top 5 Customers widget (2 cols) + Portfolio-opbouw (1 col) */}
+            <div className="xl:col-span-2">
               <Suspense fallback={<ChartLoadingFallback />}>
                 <TopCustomersWidget
                   refreshKey={refreshKey}
@@ -1614,6 +2278,152 @@ export function ProductionReports({
                 />
               </Suspense>
             </div>
+
+            <Card className="xl:col-span-1 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Package className="h-4 w-4 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
+                  Portfolio-opbouw
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Verhouding klantorders vs. interne voorraad en verpakkingsmix
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Kanaalmix */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span>Kanaalverdeling</span>
+                    <span className="tabular-nums">{formatNumber(portfolioMix.customerTotalCyl, 0)} cil.</span>
+                  </div>
+                  {portfolioMix.customerTotalCyl > 0 ? (
+                    <>
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                        {portfolioMix.externCyl > 0 && (
+                          <div
+                            className="h-full bg-sol-blue dark:bg-sol-sky"
+                            style={{ width: `${(portfolioMix.externCyl / portfolioMix.customerTotalCyl) * 100}%` }}
+                            title={`Externe klanten: ${formatNumber(portfolioMix.externCyl, 0)}`}
+                          />
+                        )}
+                        {portfolioMix.internCyl > 0 && (
+                          <div
+                            className="h-full bg-sol-teal"
+                            style={{ width: `${(portfolioMix.internCyl / portfolioMix.customerTotalCyl) * 100}%` }}
+                            title={`Intern (SOL voorraad): ${formatNumber(portfolioMix.internCyl, 0)}`}
+                          />
+                        )}
+                        {portfolioMix.verzamelCyl > 0 && (
+                          <div
+                            className="h-full bg-slate-400 dark:bg-slate-500"
+                            style={{ width: `${(portfolioMix.verzamelCyl / portfolioMix.customerTotalCyl) * 100}%` }}
+                            title={`Verzamel / onbekend: ${formatNumber(portfolioMix.verzamelCyl, 0)}`}
+                          />
+                        )}
+                      </div>
+                      <div className="space-y-1.5 text-xs">
+                        {[
+                          {
+                            label: "Externe klanten",
+                            value: portfolioMix.externCyl,
+                            dot: "bg-sol-blue dark:bg-sol-sky",
+                          },
+                          {
+                            label: "Interne voorraad (SOL)",
+                            value: portfolioMix.internCyl,
+                            dot: "bg-sol-teal",
+                          },
+                          {
+                            label: "Verzamel / onbekend",
+                            value: portfolioMix.verzamelCyl,
+                            dot: "bg-slate-400 dark:bg-slate-500",
+                          },
+                        ]
+                          .filter((item) => item.value > 0)
+                          .map((item) => {
+                            const pct = (item.value / portfolioMix.customerTotalCyl) * 100;
+                            return (
+                              <div key={item.label} className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                                  <span className={cn("h-2 w-2 rounded-full", item.dot)} />
+                                  {item.label}
+                                </span>
+                                <span className="font-medium tabular-nums text-foreground">
+                                  {formatNumber(item.value, 0)}{" "}
+                                  <span className="font-normal text-muted-foreground">({formatNumber(pct, 1)}%)</span>
+                                </span>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Geen kanaalgegevens voor deze periode.</p>
+                  )}
+                </div>
+
+                {/* Verpakkingsmix */}
+                <div className="border-t pt-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span>Verpakkingsmix</span>
+                    <span className="tabular-nums">{formatNumber(portfolioMix.sizeTotalCyl, 0)} cil.-eq.</span>
+                  </div>
+                  {portfolioMix.sizeTotalCyl > 0 ? (
+                    <>
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                        {portfolioMix.bundleCyl > 0 && (
+                          <div
+                            className="h-full bg-sol-teal"
+                            style={{ width: `${(portfolioMix.bundleCyl / portfolioMix.sizeTotalCyl) * 100}%` }}
+                            title={`Bundels (≥300 L): ${formatNumber(portfolioMix.bundleCyl, 0)}`}
+                          />
+                        )}
+                        {portfolioMix.mediumCyl > 0 && (
+                          <div
+                            className="h-full bg-sol-blue"
+                            style={{ width: `${(portfolioMix.mediumCyl / portfolioMix.sizeTotalCyl) * 100}%` }}
+                            title={`Standaard (20–50 L): ${formatNumber(portfolioMix.mediumCyl, 0)}`}
+                          />
+                        )}
+                        {portfolioMix.smallCyl > 0 && (
+                          <div
+                            className="h-full bg-sol-sky"
+                            style={{ width: `${(portfolioMix.smallCyl / portfolioMix.sizeTotalCyl) * 100}%` }}
+                            title={`Klein / medisch (≤10 L): ${formatNumber(portfolioMix.smallCyl, 0)}`}
+                          />
+                        )}
+                      </div>
+                      <div className="space-y-1.5 text-xs">
+                        {[
+                          { label: "Bundels (≥300 L)", value: portfolioMix.bundleCyl, dot: "bg-sol-teal" },
+                          { label: "Standaard (20–50 L)", value: portfolioMix.mediumCyl, dot: "bg-sol-blue" },
+                          { label: "Klein / medisch (≤10 L)", value: portfolioMix.smallCyl, dot: "bg-sol-sky" },
+                          ...(portfolioMix.otherCapCyl > 0
+                            ? [{ label: "Overig / onbekend", value: portfolioMix.otherCapCyl, dot: "bg-slate-400" }]
+                            : []),
+                        ].map((item) => {
+                          const pct = (item.value / portfolioMix.sizeTotalCyl) * 100;
+                          return (
+                            <div key={item.label} className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-2 text-muted-foreground">
+                                <span className={cn("h-2 w-2 rounded-full", item.dot)} />
+                                {item.label}
+                              </span>
+                              <span className="font-medium tabular-nums text-foreground">
+                                {formatNumber(item.value, 0)}{" "}
+                                <span className="font-normal text-muted-foreground">({formatNumber(pct, 1)}%)</span>
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Geen inhoudsgegevens voor deze periode.</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </TabsContent>
 

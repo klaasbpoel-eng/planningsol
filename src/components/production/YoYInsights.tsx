@@ -14,7 +14,7 @@ import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/ga
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { mapProductionLocation, matchesPressureFilter, type PressureFilter } from "@/lib/productionMetrics";
 import { fetchCachedGasPackages, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
-import { normalizeKlant } from "@/lib/customerNormalize";
+import { classifyReportCustomer, normalizeKlant, type CustomerEntityKind } from "@/lib/customerNormalize";
 import { format, subYears, differenceInCalendarDays } from "date-fns";
 import { nl } from "date-fns/locale";
 
@@ -105,6 +105,7 @@ export function YoYInsights({
   const [search, setSearch] = useState("");
   const [minVol, setMinVol] = useState<number>(MIN_VOLUME_DEFAULT);
   const [showAll, setShowAll] = useState(false);
+  const [externalOnly, setExternalOnly] = useState(true);
   const [periodMode, setPeriodMode] = useState<"ytd" | "selection" | "full">(
     dateRange ? "selection" : "ytd",
   );
@@ -286,15 +287,19 @@ export function YoYInsights({
     const labeled = active.labels
       ? d.map((r) => ({ ...r, label: active.labels!.get(r.key) ?? r.label }))
       : d;
+    const customerScoped =
+      tab === "klanten" && externalOnly
+        ? labeled.filter((row) => classifyReportCustomer(row.label) === "extern")
+        : labeled;
     // For capacity tab keep all buckets; for others apply min volume filter
     const filtered = tab === "capaciteit"
-      ? labeled
-      : labeled.filter((row) => Math.max(row.current, row.previous) >= minVol);
+      ? customerScoped
+      : customerScoped.filter((row) => Math.max(row.current, row.previous) >= minVol);
     const searched = search
       ? filtered.filter((r) => r.label.toLowerCase().includes(search.toLowerCase()))
       : filtered;
     return searched;
-  }, [active, tab, minVol, search]);
+  }, [active, tab, externalOnly, minVol, search]);
 
   const risers = useMemo(() => {
     const positive = deltas.filter((d) => d.delta > 0);
@@ -345,6 +350,24 @@ export function YoYInsights({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <p className="font-medium text-sm truncate flex-1">{r.label}</p>
+            {tab === "klanten" && (() => {
+              const kind: CustomerEntityKind = classifyReportCustomer(r.label);
+              if (kind === "intern") {
+                return (
+                  <Badge variant="outline" className="text-[9px] h-4 px-1 border-sol-teal/40 text-sol-teal bg-sol-teal/10 shrink-0">
+                    Intern
+                  </Badge>
+                );
+              }
+              if (kind === "verzamel") {
+                return (
+                  <Badge variant="outline" className="text-[9px] h-4 px-1 text-muted-foreground shrink-0">
+                    Verzamel
+                  </Badge>
+                );
+              }
+              return null;
+            })()}
             <span
               className="text-[10px] text-muted-foreground shrink-0 tabular-nums"
               title="Aandeel in totaal volume huidige periode"
@@ -418,7 +441,7 @@ export function YoYInsights({
                   )}
                 </CardTitle>
                 <CardDescription>
-                  Verschillen t.o.v. dezelfde periode vorig jaar — aantallen omgerekend naar losse cilinders (bundels × cilinders per pakket). Daardoor kan het totaal afwijken van het dashboard.
+                  Stijgers en dalers t.o.v. dezelfde periode vorig jaar in cilinder-equivalenten (bundels herleid naar hun onderliggende cilindermaat).
                 </CardDescription>
               </div>
               <div className="flex items-center gap-3 shrink-0">
@@ -500,6 +523,34 @@ export function YoYInsights({
                   </TabsTrigger>
                 </TabsList>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {tab === "klanten" && (
+                    <div className="flex rounded-md border bg-muted/30 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setExternalOnly(true)}
+                        className={cn(
+                          "px-2 py-1 rounded-l-md transition-colors",
+                          externalOnly
+                            ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
+                            : "hover:bg-muted",
+                        )}
+                      >
+                        Externe klanten
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExternalOnly(false)}
+                        className={cn(
+                          "px-2 py-1 rounded-r-md transition-colors",
+                          !externalOnly
+                            ? "bg-sol-blue text-white dark:bg-sol-sky dark:text-slate-950"
+                            : "hover:bg-muted",
+                        )}
+                      >
+                        Incl. intern
+                      </button>
+                    </div>
+                  )}
                   {tab !== "capaciteit" && (
                     <>
                       <div className="relative">

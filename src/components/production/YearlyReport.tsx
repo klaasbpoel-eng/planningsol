@@ -29,11 +29,13 @@ import {
 import { api } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber, normalizeDatum } from "@/lib/utils";
+import { getGasColor } from "@/constants/gasColors";
 import { buildExcludedProductNames, isProductionProductExcluded } from "@/lib/gasTypeUtils";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
+import { useYearlyTargetsSetting } from "@/hooks/useYearlyTargetsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
-import { groupByCustomer } from "@/lib/customerNormalize";
+import { classifyReportCustomer, groupByCustomer } from "@/lib/customerNormalize";
 import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
@@ -148,10 +150,12 @@ export function YearlyReport({
   const [ytdMode, setYtdMode] = useState(true);
   const [toggles, setToggles] = useState<SectionToggles>(loadToggles);
   const { config: italyConfig } = useItalyProductsSetting();
+  const { getTargetsForYear, saveTargetsForYear, isSaving: isSavingTargets } = useYearlyTargetsSetting();
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [externalCustomersOnly, setExternalCustomersOnly] = useState(true);
 
   const [emmenData, setEmmenData] = useState<YearLocationKPI | null>(null);
   const [tilburgData, setTilburgData] = useState<YearLocationKPI | null>(null);
@@ -179,14 +183,12 @@ export function YearlyReport({
     setYtdMode(parseInt(selectedYear) === currentYear);
   }, [selectedYear]);
 
-  // Reload targets when year changes
+  // Reload targets when year or shared setting changes
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(`yearly-targets-${selectedYear}`);
-      setTargets(stored ? JSON.parse(stored) : { emmen: 0, tilburg: 0 });
-    } catch {
-      setTargets({ emmen: 0, tilburg: 0 });
-    }
+    setTargets(getTargetsForYear(selectedYear));
+  }, [selectedYear, getTargetsForYear]);
+
+  useEffect(() => {
     setEditingTargets(false);
   }, [selectedYear]);
 
@@ -322,7 +324,7 @@ export function YearlyReport({
     }
     const gasTypeDistribution = Array.from(typeMap.entries())
       .sort((a, b) => b[1] - a[1])
-      .map(([name, count]) => ({ name, color: "#3b82f6", count }));
+      .map(([name, count]) => ({ name, color: getGasColor(name), count }));
 
     // Size distribution
     const sizeMap = new Map<string, number>();
@@ -403,8 +405,7 @@ export function YearlyReport({
     });
     const mergedCustomers = Array.from(customerMap.entries())
       .map(([name, cylinders]) => ({ name, cylinders }))
-      .sort((a, b) => b.cylinders - a.cylinders)
-      .slice(0, 5);
+      .sort((a, b) => b.cylinders - a.cylinders);
 
     const gasMap = new Map<string, { color: string; count: number }>();
     [...emmenData.gasTypeDistribution, ...tilburgData.gasTypeDistribution].forEach((g) => {
@@ -479,12 +480,27 @@ export function YearlyReport({
 
   const forecast = useMemo(() => {
     if (!ytdMode || parseInt(selectedYear) !== currentYear || !totalData || !emmenData || !tilburgData) return null;
-    return {
-      total: Math.round((totalData.totalCylinders / daysElapsed) * daysInYear),
-      emmen: Math.round((emmenData.totalCylinders / daysElapsed) * daysInYear),
-      tilburg: Math.round((tilburgData.totalCylinders / daysElapsed) * daysInYear),
+    const countWd = (start: Date, end: Date) => {
+      let count = 0;
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+      const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+      while (d.getTime() <= last.getTime()) {
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) count++;
+        d.setDate(d.getDate() + 1);
+      }
+      return Math.max(1, count);
     };
-  }, [ytdMode, selectedYear, totalData, emmenData, tilburgData, daysElapsed]);
+    const elapsedWd = countWd(new Date(currentYear, 0, 1), today);
+    const totalWd = countWd(new Date(currentYear, 0, 1), new Date(currentYear, 11, 31));
+    return {
+      total: Math.round((totalData.totalCylinders / elapsedWd) * totalWd),
+      emmen: Math.round((emmenData.totalCylinders / elapsedWd) * totalWd),
+      tilburg: Math.round((tilburgData.totalCylinders / elapsedWd) * totalWd),
+      elapsedWd,
+      totalWd,
+    };
+  }, [ytdMode, selectedYear, currentYear, totalData, emmenData, tilburgData]);
 
   const calcTrend = (current: number, previous: number) => {
     if (previous === 0) return current > 0 ? 100 : 0;
@@ -693,15 +709,20 @@ export function YearlyReport({
     const isEmmenCol = data.location === "sol_emmen";
     const isTilburgCol = data.location === "sol_tilburg";
     const cardAccent = isEmmenCol
-      ? "border-t-[3px] border-t-sol-coral bg-card"
+      ? "border-t-[3px] border-t-sol-blue bg-card dark:border-t-sol-sky"
       : isTilburgCol
-        ? "border-t-[3px] border-t-sol-blue bg-card dark:border-t-sol-sky"
+        ? "border-t-[3px] border-t-sol-sky bg-card"
         : "border-t-[3px] border-t-sol-teal bg-slate-50/75 dark:bg-muted/20";
     const dotClass = isEmmenCol
-      ? "bg-sol-coral"
+      ? "bg-sol-blue dark:bg-sol-sky"
       : isTilburgCol
-        ? "bg-sol-blue dark:bg-sol-sky"
+        ? "bg-sol-sky"
         : "bg-sol-teal";
+    const defaultBarClass = isEmmenCol
+      ? "bg-sol-blue/80 hover:bg-sol-blue dark:bg-sol-sky/80 dark:hover:bg-sol-sky"
+      : isTilburgCol
+        ? "bg-sol-sky/85 hover:bg-sol-sky"
+        : "bg-sol-teal/80 hover:bg-sol-teal";
 
     return (
       <div className={`space-y-4 rounded-xl border p-4 shadow-sm ${cardAccent}`}>
@@ -748,7 +769,7 @@ export function YearlyReport({
               Maandoverzicht
             </div>
             <div className="bg-muted/30 rounded-lg p-2.5">
-              <div className="flex items-end gap-0.5" style={{ height: "72px" }}>
+              <div className="flex items-end gap-1" style={{ height: "86px" }}>
                 {displayData.map((m, idx) => {
                   const monthTarget = isCumulative
                     ? Math.round((yearTarget * m.month) / 12)
@@ -762,19 +783,19 @@ export function YearlyReport({
                     ? Math.round(((m.cylinders - prevM.cylinders) / prevM.cylinders) * 100)
                     : null;
 
-                  let barColor = "bg-primary/70 hover:bg-primary";
+                  let barColor = defaultBarClass;
                   if (!isFuture && monthlyTarget > 0) {
                     const compareVal = isCumulative ? monthTarget : monthlyTarget;
-                    if (m.cylinders >= compareVal) barColor = "bg-success/70 hover:bg-success";
-                    else if (m.cylinders < compareVal * 0.8) barColor = "bg-destructive/70 hover:bg-destructive";
+                    if (m.cylinders >= compareVal) barColor = "bg-success/80 hover:bg-success";
+                    else if (m.cylinders < compareVal * 0.8) barColor = "bg-destructive/75 hover:bg-destructive";
                   }
 
                   return (
                     <TooltipProvider key={m.month} delayDuration={100}>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <div className="flex-1 flex flex-col items-center gap-0.5 cursor-default">
-                            <div className="relative w-full" style={{ height: "60px" }}>
+                          <div className="flex-1 flex flex-col items-center gap-1 cursor-default">
+                            <div className="relative w-full" style={{ height: "70px" }}>
                               {/* Ghost bar — prev year */}
                               {!isFuture && prevM && prevM.cylinders > 0 && (
                                 <div
@@ -795,7 +816,7 @@ export function YearlyReport({
                                 style={{ height: `${isFuture ? 4 : Math.max(pct, 2)}%` }}
                               />
                             </div>
-                            <span className={`text-[8px] leading-none ${isFuture ? "text-muted-foreground/40" : "text-muted-foreground"}`}>
+                            <span className={`text-[9px] font-medium leading-none ${isFuture ? "text-muted-foreground/40" : "text-muted-foreground"}`}>
                               {m.label}
                             </span>
                           </div>
@@ -959,93 +980,127 @@ export function YearlyReport({
         {/* Top Customers */}
         {toggles.topCustomers && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              <Users className="h-3 w-3" />
-              Top 5 klanten
-            </div>
-            <div className="space-y-1">
-              {data.topCustomers.length > 0 ? (
-                data.topCustomers.slice(0, 5).map((c, i) => {
-                  const isNew = prevData ? !prevData.allCustomerNames.includes(c.name) : false;
-                  return (
-                  <div
-                    key={c.name}
-                    className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/30"
-                  >
-                    <span className="flex items-center gap-1.5 truncate">
-                      <span
-                        className={`font-bold w-4 text-center ${
-                          i === 0 ? "text-warning" : i === 1 ? "text-muted-foreground" : i === 2 ? "text-muted-foreground" : "text-muted-foreground"
-                        }`}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="truncate">{c.name}</span>
-                      {isNew && (
-                        <Badge className="text-[9px] h-4 px-1 bg-success/10 text-success border border-success/30 font-medium ml-0.5 shrink-0">
-                          Nieuw
-                        </Badge>
-                      )}
-                    </span>
-                    <span className="font-mono font-medium shrink-0 ml-2">{formatNumber(c.cylinders, 0)}</span>
-                  </div>
-                  );
-                })
-              ) : (
-                <p className="text-xs text-muted-foreground italic px-2">Geen data</p>
-              )}
-            </div>
-            {data.topCustomers.length > 0 && data.totalCylinders > 0 && (
-              <div className="mt-1.5 pt-1.5 border-t space-y-0.5">
-                {(() => {
-                  const top1Pct = Math.round((data.topCustomers[0].cylinders / data.totalCylinders) * 100);
-                  const top3Sum = data.topCustomers.slice(0, 3).reduce((s, c) => s + c.cylinders, 0);
-                  const top3Pct = Math.round((top3Sum / data.totalCylinders) * 100);
-                  return (
-                    <>
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-muted-foreground">Top klant</span>
-                        <span className={`font-medium ${top1Pct >= 40 ? "text-warning" : ""}`}>{top1Pct}%</span>
-                      </div>
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-muted-foreground">Top 3 concentratie</span>
-                        <span className={`font-medium ${top3Pct >= 65 ? "text-destructive" : top3Pct >= 50 ? "text-warning" : ""}`}>
-                          {top3Pct}%
-                        </span>
-                      </div>
-                    </>
-                  );
-                })()}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                <Users className="h-3 w-3" />
+                {externalCustomersOnly ? "Top 5 externe klanten" : "Top 5 klanten (alle)"}
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => setExternalCustomersOnly((prev) => !prev)}
+                className="text-[11px] font-medium text-sol-blue hover:underline dark:text-sol-sky"
+              >
+                {externalCustomersOnly ? "Incl. intern" : "Alleen extern"}
+              </button>
+            </div>
+            {(() => {
+              const extList = data.topCustomers.filter((c) => classifyReportCustomer(c.name) === "extern");
+              const visible = externalCustomersOnly && extList.length > 0 ? extList.slice(0, 5) : data.topCustomers.slice(0, 5);
+              const concPool = extList.length > 0 ? extList : data.topCustomers;
+              const concDenom = extList.length > 0
+                ? extList.reduce((s, c) => s + c.cylinders, 0)
+                : data.totalCylinders;
+
+              return (
+                <>
+                  <div className="space-y-1">
+                    {visible.length > 0 ? (
+                      visible.map((c, i) => {
+                        const kind = classifyReportCustomer(c.name);
+                        const isNew = prevData ? !prevData.allCustomerNames.includes(c.name) : false;
+                        return (
+                          <div
+                            key={c.name}
+                            className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-muted/30"
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              <span
+                                className={cnReport(
+                                  "font-bold w-4 text-center tabular-nums",
+                                  i === 0 ? "text-sol-blue dark:text-sol-sky" : "text-muted-foreground",
+                                )}
+                              >
+                                {i + 1}
+                              </span>
+                              <span className="truncate">{c.name}</span>
+                              {kind === "intern" && (
+                                <Badge variant="outline" className="text-[9px] h-4 px-1 border-sol-teal/40 text-sol-teal bg-sol-teal/10 font-normal shrink-0">
+                                  Intern
+                                </Badge>
+                              )}
+                              {kind === "verzamel" && (
+                                <Badge variant="outline" className="text-[9px] h-4 px-1 text-muted-foreground font-normal shrink-0">
+                                  Verzamel
+                                </Badge>
+                              )}
+                              {isNew && kind === "extern" && (
+                                <Badge className="text-[9px] h-4 px-1 bg-success/10 text-success border border-success/30 font-medium ml-0.5 shrink-0">
+                                  Nieuw
+                                </Badge>
+                              )}
+                            </span>
+                            <span className="font-mono font-medium tabular-nums shrink-0 ml-2">{formatNumber(c.cylinders, 0)}</span>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic px-2">Geen data</p>
+                    )}
+                  </div>
+                  {concPool.length > 0 && concDenom > 0 && (
+                    <div className="mt-1.5 pt-1.5 border-t space-y-0.5">
+                      {(() => {
+                        const top1Pct = Math.round((concPool[0].cylinders / concDenom) * 100);
+                        const top3Sum = concPool.slice(0, 3).reduce((s, c) => s + c.cylinders, 0);
+                        const top3Pct = Math.round((top3Sum / concDenom) * 100);
+                        return (
+                          <>
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">Top externe klant</span>
+                              <span className={`font-medium tabular-nums ${top1Pct >= 40 ? "text-warning" : ""}`}>{top1Pct}%</span>
+                            </div>
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">Externe top-3 concentratie</span>
+                              <span className={`font-medium tabular-nums ${top3Pct >= 65 ? "text-destructive" : top3Pct >= 50 ? "text-warning" : ""}`}>
+                                {top3Pct}%
+                              </span>
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
 
-        {/* Customer movement: new / returning / lost */}
+        {/* Customer movement: new / returning / lost (externe klanten) */}
         {toggles.newCustomers && prevData && (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               <Users className="h-3 w-3" />
-              Klantbeweging t.o.v. {prevYear}
+              Externe klantbeweging t.o.v. {prevYear}
             </div>
             {(() => {
-              const current = new Set(data.allCustomerNames);
-              const prev = new Set(prevData.allCustomerNames);
+              const current = new Set(data.allCustomerNames.filter((n) => classifyReportCustomer(n) === "extern"));
+              const prev = new Set(prevData.allCustomerNames.filter((n) => classifyReportCustomer(n) === "extern"));
               const newC = [...current].filter((n) => !prev.has(n)).length;
               const returning = [...current].filter((n) => prev.has(n)).length;
               const lost = [...prev].filter((n) => !current.has(n)).length;
               return (
                 <div className="grid grid-cols-3 gap-1.5">
                   <div className="bg-success/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold text-success">{newC}</div>
+                    <div className="text-base font-bold tabular-nums text-success">{newC}</div>
                     <div className="text-[10px] text-muted-foreground">Nieuw</div>
                   </div>
                   <div className="bg-muted/30 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold">{returning}</div>
+                    <div className="text-base font-bold tabular-nums">{returning}</div>
                     <div className="text-[10px] text-muted-foreground">Terugkerend</div>
                   </div>
                   <div className="bg-destructive/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold text-destructive">{lost}</div>
+                    <div className="text-base font-bold tabular-nums text-destructive">{lost}</div>
                     <div className="text-[10px] text-muted-foreground">Verloren</div>
                   </div>
                 </div>
@@ -1201,10 +1256,10 @@ export function YearlyReport({
         {emmenData && tilburgData && totalData ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="min-w-0">
-              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-sol-coral" targets={targets} cumulativeMode={cumulativeMode} />
+              <LocationColumn data={emmenData} prevData={prevEmmenData} color="text-sol-blue dark:text-sol-sky" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
             <div className="min-w-0">
-              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sol-blue dark:text-sol-sky" targets={targets} cumulativeMode={cumulativeMode} />
+              <LocationColumn data={tilburgData} prevData={prevTilburgData} color="text-sol-sky" targets={targets} cumulativeMode={cumulativeMode} />
             </div>
             <div className="min-w-0">
               <LocationColumn data={totalData} prevData={prevTotalData} color="text-sol-teal" targets={targets} cumulativeMode={cumulativeMode} />
@@ -1216,32 +1271,39 @@ export function YearlyReport({
 
         {/* Jaarprognose — only shown when YTD + current year */}
         {forecast && (
-          <div className="min-w-0 md:border-l md:pl-4">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                <TrendingUp className="h-3 w-3" />
-                Jaarprognose {selectedYear}
+          <div className="rounded-lg border border-l-[3px] border-l-sol-teal bg-card p-4 shadow-xs">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sol-teal uppercase tracking-wider">
+                <TrendingUp className="h-3.5 w-3.5" />
+                Jaarprognose {selectedYear} (werkdagtempo)
               </div>
-              <Badge variant="outline" className="text-[10px] h-4">
-                op basis van {daysElapsed} dagen
+              <Badge variant="outline" className="text-[10px] h-4 tabular-nums">
+                {forecast.elapsedWd} / {forecast.totalWd} werkdagen verstreken
               </Badge>
             </div>
-            <p className="text-sm text-muted-foreground mb-3">Lineaire schatting op kalenderdagen; geen rekening met seizoen, werkdagen of toekomstige orders. Geen gerealiseerd jaartotaal.</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              Extrapolatie op basis van verstreken werkdagen (ma–vr); seizoenspieken en feestdagen kunnen het eindresultaat beïnvloeden.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <div className="text-[11px] text-report-emmen font-medium mb-0.5">SOL Emmen</div>
-                <div className="text-xl font-bold">~{formatNumber(forecast.emmen, 0)}</div>
+                <div className="text-[11px] text-sol-blue dark:text-sol-sky font-semibold mb-0.5">SOL Emmen</div>
+                <div className="text-xl font-bold tabular-nums">~{formatNumber(forecast.emmen, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">cilinders</div>
               </div>
               <div>
-                <div className="text-[11px] text-report-tilburg font-medium mb-0.5">SOL Tilburg</div>
-                <div className="text-xl font-bold">~{formatNumber(forecast.tilburg, 0)}</div>
+                <div className="text-[11px] text-sol-sky font-semibold mb-0.5">SOL Tilburg</div>
+                <div className="text-xl font-bold tabular-nums">~{formatNumber(forecast.tilburg, 0)}</div>
                 <div className="text-[11px] text-muted-foreground">cilinders</div>
               </div>
-              <div className="border-l pl-4">
-                <div className="text-[11px] text-primary font-medium mb-0.5">Totaal</div>
-                <div className="text-2xl font-bold text-primary">~{formatNumber(forecast.total, 0)}</div>
-                <div className="text-[11px] text-muted-foreground">cilinders op jaarbasis</div>
+              <div className="sm:border-l sm:pl-4">
+                <div className="text-[11px] text-sol-teal font-semibold mb-0.5">Totaal</div>
+                <div className="text-2xl font-bold tabular-nums text-sol-teal">~{formatNumber(forecast.total, 0)}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  cilinders op jaarbasis
+                  {targets.emmen + targets.tilburg > 0 && (
+                    <> · {Math.round((forecast.total / (targets.emmen + targets.tilburg)) * 100)}% van jaardoel</>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1253,21 +1315,27 @@ export function YearlyReport({
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
                 <Target className="h-3 w-3" />
-                Doelstellingen {selectedYear} · alleen in deze browser
+                Doelstellingen {selectedYear} · gedeeld met het team
               </div>
               <Button
                 variant="ghost"
                 size="sm"
+                disabled={isSavingTargets}
                 className="h-6 px-2 text-xs gap-1"
-                onClick={() => {
+                onClick={async () => {
                   if (editingTargets) {
                     const saved = {
                       emmen: parseInt(targetInputs.emmen) || 0,
                       tilburg: parseInt(targetInputs.tilburg) || 0,
                     };
-                    setTargets(saved);
-                    localStorage.setItem(`yearly-targets-${selectedYear}`, JSON.stringify(saved));
+                    const res = await saveTargetsForYear(selectedYear, saved);
+                    setTargets(res.entry);
                     setEditingTargets(false);
+                    if (res.savedRemotely) {
+                      toast.success(`Jaardoelstellingen ${selectedYear} opgeslagen voor het hele team`);
+                    } else {
+                      toast.info(`Jaardoelstellingen ${selectedYear} lokaal opgeslagen`);
+                    }
                   } else {
                     setTargetInputs({ emmen: String(targets.emmen || ""), tilburg: String(targets.tilburg || "") });
                     setEditingTargets(true);

@@ -22,6 +22,7 @@ vi.mock("jspdf", async () => {
 
 import {
   computeDailyLocationStats,
+  computeMonthlyRunRateForecast,
   computeQuarterlySeries,
   generateMonthlyReportPDF,
   generateOverviewReportPDF,
@@ -29,6 +30,7 @@ import {
   type ProdLocationKPI,
 } from "./productionReportPdf";
 import { exportToPDF } from "@/lib/export-utils";
+import { protectTypography, safe, SolReport } from "./solPdfTheme";
 
 const GAS = ["Zuurstof Medicinaal Gasv. SOL", "Argon 4.8", "Zuurstof", "Weldmix 15", "Stikstof 4.8", "Stikstof 5.0", "Air Medical", "Kooldioxide Industrieel", "Weldmix 18", "Alisol 028", "Helium 5.0", "Acetyleen", "Propaan", "Weldmix 98C2", "Stikstof 6.0", "Waterstof 5.0", "Lachgas Medicinaal"];
 const CUST = ["SOL Nederland B.V.", "VIVISOL NL", "Overige Klanten", "Gasco", "BTG", "Boiten Techniek VOF", "Beijer Ref", "Linde Gas Benelux", "Hospital Groep", "Air Products", "Technische Unie"];
@@ -258,5 +260,85 @@ describe("productierapportages PDF", () => {
     expect(quarters).toHaveLength(2);
     expect(quarters[0]).toMatchObject({ label: "Q1", total: 700, prevTotal: 600 });
     expect(quarters[1]).toMatchObject({ label: "Q2", total: 500, prevTotal: 450 });
+  });
+
+  it("berekent maandprognose op werkdagtempo alleen voor een lopende maand", async () => {
+    // Donderdag 10 dec 2026: 8 verstreken werkdagen (1,2,3,4,7,8,9,10 dec) van 23 werkdagen in dec 2026
+    const runningForecast = computeMonthlyRunRateForecast({
+      selectedMonth: "2026-12",
+      totalCylinders: 8000,
+      prevTotalCylinders: 20000,
+      generatedAt: new Date(2026, 11, 10, 14, 0),
+    });
+    expect(runningForecast).toEqual({
+      elapsedWorkdays: 8,
+      totalWorkdays: 23,
+      avgPerWorkday: 1000,
+      projectedTotal: 23000,
+      vsPrevPct: 15,
+    });
+
+    // Afgesloten maand -> geen run-rate nodig
+    expect(
+      computeMonthlyRunRateForecast({
+        selectedMonth: "2026-11",
+        totalCylinders: 18000,
+        generatedAt: new Date(2026, 11, 10, 14, 0),
+      }),
+    ).toBeNull();
+
+    // Lopende maand PDF genereert foutloos met run-rate bullet
+    await generateMonthlyReportPDF({
+      selectedMonth: "2026-12",
+      trendMode: "prev_year",
+      fromDate: "2026-12-01",
+      toDate: "2026-12-31",
+      prevFromDate: "2025-12-01",
+      prevToDate: "2025-12-31",
+      toggles: { cylinders: true, efficiency: true, avgPerOrder: true, gasTypes: true, sizeDistribution: true, dryIce: true, topCustomers: true },
+      emmen: loc("SOL Emmen", 0.08, false),
+      tilburg: loc("SOL Tilburg", 0.16, false),
+      total: loc("Totaal", 0.24, false),
+      prevEmmen: loc("SOL Emmen", 0.11, false),
+      prevTilburg: loc("SOL Tilburg", 0.22, false),
+      prevTotal: null,
+      generatedAt: new Date(2026, 11, 10, 14, 0),
+    });
+    expect(saved.at(-1)!.name).toBe("SOL_Maandrapportage_2026-12.pdf");
+  });
+
+  it("houdt getallen met eenheden samen, bewaart spaties na vette koppen en behoudt middelpunten", async () => {
+    expect(safe("Top 3: 22,6% · Top 10: 38,2%")).toBe("Top 3: 22,6% · Top 10: 38,2%");
+    const protectedStr = protectTypography("Verschil -185.162 cil. bij SOL Emmen t.o.v. 2025 op 300 bar");
+    expect(protectedStr).toContain("-185.162\u00A0cil.");
+    expect(protectedStr).toContain("SOL\u00A0Emmen");
+    expect(protectedStr).toContain("t.o.v.\u00A02025");
+    expect(protectedStr).toContain("300\u00A0bar");
+
+    const r = await new SolReport({
+      orientation: "portrait",
+      runningTitle: "Typografietest",
+      logoOverride: null,
+      whiteLogoOverride: null,
+    }).init();
+
+    const lines = r.wrapRichRuns(
+      [
+        { text: "Doelstelling 2026: ", style: "bold" },
+        { text: "34,5% van jaardoel (310.000) gerealiseerd; t.o.v. tijdspro-rata onder schema (-185.162 cil.).", style: "normal" },
+      ],
+      95,
+      7.6,
+    );
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    // Spatie tussen vetgedrukt label en eerste normale woord moet behouden blijven
+    const firstNormalIdx = lines[0].findIndex((w) => w.style === "normal");
+    if (firstNormalIdx > 0) {
+      expect(lines[0][firstNormalIdx].spaceBefore).toBe(true);
+    }
+    // Slotregel mag nooit bestaan uit een losse eenheid "cil.)."
+    const lastLineText = lines[lines.length - 1].map((w) => w.text).join(" ");
+    expect(lastLineText).not.toBe("cil.).");
+    expect(lastLineText).toContain("-185.162 cil.");
   });
 });
