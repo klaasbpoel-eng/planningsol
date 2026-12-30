@@ -2286,7 +2286,7 @@ export function ProductionReports({
                   Portfolio-opbouw
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Verhouding klantorders vs. interne voorraad en verpakkingsmix
+                  Verhouding externe klanten vs. eigen SOL-cilinders en verpakkingsmix
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -2310,7 +2310,7 @@ export function ProductionReports({
                           <div
                             className="h-full bg-sol-teal"
                             style={{ width: `${(portfolioMix.internCyl / portfolioMix.customerTotalCyl) * 100}%` }}
-                            title={`Intern (SOL voorraad): ${formatNumber(portfolioMix.internCyl, 0)}`}
+                            title={`Eigen SOL-cilinders: ${formatNumber(portfolioMix.internCyl, 0)}`}
                           />
                         )}
                         {portfolioMix.verzamelCyl > 0 && (
@@ -2329,7 +2329,7 @@ export function ProductionReports({
                             dot: "bg-sol-blue dark:bg-sol-sky",
                           },
                           {
-                            label: "Interne voorraad (SOL)",
+                            label: "Eigen SOL-cilinders",
                             value: portfolioMix.internCyl,
                             dot: "bg-sol-teal",
                           },

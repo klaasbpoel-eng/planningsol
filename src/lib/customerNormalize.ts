@@ -64,7 +64,7 @@ export type CustomerEntityKind = "intern" | "verzamel" | "extern";
 
 /**
  * Classificeert een klantnaam in rapportages als:
- * - `intern`: eigen voorraad-/depotaanvulling (bv. "SOL Nederland B.V.", "SOL")
+ * - `intern`: eigen SOL-cilinders / SOL-vloot (bv. "SOL Nederland B.V.", "SOL")
  * - `verzamel`: verzamel-/onbekendcode uit Ramses (bv. "Overige Klanten", "Onbekend")
  * - `extern`: commerciële klant
  */

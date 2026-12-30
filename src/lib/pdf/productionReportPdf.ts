@@ -505,7 +505,7 @@ function titledFindingsForSet(
     if (extCust.length > 0) {
       out.push({
         lead: "Grootste externe klant",
-        text: `${safe(extCust[0].name)} neemt ${fmt(extCust[0].cylinders)} cilinders af (${fmtShare(extCust[0].cylinders, grand)} van totaal${internalCyl > 0 ? `; excl. ${fmt(internalCyl)} interne voorraadvulling` : ""}).`,
+        text: `${safe(extCust[0].name)} neemt ${fmt(extCust[0].cylinders)} cilinders af (${fmtShare(extCust[0].cylinders, grand)} van totaal${internalCyl > 0 ? `; daarnaast ${fmt(internalCyl)} eigen SOL-cilinders` : ""}).`,
       });
     } else {
       out.push({
@@ -1716,7 +1716,7 @@ export async function generateOverviewReportPDF(
     const leadExt = externalNamedTop[0];
     const top1 = leadExt ?? sortedCust[0];
     const custLeadText = leadExt
-      ? `Grootste externe klant is ${safe(leadExt.name)} (${fmtShare(leadExt.cylinders, input.cylinders)}; interne voorraad SOL ${fmtShare(internalCustCyl, input.cylinders)}).`
+      ? `Grootste externe klant is ${safe(leadExt.name)} (${fmtShare(leadExt.cylinders, input.cylinders)}; eigen SOL-cilinders ${fmtShare(internalCustCyl, input.cylinders)}).`
       : `Grootste afnemer is ${safe(top1.name)} (${fmtShare(top1.cylinders, input.cylinders)} over ${fmt(input.activeCustomers)} klanten).`;
     execItems.push({
       lead: "Klantprofiel & droogijs",
@@ -2470,7 +2470,7 @@ export async function generateOverviewReportPDF(
   recCards.push({
     title: "4. Klantconcentratie & registratiekwaliteit",
     accent: SOL.navy,
-    analysis: `Interne aanvulling (SOL Nederland B.V.) vormt ${fmtShare(internalCustCyl, input.cylinders)}; grootste externe afnemers zijn ${extTopText || "gespreid"}.${showDryIce && input.dryIceOrders > 0 ? ` Bij droogijs (Emmen) staan ${fmt(input.dryIcePlanned)} van ${fmt(input.dryIceOrders)} orders op 'gepland' (${dryDonePct}% voltooid).` : ""}`,
+    analysis: `Eigen SOL-cilinders (SOL Nederland B.V.) vormen ${fmtShare(internalCustCyl, input.cylinders)}; grootste externe afnemers zijn ${extTopText || "gespreid"}.${showDryIce && input.dryIceOrders > 0 ? ` Bij droogijs (Emmen) staan ${fmt(input.dryIcePlanned)} van ${fmt(input.dryIceOrders)} orders op 'gepland' (${dryDonePct}% voltooid).` : ""}`,
     advice: showDryIce && input.dryIceOrders > 0 && dryStatusCaveat
       ? "Borg tijdige afmelding van geleverde droogijsorders zodat KPI's de werkelijke realisatie tonen."
       : "Stem kwartaalprognoses structureel af met de top-3 externe klanten.",
