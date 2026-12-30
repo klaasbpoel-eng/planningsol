@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -57,7 +57,9 @@ import { useToast } from "@/hooks/use-toast";
 import type { AppRole } from "@/hooks/useUserPermissions";
 import { downloadExcel } from "@/lib/admin/exportExcel";
 import { cn } from "@/lib/utils";
-import { StickerSheet } from "@/components/inventory/StickerSheet";
+const StickerSheet = lazy(() =>
+  import("@/components/inventory/StickerSheet").then((m) => ({ default: m.StickerSheet }))
+);
 import {
   CATEGORY_LABELS,
   INVENTORY_CATEGORIES,
@@ -252,6 +254,7 @@ function InventoryCountContent({
   // Haal alle getelde onbekende items op voor Emmen
   const itemsQuery = useQuery({
     queryKey: ["inventory-count-items", INVENTORY_LOCATION],
+    staleTime: 2 * 60 * 1000,
     queryFn: async () => {
       const rows: InventoryCountItem[] = [];
       const batchSize = 1000;
@@ -1449,7 +1452,11 @@ function InventoryCountContent({
 
           {/* TAB 3: TIJDELIJKE STICKERS */}
           <TabsContent value="labels">
-            <StickerSheet year={selectedYear} suggestedStart={suggestedNextNumber} />
+            {activeTab === "labels" && (
+              <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                <StickerSheet year={selectedYear} suggestedStart={suggestedNextNumber} />
+              </Suspense>
+            )}
           </TabsContent>
         </Tabs>
       </div>

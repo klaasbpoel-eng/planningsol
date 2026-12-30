@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,15 @@ import type { AppRole } from "@/hooks/useUserPermissions";
 import { toast } from "sonner";
 import type { ToolboxItem, ToolboxStatus } from "@/hooks/useToolbox";
 import { useToolboxes, deleteToolbox, duplicateToolbox, saveToolbox } from "@/hooks/useToolbox";
-import { ToolboxEditorDialog } from "@/components/toolbox/ToolboxEditorDialog";
-import { ToolboxViewer } from "@/components/toolbox/ToolboxViewer";
-import { ToolboxSessionDialog } from "@/components/toolbox/ToolboxSessionDialog";
+const ToolboxEditorDialog = lazy(() =>
+  import("@/components/toolbox/ToolboxEditorDialog").then((m) => ({ default: m.ToolboxEditorDialog }))
+);
+const ToolboxViewer = lazy(() =>
+  import("@/components/toolbox/ToolboxViewer").then((m) => ({ default: m.ToolboxViewer }))
+);
+const ToolboxSessionDialog = lazy(() =>
+  import("@/components/toolbox/ToolboxSessionDialog").then((m) => ({ default: m.ToolboxSessionDialog }))
+);
 import { getSolToolboxVisualMeta } from "@/components/toolbox/solToolboxTheme";
 
 const STATUS_CONFIG: Record<ToolboxStatus, { label: string; variant: "default" | "secondary" | "outline"; icon: React.ReactNode }> = {
@@ -511,32 +517,40 @@ function ToolboxPageContent({
         </div>
       )}
 
-      {/* Editor Dialog — deferred unmount so TipTap editors don't block the UI thread on close */}
+      {/* Editor Dialog — lazy-loaded so TipTap/ProseMirror stays out of the main Toolbox bundle */}
       {editorMounted && (
-        <ToolboxEditorDialog
-          open={editorOpen}
-          onOpenChange={setEditorOpen}
-          toolbox={editingToolbox}
-          onSaved={refetch}
-          categories={editorCategories}
-        />
+        <Suspense fallback={null}>
+          <ToolboxEditorDialog
+            open={editorOpen}
+            onOpenChange={setEditorOpen}
+            toolbox={editingToolbox}
+            onSaved={refetch}
+            categories={editorCategories}
+          />
+        </Suspense>
       )}
 
       {/* Viewer Dialog — deferred unmount */}
       {viewerMounted && (
-        <ToolboxViewer
-          open={viewerOpen}
-          onOpenChange={setViewerOpen}
-          toolbox={viewingToolbox}
-        />
+        <Suspense fallback={null}>
+          <ToolboxViewer
+            open={viewerOpen}
+            onOpenChange={setViewerOpen}
+            toolbox={viewingToolbox}
+          />
+        </Suspense>
       )}
 
       {/* Session Dialog */}
-      <ToolboxSessionDialog
-        open={sessionDialogOpen}
-        onOpenChange={setSessionDialogOpen}
-        onSaved={refetch}
-      />
+      {sessionDialogOpen && (
+        <Suspense fallback={null}>
+          <ToolboxSessionDialog
+            open={sessionDialogOpen}
+            onOpenChange={setSessionDialogOpen}
+            onSaved={refetch}
+          />
+        </Suspense>
+      )}
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>

@@ -16,7 +16,7 @@ import {
 } from '@/lib/fillPlanning';
 import { buildSpecificMinStockKey } from '@/lib/fillPlanMinStock';
 
-import { stockSignature, summarizeIntake, summarizeStock } from '@/lib/fillPlanFreshness';
+import { stockSignature, summarizeIntake, summarizeStock, type IntakeSummary } from '@/lib/fillPlanFreshness';
 import { deduplicateAfnameRows } from '@/lib/afnameDeduplication';
 import { fetchCachedGasPackages, withTransientRetry } from '@/lib/productieReportCache';
 
@@ -234,9 +234,78 @@ async function fetchAllRows(
 const VOORRAAD_COLUMNS = 'id,SyncID,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,created_at';
 // Voorraad en afname worden apart bewaard, zodat een voorraadwijziging niet de hele afnamehistorie opnieuw ophaalt.
 const VOORRAAD_KEY = ['fillVoorraadRows'];
+const AFNAME_AGG_KEY = ['fillAfnameAgg'];
 const AFNAME_KEY = ['fillAfnameRows'];
 const PREDICTIONS_KEY = ['gasFlowPredictions'];
 const AFNAME_COLUMNS = 'SyncID,Datum,Locatie,Product,TypeVerpakking,Capaciteit,Aantal,Klant,Stad,Gebruiker,created_at';
+
+interface FillPlanAggRpcResponse {
+  productStats: Array<{
+    product: string;
+    packageType: string;
+    location: string;
+    capacityPerUnit: number;
+    isBundle: boolean;
+    packSize: number;
+    displayCapacityLiters: number;
+    lyTarget4w: number;
+    lyBase12w: number;
+    buckets: Array<[number, number, number]>;
+    scheduled: Record<string, number> | null;
+  }>;
+  customerSchedules: Array<{
+    customerName: string;
+    product: string;
+    packageType: string;
+    location: string;
+    capacityPerUnit: number;
+    lastDeliveryDate: string;
+    medianInterval: number;
+    avgAmount: number;
+    deliveryCount: number;
+  }>;
+  intake: IntakeSummary;
+  rawAfnameCount: number;
+  voorraadSignature?: string | null;
+}
+
+async function fetchVoorraadSignatureRpc(): Promise<string | null> {
+  const dynamicDb = supabase as any;
+  if (typeof dynamicDb?.rpc !== 'function') return null;
+  try {
+    return await withTransientRetry<string | null>(async () => {
+      const { data, error } = await dynamicDb.rpc('get_voorraad_signature');
+      if (error) throw error;
+      return typeof data === 'string' && data.length > 0 ? data : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function fetchFillPlanAggRpc(
+  afnameSinceIso: string,
+  todayIso: string,
+): Promise<FillPlanAggRpcResponse | null> {
+  const dynamicDb = supabase as any;
+  if (typeof dynamicDb?.rpc !== 'function') return null;
+  try {
+    return await withTransientRetry<FillPlanAggRpcResponse | null>(async () => {
+      const { data, error } = await dynamicDb.rpc('get_fill_plan_agg', {
+        p_since: afnameSinceIso,
+        p_today: todayIso,
+      });
+      if (error) throw error;
+      if (!data || typeof data !== 'object' || !Array.isArray((data as any).productStats)) {
+        return null;
+      }
+      return data as FillPlanAggRpcResponse;
+    });
+  } catch (rpcErr) {
+    console.warn('[useGasFlowPredictor] RPC get_fill_plan_agg fallback:', rpcErr);
+    return null;
+  }
+}
 
 export function useGasFlowPredictor(enabled = true) {
   const queryClient = useQueryClient();
@@ -245,40 +314,32 @@ export function useGasFlowPredictor(enabled = true) {
     enabled,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
+      const today = startOfDay(new Date());
+      const todayIso = format(today, 'yyyy-MM-dd');
       const afnameSinceIso = getAfnameLookbackSinceIso();
-      const [voorraadRows, rawAfnameRows, pkgRows] = await Promise.all([
+
+      const [voorraadBundle, aggRpcData, pkgRows] = await Promise.all([
         queryClient.fetchQuery({
           queryKey: VOORRAAD_KEY,
-          queryFn: () => fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
+          queryFn: async () => {
+            const [rows, rpcSignature] = await Promise.all([
+              fetchAllRows('Voorraad', VOORRAAD_COLUMNS),
+              fetchVoorraadSignatureRpc(),
+            ]);
+            return { rows, rpcSignature };
+          },
           staleTime: Infinity,
         }),
         queryClient.fetchQuery({
-          queryKey: AFNAME_KEY,
-          queryFn: async () => {
-            const dynamicDb = supabase as any;
-            if (typeof dynamicDb?.rpc === 'function') {
-              try {
-                return await withTransientRetry<any[]>(async () => {
-                  const { data, error } = await dynamicDb.rpc('get_afname_for_fill_plan', {
-                    p_since: afnameSinceIso,
-                  });
-                  if (error) throw error;
-                  return Array.isArray(data) ? data : [];
-                });
-              } catch (rpcErr) {
-                console.warn('[useGasFlowPredictor] RPC get_afname_for_fill_plan fallback:', rpcErr);
-              }
-            }
-            return fetchAllRows('Afname', AFNAME_COLUMNS, {
-              minDatumIso: afnameSinceIso,
-              orderByDatumDesc: true,
-            });
-          },
+          queryKey: AFNAME_AGG_KEY,
+          queryFn: () => fetchFillPlanAggRpc(afnameSinceIso, todayIso),
           staleTime: Infinity,
         }),
         fetchCachedGasPackages(),
       ]);
-      const afnameRows = deduplicateAfnameRows(rawAfnameRows);
+
+      const voorraadRows = voorraadBundle.rows;
+      const rpcVoorraadSig = voorraadBundle.rpcSignature;
       const stockLoadedAt = queryClient.getQueryState(VOORRAAD_KEY)?.dataUpdatedAt;
 
       // ── Bundel/pakket mapping: 1 bundel rij telt als N individuele cilinders ──
@@ -299,27 +360,6 @@ export function useGasFlowPredictor(enabled = true) {
         return { cap: m.unitCap, aantal: aantal * m.mult };
       };
 
-      const today = startOfDay(new Date());
-      const in7Days = addDays(today, 7);
-      const in10Days = addDays(today, 10);
-      // Only consider deliveries from the last 12 months for predictions
-      const cutoff = addDays(today, -365);
-      // Last 12 weeks (84 days) for weekday baseline demand & EWMA buckets
-      const cutoff12w = addDays(today, -84);
-      // Last-year seasonal comparison windows (same 4-week window last year vs preceding 12 weeks last year)
-      const lyTargetStart = addDays(today, -365);
-      const lyTargetEnd = addDays(today, -337);
-      const lyBaseStart = addDays(today, -449);
-      const lyBaseEnd = addDays(today, -366);
-      // Track latest delivery date per product-location-cap (for dead stock detection)
-      const lastDeliveryPerPKey = new Map<string, Date>();
-      // Track 12-week weekday totals, 12 weekly buckets per weekday, YoY seasonal counts, and package metadata per fKey
-      const weekdayTotals12wMap = new Map<string, number[]>();
-      const weekdayBuckets12wMap = new Map<string, number[][]>();
-      const lySeasonalMap = new Map<string, { target4w: number; base12w: number }>();
-      const scheduledDemandByDateMap = new Map<string, Record<string, number>>();
-      const productMetaMap = new Map<string, { isBundle: boolean; packSize: number; displayCapacityLiters: number }>();
-
       const detectBundle = (rawCap: number, product: string, containerType?: any): { isBundle: boolean; packSize: number; displayCapacityLiters: number } => {
         const pkg = packageMap.get(rawCap);
         const typeStr = safeStr(containerType, '').toLowerCase();
@@ -337,6 +377,326 @@ export function useGasFlowPredictor(enabled = true) {
         const displayCapacityLiters = isBundle ? (rawCap >= 200 ? rawCap : 800) : rawCap;
         return { isBundle, packSize, displayCapacityLiters };
       };
+
+      const weekdayTotals12wMap = new Map<string, number[]>();
+      const weekdayBuckets12wMap = new Map<string, number[][]>();
+      const lySeasonalMap = new Map<string, { target4w: number; base12w: number }>();
+      const scheduledDemandByDateMap = new Map<string, Record<string, number>>();
+      const productMetaMap = new Map<string, { isBundle: boolean; packSize: number; displayCapacityLiters: number }>();
+      const customerSchedulesPerPKey = new Map<string, CustomerScheduleInput[]>();
+
+      const buildFillPlanResultFromMaps = (
+        intake: IntakeSummary,
+        afnameRowCount: number,
+        lastAfnameDate: Date | null,
+        extra: {
+          predictions: GasFlowPrediction[];
+          hotspots: CustomerHotspot[];
+          deadStock: DeadStockItem[];
+          driverStats: DriverStat[];
+          depotTotalByYear: Map<number, number>;
+          churnRisks: ChurnRisk[];
+        },
+      ) => {
+        // 2. Aggregate current stock (Voorraad) — key includes capacity per unit (and separate map with TypeVerpakking for fill planning)
+        const stockMap = new Map<string, { current: number; capacityPerUnit: number; location: string }>();
+        const fillStockMap = new Map<string, number>();
+        for (const row of voorraadRows) {
+          const product = safeStr(row.ContentDescription || row.SubCodeDescription || row.Product, '').trim();
+          if (!product || product === 'Onbekend' || product.toLowerCase().includes('leeg')) continue;
+
+          const syncIdStr = safeStr(row.SyncID || '', '').toLowerCase();
+          const rawLoc = safeStr(row.DS_ENTITY_DESCRIPTION || row.CenterDescription || row.DS_CENTER_DESCRIPTION || row.Locatie, '').toLowerCase();
+          const locStr = `${syncIdStr} ${rawLoc}`;
+          const location = locStr.includes('tilburg') ? 'Tilburg' : locStr.includes('emmen') ? 'Emmen' : 'Overig';
+          const rawCapacity = Math.max(1, Number(row.Capacity || row.Capaciteit) || 1);
+          const rawCount = Number(row.Aantal) || 0;
+          const exp = expandPackage(rawCapacity, rawCount);
+          const rowCapacity = exp.cap;
+          const rowAantal = exp.aantal;
+          const key = `${product}__${location}__${rowCapacity}`;
+
+          const pkgType = safeStr(row.TypeVerpakking || row.ContainerTypeDescr, '').trim();
+          const fKey = `${product}__${pkgType}__${location}__${rowCapacity}`;
+          const bInfo = detectBundle(rawCapacity, product, pkgType);
+          const prevMeta = productMetaMap.get(fKey);
+          if (!prevMeta || (bInfo.isBundle && !prevMeta.isBundle) || bInfo.packSize > prevMeta.packSize) {
+            productMetaMap.set(fKey, bInfo);
+          }
+
+          if (!stockMap.has(key)) {
+            stockMap.set(key, { current: 0, capacityPerUnit: rowCapacity, location });
+          }
+          stockMap.get(key)!.current += rowAantal;
+          fillStockMap.set(fKey, (fillStockMap.get(fKey) || 0) + rowAantal);
+        }
+
+        const allFillKeys = new Set<string>([
+          ...Array.from(customerSchedulesPerPKey.keys()),
+          ...Array.from(weekdayTotals12wMap.keys()),
+          ...Array.from(scheduledDemandByDateMap.keys()),
+          ...Array.from(fillStockMap.keys()),
+        ]);
+        const mergedByCanonicalKey = new Map<string, FillPlanProductInput>();
+        for (const fKey of allFillKeys) {
+          const parts = fKey.split('__');
+          if (parts.length < 4) continue;
+          const [product, packageType, location, capStr] = parts;
+          if (!product || !location || product === 'Onbekend') continue;
+          if (isExcludedFillPlanProduct(product, packageType)) continue;
+          const capacityPerUnit = Number(capStr) || 1;
+          const exactStock = fillStockMap.get(fKey);
+          const fallbackStock = stockMap.get(`${product}__${location}__${capacityPerUnit}`)?.current ?? 0;
+          const startStock = exactStock !== undefined ? exactStock : (packageType ? 0 : fallbackStock);
+          const meta = productMetaMap.get(fKey) || detectBundle(capacityPerUnit, product, packageType);
+          const ly = lySeasonalMap.get(fKey);
+          const seasonalFactor =
+            ly && ly.target4w > 0 && ly.base12w > 0
+              ? Math.min(1.35, Math.max(0.75, (ly.target4w / 4) / (ly.base12w / 12)))
+              : 1.0;
+
+          const normalizedProduct = isNonExistent300BarBundle({ product, packageType, isBundle: meta.isBundle })
+            ? product.replace(/\s*300\s*bar\b/gi, '').replace(/\s+/g, ' ').trim()
+            : product;
+          const normalizedPackageType = isNonExistent300BarBundle({ product, packageType, isBundle: meta.isBundle })
+            ? 'Bundles'
+            : packageType;
+
+          const candidate: FillPlanProductInput = {
+            key: fKey,
+            product: normalizedProduct,
+            packageType: normalizedPackageType,
+            location,
+            capacityPerUnit,
+            displayCapacityLiters: meta.displayCapacityLiters,
+            isBundle: meta.isBundle,
+            packSize: meta.packSize,
+            startStock,
+            weekdayTotals12w: weekdayTotals12wMap.get(fKey) || [0, 0, 0, 0, 0],
+            weekdayBuckets12w: weekdayBuckets12wMap.get(fKey),
+            seasonalFactor,
+            customerSchedules: customerSchedulesPerPKey.get(fKey) || [],
+            ...(scheduledDemandByDateMap.has(fKey)
+              ? { scheduledDemandByDate: scheduledDemandByDateMap.get(fKey) }
+              : {}),
+          };
+
+          const canonicalKey = buildSpecificMinStockKey(candidate);
+          const existing = mergedByCanonicalKey.get(canonicalKey);
+          if (!existing) {
+            mergedByCanonicalKey.set(canonicalKey, candidate);
+          } else {
+            const prevDemand = existing.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
+            const nextDemand = candidate.weekdayTotals12w.reduce((s, v) => s + (v || 0), 0);
+            const mergedTotals = [0, 1, 2, 3, 4].map(
+              (d) => (existing.weekdayTotals12w[d] || 0) + (candidate.weekdayTotals12w[d] || 0),
+            );
+            let mergedBuckets: number[][] | undefined;
+            if (existing.weekdayBuckets12w || candidate.weekdayBuckets12w) {
+              mergedBuckets = [0, 1, 2, 3, 4].map((d) =>
+                Array.from({ length: 12 }, (_, w) =>
+                  (existing.weekdayBuckets12w?.[d]?.[w] ?? (existing.weekdayTotals12w[d] || 0) / 12) +
+                  (candidate.weekdayBuckets12w?.[d]?.[w] ?? (candidate.weekdayTotals12w[d] || 0) / 12),
+                ),
+              );
+            }
+            let mergedScheduled = existing.scheduledDemandByDate
+              ? { ...existing.scheduledDemandByDate }
+              : undefined;
+            if (candidate.scheduledDemandByDate) {
+              mergedScheduled = mergedScheduled || {};
+              for (const [dt, qty] of Object.entries(candidate.scheduledDemandByDate)) {
+                mergedScheduled[dt] = (mergedScheduled[dt] || 0) + (qty || 0);
+              }
+            }
+            const mergedSeasonal =
+              prevDemand + nextDemand > 0
+                ? ((existing.seasonalFactor ?? 1) * prevDemand + (candidate.seasonalFactor ?? 1) * nextDemand) /
+                  (prevDemand + nextDemand)
+                : existing.seasonalFactor ?? candidate.seasonalFactor ?? 1.0;
+
+            mergedByCanonicalKey.set(canonicalKey, {
+              ...existing,
+              packageType:
+                candidate.packageType.length > existing.packageType.length
+                  ? candidate.packageType
+                  : existing.packageType,
+              isBundle: existing.isBundle || candidate.isBundle,
+              packSize: Math.max(existing.packSize || 1, candidate.packSize || 1),
+              displayCapacityLiters: Math.max(
+                existing.displayCapacityLiters || 0,
+                candidate.displayCapacityLiters || 0,
+              ),
+              startStock: (existing.startStock || 0) + (candidate.startStock || 0),
+              weekdayTotals12w: mergedTotals,
+              weekdayBuckets12w: mergedBuckets,
+              seasonalFactor: mergedSeasonal,
+              customerSchedules: [...existing.customerSchedules, ...candidate.customerSchedules],
+              ...(mergedScheduled ? { scheduledDemandByDate: mergedScheduled } : {}),
+            });
+          }
+        }
+        const fillPlanInputs: FillPlanProductInput[] = Array.from(mergedByCanonicalKey.values());
+
+        const { fillPlan, fillPlanByDay } = computeFillPlan(fillPlanInputs, {
+          horizonDays: 5,
+          safetyBuffer: 0,
+          safetyBufferMode: 'units',
+          method: 'ewma_seasonal',
+          today,
+        });
+
+        const baseStock = summarizeStock(
+          voorraadRows,
+          stockLoadedAt ? new Date(stockLoadedAt).toISOString() : null,
+        );
+
+        return {
+          ...extra,
+          fillPlan,
+          fillPlanByDay,
+          fillPlanInputs,
+          intake,
+          stock: {
+            ...baseStock,
+            signature: rpcVoorraadSig || baseStock.signature,
+          },
+          lastUpdated: new Date(),
+          _diagnostics: {
+            afnameRows: afnameRowCount,
+            voorraadRows: voorraadRows.length,
+            lastAfnameDate,
+          },
+        };
+      };
+
+      // ── Fast path: server-side geaggregeerde Afname (get_fill_plan_agg: ~9 ms & ~588 kB i.p.v. 14 MB ruwe rijen) ──
+      if (aggRpcData) {
+        for (const ps of aggRpcData.productStats) {
+          const cap = Math.max(1, Number(ps.capacityPerUnit) || 1);
+          const fKey = `${ps.product}__${ps.packageType || ''}__${ps.location}__${cap}`;
+          productMetaMap.set(fKey, {
+            isBundle: Boolean(ps.isBundle),
+            packSize: Math.max(1, Number(ps.packSize) || 1),
+            displayCapacityLiters: Number(ps.displayCapacityLiters) || cap,
+          });
+          if (Array.isArray(ps.buckets) && ps.buckets.length > 0) {
+            const totals = [0, 0, 0, 0, 0];
+            const buckets = Array.from({ length: 5 }, () => new Array(12).fill(0));
+            for (const entry of ps.buckets) {
+              if (!Array.isArray(entry) || entry.length < 3) continue;
+              const dowIdx = Number(entry[0]);
+              const weekAge = Number(entry[1]);
+              const qty = Number(entry[2]) || 0;
+              if (dowIdx >= 0 && dowIdx < 5 && weekAge >= 0 && weekAge < 12 && qty > 0) {
+                totals[dowIdx] += qty;
+                buckets[dowIdx][weekAge] += qty;
+              }
+            }
+            weekdayTotals12wMap.set(fKey, totals);
+            weekdayBuckets12wMap.set(fKey, buckets);
+          }
+          const lyT = Number(ps.lyTarget4w) || 0;
+          const lyB = Number(ps.lyBase12w) || 0;
+          if (lyT > 0 || lyB > 0) {
+            lySeasonalMap.set(fKey, { target4w: lyT, base12w: lyB });
+          }
+          if (ps.scheduled && typeof ps.scheduled === 'object') {
+            const sched: Record<string, number> = {};
+            for (const [dt, qty] of Object.entries(ps.scheduled)) {
+              const n = Number(qty) || 0;
+              if (n > 0) sched[dt] = n;
+            }
+            if (Object.keys(sched).length > 0) {
+              scheduledDemandByDateMap.set(fKey, sched);
+            }
+          }
+        }
+
+        for (const cs of aggRpcData.customerSchedules || []) {
+          const cap = Math.max(1, Number(cs.capacityPerUnit) || 1);
+          const fKey = `${cs.product}__${cs.packageType || ''}__${cs.location}__${cap}`;
+          const [yy, mm, dd] = String(cs.lastDeliveryDate || '').split('-').map(Number);
+          if (!yy || !mm || !dd) continue;
+          const lastDeliveryDate = new Date(yy, mm - 1, dd);
+          if (!customerSchedulesPerPKey.has(fKey)) customerSchedulesPerPKey.set(fKey, []);
+          customerSchedulesPerPKey.get(fKey)!.push({
+            customerName: cs.customerName,
+            lastDeliveryDate,
+            medianInterval: Math.max(1, Number(cs.medianInterval) || 1),
+            avgAmount: Number(cs.avgAmount) || 0,
+            deliveryCount: Math.max(2, Number(cs.deliveryCount) || 2),
+          });
+        }
+
+        const intake: IntakeSummary = {
+          locations: Array.isArray(aggRpcData.intake?.locations) ? aggRpcData.intake.locations : [],
+          lastReceivedAt: aggRpcData.intake?.lastReceivedAt ?? null,
+        };
+        let lastAfnameDate: Date | null = null;
+        for (const loc of intake.locations) {
+          if (!loc.lastDeliveryDate) continue;
+          const [yy, mm, dd] = loc.lastDeliveryDate.split('-').map(Number);
+          if (!yy || !mm || !dd) continue;
+          const dt = new Date(yy, mm - 1, dd);
+          if (!lastAfnameDate || dt > lastAfnameDate) lastAfnameDate = dt;
+        }
+
+        return buildFillPlanResultFromMaps(
+          intake,
+          Number(aggRpcData.rawAfnameCount) || 0,
+          lastAfnameDate,
+          {
+            predictions: [],
+            hotspots: [],
+            deadStock: [],
+            driverStats: [],
+            depotTotalByYear: new Map(),
+            churnRisks: [],
+          },
+        );
+      }
+
+      // ── Fallback path: ruwe Afname-rijen (alleen als get_fill_plan_agg niet beschikbaar is) ──
+      const rawAfnameRows = await queryClient.fetchQuery({
+        queryKey: AFNAME_KEY,
+        queryFn: async () => {
+          const dynamicDb = supabase as any;
+          if (typeof dynamicDb?.rpc === 'function') {
+            try {
+              return await withTransientRetry<any[]>(async () => {
+                const { data, error } = await dynamicDb.rpc('get_afname_for_fill_plan', {
+                  p_since: afnameSinceIso,
+                });
+                if (error) throw error;
+                return Array.isArray(data) ? data : [];
+              });
+            } catch (rpcErr) {
+              console.warn('[useGasFlowPredictor] RPC get_afname_for_fill_plan fallback:', rpcErr);
+            }
+          }
+          return fetchAllRows('Afname', AFNAME_COLUMNS, {
+            minDatumIso: afnameSinceIso,
+            orderByDatumDesc: true,
+          });
+        },
+        staleTime: Infinity,
+      });
+      const afnameRows = deduplicateAfnameRows(rawAfnameRows);
+
+      const in7Days = addDays(today, 7);
+      const in10Days = addDays(today, 10);
+      // Only consider deliveries from the last 12 months for predictions
+      const cutoff = addDays(today, -365);
+      // Last 12 weeks (84 days) for weekday baseline demand & EWMA buckets
+      const cutoff12w = addDays(today, -84);
+      // Last-year seasonal comparison windows (same 4-week window last year vs preceding 12 weeks last year)
+      const lyTargetStart = addDays(today, -365);
+      const lyTargetEnd = addDays(today, -337);
+      const lyBaseStart = addDays(today, -449);
+      const lyBaseEnd = addDays(today, -366);
+      // Track latest delivery date per product-location-cap (for dead stock detection)
+      const lastDeliveryPerPKey = new Map<string, Date>();
       // Churn risk: customers with regular history but gone silent
       const churnRiskMap = new Map<string, ChurnRisk>();
       // Track deliveries per driver per day (for driver statistics)
@@ -513,9 +873,6 @@ export function useGasFlowPredictor(enabled = true) {
       const hotspots: CustomerHotspot[] = [];
       const productDemand7Days = new Map<string, number>();
       const productDemand10Days = new Map<string, number>();
-
-      // ── Vulplanning: verzamel genormaliseerde klantschema's per pKey ──
-      const customerSchedulesPerPKey = new Map<string, CustomerScheduleInput[]>();
 
       for (const [key, deliveries] of customerHistory.entries()) {
         // Sort by date ascending
@@ -1067,7 +1424,10 @@ export function useGasFlowPredictor(enabled = true) {
         fillPlanByDay,
         fillPlanInputs,
         intake: summarizeIntake(rawAfnameRows),
-        stock: summarizeStock(voorraadRows, stockLoadedAt ? new Date(stockLoadedAt).toISOString() : null),
+        stock: {
+          ...summarizeStock(voorraadRows, stockLoadedAt ? new Date(stockLoadedAt).toISOString() : null),
+          ...(rpcVoorraadSig ? { signature: rpcVoorraadSig } : {}),
+        },
         lastUpdated: new Date(),
         _diagnostics: {
           afnameRows: afnameRows.length,
@@ -1086,19 +1446,24 @@ export function useFillDataReload() {
   return useCallback(
     (kind: 'stock' | 'intake' | 'all' = 'all') => {
       if (kind !== 'intake') queryClient.removeQueries({ queryKey: VOORRAAD_KEY });
-      if (kind !== 'stock') queryClient.removeQueries({ queryKey: AFNAME_KEY });
+      if (kind !== 'stock') {
+        queryClient.removeQueries({ queryKey: AFNAME_AGG_KEY });
+        queryClient.removeQueries({ queryKey: AFNAME_KEY });
+      }
       return queryClient.refetchQueries({ queryKey: PREDICTIONS_KEY });
     },
     [queryClient],
   );
 }
 
-/** Lichte controle op de voorraad: alleen regel en aantal, samengevat tot een vingerafdruk. */
+/** Lichte controle op de voorraad: server-side vingerafdruk in 1 ms (fallback naar paginering). */
 export function useLatestStockSignature(enabled = true) {
   return useQuery({
     queryKey: ['voorraadSignature'],
     enabled,
     queryFn: async (): Promise<string> => {
+      const rpcSig = await fetchVoorraadSignatureRpc();
+      if (rpcSig) return rpcSig;
       const rows: { id: string; Aantal: number }[] = [];
       for (let page = 0; ; page++) {
         const { data, error } = await (supabase as any)

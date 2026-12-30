@@ -290,11 +290,33 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           "profiles"
         ),
         safeFetch<TimeOffRequest[]>(
-          Promise.resolve(supabase.from("time_off_requests").select("*").order("start_date", { ascending: false }))
-            .then(({ data, error }) => { if (error) throw error; return data ?? []; }),
-          "requests"
+          Promise.resolve(
+            supabase
+              .from("time_off_requests")
+              .select("*")
+              .lte("start_date", windowEnd)
+              .gte("end_date", windowStart)
+              .order("start_date", { ascending: false }),
+          ).then(({ data, error }) => {
+            if (error) throw error;
+            return data ?? [];
+          }),
+          "requests",
         ),
-        safeFetch<Task[]>(api.tasks.getAll(), "tasks"),
+        safeFetch<Task[]>(
+          Promise.resolve(
+            supabase
+              .from("tasks")
+              .select("*")
+              .gte("due_date", windowStart)
+              .lte("due_date", windowEnd)
+              .order("due_date", { ascending: true }),
+          ).then(({ data, error }) => {
+            if (error) throw error;
+            return data ?? [];
+          }),
+          "tasks",
+        ),
         safeFetch<TaskType[]>(api.taskTypes.getAll(), "taskTypes"),
         safeFetch<DryIceOrder[]>(api.dryIceOrders.getPending(windowStart), "dryIce"),
         safeFetch<DryIceProductType[]>(api.dryIceProductTypes.getAll(), "dryIceTypes"),
@@ -312,15 +334,40 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
         )
       ]);
 
+      // Build O(1) lookup maps to avoid O(N*M) .find() joins across calendar data
+      const profileById = new Map<string, Profile>();
+      const profileByUserId = new Map<string, Profile>();
+      for (const p of profilesData || []) {
+        profileById.set(p.id, p);
+        if (p.user_id) profileByUserId.set(p.user_id, p);
+      }
+      const timeOffTypeById = new Map<string, TimeOffType>(
+        (timeOffTypesData || []).map((t) => [t.id, t]),
+      );
+      const taskTypeById = new Map<string, TaskType>(
+        (taskTypesData || []).map((t) => [t.id, t]),
+      );
+      const dryIceProductTypeById = new Map<string, DryIceProductType>(
+        (dryIceProductTypesData || []).map((t) => [t.id, t]),
+      );
+      const dryIcePackagingById = new Map<string, DryIcePackaging>(
+        (dryIcePackagingData || []).map((p) => [p.id, p]),
+      );
+      const gasTypeById = new Map<string, GasType>(
+        (gasTypesData || []).map((g) => [g.id, g]),
+      );
+
       // Map profiles and leave types to requests
       const requestsWithProfiles: RequestWithProfile[] = (requestsData || []).map((request: any) => {
-        const profile = request.profile_id ? profilesData?.find((p: any) => p.id === request.profile_id) : profilesData?.find((p: any) => p.user_id === request.user_id) || null;
-        const leave_type = request.type_id ? timeOffTypesData?.find((t: any) => t.id === request.type_id) || null : null;
+        const profile = request.profile_id
+          ? profileById.get(request.profile_id) || null
+          : (request.user_id ? profileByUserId.get(request.user_id) || null : null);
+        const leave_type = request.type_id ? timeOffTypeById.get(request.type_id) || null : null;
         return { ...request, profile, leave_type };
       });
 
       // Find current user's profile
-      const currentProfile = profilesData?.find((p: any) => p.user_id === user?.id);
+      const currentProfile = user?.id ? profileByUserId.get(user.id) : undefined;
       if (currentProfile) {
         setCurrentProfileId(currentProfile.id);
       }
@@ -328,22 +375,22 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       // Map profiles and task types to tasks
       const tasksWithProfiles: TaskWithProfile[] = (tasksData || []).map((task: any) => {
         const profile = task.assigned_to
-          ? profilesData?.find((p: any) => p.id === task.assigned_to || (p.user_id && p.user_id === task.assigned_to)) || null
+          ? profileById.get(task.assigned_to) || profileByUserId.get(task.assigned_to) || null
           : null;
-        const task_type = taskTypesData?.find((t: any) => t.id === task.type_id) || null;
+        const task_type = task.type_id ? taskTypeById.get(task.type_id) || null : null;
         return { ...task, profile, task_type };
       });
 
       // Map product types and packaging to dry ice orders
       const dryIceOrdersWithDetails: DryIceOrderWithDetails[] = (dryIceOrdersData || []).map((order: any) => {
-        const product_type_info = dryIceProductTypesData?.find((t: any) => t.id === order.product_type_id) || null;
-        const packaging_info = dryIcePackagingData?.find((p: any) => p.id === order.packaging_id) || null;
+        const product_type_info = order.product_type_id ? dryIceProductTypeById.get(order.product_type_id) || null : null;
+        const packaging_info = order.packaging_id ? dryIcePackagingById.get(order.packaging_id) || null : null;
         return { ...order, product_type_info, packaging_info };
       });
 
       // Map gas types to gas cylinder orders
       const gasCylinderOrdersWithDetails: GasCylinderOrderWithDetails[] = (gasCylinderOrdersData || []).map((order: any) => {
-        const gas_type_info = gasTypesData?.find((t: any) => t.id === order.gas_type_id) || null;
+        const gas_type_info = order.gas_type_id ? gasTypeById.get(order.gas_type_id) || null : null;
         return { ...order, gas_type_info };
       });
 
@@ -1077,39 +1124,43 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           next = addWeeks(next, intervalWeeks);
         }
 
-        for (const date of newDates) {
-          const { data: trip, error: tripError } = await supabase
+        if (newDates.length > 0) {
+          const createdBy = currentProfileId || (templateTrip as any).created_by || null;
+          const tripPayloads = newDates.map((date) => ({
+            scheduled_date: format(date, "yyyy-MM-dd"),
+            cylinders_2l_300_o2: templateTrip.cylinders_2l_300_o2,
+            cylinders_2l_200_o2: templateTrip.cylinders_2l_200_o2,
+            cylinders_1l_pindex_o2: templateTrip.cylinders_1l_pindex_o2,
+            cylinders_5l_o2_integrated: templateTrip.cylinders_5l_o2_integrated,
+            model_5l: templateTrip.model_5l,
+            cylinders_10l_o2_integrated: templateTrip.cylinders_10l_o2_integrated,
+            cylinders_5l_air_integrated: templateTrip.cylinders_5l_air_integrated,
+            cylinders_2l_air_integrated: templateTrip.cylinders_2l_air_integrated,
+            created_by: createdBy,
+            notes: templateTrip.notes,
+            series_id: series.seriesId,
+          }));
+
+          const { data: insertedTrips, error: tripError } = await supabase
             .from("ambulance_trips" as any)
-            .insert({
-              scheduled_date: format(date, "yyyy-MM-dd"),
-              cylinders_2l_300_o2: templateTrip.cylinders_2l_300_o2,
-              cylinders_2l_200_o2: templateTrip.cylinders_2l_200_o2,
-              cylinders_1l_pindex_o2: templateTrip.cylinders_1l_pindex_o2,
-              cylinders_5l_o2_integrated: templateTrip.cylinders_5l_o2_integrated,
-              model_5l: templateTrip.model_5l,
-              cylinders_10l_o2_integrated: templateTrip.cylinders_10l_o2_integrated,
-              cylinders_5l_air_integrated: templateTrip.cylinders_5l_air_integrated,
-              cylinders_2l_air_integrated: templateTrip.cylinders_2l_air_integrated,
-              created_by: currentProfileId || (templateTrip as any).created_by || null, // use current user's profile
-              notes: templateTrip.notes,
-              series_id: series.seriesId,
-            })
-            .select()
-            .single();
+            .insert(tripPayloads)
+            .select("id");
 
           if (tripError) throw tripError;
 
-          // Copy customers too
-          if (templateTrip.customers && templateTrip.customers.length > 0 && trip) {
-            await supabase
+          // Bulk-insert customers for all newly added trips in 1 query
+          if (templateTrip.customers && templateTrip.customers.length > 0 && insertedTrips && insertedTrips.length > 0) {
+            const customerPayloads = (insertedTrips as unknown as Array<{ id: string }>).flatMap((trip) =>
+              templateTrip.customers.map((c: any) => ({
+                trip_id: trip.id,
+                customer_number: c.customer_number,
+                customer_name: c.customer_name,
+              })),
+            );
+            const { error: custError } = await supabase
               .from("ambulance_trip_customers" as any)
-              .insert(
-                templateTrip.customers.map((c: any) => ({
-                  trip_id: (trip as any).id,
-                  customer_number: c.customer_number,
-                  customer_name: c.customer_name,
-                }))
-              );
+              .insert(customerPayloads);
+            if (custError) throw custError;
           }
         }
         toast.success(`${newDates.length} ambulance ritten toegevoegd aan de reeks`);
@@ -1375,10 +1426,13 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       ...data
     }));
   }, [requests, tasks]);
+  const employeeColorMap = useMemo(
+    () => new Map(uniqueEmployees.map((e) => [e.userId, e.color])),
+    [uniqueEmployees],
+  );
   const getEmployeeColor = (userId: string | null) => {
     if (!userId) return "bg-muted";
-    const employee = uniqueEmployees.find(e => e.userId === userId);
-    return employee?.color || "bg-muted";
+    return employeeColorMap.get(userId) || "bg-muted";
   };
   const getTypeColor = (type: string, status: string) => {
     if (status === "pending") return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200";

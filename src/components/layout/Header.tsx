@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { openCommandPalette } from "@/lib/command-palette";
+import { prefetchRoute } from "@/lib/routePrefetch";
 import { useCurrentCustomRole } from "@/hooks/useCustomRole";
 import { effectivePermissions, filterNavigationForRole, roleDisplayName } from "@/lib/customRoles";
 
@@ -217,6 +218,8 @@ export function Header({
                 <span className="h-3.5 w-px bg-[#9f9f9f]/75 dark:bg-white/20" aria-hidden="true" />
                 <Link
                   to={shortcut.path}
+                  onMouseEnter={() => prefetchRoute(shortcut.path)}
+                  onFocus={() => prefetchRoute(shortcut.path)}
                   aria-current={isActive(shortcut) ? "page" : undefined}
                   className="relative inline-flex items-center"
                 >
@@ -271,6 +274,8 @@ export function Header({
                         <DropdownMenuItem key={item.path} asChild>
                           <Link
                             to={item.path}
+                            onMouseEnter={() => prefetchRoute(item.path)}
+                            onFocus={() => prefetchRoute(item.path)}
                             aria-current={isActive(item) ? "page" : undefined}
                             className={cn("flex items-center gap-2 cursor-pointer", isActive(item) && "text-primary font-bold")}
                           >
@@ -396,13 +401,21 @@ export function Header({
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem asChild className="cursor-pointer">
-                        <Link to="/admin?tab=employees">
+                        <Link
+                          to="/admin?tab=employees"
+                          onMouseEnter={() => prefetchRoute("/admin")}
+                          onFocus={() => prefetchRoute("/admin")}
+                        >
                           <Users className="h-4 w-4 mr-2" />
                           Gebruikers &amp; Accounts
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild className="cursor-pointer">
-                        <Link to="/rollen?tab=toewijzen">
+                        <Link
+                          to="/rollen?tab=toewijzen"
+                          onMouseEnter={() => prefetchRoute("/rollen")}
+                          onFocus={() => prefetchRoute("/rollen")}
+                        >
                           <KeyRound className="h-4 w-4 mr-2" />
                           Rollen &amp; Rechten
                         </Link>

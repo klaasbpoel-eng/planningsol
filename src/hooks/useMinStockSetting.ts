@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getBatchedAppSetting, setCachedAppSettingValue } from "@/lib/appSettingsBatch";
 import {
   DEFAULT_MIN_STOCK_CONFIG,
   MIN_STOCK_LOCAL_KEY,
@@ -67,14 +68,9 @@ export function useMinStockSetting() {
         staleTime: 1000 * 60 * 5,
         queryFn: async (): Promise<MinStockConfig> => {
           try {
-            const { data, error } = await supabase
-              .from("app_settings")
-              .select("value")
-              .eq("key", MIN_STOCK_SETTING_KEY)
-              .maybeSingle();
-
-            if (!error && data?.value) {
-              return parseMinStockConfig(data.value);
+            const val = await getBatchedAppSetting(MIN_STOCK_SETTING_KEY);
+            if (val) {
+              return parseMinStockConfig(val);
             }
           } catch {
             // val terug op lokale instelling
@@ -111,6 +107,7 @@ export function useMinStockSetting() {
       setIsSaving(true);
       setMinStockConfig(normalized);
       writeLocalMinStockSerialized(serialized);
+      setCachedAppSettingValue(MIN_STOCK_SETTING_KEY, serialized);
       queryClient?.setQueryData(
         ["app_settings", MIN_STOCK_SETTING_KEY],
         normalized,

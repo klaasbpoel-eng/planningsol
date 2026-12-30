@@ -15,7 +15,7 @@ const Index = () => {
 
   return (
     <ProtectedRoute>
-      {({ user, role, isAdmin }) => (
+      {({ user, role, isAdmin, permissions, productionLocation }) => (
         <PageLayout
           userEmail={user.email}
           role={role}
@@ -25,7 +25,12 @@ const Index = () => {
           description="Taken, orders, vulprioriteit en verlof per dag of week."
           titleIcon={<CalendarDays className="h-8 w-8" />}
         >
-          <DailyOverview />
+          <DailyOverview
+            userId={user.id}
+            isAdmin={isAdmin}
+            permissions={permissions}
+            productionLocation={productionLocation}
+          />
         </PageLayout>
       )}
     </ProtectedRoute>

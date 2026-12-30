@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { PageLayout } from "@/components/layout/PageLayout";
-import { AdminOverview } from "@/components/admin/pages/AdminOverview";
-import { AdminRequestsPage } from "@/components/admin/pages/AdminRequestsPage";
-import { TeamCalendar } from "@/components/admin/TeamCalendar";
-import { UserApprovalManagement } from "@/components/admin/UserApprovalManagement";
-import { EmployeeList } from "@/components/admin/EmployeeList";
-import { TaskList } from "@/components/admin/TaskList";
-import { AdminSettings } from "@/components/admin/AdminSettings";
-import { ToolboxLogbook } from "@/components/admin/ToolboxLogbook";
+import { TableSkeleton } from "@/components/ui/skeletons";
 import { ADMIN_BADGES_KEY } from "@/components/admin/layout/AdminSidebar";
 import { ADMIN_DEFAULT_TAB } from "@/config/navigation";
 import type { RolePermissions, AppRole } from "@/hooks/useUserPermissions";
+
+const AdminOverview = lazy(() => import("@/components/admin/pages/AdminOverview").then(m => ({ default: m.AdminOverview })));
+const AdminRequestsPage = lazy(() => import("@/components/admin/pages/AdminRequestsPage").then(m => ({ default: m.AdminRequestsPage })));
+const TeamCalendar = lazy(() => import("@/components/admin/TeamCalendar").then(m => ({ default: m.TeamCalendar })));
+const UserApprovalManagement = lazy(() => import("@/components/admin/UserApprovalManagement").then(m => ({ default: m.UserApprovalManagement })));
+const EmployeeList = lazy(() => import("@/components/admin/EmployeeList").then(m => ({ default: m.EmployeeList })));
+const TaskList = lazy(() => import("@/components/admin/TaskList").then(m => ({ default: m.TaskList })));
+const AdminSettings = lazy(() => import("@/components/admin/AdminSettings").then(m => ({ default: m.AdminSettings })));
+const ToolboxLogbook = lazy(() => import("@/components/admin/ToolboxLogbook").then(m => ({ default: m.ToolboxLogbook })));
 
 interface AdminDashboardProps {
   userEmail?: string;
@@ -43,23 +45,25 @@ export function AdminDashboard({ userEmail, onSwitchView, role }: AdminDashboard
 
   return (
     <PageLayout userEmail={userEmail} role={role} isAdmin onSwitchView={onSwitchView} title={section.title} description={section.description}>
-      {activeTab === "overzicht" && <AdminOverview />}
-      {activeTab === "requests" && <AdminRequestsPage />}
-      {activeTab === "calendar" && <TeamCalendar />}
-      {activeTab === "employees" && (
-        <div className="space-y-4">
-          <UserApprovalManagement
-            onChanged={() => {
-              refreshBadges();
-              setEmployeeRefreshKey((key) => key + 1);
-            }}
-          />
-          <EmployeeList refreshKey={employeeRefreshKey} onEmployeesChanged={refreshBadges} />
-        </div>
-      )}
-      {activeTab === "tasks" && <TaskList />}
-      {activeTab === "logbook" && <ToolboxLogbook />}
-      {activeTab === "settings" && <AdminSettings />}
+      <Suspense fallback={<TableSkeleton rows={6} columns={5} />}>
+        {activeTab === "overzicht" && <AdminOverview />}
+        {activeTab === "requests" && <AdminRequestsPage />}
+        {activeTab === "calendar" && <TeamCalendar />}
+        {activeTab === "employees" && (
+          <div className="space-y-4">
+            <UserApprovalManagement
+              onChanged={() => {
+                refreshBadges();
+                setEmployeeRefreshKey((key) => key + 1);
+              }}
+            />
+            <EmployeeList refreshKey={employeeRefreshKey} onEmployeesChanged={refreshBadges} />
+          </div>
+        )}
+        {activeTab === "tasks" && <TaskList />}
+        {activeTab === "logbook" && <ToolboxLogbook />}
+        {activeTab === "settings" && <AdminSettings />}
+      </Suspense>
     </PageLayout>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, PackageCheck, Printer, RefreshCw } from "lucide-react";
@@ -68,6 +68,49 @@ const nlNumber = (n: number) => n.toLocaleString("nl-NL");
 const dayLabel = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+const LineRow = memo(function LineRow({
+  line,
+  isPicked,
+  pickable,
+  onToggle,
+}: {
+  line: PlanningLine;
+  isPicked: boolean;
+  pickable: boolean;
+  onToggle: (id: string, isPicked: boolean) => void;
+}) {
+  return (
+    <Button
+      variant="outline"
+      type="button"
+      disabled={!pickable}
+      aria-pressed={isPicked}
+      aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
+      onClick={() => onToggle(line.id, isPicked)}
+      className={cn(
+        "flex h-auto w-full justify-start whitespace-normal items-center gap-3 sm:gap-4 rounded-xl border px-3.5 sm:px-4 py-3 text-left transition-all select-none touch-manipulation active:scale-[0.99] min-h-[64px]",
+        isPicked
+          ? "border-primary/25 bg-primary/10 text-muted-foreground"
+          : "bg-card border-border/80 hover:border-primary/40 hover:bg-accent/60 shadow-sm",
+        !pickable && "cursor-default",
+      )}
+    >
+      {isPicked ? (
+        <CheckCircle2 className="h-7 w-7 shrink-0 text-primary" />
+      ) : (
+        <Circle className="h-7 w-7 shrink-0 text-muted-foreground/70" />
+      )}
+      <span className={cn("min-w-[2.75rem] sm:w-14 shrink-0 text-xl sm:text-2xl font-bold tabular-nums", isPicked && "line-through")}>{line.Aantal}×</span>
+      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
+        <span className={cn("break-words text-[15px] sm:text-base font-medium leading-snug sm:flex-1", isPicked && "line-through")}>{line.Omschrijving}</span>
+        {line.Artikelnummer && (
+          <span className="font-mono text-xs sm:text-sm text-muted-foreground mt-0.5 sm:mt-0">{line.Artikelnummer}</span>
+        )}
+      </span>
+    </Button>
+  );
+});
+
 export default function OrderPickingPage() {
   return (
     <ProtectedRoute>
@@ -86,15 +129,23 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
 
   const planning = useQuery({
     queryKey: ["planning-ramses"],
+    staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     queryFn: async () => {
       const rows: PlanningLine[] = [];
       const batchSize = 1000;
       const maxRows = 20_000;
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 45);
+      const minDatumIso = localDay(cutoff);
       for (let offset = 0; offset < maxRows; offset += batchSize) {
-        const { data, error } = await (supabase as any)
+        let q = (supabase as any)
           .from(PLANNING_TABLE)
-          .select("id,Datum,Klant,Artikelnummer,Omschrijving,Aantal,Chauffeur,created_at")
+          .select("id,Datum,Klant,Artikelnummer,Omschrijving,Aantal,Chauffeur,created_at");
+        if (typeof q.gte === "function") {
+          q = q.gte("Datum", minDatumIso);
+        }
+        const { data, error } = await q
           .order("Datum", { ascending: false })
           .order("id", { ascending: false })
           .range(offset, offset + batchSize - 1);
@@ -112,12 +163,37 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
 
   const latestPlanningLines = planning.data?.latest ?? [];
   const allPlanningLines = planning.data?.all ?? [];
+  const allPlanningIds = useMemo(() => allPlanningLines.map((l) => l.id), [allPlanningLines]);
+  const picksSupportsIn = typeof (supabase as any).from(PICKS_TABLE).select("planning_id")?.in === "function";
 
   const picks = useQuery({
-    queryKey: picksKey,
+    queryKey: picksSupportsIn ? [...picksKey, allPlanningIds.length > 0 ? allPlanningIds[0] : "none"] : picksKey,
+    enabled: planning.isSuccess || !picksSupportsIn,
+    staleTime: 60_000,
     refetchInterval: 2 * 60_000,
     queryFn: async () => {
       const ids = new Set<string>();
+      if (picksSupportsIn) {
+        if (allPlanningIds.length === 0) return ids;
+        const chunkSize = 400;
+        const chunks: string[][] = [];
+        for (let i = 0; i < allPlanningIds.length; i += chunkSize) {
+          chunks.push(allPlanningIds.slice(i, i + chunkSize));
+        }
+        const results = await Promise.all(
+          chunks.map((chunk) =>
+            (supabase as any)
+              .from(PICKS_TABLE)
+              .select("planning_id")
+              .in("planning_id", chunk),
+          ),
+        );
+        for (const res of results) {
+          if (res.error) throw res.error;
+          for (const row of res.data ?? []) ids.add(row.planning_id);
+        }
+        return ids;
+      }
       const batchSize = 500;
       for (let offset = 0; ; offset += batchSize) {
         const { data, error } = await (supabase as any).from(PICKS_TABLE)
@@ -158,16 +234,33 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
     let cancelled = false;
     (async () => {
       const succeeded: string[] = [];
-      for (const id of toMigrate) {
+      if (toMigrate.length === 1) {
         try {
-          const { error } = await table.upsert({ planning_id: id, picked_by: userId }, { onConflict: "planning_id" });
-          if (!error) succeeded.push(id);
+          const { error } = await table.upsert(
+            { planning_id: toMigrate[0], picked_by: userId },
+            { onConflict: "planning_id" },
+          );
+          if (!error) succeeded.push(toMigrate[0]);
         } catch {
           // probeer een volgende verversing opnieuw
         }
+      } else {
+        const chunkSize = 200;
+        for (let i = 0; i < toMigrate.length; i += chunkSize) {
+          const slice = toMigrate.slice(i, i + chunkSize);
+          try {
+            const { error } = await table.upsert(
+              slice.map((id) => ({ planning_id: id, picked_by: userId })),
+              { onConflict: "planning_id" },
+            );
+            if (!error) succeeded.push(...slice);
+          } catch {
+            // probeer een volgende verversing opnieuw
+          }
+        }
       }
       if (cancelled || succeeded.length === 0) return;
-      queryClient.setQueryData<Set<string>>(picksKey, (prev) => {
+      queryClient.setQueriesData<Set<string>>({ queryKey: picksKey }, (prev) => {
         const next = new Set(prev ?? []);
         for (const id of succeeded) next.add(id);
         return next;
@@ -182,8 +275,9 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   useEffect(() => {
     if (!picks.isSuccess || picks.isError || !planning.isSuccess) return;
     const latestIdSet = new Set(latestPlanningLines.map((l) => l.id));
+    const allIdSet = new Set(allPlanningLines.map((l) => l.id));
     const currentBackup = readPickBackup();
-    const keptOtherDays = currentBackup.filter((rec) => !latestIdSet.has(rec.planningId) && allPlanningLines.every((l) => l.id !== rec.planningId));
+    const keptOtherDays = currentBackup.filter((rec) => !latestIdSet.has(rec.planningId) && !allIdSet.has(rec.planningId));
     const currentRecords = latestPlanningLines
       .filter((l) => resolvedPicks.pickedIds.has(l.id))
       .map(buildStoredPickRecord);
@@ -212,16 +306,28 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
 
   const dayLines = useMemo(() => latestPlanningLines.filter((l) => dayOf(l.Datum) === day), [latestPlanningLines, day]);
   const driverGroupsForDay = useMemo(() => groupByDriver(dayLines, picked), [dayLines, picked]);
-  const lines = driver === "alle" ? dayLines : dayLines.filter((l) => (l.Chauffeur?.trim() || "Zonder chauffeur") === driver);
-  const groups = groupByDriver(lines, picked);
-  const totals = totalsByArticle(lines, picked);
-  const customerList = groups.flatMap((g) => g.customers.map((c) => ({ ...c, chauffeur: g.chauffeur })));
-  const visibleCustomers = onlyOpen ? customerList.filter((c) => c.picked < c.total) : customerList;
+  const lines = useMemo(
+    () => (driver === "alle" ? dayLines : dayLines.filter((l) => (l.Chauffeur?.trim() || "Zonder chauffeur") === driver)),
+    [dayLines, driver],
+  );
+  const groups = useMemo(
+    () => (driver === "alle" ? driverGroupsForDay : groupByDriver(lines, picked)),
+    [driver, driverGroupsForDay, lines, picked],
+  );
+  const totals = useMemo(() => totalsByArticle(lines, picked), [lines, picked]);
+  const customerList = useMemo(
+    () => groups.flatMap((g) => g.customers.map((c) => ({ ...c, chauffeur: g.chauffeur }))),
+    [groups],
+  );
+  const visibleCustomers = useMemo(
+    () => (onlyOpen ? customerList.filter((c) => c.picked < c.total) : customerList),
+    [customerList, onlyOpen],
+  );
   const rawIndex = Number(params.get("klant") ?? 0);
   const customerIndex = Math.min(Math.max(Number.isFinite(rawIndex) ? rawIndex : 0, 0), Math.max(visibleCustomers.length - 1, 0));
   const currentCustomer = visibleCustomers[customerIndex];
   const goCustomer = (i: number) => { setParam("klant", i === 0 ? null : String(i)); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const pickedCount = lines.filter((l) => picked.has(l.id)).length;
+  const pickedCount = useMemo(() => lines.reduce((acc, l) => acc + (picked.has(l.id) ? 1 : 0), 0), [lines, picked]);
   const openCount = Math.max(0, lines.length - pickedCount);
   const pct = lines.length ? Math.round((pickedCount / lines.length) * 100) : 0;
   const driverOpenCounts = useMemo(() => {
@@ -256,9 +362,15 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
       const table = (supabase as any).from(PICKS_TABLE);
       if (isPicked) {
         const dbIds = Array.from(new Set([id, ...(resolvedPicks.linkedDbIds.get(id) ?? [])]));
-        for (const dbId of dbIds) {
-          const { error } = await table.delete().eq("planning_id", dbId);
+        const delQuery = table.delete();
+        if (dbIds.length > 1 && typeof delQuery?.in === "function") {
+          const { error } = await delQuery.in("planning_id", dbIds);
           if (error) throw error;
+        } else {
+          for (const dbId of dbIds) {
+            const { error } = await table.delete().eq("planning_id", dbId);
+            if (error) throw error;
+          }
         }
         return dbIds;
       }
@@ -271,13 +383,15 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
       await queryClient.cancelQueries({ queryKey: picksKey });
     },
     onSuccess: (affectedIds, { id, isPicked }) => {
-      const next = new Set(queryClient.getQueryData<Set<string>>(picksKey) ?? []);
-      if (isPicked) {
-        for (const dbId of affectedIds) next.delete(dbId);
-      } else {
-        next.add(id);
-      }
-      queryClient.setQueryData(picksKey, next);
+      queryClient.setQueriesData<Set<string>>({ queryKey: picksKey }, (prev) => {
+        const next = new Set(prev ?? []);
+        if (isPicked) {
+          for (const dbId of affectedIds) next.delete(dbId);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
 
       // Werk ook lokale fingerprint-backup direct bij
       const lineObj = latestPlanningLines.find((l) => l.id === id);
@@ -319,39 +433,13 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
   });
 
   const pickable = canPick && picks.isSuccess && !picks.isError && !toggle.isPending;
-  const LineRow = ({ line }: { line: PlanningLine }) => {
-    const isPicked = picked.has(line.id);
-    return (
-      <Button
-        variant="outline"
-        type="button"
-        disabled={!pickable}
-        aria-pressed={isPicked}
-        aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
-        onClick={() => toggle.mutate({ id: line.id, isPicked })}
-        className={cn(
-          "flex h-auto w-full justify-start whitespace-normal items-center gap-3 sm:gap-4 rounded-xl border px-3.5 sm:px-4 py-3 text-left transition-all select-none touch-manipulation active:scale-[0.99] min-h-[64px]",
-          isPicked
-            ? "border-primary/25 bg-primary/10 text-muted-foreground"
-            : "bg-card border-border/80 hover:border-primary/40 hover:bg-accent/60 shadow-sm",
-          !pickable && "cursor-default",
-        )}
-      >
-        {isPicked ? (
-          <CheckCircle2 className="h-7 w-7 shrink-0 text-primary" />
-        ) : (
-          <Circle className="h-7 w-7 shrink-0 text-muted-foreground/70" />
-        )}
-        <span className={cn("min-w-[2.75rem] sm:w-14 shrink-0 text-xl sm:text-2xl font-bold tabular-nums", isPicked && "line-through")}>{line.Aantal}×</span>
-        <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
-          <span className={cn("break-words text-[15px] sm:text-base font-medium leading-snug sm:flex-1", isPicked && "line-through")}>{line.Omschrijving}</span>
-          {line.Artikelnummer && (
-            <span className="font-mono text-xs sm:text-sm text-muted-foreground mt-0.5 sm:mt-0">{line.Artikelnummer}</span>
-          )}
-        </span>
-      </Button>
-    );
-  };
+  const handleToggleLine = useCallback(
+    (id: string, isPicked: boolean) => {
+      toggle.mutate({ id, isPicked });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [toggle.mutate],
+  );
 
   const sortLines = (ls: PlanningLine[]) => (onlyOpen ? ls.filter((l) => !picked.has(l.id)) : [...ls.filter((l) => !picked.has(l.id)), ...ls.filter((l) => picked.has(l.id))]);
 
@@ -582,7 +670,9 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                         {currentCustomer.picked === currentCustomer.total ? "Compleet" : `${currentCustomer.picked}/${currentCustomer.total}`}
                       </span>
                     </div>
-                    {sortLines(currentCustomer.lines).map((l) => <LineRow key={l.id} line={l} />)}
+                    {sortLines(currentCustomer.lines).map((l) => (
+                      <LineRow key={l.id} line={l} isPicked={picked.has(l.id)} pickable={pickable} onToggle={handleToggleLine} />
+                    ))}
                   </CardContent>
                 </Card>
               )}
@@ -636,7 +726,9 @@ function OrderPickingContent({ userEmail, userId, role, isAdmin }: { userEmail?:
                         <span className="min-w-0 break-words font-semibold">{c.klant}</span>
                         <span className="text-muted-foreground">{c.picked}/{c.total}</span>
                       </div>
-                      {shown.map((l) => <LineRow key={l.id} line={l} />)}
+                      {shown.map((l) => (
+                        <LineRow key={l.id} line={l} isPicked={picked.has(l.id)} pickable={pickable} onToggle={handleToggleLine} />
+                      ))}
                     </section>
                   );
                 })}

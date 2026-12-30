@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { WebHealthWidget, HealthCheckResult } from './WebHealthWidget'
 import { SyncJobsBar } from './SyncJobsBar'
@@ -50,8 +50,11 @@ export function PipelinesOverview({
     }
   }, [])
 
+  const lastHealthFetchRef = useRef<number>(0)
+
   const loadHealth = useCallback(async () => {
     setLoadingHealth(true)
+    lastHealthFetchRef.current = Date.now()
     try {
       const res = await window.api?.getHealthCheck?.()
       if (res) setHealthItems(res)
@@ -65,8 +68,25 @@ export function PipelinesOverview({
   useEffect(() => {
     loadLocalState()
     loadHealth()
-    const healthTimer = setInterval(loadHealth, 60000)
-    return () => clearInterval(healthTimer)
+    // Pause health checks while app is minimized/hidden in system tray (eliminates 23k+ idle REST calls/day)
+    const healthTimer = setInterval(() => {
+      if (!document.hidden) {
+        void loadHealth()
+      }
+    }, 5 * 60 * 1000)
+
+    const onVisibility = () => {
+      if (!document.hidden && Date.now() - lastHealthFetchRef.current >= 30_000) {
+        void loadLocalState()
+        void loadHealth()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      clearInterval(healthTimer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [loadLocalState, loadHealth])
 
   const handleSyncCloudQueries = async () => {

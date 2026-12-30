@@ -126,7 +126,7 @@ export function toExcelCellValue(col: DataColumn, raw: unknown): string | number
   }
 
   if (col.kind === "date") {
-    const formatted = formatDateOnlyValue(raw);
+    const formatted = formatDateOnlyValue(raw, col.kind);
     return formatted === "—" ? "" : formatted;
   }
 

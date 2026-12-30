@@ -155,49 +155,48 @@ export function CreateAmbulanceTripDialog({
       const validCustomers = customers.filter(c => c.customer_number.trim() || c.customer_name.trim());
       const seriesId = dates.length > 1 ? crypto.randomUUID() : null;
 
-      const createdTrips: any[] = [];
+      const tripPayloads = dates.map((date) => ({
+        scheduled_date: format(date, "yyyy-MM-dd"),
+        cylinders_2l_300_o2: qty2l,
+        cylinders_2l_200_o2: qty2l200,
+        cylinders_1l_pindex_o2: qty1lPindex,
+        cylinders_5l_o2_integrated: qty5l,
+        model_5l: model5l,
+        cylinders_10l_o2_integrated: qty10l,
+        cylinders_5l_air_integrated: qty5lAir,
+        cylinders_2l_air_integrated: qty2lAir,
+        created_by: currentProfileId,
+        notes: notes.trim() || null,
+        series_id: seriesId,
+      }));
 
-      for (const date of dates) {
-        const { data: trip, error: tripError } = await supabase
-          .from("ambulance_trips" as any)
-          .insert({
-            scheduled_date: format(date, "yyyy-MM-dd"),
-            cylinders_2l_300_o2: qty2l,
-            cylinders_2l_200_o2: qty2l200,
-            cylinders_1l_pindex_o2: qty1lPindex,
-            cylinders_5l_o2_integrated: qty5l,
-            model_5l: model5l,
-            cylinders_10l_o2_integrated: qty10l,
-            cylinders_5l_air_integrated: qty5lAir,
-            cylinders_2l_air_integrated: qty2lAir,
-            created_by: currentProfileId,
-            notes: notes.trim() || null,
-            series_id: seriesId,
-          })
-          .select()
-          .single();
+      const { data: insertedTrips, error: tripError } = await supabase
+        .from("ambulance_trips" as any)
+        .insert(tripPayloads)
+        .select();
 
-        if (tripError) throw tripError;
+      if (tripError) throw tripError;
 
-        if (trip) {
-          if (validCustomers.length > 0) {
-            const { error: custError } = await supabase
-              .from("ambulance_trip_customers" as any)
-              .insert(
-                validCustomers.map(c => ({
-                  trip_id: (trip as any).id,
-                  customer_number: c.customer_number.trim(),
-                  customer_name: c.customer_name.trim(),
-                }))
-              );
-            if (custError) throw custError;
+      const createdTrips: any[] = Array.isArray(insertedTrips) ? insertedTrips : [];
 
-            // Optional: attach customers to trip object so parent knows customers
-            (trip as any).customers = validCustomers;
-          } else {
-             (trip as any).customers = [];
-          }
-          createdTrips.push(trip);
+      if (createdTrips.length > 0 && validCustomers.length > 0) {
+        const customerPayloads = createdTrips.flatMap((trip) =>
+          validCustomers.map((c) => ({
+            trip_id: (trip as any).id,
+            customer_number: c.customer_number.trim(),
+            customer_name: c.customer_name.trim(),
+          })),
+        );
+        const { error: custError } = await supabase
+          .from("ambulance_trip_customers" as any)
+          .insert(customerPayloads);
+        if (custError) throw custError;
+        for (const trip of createdTrips) {
+          (trip as any).customers = validCustomers;
+        }
+      } else {
+        for (const trip of createdTrips) {
+          (trip as any).customers = [];
         }
       }
 

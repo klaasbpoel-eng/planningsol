@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Header } from "@/components/layout/Header";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { PageTransition } from "@/components/ui/page-transition";
@@ -8,7 +8,9 @@ import type { AppRole } from "@/hooks/useUserPermissions";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { WifiOff, Wifi } from "lucide-react";
 import { ADMIN_PATHS, NAVIGATION_GROUPS, NAVIGATION_ITEMS, isNavigationItemActive } from "@/config/navigation";
-import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
+const AdminSidebar = lazy(() =>
+  import("@/components/admin/layout/AdminSidebar").then((m) => ({ default: m.AdminSidebar }))
+);
 import { useLayoutWidth } from "@/hooks/useLayoutWidth";
 import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 
@@ -118,7 +120,11 @@ export function PageLayout({
         )}
 
         <div className={adminArea ? "flex-1 flex flex-col md:flex-row w-full min-w-0" : "contents"}>
-        {adminArea && <AdminSidebar />}
+        {adminArea && (
+          <Suspense fallback={null}>
+            <AdminSidebar />
+          </Suspense>
+        )}
 
         {/* Full-bleed architectural white page-title band on standard pages (alternates cleanly with #f3f3f3 workspace) */}
         {!adminArea && (title || autoBreadcrumbs.length >= 2) && (

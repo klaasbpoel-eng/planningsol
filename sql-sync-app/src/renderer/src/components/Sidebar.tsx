@@ -63,15 +63,23 @@ export function Sidebar({ onNavigate, currentView }: SidebarProps) {
 
   useEffect(() => {
     refreshStatus()
-    const interval = setInterval(refreshStatus, 8000)
+    // Event-driven via onSyncStatus; 30s fallback only when window is visible (no teardown on view switch)
+    const interval = setInterval(() => {
+      if (!document.hidden) void refreshStatus()
+    }, 30_000)
+    const onVisibility = () => {
+      if (!document.hidden) void refreshStatus()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     const unsub = window.api?.onSyncStatus?.(() => {
       refreshStatus()
     })
     return () => {
       clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibility)
       if (unsub) unsub()
     }
-  }, [refreshStatus, currentView])
+  }, [refreshStatus])
 
   const handleRunAll = async () => {
     setSyncingAll(true)

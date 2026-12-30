@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useDeferredValue,
   useEffect,
@@ -7,7 +9,6 @@ import {
   useState,
 } from "react";
 import { useSearchParams } from "react-router-dom";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -65,7 +66,11 @@ import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog
 import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
 import { MinStockDialog, type MinStockSelectableItem } from "@/components/production/MinStockDialog";
 import { SubstitutionsBanner } from "@/components/production/SubstitutionsBanner";
-import { SurplusRackAdvisorDialog } from "@/components/production/SurplusRackAdvisorDialog";
+const SurplusRackAdvisorDialog = lazy(() =>
+  import("@/components/production/SurplusRackAdvisorDialog").then((m) => ({
+    default: m.SurplusRackAdvisorDialog,
+  }))
+);
 import {
   DEFAULT_LEAD_TIME_CONFIG,
   hasCustomLeadTime,
@@ -132,7 +137,6 @@ import {
   validFillDay,
   type ExportScope,
 } from "@/lib/fillPlanViewState";
-import { buildFillWorkbook } from "@/lib/fillPlanExport";
 
 const nl = (n: number) => n.toLocaleString("nl-NL");
 const ItalyConfigContext = createContext(DEFAULT_ITALY_PRODUCTS_CONFIG);
@@ -676,7 +680,11 @@ export function FillPlanning() {
     ),
     "Voorraad opgehaald": stockLoadedText,
   };
-  const doExport = () => {
+  const doExport = async () => {
+    const [{ buildFillWorkbook }, XLSX] = await Promise.all([
+      import("@/lib/fillPlanExport"),
+      import("xlsx"),
+    ]);
     const workbook = buildFillWorkbook(
       scopeDays,
       products,
@@ -2025,13 +2033,17 @@ export function FillPlanning() {
           }
         }}
       />
-      <SurplusRackAdvisorDialog
-        open={surplusDialogOpen}
-        onOpenChange={setSurplusDialogOpen}
-        inputs={data?.fillPlanInputs}
-        initialLocation={loc}
-        italyConfig={italyConfig}
-      />
+      {surplusDialogOpen && (
+        <Suspense fallback={null}>
+          <SurplusRackAdvisorDialog
+            open={surplusDialogOpen}
+            onOpenChange={setSurplusDialogOpen}
+            inputs={data?.fillPlanInputs}
+            initialLocation={loc}
+            italyConfig={italyConfig}
+          />
+        </Suspense>
+      )}
       <InterchangeableDialog
         open={interchangeableDialogOpen}
         onOpenChange={setInterchangeableDialogOpen}

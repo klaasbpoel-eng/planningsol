@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -182,6 +182,20 @@ export function SyncJobsBar({
     }
   }
 
+  const latestLogByQueryId = useMemo(() => {
+    const map = new Map<string, any>()
+    for (const sq of savedQueries || []) {
+      const match = (syncLogs || []).find(
+        (l: any) =>
+          (l.queryId && l.queryId === sq.id) ||
+          l.name === sq.name ||
+          l.targetTable === sq.targetTable
+      )
+      if (match) map.set(sq.id, match)
+    }
+    return map
+  }, [savedQueries, syncLogs])
+
   const formatDuration = (ms?: number) => {
     if (!ms && ms !== 0) return null
     if (ms < 1000) return `${ms} ms`
@@ -246,12 +260,7 @@ export function SyncJobsBar({
             const runningState = runningMap[sq.id]
             const isRunning = !!runningState?.running
             const progress = runningState?.progress
-            const latestLog = syncLogs.find(
-              (l: any) =>
-                (l.queryId && l.queryId === sq.id) ||
-                l.name === sq.name ||
-                l.targetTable === sq.targetTable
-            )
+            const latestLog = latestLogByQueryId.get(sq.id)
             const isPaused = !!sq.isPaused
             const strategyMeta =
               STRATEGY_LABELS[sq.syncStrategy || 'upsert'] || STRATEGY_LABELS.upsert

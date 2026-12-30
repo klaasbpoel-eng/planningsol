@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { effectivePermissions, resolveCustomRole, type CustomRole } from "@/lib/customRoles";
 import { loadCustomRoleConfig, onCustomRolesChanged } from "@/lib/customRoleStore";
+import { clearUserProfileMetaCache, fetchUserProfileMeta } from "@/lib/userProfileCache";
 
 export type AppRole = "admin" | "supervisor" | "operator" | "user";
 export type ProductionLocation = Database["public"]["Enums"]["production_location"] | null;
@@ -144,6 +145,7 @@ const PERMS_CACHE_TTL_MS = 5 * 60 * 1000;
 const userPermsCache = new Map<string, CachedUserPerms>();
 
 export function clearUserPermissionsCache(userId?: string) {
+  clearUserProfileMetaCache(userId);
   if (userId) {
     userPermsCache.delete(userId);
   } else {
@@ -211,15 +213,14 @@ export function useUserPermissions(userId: string | undefined) {
 
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            const [roleRes, profileRes, loadedConfig] = await Promise.all([
+            const [roleRes, profileMeta, loadedConfig] = await Promise.all([
               supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-              supabase.from("profiles").select("production_location").eq("user_id", userId).maybeSingle(),
+              fetchUserProfileMeta(userId),
               loadCustomRoleConfig(),
             ]);
             if (roleRes.error) throw roleRes.error;
-            if (profileRes.error) throw profileRes.error;
             roleData = roleRes.data;
-            profileData = profileRes.data;
+            profileData = { production_location: profileMeta.productionLocation };
             config = loadedConfig;
             lastErr = null;
             break;

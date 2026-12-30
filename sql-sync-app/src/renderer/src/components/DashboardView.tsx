@@ -82,6 +82,12 @@ export function DashboardView({
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set())
   const [isAllSelected, setIsAllSelected] = useState(false)
   const [resultFilter, setResultFilter] = useState('')
+  const [debouncedResultFilter, setDebouncedResultFilter] = useState('')
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedResultFilter(resultFilter), 200)
+    return () => clearTimeout(t)
+  }, [resultFilter])
 
   // Editor display preferences
   const [editorSize, setEditorSize] = useState<'compact' | 'normal' | 'expanded'>('normal')
@@ -175,7 +181,13 @@ export function DashboardView({
 
   useEffect(() => {
     fetchSettingsAndTables()
-  }, [fetchSettingsAndTables, syncModalOpen])
+  }, [fetchSettingsAndTables])
+
+  useEffect(() => {
+    if (syncModalOpen) {
+      fetchSettingsAndTables()
+    }
+  }, [syncModalOpen, fetchSettingsAndTables])
 
   const applyLoadedQuery = useCallback((sq: any, silent = false) => {
     if (!sq) return
@@ -500,12 +512,10 @@ export function DashboardView({
                 type: m.targetType && m.targetType !== 'auto' ? m.targetType : 'string'
               }))
 
-      if (inferredColumns.length > 0 && (isNewTable || sbConfig.connectionString)) {
-        if (isNewTable) {
-          toast.info(
-            `Tabel "${targetTable}" bestaat nog niet in Supabase — wordt automatisch aangemaakt...`
-          )
-        }
+      if (inferredColumns.length > 0 && isNewTable) {
+        toast.info(
+          `Tabel "${targetTable}" bestaat nog niet in Supabase — wordt automatisch aangemaakt...`
+        )
         const createResult = await window.api?.createTable({
           connectionString: sbConfig.connectionString,
           tableName: targetTable,
@@ -521,9 +531,7 @@ export function DashboardView({
           return
         }
 
-        if (isNewTable) {
-          setAvailableTables((prev) => (prev.includes(targetTable) ? prev : [...prev, targetTable]))
-        }
+        setAvailableTables((prev) => (prev.includes(targetTable) ? prev : [...prev, targetTable]))
       }
 
       const BATCH_SIZE = 1000
@@ -881,20 +889,25 @@ export function DashboardView({
     }
   }
 
-  // Filtered preview rows (up to 500 displayed for crisp UI speed)
+  // Filtered preview rows (up to 500 displayed for crisp UI speed; debounced 200ms)
   const filteredPreviewRows = useMemo(() => {
-    const q = resultFilter.trim().toLowerCase()
-    const indexed = results.map((row, originalIndex) => ({ row, originalIndex }))
-    if (!q) return indexed.slice(0, 500)
-    return indexed
-      .filter(({ row }) =>
-        columns.some((col) => {
-          const val = row[col]
-          return val !== null && val !== undefined && String(val).toLowerCase().includes(q)
-        })
-      )
-      .slice(0, 500)
-  }, [results, columns, resultFilter])
+    const q = debouncedResultFilter.trim().toLowerCase()
+    if (!q) {
+      return results.slice(0, 500).map((row, originalIndex) => ({ row, originalIndex }))
+    }
+    const matched: Array<{ row: any; originalIndex: number }> = []
+    for (let i = 0; i < results.length && matched.length < 500; i++) {
+      const row = results[i]
+      for (let c = 0; c < columns.length; c++) {
+        const val = row[columns[c]]
+        if (val !== null && val !== undefined && String(val).toLowerCase().includes(q)) {
+          matched.push({ row, originalIndex: i })
+          break
+        }
+      }
+    }
+    return matched
+  }, [results, columns, debouncedResultFilter])
 
   const selectedCount = isAllSelected ? results.length : selectedRows.size
   const editorHeightClass =

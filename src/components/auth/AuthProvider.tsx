@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { clearApprovalCache } from "@/hooks/useApprovalStatus";
 import { clearUserPermissionsCache } from "@/hooks/useUserPermissions";
 import { clearCustomRoleConfigCache } from "@/lib/customRoleStore";
+import { clearAppSettingsBatchCache } from "@/lib/appSettingsBatch";
 import { getCachedSessionUser, setCachedSessionUser } from "@/lib/sessionCache";
 import { isRecoveryHash } from "@/lib/authRedirect";
 
@@ -25,6 +26,7 @@ function clearClientAuthCaches() {
   clearApprovalCache();
   clearUserPermissionsCache();
   clearCustomRoleConfigCache();
+  clearAppSettingsBatchCache();
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

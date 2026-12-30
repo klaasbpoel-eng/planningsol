@@ -85,20 +85,34 @@ async function fetchOpenWork(from: string, to: string): Promise<DailyData> {
 }
 
 export function useDailyOverviewData(from: string, to: string) {
-  return useQuery({ queryKey: [DAILY_QUERY_KEY, "range", from, to], queryFn: () => fetchRange(from, to), placeholderData: (previous) => previous });
+  return useQuery({
+    queryKey: [DAILY_QUERY_KEY, "range", from, to],
+    queryFn: () => fetchRange(from, to),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
+  });
 }
 
 export function useDailyBacklog(from: string, to: string) {
-  return useQuery({ queryKey: [DAILY_QUERY_KEY, "backlog", from, to], queryFn: () => fetchOpenWork(from, to) });
+  return useQuery({
+    queryKey: [DAILY_QUERY_KEY, "backlog", from, to],
+    queryFn: () => fetchOpenWork(from, to),
+    staleTime: 30_000,
+  });
 }
 
-/** Ververst het scherm zodra iemand anders een taak, order, rit of verlof wijzigt. */
+/** Ververst het scherm zodra iemand anders een taak, order, rit of verlof wijzigt (met 350ms debounce). */
 export function useDailyRealtime(onChange?: () => void) {
   const queryClient = useQueryClient();
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => {
-      queryClient.invalidateQueries({ queryKey: [DAILY_QUERY_KEY] });
-      onChange?.();
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        queryClient.invalidateQueries({ queryKey: [DAILY_QUERY_KEY] });
+        onChange?.();
+      }, 350);
     };
     const channel = supabase
       .channel("daily-overview-realtime")
@@ -108,6 +122,7 @@ export function useDailyRealtime(onChange?: () => void) {
       .on("postgres_changes", { event: "*", schema: "public", table: "ambulance_trips" }, refresh)
       .subscribe();
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

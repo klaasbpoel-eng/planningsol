@@ -1,11 +1,26 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Sidebar, AppView } from './components/Sidebar'
 import { PipelinesOverview } from './components/PipelinesOverview'
-import { DashboardView } from './components/DashboardView'
-import { LogsView } from './components/LogsView'
-import { SettingsView } from './components/SettingsView'
 import { Toaster } from 'sonner'
 import { AutoSyncManager } from './components/AutoSyncManager'
+
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+)
+const LogsView = lazy(() =>
+  import('./components/LogsView').then((m) => ({ default: m.LogsView }))
+)
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+)
+
+function ViewFallback() {
+  return (
+    <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
+      Bezig met laden...
+    </div>
+  )
+}
 
 function App() {
   const [currentView, setCurrentView] = useState<AppView>('pipelines')
@@ -43,23 +58,29 @@ function App() {
 
         {currentView === 'studio' && (
           <div className="flex-1 min-h-0 p-6 flex flex-col h-full overflow-hidden">
-            <DashboardView
-              studioRequest={studioQueryRequest}
-              onConsumeStudioRequest={() => setStudioQueryRequest(null)}
-              onNavigateToPipelines={() => setCurrentView('pipelines')}
-            />
+            <Suspense fallback={<ViewFallback />}>
+              <DashboardView
+                studioRequest={studioQueryRequest}
+                onConsumeStudioRequest={() => setStudioQueryRequest(null)}
+                onNavigateToPipelines={() => setCurrentView('pipelines')}
+              />
+            </Suspense>
           </div>
         )}
 
         {currentView === 'logs' && (
           <div className="flex-1 min-h-0 p-6 lg:p-8 flex flex-col h-full overflow-hidden">
-            <LogsView />
+            <Suspense fallback={<ViewFallback />}>
+              <LogsView />
+            </Suspense>
           </div>
         )}
 
         {currentView === 'settings' && (
           <div className="flex-1 overflow-y-auto p-6 lg:p-8">
-            <SettingsView />
+            <Suspense fallback={<ViewFallback />}>
+              <SettingsView />
+            </Suspense>
           </div>
         )}
       </main>

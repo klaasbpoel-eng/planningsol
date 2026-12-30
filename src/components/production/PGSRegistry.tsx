@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -58,15 +59,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatNumber } from "@/lib/utils";
-import * as XLSX from "xlsx";
 import { getGasColor } from "@/constants/gasColors";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StoragePlacesManager } from "./StoragePlacesManager";
 import { PGSAssignStoragePlaceDialog } from "./PGSAssignStoragePlaceDialog";
 import { PGSExpansionRequestsDialog } from "./PGSExpansionRequestsDialog";
-import { generatePGSPerPlacePDF, generatePGSPerPlaceExcel } from "@/utils/generatePGSPerPlaceReport";
 
 type PlaceType = "permanent" | "temporary" | "crossdock";
 
@@ -282,16 +279,16 @@ interface BulkTank {
   gas_type_color?: string;
 }
 
-/** Paginated fetch helper — same pattern as VoorraadBeheer */
-async function fetchAllRows(tableName: string): Promise<any[]> {
+/** Paginated fetch helper for Voorraad with only the columns needed by PGS live calculations */
+async function fetchVoorraadForPGS(): Promise<any[]> {
   const all: any[] = [];
   const PAGE = 1000;
   let from = 0;
   while (true) {
-    const { data, error } = await (supabase.from(tableName as never) as any)
-      .select("*")
+    const { data, error } = await (supabase.from("Voorraad" as never) as any)
+      .select("ContentDescription,CD_CONTENT_TYPE,ContainerTypeDescr,DS_CENTER_DESCRIPTION,Capacity,Aantal")
       .range(from, from + PAGE - 1);
-    if (error) { console.error(`[fetchAllRows] "${tableName}":`, error); break; }
+    if (error) { console.error('[fetchVoorraadForPGS] "Voorraad":', error); break; }
     if (!data || data.length === 0) break;
     all.push(...data);
     if (data.length < PAGE) break;
@@ -349,6 +346,7 @@ type SortField = "name" | "pgs" | "un" | "pct";
 type SortDir = "asc" | "desc";
 
 export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSRegistryProps) {
+  const queryClient = useQueryClient();
   const [substances, setSubstances] = useState<PGSSubstance[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
@@ -413,6 +411,70 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
     }
   };
 
+  // Gecachete basisgegevens (Voorraad, gas_types, cylinder_sizes): worden niet telkens opnieuw opgehaald bij wisselen van locatie-tab
+  const { data: voorraadRows = [] } = useQuery({
+    queryKey: ["pgs-voorraad-live"],
+    queryFn: fetchVoorraadForPGS,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: gasTypesCatalog = [] } = useQuery({
+    queryKey: ["pgs-gas-types-catalog"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("gas_types")
+        .select("id, name, color, is_active")
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: cylinderSizesData = [] } = useQuery({
+    queryKey: ["pgs-cylinder-sizes"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("cylinder_sizes")
+        .select("id, name, capacity_liters")
+        .eq("is_active", true)
+        .order("sort_order");
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
+  useEffect(() => {
+    setAllGasTypes(gasTypesCatalog.filter((gt) => gt.is_active !== false).map((gt) => ({ id: gt.id, name: gt.name })));
+  }, [gasTypesCatalog]);
+
+  useEffect(() => {
+    setCylinderSizes(cylinderSizesData);
+  }, [cylinderSizesData]);
+
+  const gasTypeLookup = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>();
+    for (const gt of gasTypesCatalog) {
+      map.set(gt.id, { name: gt.name, color: gt.color });
+    }
+    return map;
+  }, [gasTypesCatalog]);
+
+  // Pre-bucket Voorraad rows per vestiging met pre-lowercased omschrijving (O(1) bucketlookup)
+  const voorraadByLocation = useMemo(() => {
+    const buckets: Record<"sol_emmen" | "sol_tilburg", Array<{ row: any; contentLower: string }>> = {
+      sol_emmen: [],
+      sol_tilburg: [],
+    };
+    for (const row of voorraadRows) {
+      const loc = (row.DS_CENTER_DESCRIPTION || "").toLowerCase().includes("emmen") ? "sol_emmen" : "sol_tilburg";
+      const contentLower = String(row.ContentDescription || row.CD_CONTENT_TYPE || "").toLowerCase();
+      buckets[loc].push({ row, contentLower });
+    }
+    return buckets;
+  }, [voorraadRows]);
+
   const fetchSubstances = useCallback(async () => {
     setLoading(true);
     try {
@@ -426,39 +488,34 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
         query = query.eq("location", locationTab as "sol_emmen" | "sol_tilburg");
       }
 
-      // Parallel: fetch substances + gas types + live Voorraad
-      const [{ data, error }, voorraadRows] = await Promise.all([
-        query,
-        fetchAllRows("Voorraad"),
-      ]);
+      const { data, error } = await query;
       if (error) throw error;
 
-      const gasTypeIds = [...new Set((data || []).map(s => s.gas_type_id).filter(Boolean))];
-      let gasTypeMap: Record<string, { name: string; color: string }> = {};
-
-      if (gasTypeIds.length > 0) {
-        const { data: gasTypes } = await supabase
+      // Vul ontbrekende gas_types alleen aan als de cache nog niet geladen was
+      let localMap = gasTypeLookup;
+      const missingIds = [...new Set((data || []).map(s => s.gas_type_id).filter((id): id is string => Boolean(id) && !localMap.has(id)))];
+      if (missingIds.length > 0) {
+        const { data: missingTypes } = await supabase
           .from("gas_types")
           .select("id, name, color")
-          .in("id", gasTypeIds);
-
-        if (gasTypes) {
-          gasTypeMap = Object.fromEntries(gasTypes.map(gt => [gt.id, { name: gt.name, color: gt.color }]));
+          .in("id", missingIds);
+        if (missingTypes) {
+          localMap = new Map(localMap);
+          for (const gt of missingTypes) localMap.set(gt.id, { name: gt.name, color: gt.color });
         }
       }
 
       setSubstances((data || []).map(s => {
-        const gasTypeName = s.gas_type_id ? stripPurity(gasTypeMap[s.gas_type_id]?.name) || "Onbekend" : "Onbekend";
-        const gasTypeColor = s.gas_type_id ? getGasColor(stripPurity(gasTypeMap[s.gas_type_id]?.name) || "", gasTypeMap[s.gas_type_id]?.color || "#6b7280") : "#6b7280";
+        const gtInfo = s.gas_type_id ? localMap.get(s.gas_type_id) : undefined;
+        const gasTypeName = gtInfo ? stripPurity(gtInfo.name) || "Onbekend" : "Onbekend";
+        const gasTypeColor = gtInfo ? getGasColor(stripPurity(gtInfo.name) || "", gtInfo.color || "#6b7280") : "#6b7280";
 
-        // Match Voorraad rows: same location + gas name keyword in ContentDescription
+        // Match Voorraad rows vanuit gepre-indexeerde vestigingsbucket
         const normalizedGasName = gasTypeName.toLowerCase();
-        const matched = gasTypeName !== "Onbekend" ? voorraadRows.filter(row => {
-          const loc = (row.DS_CENTER_DESCRIPTION || "").toLowerCase().includes("emmen") ? "sol_emmen" : "sol_tilburg";
-          const descForGas = row.ContentDescription || row.CD_CONTENT_TYPE || "";
-          const content = descForGas.toLowerCase();
-          return loc === s.location && normalizedGasName && content.includes(normalizedGasName);
-        }) : [];
+        const locBucket = s.location === "sol_emmen" ? voorraadByLocation.sol_emmen : voorraadByLocation.sol_tilburg;
+        const matched = gasTypeName !== "Onbekend" && normalizedGasName
+          ? locBucket.filter((entry) => entry.contentLower.includes(normalizedGasName)).map((entry) => entry.row)
+          : [];
 
         const { liveStockKg, liveCylinderBreakdown } = buildLiveData(matched);
         const live = matched.length > 0;
@@ -480,7 +537,7 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
     } finally {
       setLoading(false);
     }
-  }, [locationTab]);
+  }, [locationTab, gasTypeLookup, voorraadByLocation]);
 
   const fetchBulkTanks = useCallback(async () => {
     try {
@@ -497,37 +554,34 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
       const { data, error } = await query;
       if (error) throw error;
 
-      const gasTypeIds = [...new Set((data || []).map(t => t.gas_type_id).filter(Boolean))];
-      let gasTypeMap: Record<string, { name: string; color: string }> = {};
-      if (gasTypeIds.length > 0) {
-        const { data: gasTypes } = await supabase.from("gas_types").select("id, name, color").in("id", gasTypeIds);
-        if (gasTypes) gasTypeMap = Object.fromEntries(gasTypes.map(gt => [gt.id, { name: gt.name, color: gt.color }]));
+      let localMap = gasTypeLookup;
+      const missingIds = [...new Set((data || []).map(t => t.gas_type_id).filter((id): id is string => Boolean(id) && !localMap.has(id)))];
+      if (missingIds.length > 0) {
+        const { data: missingTypes } = await supabase.from("gas_types").select("id, name, color").in("id", missingIds);
+        if (missingTypes) {
+          localMap = new Map(localMap);
+          for (const gt of missingTypes) localMap.set(gt.id, { name: gt.name, color: gt.color });
+        }
       }
 
-      setBulkTanks((data || []).map(t => ({
-        ...t,
-        hazard_symbols: t.hazard_symbols || [],
-        gas_type_name: t.gas_type_id ? stripPurity(gasTypeMap[t.gas_type_id]?.name) || "Onbekend" : "Onbekend",
-        gas_type_color: t.gas_type_id ? getGasColor(stripPurity(gasTypeMap[t.gas_type_id]?.name) || "", gasTypeMap[t.gas_type_id]?.color || "#6b7280") : "#6b7280",
-      })));
+      setBulkTanks((data || []).map(t => {
+        const gtInfo = t.gas_type_id ? localMap.get(t.gas_type_id) : undefined;
+        return {
+          ...t,
+          hazard_symbols: t.hazard_symbols || [],
+          gas_type_name: gtInfo ? stripPurity(gtInfo.name) || "Onbekend" : "Onbekend",
+          gas_type_color: gtInfo ? getGasColor(stripPurity(gtInfo.name) || "", gtInfo.color || "#6b7280") : "#6b7280",
+        };
+      }));
     } catch (err) {
       console.error("Error fetching bulk tanks:", err);
     }
-  }, [locationTab]);
+  }, [locationTab, gasTypeLookup]);
 
   useEffect(() => {
     fetchSubstances();
     fetchBulkTanks();
   }, [fetchSubstances, fetchBulkTanks]);
-
-  // Fetch all gas types for linking dialog
-  useEffect(() => {
-    const fetchGasTypes = async () => {
-      const { data } = await supabase.from("gas_types").select("id, name").eq("is_active", true).order("name");
-      if (data) setAllGasTypes(data);
-    };
-    fetchGasTypes();
-  }, []);
 
   const openLinkDialog = (substance: PGSSubstance) => {
     setLinkingSubstance(substance);
@@ -590,6 +644,7 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
       toast.success(`${name} toegevoegd aan het PGS Register`);
       setAddDialogOpen(false);
       setAddForm({ gas_type_name: "", location: "sol_emmen", pgs_guideline: "PGS 9", max_allowed_kg: "", current_stock_kg: "", un_number: "" });
+      if (!existing) queryClient.invalidateQueries({ queryKey: ["pgs-gas-types-catalog"] });
       fetchSubstances();
     } catch (err) {
       console.error(err);
@@ -673,14 +728,6 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
     }
   };
 
-  useEffect(() => {
-    supabase
-      .from("cylinder_sizes")
-      .select("id, name, capacity_liters")
-      .eq("is_active", true)
-      .order("sort_order")
-      .then(({ data }) => { if (data) setCylinderSizes(data); });
-  }, []);
   // Realtime subscription for bulk tanks
   useEffect(() => {
     const channel = supabase
@@ -769,7 +816,8 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
     }
   };
 
-  const exportToExcel = () => {
+  const exportToExcel = async () => {
+    const XLSX = await import("xlsx");
     const rows = processedSubstances.map(s => ({
       Gas: s.gas_type_name,
       "PGS Richtlijn": s.pgs_guideline,
@@ -796,7 +844,11 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
     toast.success("Excel geëxporteerd");
   };
 
-  const exportToPDF = () => {
+  const exportToPDF = async () => {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const now = new Date();
     const dateStr = now.toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -1010,13 +1062,31 @@ const stats = useMemo(() => {
                 <span className="block text-xs font-normal text-muted-foreground">{exportSelectionLabel}</span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={exportToPDF}><FileText className="mr-2 h-4 w-4" /> Standaard PDF</DropdownMenuItem>
-              <DropdownMenuItem onSelect={exportToExcel}><Download className="mr-2 h-4 w-4" /> Standaard Excel</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { void exportToPDF(); }}><FileText className="mr-2 h-4 w-4" /> Standaard PDF</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { void exportToExcel(); }}><Download className="mr-2 h-4 w-4" /> Standaard Excel</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => generatePGSPerPlacePDF(locationTab !== "all" ? locationTab : undefined, filterPlaceTypes).catch(() => toast.error("PDF mislukt"))} disabled={filterPlaceTypes.length === 0}>
+              <DropdownMenuItem
+                onSelect={() => {
+                  import("@/utils/generatePGSPerPlaceReport")
+                    .then(({ generatePGSPerPlacePDF }) =>
+                      generatePGSPerPlacePDF(locationTab !== "all" ? locationTab : undefined, filterPlaceTypes),
+                    )
+                    .catch(() => toast.error("PDF mislukt"));
+                }}
+                disabled={filterPlaceTypes.length === 0}
+              >
                 <FileText className="mr-2 h-4 w-4" /> PDF per opslagplaats
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => generatePGSPerPlaceExcel(locationTab !== "all" ? locationTab : undefined, filterPlaceTypes).catch(() => toast.error("Excel mislukt"))} disabled={filterPlaceTypes.length === 0}>
+              <DropdownMenuItem
+                onSelect={() => {
+                  import("@/utils/generatePGSPerPlaceReport")
+                    .then(({ generatePGSPerPlaceExcel }) =>
+                      generatePGSPerPlaceExcel(locationTab !== "all" ? locationTab : undefined, filterPlaceTypes),
+                    )
+                    .catch(() => toast.error("Excel mislukt"));
+                }}
+                disabled={filterPlaceTypes.length === 0}
+              >
                 <Download className="mr-2 h-4 w-4" /> Excel per opslagplaats
               </DropdownMenuItem>
             </DropdownMenuContent>

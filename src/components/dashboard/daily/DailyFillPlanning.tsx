@@ -129,18 +129,23 @@ export function DailyFillPlanning({
   );
 
   const listByPlant = useMemo(() => {
-    const emmen = computeUrgencyFillList(inputs, {
-      location: "Emmen",
-      packageFilter,
-      italyConfig,
+    const empty = () => ({
+      urgent: [] as UrgencyFillItem[],
+      counts: { kritiek: 0, krap: 0, let_op: 0, ok: 0 } as Record<UrgencyLevel, number>,
     });
-    const tilburg = computeUrgencyFillList(inputs, {
-      location: "Tilburg",
-      packageFilter,
-      italyConfig,
-    });
+    const emmen = empty();
+    const tilburg = empty();
+    for (const item of overallList.urgent) {
+      if (item.location === "Emmen") {
+        emmen.urgent.push(item);
+        emmen.counts[item.urgencyLevel]++;
+      } else if (item.location === "Tilburg") {
+        tilburg.urgent.push(item);
+        tilburg.counts[item.urgencyLevel]++;
+      }
+    }
     return { Emmen: emmen, Tilburg: tilburg };
-  }, [inputs, packageFilter, italyConfig]);
+  }, [overallList]);
 
   const visibleSubstitutions = useMemo(
     () =>
@@ -555,14 +560,16 @@ export function DailyFillPlanning({
         </>
       )}
 
-      <SurplusRackAdvisorDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        inputs={inputs}
-        initialLocation={dialogLocation}
-        initialPackageFilter={packageFilter}
-        italyConfig={italyConfig}
-      />
+      {dialogOpen && (
+        <SurplusRackAdvisorDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          inputs={inputs}
+          initialLocation={dialogLocation}
+          initialPackageFilter={packageFilter}
+          italyConfig={italyConfig}
+        />
+      )}
     </section>
   );
 }

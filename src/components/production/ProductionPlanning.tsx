@@ -4,12 +4,12 @@ import { Snowflake, Cylinder, Package, BarChart3, MapPin, Lock, Truck, FlaskConi
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MOVED_PRODUCTION_TABS } from "@/config/navigation";
 import { StatCard } from "@/components/ui/stat-card";
-import { TopCustomersWidget } from "./TopCustomersWidget";
-import { KPIDashboard } from "./KPIDashboard";
 import { FadeIn } from "@/components/ui/fade-in";
 import { TableSkeleton, ChartSkeleton } from "@/components/ui/skeletons";
 
-// Lazy load heavy tab components
+// Lazy load heavy tab & dashboard components
+const TopCustomersWidget = lazy(() => import("./TopCustomersWidget").then(m => ({ default: m.TopCustomersWidget })));
+const KPIDashboard = lazy(() => import("./KPIDashboard").then(m => ({ default: m.KPIDashboard })));
 
 const GasCylinderPlanning = lazy(() => import("./GasCylinderPlanning").then(m => ({ default: m.GasCylinderPlanning })));
 const ProductionReports = lazy(() => import("./ProductionReports").then(m => ({ default: m.ProductionReports })));
@@ -600,17 +600,19 @@ export function ProductionPlanning({
 
       {/* KPI Dashboard - shown open on Rapportage, collapsed by default on operational tabs to keep order tables above the fold */}
       {showKPIDashboard && activeTab !== "rapportage" && activeTab !== "vulplanning" && (
-        <KPIDashboard
-          location={selectedLocation}
-          refreshKey={refreshKey}
-          dateRange={dateRange}
-          hideDigital={hideDigital}
-          onHideDigitalChange={setHideDigital}
-          hideExternal={hideExternal}
-          onHideExternalChange={setHideExternal}
-          onNavigateToReports={() => setActiveTab("rapportage")}
-          defaultOpen={activeTab === "rapportage"}
-        />
+        <Suspense fallback={null}>
+          <KPIDashboard
+            location={selectedLocation}
+            refreshKey={refreshKey}
+            dateRange={dateRange}
+            hideDigital={hideDigital}
+            onHideDigitalChange={setHideDigital}
+            hideExternal={hideExternal}
+            onHideExternalChange={setHideExternal}
+            onNavigateToReports={() => setActiveTab("rapportage")}
+            defaultOpen={activeTab === "rapportage"}
+          />
+        </Suspense>
       )}
 
       {/* Quick stats bento - properly aligned so compact KPI cards never stretch to match Top 5 klanten */}
@@ -692,13 +694,15 @@ export function ProductionPlanning({
 
           {showAdvancedWidgets && (
             <div className="lg:col-span-4">
-              <TopCustomersWidget
-                refreshKey={refreshKey}
-                isRefreshing={isRefreshing}
-                location={selectedLocation}
-                dateRange={dateRange}
-                hideDigital={hideDigital}
-              />
+              <Suspense fallback={null}>
+                <TopCustomersWidget
+                  refreshKey={refreshKey}
+                  isRefreshing={isRefreshing}
+                  location={selectedLocation}
+                  dateRange={dateRange}
+                  hideDigital={hideDigital}
+                />
+              </Suspense>
             </div>
           )}
         </div>

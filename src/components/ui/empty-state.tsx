@@ -1,5 +1,4 @@
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -133,15 +132,11 @@ const EmptyState = React.memo(function EmptyState({
   const config = variantConfig[variant];
   const sizes = sizeConfig[size];
   const Icon = config.icon;
-  const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: "easeOut" }}
+    <div
       className={cn(
-        "flex flex-col items-center justify-center text-center",
+        "flex flex-col items-center justify-center text-center animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none",
         sizes.container,
         className
       )}
@@ -180,7 +175,7 @@ const EmptyState = React.memo(function EmptyState({
           </Button>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 });
 

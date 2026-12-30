@@ -1,13 +1,15 @@
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
+import fs from 'fs'
+import path from 'path'
 import { createClient } from '@supabase/supabase-js'
-import { Notification } from 'electron'
+import { app, Notification } from 'electron'
 import https from 'https'
 if (https.globalAgent && https.globalAgent.options) {
     https.globalAgent.options.rejectUnauthorized = false
 }
 import { getSettings, addSyncLog, pullSavedQueriesFromCloud, updateQuerySyncMetadata, SavedQuery } from './store'
-import { connectToDatabase, executeQueryWithMeta, inferColumnsFromRowsAndMeta, createSupabaseTable, deleteStaleRowsDirectPg, openDirectPgClient, upsertBatchDiffOnlyDirectPg, normalizeEuropeanDatesInRows } from './db'
+import { connectToDatabase, executeQueryWithMeta, inferColumnsFromRowsAndMeta, createSupabaseTable, deleteStaleRowsDirectPg, deleteSpecificKeysDirectPg, openDirectPgClient, upsertBatchDiffOnlyDirectPg, normalizeEuropeanDatesInRows } from './db'
 
 export interface SyncProgress {
     queryId: string
@@ -57,6 +59,91 @@ const runningJobs = new Map<string, { abort: boolean; progress?: SyncProgress }>
 let broadcastCallback: ((channel: string, data: any) => void) | null = null
 let updateTrayCallback: (() => void) | null = null
 let schedulerTimer: NodeJS.Timeout | null = null
+
+// 5-minute in-memory cache for Supabase OpenAPI table list (avoids fetching full OpenAPI JSON every sync run)
+const TABLES_CACHE_TTL_MS = 5 * 60 * 1000
+let supabaseTablesCache: { url: string; tables: string[]; ts: number } | null = null
+
+// Local per-pipeline content-hash snapshot cache (skips sending unchanged rows on scheduled syncs)
+const FULL_REVERIFY_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+interface SyncSnapshotCache {
+    version: 1
+    targetTable: string
+    primaryKey: string
+    strategy: string
+    fullVerifiedAt: number
+    hashes: Record<string, string>
+}
+
+function getSyncCacheFilePath(queryId: string): string | null {
+    try {
+        const dir = path.join(app.getPath('userData'), 'sync-cache')
+        const safeId = String(queryId).replace(/[^a-zA-Z0-9_-]/g, '_')
+        return path.join(dir, `${safeId}.json`)
+    } catch {
+        return null
+    }
+}
+
+function readSyncSnapshotCache(queryId: string): SyncSnapshotCache | null {
+    const filePath = getSyncCacheFilePath(queryId)
+    if (!filePath) return null
+    try {
+        if (!fs.existsSync(filePath)) return null
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+        if (parsed && parsed.version === 1 && parsed.hashes && typeof parsed.hashes === 'object') {
+            return parsed as SyncSnapshotCache
+        }
+    } catch {
+        // corrupt or unreadable cache -> fall back to full sync
+    }
+    return null
+}
+
+function writeSyncSnapshotCache(queryId: string, snapshot: SyncSnapshotCache): void {
+    const filePath = getSyncCacheFilePath(queryId)
+    if (!filePath) return
+    try {
+        const dir = path.dirname(filePath)
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
+        const tmpPath = `${filePath}.tmp`
+        fs.writeFileSync(tmpPath, JSON.stringify(snapshot), 'utf8')
+        fs.renameSync(tmpPath, filePath)
+    } catch (err) {
+        console.warn('Could not persist sync snapshot cache:', err)
+    }
+}
+
+/** Fast dual-32-bit deterministic hash (FNV-1a + djb2) over a row's values — hashes 120k rows in ~80 ms. */
+function hashRowDeterministic(row: Record<string, any>, sortedKeys: string[]): string {
+    let h1 = 0x811c9dc5
+    let h2 = 5381
+    for (let i = 0; i < sortedKeys.length; i++) {
+        const v = row[sortedKeys[i]]
+        let s: string
+        if (v === null || v === undefined) {
+            s = '\u0000'
+        } else if (v instanceof Date) {
+            s = v.toISOString()
+        } else if (typeof v === 'object') {
+            s = JSON.stringify(v)
+        } else {
+            s = String(v)
+        }
+        for (let j = 0; j < s.length; j++) {
+            const c = s.charCodeAt(j)
+            h1 ^= c
+            h1 = Math.imul(h1, 0x01000193)
+            h2 = ((h2 << 5) + h2) ^ c
+        }
+        // Field separator
+        h1 ^= 0x1f
+        h1 = Math.imul(h1, 0x01000193)
+        h2 = ((h2 << 5) + h2) ^ 0x1f
+    }
+    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')
+}
 
 export function setBroadcastCallback(fn: (channel: string, data: any) => void) {
     broadcastCallback = fn
@@ -326,6 +413,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             if (!createRes.success) {
                 throw new Error(`Kon nieuwe tabel "${queryDef.targetTable}" niet automatisch aanmaken in Supabase: ${createRes.error}`)
             }
+            supabaseTablesCache = null
         }
 
         if (!finalRowsToSync || finalRowsToSync.length === 0) {
@@ -347,29 +435,126 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             return { success: true, rowsSynced: 0 }
         }
 
-        // 5. Batch Upsert to Supabase
+        // 5. Local content-hash delta check + Batch Upsert to Supabase
         const supabase = createClient(sbConfig.url, sbConfig.key, {
             auth: {
                 persistSession: false,
                 autoRefreshToken: false
             }
         })
-        const BATCH_SIZE = 1000
-        const totalRows = finalRowsToSync.length
-        const totalBatches = Math.ceil(totalRows / BATCH_SIZE)
-        let syncedCount = 0
-        let changedRowsCount = 0
-        let usedDiffOnlyPg = false
-        const startTime = Date.now()
         const pkColumnsList = targetPrimaryKey
             ? targetPrimaryKey.split(',').map((p: string) => p.trim()).filter((p: string) => p)
             : []
 
-        // Open one reusable direct PG client for diff-only upserts (skips unchanged rows -> 0 Disk IO writes)
+        const strategyName = queryDef.syncStrategy || 'upsert'
+        const singlePkCol = pkColumnsList.length === 1 ? pkColumnsList[0] : null
+        const canSnapshotHash = Boolean(singlePkCol && strategyName !== 'incremental')
+
+        let rowsToUpload = finalRowsToSync
+        let nextHashes: Record<string, string> | null = null
+        let removedKeysDelta: string[] | null = null
+        let usedLocalDeltaCache = false
+        let fullVerifiedAtToPersist = Date.now()
+
+        if (canSnapshotHash && singlePkCol) {
+            const sortedRowKeys = Object.keys(finalRowsToSync[0]).sort()
+            const computedHashes: Record<string, string> = Object.create(null)
+            const dedupedRowsByPk = new Map<string, any>()
+            const rowsWithoutPk: any[] = []
+
+            for (const row of finalRowsToSync) {
+                const pkVal = row[singlePkCol]
+                if (pkVal === null || pkVal === undefined) {
+                    rowsWithoutPk.push(row)
+                    continue
+                }
+                const pkStr = String(pkVal)
+                computedHashes[pkStr] = hashRowDeterministic(row, sortedRowKeys)
+                dedupedRowsByPk.set(pkStr, row)
+            }
+            nextHashes = computedHashes
+
+            const prevCache = !isManual && tableExists ? readSyncSnapshotCache(queryId) : null
+            const isCacheUsable =
+                prevCache !== null &&
+                prevCache.targetTable === queryDef.targetTable &&
+                prevCache.primaryKey === singlePkCol &&
+                prevCache.strategy === strategyName &&
+                Date.now() - prevCache.fullVerifiedAt < FULL_REVERIFY_INTERVAL_MS
+
+            if (isCacheUsable && prevCache) {
+                usedLocalDeltaCache = true
+                fullVerifiedAtToPersist = prevCache.fullVerifiedAt
+                const prevHashes = prevCache.hashes
+                const changedRows: any[] = [...rowsWithoutPk]
+                for (const [pkStr, row] of dedupedRowsByPk.entries()) {
+                    const prevHash = prevHashes[pkStr]
+                    if (strategyName === 'append') {
+                        if (prevHash === undefined) changedRows.push(row)
+                    } else if (prevHash !== computedHashes[pkStr]) {
+                        changedRows.push(row)
+                    }
+                }
+                rowsToUpload = changedRows
+
+                if (strategyName === 'hardSync') {
+                    const removed: string[] = []
+                    for (const oldPk of Object.keys(prevHashes)) {
+                        if (computedHashes[oldPk] === undefined) {
+                            removed.push(oldPk)
+                        }
+                    }
+                    removedKeysDelta = removed
+                }
+            }
+        }
+
+        // Fast-path exit when local delta confirms zero inserts, zero updates, and zero deletes
+        if (usedLocalDeltaCache && rowsToUpload.length === 0 && (!removedKeysDelta || removedKeysDelta.length === 0)) {
+            const syncFinishedIso = new Date().toISOString()
+            await updateQuerySyncMetadata(queryId, { lastSyncTime: syncFinishedIso })
+            const durationMs = Date.now() - jobStartMs
+            addSyncLog({
+                queryId,
+                name: queryDef.name,
+                trigger: isManual ? 'manual' : 'scheduled',
+                targetTable: queryDef.targetTable,
+                status: 'success',
+                rowsSynced: finalRowsToSync.length,
+                durationMs,
+                message: `${finalRowsToSync.length.toLocaleString('nl-NL')} rijen gecontroleerd voor ${queryDef.targetTable}, 0 gewijzigd (snelle delta-check in ${(durationMs / 1000).toFixed(1)}s)`
+            })
+            runningJobs.delete(queryId)
+            broadcast('sync:status', {
+                queryId,
+                status: 'success',
+                queryName: queryDef.name,
+                targetTable: queryDef.targetTable,
+                rowsSynced: finalRowsToSync.length,
+                durationMs,
+                isManual,
+                message: `0 gewijzigd van ${finalRowsToSync.length.toLocaleString('nl-NL')} rijen`
+            })
+            if (updateTrayCallback) updateTrayCallback()
+            return { success: true, rowsSynced: finalRowsToSync.length }
+        }
+
+        // Open one reusable direct PG client for both diff-only upserts and hardSync deletions
         let diffPgClient =
             pkColumnsList.length > 0 && sbConfig.connectionString
                 ? await openDirectPgClient(sbConfig.connectionString, sbConfig)
                 : null
+
+        // Larger batches (4000) over direct PG cut WAN roundtrips 4x; PostgREST uses 1000
+        const BATCH_SIZE = diffPgClient ? 4000 : 1000
+        const totalRows = rowsToUpload.length
+        const totalBatches = Math.max(1, Math.ceil(totalRows / BATCH_SIZE))
+        let syncedCount = 0
+        let changedRowsCount = 0
+        let deletedRowsCount = 0
+        let usedDiffOnlyPg = false
+        const startTime = Date.now()
+        let lastProgressBroadcastMs = 0
 
         try {
         for (let i = 0; i < totalRows; i += BATCH_SIZE) {
@@ -378,7 +563,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             }
 
             const currentBatchNum = Math.floor(i / BATCH_SIZE) + 1
-            const rawChunk = finalRowsToSync.slice(i, i + BATCH_SIZE)
+            const rawChunk = rowsToUpload.slice(i, i + BATCH_SIZE)
 
             // Deduplicate within batch by primary key to avoid "ON CONFLICT DO UPDATE command cannot affect row a second time"
             let chunk = rawChunk
@@ -436,6 +621,7 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
                                 targetPrimaryKey,
                                 sbConfig
                             )
+                            supabaseTablesCache = null
                         } else {
                             // Disable direct PG for remaining batches in this job if connection/cast failed
                             console.warn('Diff-only PG upsert fell back to PostgREST:', pgRes.error)
@@ -444,28 +630,39 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
                         }
                     }
 
-                    const { error } = await supabase.from(queryDef.targetTable).upsert(chunk, upsertOptions)
-                    if (error) {
-                        lastErr = error
-                        const errCode = error.code || ''
-                        const errMsg = (error.message || '').toLowerCase()
-                        if (
-                            inferredColumns.length > 0 &&
-                            (errCode === 'PGRST204' ||
-                                errCode === 'PGRST205' ||
-                                errCode === '42P01' ||
-                                errCode === '42703' ||
-                                errMsg.includes('schema cache') ||
-                                errMsg.includes('does not exist'))
-                        ) {
-                            await createSupabaseTable(
-                                sbConfig.connectionString || '',
-                                queryDef.targetTable,
-                                inferredColumns,
-                                targetPrimaryKey,
-                                sbConfig
-                            )
+                    // Chunk into <=1000 rows if PostgREST fallback is handling a 4000-row direct-PG batch
+                    const restChunkSize = 1000
+                    let restFailed = false
+                    for (let rIdx = 0; rIdx < chunk.length; rIdx += restChunkSize) {
+                        const subChunk = chunk.slice(rIdx, rIdx + restChunkSize)
+                        const { error } = await supabase.from(queryDef.targetTable).upsert(subChunk, upsertOptions)
+                        if (error) {
+                            lastErr = error
+                            restFailed = true
+                            const errCode = error.code || ''
+                            const errMsg = (error.message || '').toLowerCase()
+                            if (
+                                inferredColumns.length > 0 &&
+                                (errCode === 'PGRST204' ||
+                                    errCode === 'PGRST205' ||
+                                    errCode === '42P01' ||
+                                    errCode === '42703' ||
+                                    errMsg.includes('schema cache') ||
+                                    errMsg.includes('does not exist'))
+                            ) {
+                                await createSupabaseTable(
+                                    sbConfig.connectionString || '',
+                                    queryDef.targetTable,
+                                    inferredColumns,
+                                    targetPrimaryKey,
+                                    sbConfig
+                                )
+                                supabaseTablesCache = null
+                            }
+                            break
                         }
+                    }
+                    if (restFailed) {
                         if (attempt < 3) await new Promise(r => setTimeout(r, 1000 * attempt))
                     } else {
                         batchSuccess = true
@@ -485,27 +682,116 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
 
             syncedCount += rawChunk.length
 
-            // Compute progress & ETA
-            const elapsedSeconds = (Date.now() - startTime) / 1000
-            const rowsPerSecond = syncedCount / Math.max(elapsedSeconds, 0.1)
-            const remainingRows = totalRows - syncedCount
-            const etaSeconds = Math.round(remainingRows / rowsPerSecond)
-            const percent = Math.min(100, Math.round((syncedCount / totalRows) * 100))
+            // Compute progress & ETA (throttle IPC broadcasts to max 4/sec + final batch)
+            const nowMs = Date.now()
+            const isFinalBatch = i + BATCH_SIZE >= totalRows
+            if (isFinalBatch || nowMs - lastProgressBroadcastMs >= 250) {
+                lastProgressBroadcastMs = nowMs
+                const elapsedSeconds = (nowMs - startTime) / 1000
+                const rowsPerSecond = syncedCount / Math.max(elapsedSeconds, 0.1)
+                const remainingRows = totalRows - syncedCount
+                const etaSeconds = Math.round(remainingRows / rowsPerSecond)
+                const percent = Math.min(100, Math.round((syncedCount / totalRows) * 100))
 
-            const progress: SyncProgress = {
-                queryId,
-                queryName: queryDef.name,
-                targetTable: queryDef.targetTable,
-                currentBatch: currentBatchNum,
-                totalBatches,
-                syncedRows: syncedCount,
-                totalRows,
-                percent,
-                etaSeconds
+                const progress: SyncProgress = {
+                    queryId,
+                    queryName: queryDef.name,
+                    targetTable: queryDef.targetTable,
+                    currentBatch: currentBatchNum,
+                    totalBatches,
+                    syncedRows: syncedCount,
+                    totalRows,
+                    percent,
+                    etaSeconds
+                }
+                jobState.progress = progress
+
+                broadcast('sync:progress', progress)
             }
-            jobState.progress = progress
+        }
 
-            broadcast('sync:progress', progress)
+        // 6. HardSync deletions if strategy is hardSync (reusing open diffPgClient!)
+        if (queryDef.syncStrategy === 'hardSync' && targetPrimaryKey) {
+            const pkCols = targetPrimaryKey.split(',').map((p: string) => p.trim()).filter((p: string) => p)
+            if (pkCols.length === 1) {
+                const pkCol = pkCols[0]
+
+                if (usedLocalDeltaCache && removedKeysDelta !== null) {
+                    if (removedKeysDelta.length > 0) {
+                        const surgicalRes = await deleteSpecificKeysDirectPg(
+                            diffPgClient,
+                            sbConfig.connectionString || '',
+                            queryDef.targetTable,
+                            pkCol,
+                            removedKeysDelta,
+                            sbConfig
+                        )
+                        if (surgicalRes.handled) {
+                            deletedRowsCount = surgicalRes.deletedCount ?? removedKeysDelta.length
+                        } else {
+                            const DELETE_BATCH_SIZE = 50
+                            for (let i = 0; i < removedKeysDelta.length; i += DELETE_BATCH_SIZE) {
+                                const chunk = removedKeysDelta.slice(i, i + DELETE_BATCH_SIZE)
+                                const { error: deleteError } = await supabase.from(queryDef.targetTable).delete().in(pkCol, chunk)
+                                if (deleteError) throw new Error(`Delete batch error: ${deleteError.message}`)
+                            }
+                            deletedRowsCount = removedKeysDelta.length
+                        }
+                    }
+                } else {
+                    const pkValues = finalRowsToSync
+                        .map((r: any) => r[pkCol])
+                        .filter((v: any) => v !== null && v !== undefined)
+                        .map((v: any) => String(v))
+
+                    if (pkValues.length > 0) {
+                        const directRes = await deleteStaleRowsDirectPg(
+                            sbConfig.connectionString || '',
+                            queryDef.targetTable,
+                            pkCol,
+                            pkValues,
+                            sbConfig,
+                            diffPgClient
+                        )
+
+                        if (directRes.handled) {
+                            deletedRowsCount = directRes.deletedCount ?? 0
+                        } else {
+                            const pkSet = new Set(pkValues)
+
+                            // Paginate all existing primary keys deterministically (PostgREST defaults to 1000 rows per request)
+                            const existingData: any[] = []
+                            let page = 0
+                            while (true) {
+                                const { data: pageData, error: fetchError } = await supabase
+                                    .from(queryDef.targetTable)
+                                    .select(pkCol)
+                                    .order(pkCol, { ascending: true })
+                                    .range(page * 1000, (page + 1) * 1000 - 1)
+                                if (fetchError) throw new Error(`Fetch ids error for hardSync: ${fetchError.message}`)
+                                if (pageData && pageData.length > 0) existingData.push(...pageData)
+                                if (!pageData || pageData.length < 1000) break
+                                page++
+                            }
+
+                            if (existingData.length > 0) {
+                                const idsToDelete = existingData
+                                    .map((row: any) => row[pkCol])
+                                    .filter((id: any) => id !== null && id !== undefined && !pkSet.has(String(id)))
+
+                                // Use batches of 50 so long SyncID strings stay well within URL query limits
+                                const DELETE_BATCH_SIZE = 50
+                                for (let i = 0; i < idsToDelete.length; i += DELETE_BATCH_SIZE) {
+                                    const chunk = idsToDelete.slice(i, i + DELETE_BATCH_SIZE)
+                                    const { error: deleteError } = await supabase.from(queryDef.targetTable).delete().in(pkCol, chunk)
+                                    if (deleteError) throw new Error(`Delete batch error: ${deleteError.message}`)
+                                }
+                                deletedRowsCount = idsToDelete.length
+                            }
+                        }
+                    }
+                }
+            }
         }
         } finally {
             if (diffPgClient) {
@@ -514,59 +800,16 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             }
         }
 
-        // 6. HardSync deletions if strategy is hardSync
-        if (queryDef.syncStrategy === 'hardSync' && targetPrimaryKey) {
-            const pkCols = targetPrimaryKey.split(',').map((p: string) => p.trim()).filter((p: string) => p)
-            if (pkCols.length === 1) {
-                const pkCol = pkCols[0]
-                const pkValues = finalRowsToSync
-                    .map((r: any) => r[pkCol])
-                    .filter((v: any) => v !== null && v !== undefined)
-                    .map((v: any) => String(v))
-
-                if (pkValues.length > 0) {
-                    const directRes = await deleteStaleRowsDirectPg(
-                        sbConfig.connectionString || '',
-                        queryDef.targetTable,
-                        pkCol,
-                        pkValues,
-                        sbConfig
-                    )
-
-                    if (!directRes.handled) {
-                        const pkSet = new Set(pkValues)
-
-                        // Paginate all existing primary keys deterministically (PostgREST defaults to 1000 rows per request)
-                        const existingData: any[] = []
-                        let page = 0
-                        while (true) {
-                            const { data: pageData, error: fetchError } = await supabase
-                                .from(queryDef.targetTable)
-                                .select(pkCol)
-                                .order(pkCol, { ascending: true })
-                                .range(page * 1000, (page + 1) * 1000 - 1)
-                            if (fetchError) throw new Error(`Fetch ids error for hardSync: ${fetchError.message}`)
-                            if (pageData && pageData.length > 0) existingData.push(...pageData)
-                            if (!pageData || pageData.length < 1000) break
-                            page++
-                        }
-
-                        if (existingData.length > 0) {
-                            const idsToDelete = existingData
-                                .map((row: any) => row[pkCol])
-                                .filter((id: any) => id !== null && id !== undefined && !pkSet.has(String(id)))
-
-                            // Use batches of 50 so long SyncID strings stay well within URL query limits
-                            const DELETE_BATCH_SIZE = 50
-                            for (let i = 0; i < idsToDelete.length; i += DELETE_BATCH_SIZE) {
-                                const chunk = idsToDelete.slice(i, i + DELETE_BATCH_SIZE)
-                                const { error: deleteError } = await supabase.from(queryDef.targetTable).delete().in(pkCol, chunk)
-                                if (deleteError) throw new Error(`Delete batch error: ${deleteError.message}`)
-                            }
-                        }
-                    }
-                }
-            }
+        // Persist updated local hash snapshot only after all DB writes & deletions succeeded
+        if (nextHashes && singlePkCol) {
+            writeSyncSnapshotCache(queryId, {
+                version: 1,
+                targetTable: queryDef.targetTable,
+                primaryKey: singlePkCol,
+                strategy: strategyName,
+                fullVerifiedAt: fullVerifiedAtToPersist,
+                hashes: nextHashes
+            })
         }
 
         // 7. Update lastSyncTime (and watermark if configured for incremental sync) locally & in Supabase cloud
@@ -585,16 +828,26 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
 
         // 8. Add Log
         const durationMs = Date.now() - jobStartMs
-        const changeInfo = usedDiffOnlyPg ? `, ${changedRowsCount.toLocaleString('nl-NL')} gewijzigd/nieuw` : ''
+        const totalChecked = finalRowsToSync.length
+        const details: string[] = []
+        if (usedLocalDeltaCache) {
+            details.push(`${rowsToUpload.length.toLocaleString('nl-NL')} delta gewijzigd/nieuw`)
+        } else if (usedDiffOnlyPg) {
+            details.push(`${changedRowsCount.toLocaleString('nl-NL')} gewijzigd/nieuw`)
+        }
+        if (deletedRowsCount > 0) {
+            details.push(`${deletedRowsCount.toLocaleString('nl-NL')} verwijderd`)
+        }
+        const changeInfo = details.length > 0 ? `, ${details.join(', ')}` : ''
         addSyncLog({
             queryId,
             name: queryDef.name,
             trigger: isManual ? 'manual' : 'scheduled',
             targetTable: queryDef.targetTable,
             status: 'success',
-            rowsSynced: syncedCount,
+            rowsSynced: totalChecked,
             durationMs,
-            message: `${syncedCount.toLocaleString('nl-NL')} rijen gecontroleerd voor ${queryDef.targetTable}${changeInfo} (${(durationMs / 1000).toFixed(1)}s)`
+            message: `${totalChecked.toLocaleString('nl-NL')} rijen gecontroleerd voor ${queryDef.targetTable}${changeInfo} (${(durationMs / 1000).toFixed(1)}s)`
         })
 
         runningJobs.delete(queryId)
@@ -603,14 +856,14 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
             status: 'success',
             queryName: queryDef.name,
             targetTable: queryDef.targetTable,
-            rowsSynced: syncedCount,
+            rowsSynced: totalChecked,
             durationMs,
             isManual,
-            message: `${syncedCount.toLocaleString('nl-NL')} rijen gesynchroniseerd`
+            message: `${totalChecked.toLocaleString('nl-NL')} rijen gesynchroniseerd`
         })
 
         if (updateTrayCallback) updateTrayCallback()
-        return { success: true, rowsSynced: syncedCount }
+        return { success: true, rowsSynced: totalChecked }
 
     } catch (err: any) {
         const durationMs = Date.now() - jobStartMs
@@ -646,12 +899,20 @@ export async function runSyncJob(queryDef: SavedQuery, isManual: boolean = false
 
 export async function runAllSyncJobs(): Promise<void> {
     const settings = getSettings()
-    const queries = settings.savedQueries || []
-    for (const q of queries) {
-        if (!q.isPaused) {
-            await runSyncJob(q, true)
+    const queries = (settings.savedQueries || []).filter((q: SavedQuery) => !q.isPaused)
+    const CONCURRENCY = 3
+    let cursor = 0
+
+    const worker = async () => {
+        while (cursor < queries.length) {
+            const q = queries[cursor++]
+            if (q) {
+                await runSyncJob(q, true)
+            }
         }
     }
+
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queries.length) }, () => worker()))
 }
 
 export function startBackgroundScheduler() {
@@ -698,8 +959,16 @@ export function startBackgroundScheduler() {
     setTimeout(tick, 2000)
 }
 
-export async function fetchSupabaseTables(sbConfig: { url: string; key: string }): Promise<string[]> {
+export async function fetchSupabaseTables(sbConfig: { url: string; key: string }, forceRefresh = false): Promise<string[]> {
     if (!sbConfig?.url || !sbConfig?.key) return []
+    if (
+        !forceRefresh &&
+        supabaseTablesCache &&
+        supabaseTablesCache.url === sbConfig.url &&
+        Date.now() - supabaseTablesCache.ts < TABLES_CACHE_TTL_MS
+    ) {
+        return supabaseTablesCache.tables
+    }
     try {
         const res = await fetch(`${sbConfig.url}/rest/v1/?apikey=${sbConfig.key}`, {
             headers: {
@@ -710,13 +979,69 @@ export async function fetchSupabaseTables(sbConfig: { url: string; key: string }
         if (res.ok) {
             const schema: any = await res.json()
             if (schema.definitions) {
-                return Object.keys(schema.definitions)
+                const tables = Object.keys(schema.definitions)
+                supabaseTablesCache = { url: sbConfig.url, tables, ts: Date.now() }
+                return tables
             }
         }
     } catch (err) {
         console.error('Failed to fetch tables from Supabase OpenAPI:', err)
     }
     return []
+}
+
+function buildHealthStatusItem(
+    q: SavedQuery,
+    lastSyncAt: string | null,
+    count: number | null,
+    latestDate: string | null,
+    tableReachable: boolean
+): HealthCheckItem {
+    const table = q.targetTable
+    const hasDatumCol = (q.columnMappings || []).some(
+        (m) => (m.targetColumn || m.sourceColumn || '').toLowerCase() === 'datum'
+    )
+    let status: 'ok' | 'warning' | 'error' = 'ok'
+    let message = 'Actueel'
+
+    if (count === null || !tableReachable) {
+        status = 'error'
+        message = `Tabel "${table}" niet gevonden of onbereikbaar`
+    } else if (count === 0) {
+        status = 'warning'
+        message = 'Tabel is leeg (0 rijen)'
+    } else if (lastSyncAt) {
+        const syncAgeHours = (Date.now() - new Date(lastSyncAt).getTime()) / (1000 * 60 * 60)
+        const timeStr = new Date(lastSyncAt).toLocaleString('nl-NL', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        })
+        status = syncAgeHours > 48 ? 'warning' : 'ok'
+        message = `Laatste sync: ${timeStr}`
+    } else if (latestDate) {
+        const diffHours = (Date.now() - new Date(latestDate).getTime()) / (1000 * 60 * 60)
+        const dateStr = new Date(latestDate).toLocaleDateString('nl-NL')
+        if (hasDatumCol && diffHours > 120) {
+            status = 'warning'
+            message = `Laatste recorddatum: ${dateStr}`
+        } else {
+            status = 'ok'
+            message = hasDatumCol ? `Data t/m ${dateStr}` : `${count.toLocaleString('nl-NL')} rijen aanwezig`
+        }
+    }
+
+    return {
+        tableName: table,
+        queryId: q.id,
+        queryName: q.name,
+        rowCount: count,
+        latestDate,
+        lastSyncAt,
+        status,
+        message
+    }
 }
 
 export async function getSupabaseHealthCheck(): Promise<HealthCheckItem[]> {
@@ -726,17 +1051,57 @@ export async function getSupabaseHealthCheck(): Promise<HealthCheckItem[]> {
         return []
     }
 
-    const savedQueries: SavedQuery[] = settings.savedQueries || []
+    const savedQueries: SavedQuery[] = (settings.savedQueries || []).filter((q: SavedQuery) => !!q.targetTable)
+    if (savedQueries.length === 0) return []
     const syncLogs: any[] = settings.syncLogs || []
 
-    const checks = savedQueries
-        .filter((q) => !!q.targetTable)
-        .map(async (q): Promise<HealthCheckItem> => {
+    const lastSyncFor = (q: SavedQuery): string | null => {
+        const matchingSuccessLog = syncLogs.find(
+            (l: any) => l.status === 'success' && (l.queryId === q.id || l.targetTable === q.targetTable || l.name === q.name)
+        )
+        return matchingSuccessLog?.timestamp || null
+    }
+
+    // Fast path: 1 single RPC call (~38 ms) instead of 2×N REST requests (~3,000 ms)
+    try {
+        const uniqueTables = Array.from(new Set(savedQueries.map((q) => q.targetTable)))
+        const rpcRes = await fetch(`${sbConfig.url}/rest/v1/rpc/get_sync_tables_health`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                apikey: sbConfig.key,
+                Authorization: `Bearer ${sbConfig.key}`
+            },
+            body: JSON.stringify({ p_tables: uniqueTables })
+        })
+        if (rpcRes.ok) {
+            const rpcItems = (await rpcRes.json()) as Array<{
+                tableName: string
+                exists: boolean
+                rowCount: number | null
+                latestDate: string | null
+            }>
+            if (Array.isArray(rpcItems)) {
+                const byTable = new Map(rpcItems.map((it) => [it.tableName, it]))
+                return savedQueries.map((q) => {
+                    const info = byTable.get(q.targetTable)
+                    return buildHealthStatusItem(
+                        q,
+                        lastSyncFor(q),
+                        info?.exists ? info.rowCount : null,
+                        info?.latestDate ?? null,
+                        Boolean(info?.exists)
+                    )
+                })
+            }
+        }
+    } catch {
+        // Fall through to legacy REST checks
+    }
+
+    const checks = savedQueries.map(async (q): Promise<HealthCheckItem> => {
             const table = q.targetTable
-            const matchingSuccessLog = syncLogs.find(
-                (l: any) => l.status === 'success' && (l.queryId === q.id || l.targetTable === table || l.name === q.name)
-            )
-            const lastSyncAt: string | null = matchingSuccessLog?.timestamp || null
+            const lastSyncAt = lastSyncFor(q)
 
             try {
                 // Count rows via HEAD + Prefer: count=estimated to avoid full table scans (Disk IO)
@@ -783,52 +1148,7 @@ export async function getSupabaseHealthCheck(): Promise<HealthCheckItem[]> {
                     }
                 }
 
-                let status: 'ok' | 'warning' | 'error' = 'ok'
-                let message = 'Actueel'
-
-                if (count === null || countRes.status >= 400) {
-                    status = 'error'
-                    message = `Tabel "${table}" niet gevonden of onbereikbaar`
-                } else if (count === 0) {
-                    status = 'warning'
-                    message = 'Tabel is leeg (0 rijen)'
-                } else if (lastSyncAt) {
-                    const syncAgeHours = (Date.now() - new Date(lastSyncAt).getTime()) / (1000 * 60 * 60)
-                    const timeStr = new Date(lastSyncAt).toLocaleString('nl-NL', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    })
-                    if (syncAgeHours > 48) {
-                        status = 'warning'
-                        message = `Laatste sync: ${timeStr}`
-                    } else {
-                        status = 'ok'
-                        message = `Laatste sync: ${timeStr}`
-                    }
-                } else if (latestDate) {
-                    const diffHours = (Date.now() - new Date(latestDate).getTime()) / (1000 * 60 * 60)
-                    const dateStr = new Date(latestDate).toLocaleDateString('nl-NL')
-                    if (hasDatumCol && diffHours > 120) {
-                        status = 'warning'
-                        message = `Laatste recorddatum: ${dateStr}`
-                    } else {
-                        status = 'ok'
-                        message = hasDatumCol ? `Data t/m ${dateStr}` : `${count.toLocaleString('nl-NL')} rijen aanwezig`
-                    }
-                }
-
-                return {
-                    tableName: table,
-                    queryId: q.id,
-                    queryName: q.name,
-                    rowCount: count,
-                    latestDate,
-                    lastSyncAt,
-                    status,
-                    message
-                }
+                return buildHealthStatusItem(q, lastSyncAt, count, latestDate, countRes.status < 400)
             } catch (err: any) {
                 return {
                     tableName: table,

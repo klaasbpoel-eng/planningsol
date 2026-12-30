@@ -403,6 +403,9 @@ export function buildVulwachtrijExportPayload(
   };
 }
 
+const GAS_CYLINDER_CACHE_TTL_MS = 5 * 60 * 1000;
+const gasCylinderOrdersCache = new Map<string, { rows: CylinderFilling[]; ts: number }>();
+
 export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningProps) {
   const getInitialTab = (): LocationTab => {
     if (location === "sol_emmen" || location === "sol_tilburg") return location;
@@ -502,8 +505,17 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
 
   const fetchSeqRef = useRef(0);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (forceRefresh = false) => {
     const seq = ++fetchSeqRef.current;
+    const cacheKey = `${yearFilter}-${monthFilter}`;
+    if (!forceRefresh && import.meta.env.MODE !== "test") {
+      const cached = gasCylinderOrdersCache.get(cacheKey);
+      if (cached && Date.now() - cached.ts < GAS_CYLINDER_CACHE_TTL_MS) {
+        setOrders(cached.rows);
+        setLoading(false);
+        return;
+      }
+    }
     setLoading(true);
     try {
       const PAGE = 1000;
@@ -603,23 +615,25 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
 
       if (seq !== fetchSeqRef.current) return;
 
-      setOrders(
-        allData.map((row) => {
-          const product = (row.Product || "").trim();
-          const cap = Number(row.Capaciteit) || 0;
-          const rawCount = Number(row.Aantal) || 0;
-          return {
-            id: row.id,
-            customer_name: (row.Klant || "").trim(),
-            gas_type: product,
-            cylinder_count: normalizePackageCylinderCount(product, cap, rawCount),
-            cylinder_size: cap,
-            scheduled_date: mapDatum(row.Datum),
-            location: mapProductionLocation(row.Locatie),
-            pressure: detectFillingPressure(product, row.Druk),
-          };
-        })
-      );
+      const mappedOrders: CylinderFilling[] = allData.map((row) => {
+        const product = (row.Product || "").trim();
+        const cap = Number(row.Capaciteit) || 0;
+        const rawCount = Number(row.Aantal) || 0;
+        return {
+          id: row.id,
+          customer_name: (row.Klant || "").trim(),
+          gas_type: product,
+          cylinder_count: normalizePackageCylinderCount(product, cap, rawCount),
+          cylinder_size: cap,
+          scheduled_date: mapDatum(row.Datum),
+          location: mapProductionLocation(row.Locatie),
+          pressure: detectFillingPressure(product, row.Druk),
+        };
+      });
+      if (import.meta.env.MODE !== "test") {
+        gasCylinderOrdersCache.set(cacheKey, { rows: mappedOrders, ts: Date.now() });
+      }
+      setOrders(mappedOrders);
     } catch (err) {
       if (seq !== fetchSeqRef.current) return;
       console.error("Fetch error:", err);
@@ -668,18 +682,19 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
     ]
   );
 
-  const countForLocation = (loc: LocationTab) =>
-    orders.filter((o) => {
-      if (o.location !== loc) return false;
+  const { emmenCount, tilburgCount } = useMemo(() => {
+    let emmen = 0;
+    let tilburg = 0;
+    for (const o of orders) {
       if (monthFilter !== 0) {
         const month = parseInt(o.scheduled_date.split("-")[1], 10);
-        return month === monthFilter;
+        if (month !== monthFilter) continue;
       }
-      return true;
-    }).length;
-
-  const emmenCount = countForLocation("sol_emmen");
-  const tilburgCount = countForLocation("sol_tilburg");
+      if (o.location === "sol_emmen") emmen++;
+      else if (o.location === "sol_tilburg") tilburg++;
+    }
+    return { emmenCount: emmen, tilburgCount: tilburg };
+  }, [orders, monthFilter]);
   const totalCylinderCount = useMemo(
     () => sortedOrders.reduce((sum, o) => sum + o.cylinder_count, 0),
     [sortedOrders]
@@ -799,7 +814,7 @@ export function GasCylinderPlanning({ location = "all" }: GasCylinderPlanningPro
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
-                  onClick={fetchOrders}
+                  onClick={() => void fetchOrders(true)}
                   disabled={loading}
                   title="Data herladen"
                 >

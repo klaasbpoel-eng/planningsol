@@ -1,43 +1,20 @@
-import { motion, type Transition } from "framer-motion";
 import { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 interface PageTransitionProps {
   children: ReactNode;
   className?: string;
 }
 
-const pageVariants = {
-  initial: {
-    opacity: 0,
-    y: 8,
-  },
-  animate: {
-    opacity: 1,
-    y: 0,
-  },
-  exit: {
-    opacity: 0,
-    y: -8,
-  },
-};
-
-const pageTransition: Transition = {
-  type: "tween",
-  ease: "easeOut",
-  duration: 0.2,
-};
-
 export function PageTransition({ children, className }: PageTransitionProps) {
   return (
-    <motion.div
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      variants={pageVariants}
-      transition={pageTransition}
-      className={className}
+    <div
+      className={cn(
+        "animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none",
+        className
+      )}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

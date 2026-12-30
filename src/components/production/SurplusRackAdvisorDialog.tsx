@@ -35,10 +35,6 @@ import {
   computeUrgencyFillList,
   type UrgencyLevel,
 } from "@/lib/fillPlanSurplusRack";
-import {
-  exportFillPriorityPdf,
-  printFillPriorityList,
-} from "@/lib/pdf/fillPriorityPdf";
 import { cn } from "@/lib/utils";
 
 interface SurplusRackAdvisorDialogProps {
@@ -166,8 +162,9 @@ export function SurplusRackAdvisorDialog({
     });
   }, [fullList.ineligible, normalizedQuery]);
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (visibleUrgent.length === 0) return;
+    const { printFillPriorityList } = await import("@/lib/pdf/fillPriorityPdf");
     printFillPriorityList({
       items: visibleUrgent,
       location,
@@ -182,6 +179,7 @@ export function SurplusRackAdvisorDialog({
     if (visibleUrgent.length === 0 || exportingPdf) return;
     try {
       setExportingPdf(true);
+      const { exportFillPriorityPdf } = await import("@/lib/pdf/fillPriorityPdf");
       await exportFillPriorityPdf({
         items: visibleUrgent,
         location,

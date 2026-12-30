@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getISOWeek } from "date-fns";
@@ -22,15 +22,32 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { getPrimarySupabaseClient } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { DryIceOrderDialog } from "@/components/calendar/DryIceOrderDialog";
-import { AmbulanceTripDialog } from "@/components/calendar/AmbulanceTripDialog";
-import { CalendarItemDialog } from "@/components/calendar/CalendarItemDialog";
-import { CreateAmbulanceTripDialog } from "@/components/calendar/CreateAmbulanceTripDialog";
-import { CreateDryIceOrderCalendarDialog } from "@/components/calendar/CreateDryIceOrderCalendarDialog";
-import { CreateTaskDialog } from "@/components/calendar/CreateTaskDialog";
-import { CreateLeaveRequestDialog } from "@/components/calendar/CreateLeaveRequestDialog";
-import { KeyboardShortcutsDialog } from "@/components/dashboard/KeyboardShortcutsDialog";
-import { useUserPermissions } from "@/hooks/useUserPermissions";
+const DryIceOrderDialog = lazy(() =>
+  import("@/components/calendar/DryIceOrderDialog").then((m) => ({ default: m.DryIceOrderDialog }))
+);
+const AmbulanceTripDialog = lazy(() =>
+  import("@/components/calendar/AmbulanceTripDialog").then((m) => ({ default: m.AmbulanceTripDialog }))
+);
+const CalendarItemDialog = lazy(() =>
+  import("@/components/calendar/CalendarItemDialog").then((m) => ({ default: m.CalendarItemDialog }))
+);
+const CreateAmbulanceTripDialog = lazy(() =>
+  import("@/components/calendar/CreateAmbulanceTripDialog").then((m) => ({ default: m.CreateAmbulanceTripDialog }))
+);
+const CreateDryIceOrderCalendarDialog = lazy(() =>
+  import("@/components/calendar/CreateDryIceOrderCalendarDialog").then((m) => ({ default: m.CreateDryIceOrderCalendarDialog }))
+);
+const CreateTaskDialog = lazy(() =>
+  import("@/components/calendar/CreateTaskDialog").then((m) => ({ default: m.CreateTaskDialog }))
+);
+const CreateLeaveRequestDialog = lazy(() =>
+  import("@/components/calendar/CreateLeaveRequestDialog").then((m) => ({ default: m.CreateLeaveRequestDialog }))
+);
+const KeyboardShortcutsDialog = lazy(() =>
+  import("@/components/dashboard/KeyboardShortcutsDialog").then((m) => ({ default: m.KeyboardShortcutsDialog }))
+);
+import { useUserPermissions, type ProductionLocation, type RolePermissions } from "@/hooks/useUserPermissions";
+import { getCachedUserProfileMeta } from "@/lib/userProfileCache";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DAILY_QUERY_KEY, useDailyBacklog, useDailyOverviewData, useDailyRealtime } from "@/hooks/useDailyOverviewData";
@@ -75,7 +92,14 @@ function readStored<T>(key: string, fallback: T): T {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function DailyOverview() {
+export interface DailyOverviewProps {
+  userId?: string;
+  isAdmin?: boolean;
+  permissions?: RolePermissions;
+  productionLocation?: ProductionLocation;
+}
+
+export function DailyOverview(props: DailyOverviewProps = {}) {
   const [params, setParams] = useSearchParams();
   const view = useMemo(() => readDailyView(params), [params]);
   const setView = useCallback((patch: Partial<DailyView>, replace = false) => {
@@ -85,32 +109,59 @@ export function DailyOverview() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
 
-  // Wie is ingelogd en wat mag die persoon
-  const [userId, setUserId] = useState<string | undefined>();
+  // Wie is ingelogd en wat mag die persoon (gebruik props van ProtectedRoute waar beschikbaar om extra queries te vermijden)
+  const [sessionUserId, setSessionUserId] = useState<string | undefined>(props.userId);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user?.id));
-  }, []);
-  const { isAdmin, permissions, productionLocation } = useUserPermissions(userId);
+    if (props.userId) {
+      setSessionUserId(props.userId);
+      return;
+    }
+    supabase.auth.getSession().then(({ data }) => setSessionUserId(data.session?.user?.id));
+  }, [props.userId]);
+  const userId = props.userId ?? sessionUserId;
+  const fallbackPermissions = useUserPermissions(props.permissions ? undefined : userId);
+  const isAdmin = props.isAdmin ?? fallbackPermissions.isAdmin;
+  const permissions = props.permissions ?? fallbackPermissions.permissions;
+  const productionLocation =
+    props.productionLocation !== undefined ? props.productionLocation : fallbackPermissions.productionLocation;
   const canAdd = isAdmin || permissions.canCreateOrders;
   const canAddLeave = isAdmin || permissions.canManageOwnTimeOff;
   const canMove = isAdmin || permissions.canEditOrders;
   const canApproveLeave = isAdmin || permissions.canApproveRequests;
 
+  // Vensters (boven mensen-query gedeclareerd zodat medewerkers alleen opgehaald worden als een modal of "Alleen mijn taken" ze nodig heeft)
+  const [dryIceOrder, setDryIceOrder] = useState<any>(null);
+  const [ambulanceTrip, setAmbulanceTrip] = useState<any>(null);
+  const [taskItem, setTaskItem] = useState<any>(null);
+  const [createKind, setCreateKind] = useState<DailyKind | null>(null);
+
+  const cachedOwnProfileId = getCachedUserProfileMeta(userId)?.id ?? undefined;
+  const needsPeopleData = Boolean(
+    taskItem || createKind === "taken" || createKind === "afwezig" || (view.mine && !cachedOwnProfileId)
+  );
+
   const { data: people } = useQuery({
     queryKey: ["vandaag-medewerkers", userId, isAdmin],
-    enabled: !!userId,
+    enabled: !!userId && needsPeopleData,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const db = getPrimarySupabaseClient();
       const [profilesRes, ownRes, typesRes] = await Promise.all([
         db.from(isAdmin ? "profiles" : "profiles_limited").select("id, full_name, user_id").order("full_name"),
-        db.from("profiles").select("id").eq("user_id", userId).maybeSingle(),
-        db.from("time_off_types").select("*").eq("is_active", true).order("name"),
+        cachedOwnProfileId
+          ? Promise.resolve({ data: { id: cachedOwnProfileId } })
+          : db.from("profiles").select("id").eq("user_id", userId).maybeSingle(),
+        db.from("time_off_types").select("id, name, color, is_active").eq("is_active", true).order("name"),
       ]);
-      return { profiles: (profilesRes.data ?? []) as any[], ownProfileId: (ownRes.data as any)?.id as string | undefined, timeOffTypes: (typesRes.data ?? []) as any[] };
+      return {
+        profiles: (profilesRes.data ?? []) as any[],
+        ownProfileId: ((ownRes.data as any)?.id as string | undefined) ?? cachedOwnProfileId,
+        timeOffTypes: (typesRes.data ?? []) as any[],
+      };
     },
   });
   const profiles = people?.profiles ?? [];
-  const ownProfileId = people?.ownProfileId ?? profiles.find((p) => p.user_id === userId)?.id;
+  const ownProfileId = people?.ownProfileId ?? cachedOwnProfileId ?? profiles.find((p) => p.user_id === userId)?.id;
 
   // Tijd: elke minuut bijwerken zodat "na 17:00 uur" en de datumwissel vanzelf kloppen
   const [now, setNow] = useState(() => new Date());
@@ -287,11 +338,7 @@ export function DailyOverview() {
     return () => clearTimeout(timer);
   }, [printRequested, query.isFetching, canViewFill, fillQuery.isFetching, view.mode, setView]);
 
-  // Vensters
-  const [dryIceOrder, setDryIceOrder] = useState<any>(null);
-  const [ambulanceTrip, setAmbulanceTrip] = useState<any>(null);
-  const [taskItem, setTaskItem] = useState<any>(null);
-  const [createKind, setCreateKind] = useState<DailyKind | null>(null);
+  // Vensters (state hierboven gedeclareerd)
   const [createDay, setCreateDay] = useState(today);
   // Vaste datum per gekozen dag, zodat een open invulvenster niet elke minuut wordt teruggezet.
   const createDate = useMemo(() => parseDay(createDay), [createDay]);
@@ -706,16 +753,48 @@ export function DailyOverview() {
         </div>
       )}
 
-      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        </Suspense>
+      )}
 
-      <DryIceOrderDialog order={dryIceOrder} open={!!dryIceOrder} onOpenChange={(open) => !open && setDryIceOrder(null)} onUpdate={refresh} isAdmin={isAdmin} canEdit={permissions.canEditOrders} />
-      <AmbulanceTripDialog trip={ambulanceTrip} open={!!ambulanceTrip} onOpenChange={(open) => !open && setAmbulanceTrip(null)} onUpdate={refresh} isAdmin={isAdmin} />
-      <CalendarItemDialog item={taskItem} open={!!taskItem} onOpenChange={(open) => !open && setTaskItem(null)} onUpdate={refresh} isAdmin={isAdmin} profiles={profiles} timeOffTypes={people?.timeOffTypes ?? []} />
+      {dryIceOrder && (
+        <Suspense fallback={null}>
+          <DryIceOrderDialog order={dryIceOrder} open={!!dryIceOrder} onOpenChange={(open) => !open && setDryIceOrder(null)} onUpdate={refresh} isAdmin={isAdmin} canEdit={permissions.canEditOrders} />
+        </Suspense>
+      )}
+      {ambulanceTrip && (
+        <Suspense fallback={null}>
+          <AmbulanceTripDialog trip={ambulanceTrip} open={!!ambulanceTrip} onOpenChange={(open) => !open && setAmbulanceTrip(null)} onUpdate={refresh} isAdmin={isAdmin} />
+        </Suspense>
+      )}
+      {taskItem && (
+        <Suspense fallback={null}>
+          <CalendarItemDialog item={taskItem} open={!!taskItem} onOpenChange={(open) => !open && setTaskItem(null)} onUpdate={refresh} isAdmin={isAdmin} profiles={profiles} timeOffTypes={people?.timeOffTypes ?? []} />
+        </Suspense>
+      )}
 
-      <CreateAmbulanceTripDialog open={createKind === "ambulance"} onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} />
-      <CreateDryIceOrderCalendarDialog open={createKind === "droogijs"} onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} />
-      <CreateTaskDialog open={createKind === "taken"} onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} profiles={profiles} currentUserId={userId} />
-      <CreateLeaveRequestDialog open={createKind === "afwezig"} onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} profiles={profiles} currentUserId={userId} currentProfileId={ownProfileId} isAdmin={isAdmin} />
+      {createKind === "ambulance" && (
+        <Suspense fallback={null}>
+          <CreateAmbulanceTripDialog open onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} />
+        </Suspense>
+      )}
+      {createKind === "droogijs" && (
+        <Suspense fallback={null}>
+          <CreateDryIceOrderCalendarDialog open onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} />
+        </Suspense>
+      )}
+      {createKind === "taken" && (
+        <Suspense fallback={null}>
+          <CreateTaskDialog open onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} profiles={profiles} currentUserId={userId} />
+        </Suspense>
+      )}
+      {createKind === "afwezig" && (
+        <Suspense fallback={null}>
+          <CreateLeaveRequestDialog open onOpenChange={(open) => !open && setCreateKind(null)} onCreate={refresh} initialDate={createDate} profiles={profiles} currentUserId={userId} currentProfileId={ownProfileId} isAdmin={isAdmin} />
+        </Suspense>
+      )}
     </div>
   );
 }

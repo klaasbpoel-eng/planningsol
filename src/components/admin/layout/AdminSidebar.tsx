@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { ADMIN_SECTIONS, groupBySection, isNavigationItemActive } from "@/config/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { prefetchRoute } from "@/lib/routePrefetch";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Shared query key: invalidate it after approving a request or a sign-up so the counters follow. */
@@ -64,6 +65,8 @@ export function AdminSidebar() {
         key={item.id}
         to={item.path}
         onClick={() => setSheetOpen(false)}
+        onMouseEnter={() => prefetchRoute(item.path)}
+        onFocus={() => prefetchRoute(item.path)}
         aria-current={isActive ? "page" : undefined}
         aria-label={compact ? name : undefined}
         className={cn(

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getBatchedAppSetting, setCachedAppSettingValue } from "@/lib/appSettingsBatch";
 import {
   DEFAULT_ITALY_PRODUCTS_CONFIG,
   ITALY_PRODUCTS_LOCAL_KEY,
@@ -87,14 +88,9 @@ export function useItalyProductsSetting() {
         staleTime: 1000 * 60 * 5,
         queryFn: async (): Promise<ItalyProductsConfig> => {
           try {
-            const { data, error } = await supabase
-              .from("app_settings")
-              .select("value")
-              .eq("key", ITALY_PRODUCTS_SETTING_KEY)
-              .maybeSingle();
-
-            if (!error && data?.value) {
-              return parseItalyProductsConfig(data.value);
+            const val = await getBatchedAppSetting(ITALY_PRODUCTS_SETTING_KEY);
+            if (val) {
+              return parseItalyProductsConfig(val);
             }
           } catch {
             // val terug op lokale instelling
@@ -130,6 +126,7 @@ export function useItalyProductsSetting() {
       setIsSaving(true);
       setConfig(next);
       writeLocalItalyConfig(next);
+      setCachedAppSettingValue(ITALY_PRODUCTS_SETTING_KEY, serialized);
       queryClient?.setQueryData(["app_settings", ITALY_PRODUCTS_SETTING_KEY], next);
       notifyItalyConfigListeners(next);
 

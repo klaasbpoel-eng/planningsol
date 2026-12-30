@@ -2,6 +2,9 @@ import jsPDF from "jspdf";
 import type { UserOptions } from "jspdf-autotable";
 import logoUrl from "@/assets/site_logo.png";
 import whiteLogoUrl from "@/assets/sol_group_white.png";
+import { MONTHS_FULL, MONTHS_SHORT } from "@/lib/dateConstants";
+
+export { MONTHS_FULL, MONTHS_SHORT };
 
 /**
  * Gedeelde SOL-huisstijl voor alle PDF-rapportages.
@@ -37,11 +40,6 @@ export const SOL_SERIES: RGB[] = [
 
 export const MARGIN = 15;
 export const FOOTER_SPACE = 17;
-export const MONTHS_FULL = [
-  "januari", "februari", "maart", "april", "mei", "juni",
-  "juli", "augustus", "september", "oktober", "november", "december",
-];
-export const MONTHS_SHORT = ["Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
 
 // ── Opmaakhulpen ────────────────────────────────────────────────────────────
 export const fmt = (n: number | null | undefined, digits = 0) =>

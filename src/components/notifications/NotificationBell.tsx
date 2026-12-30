@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Popover,
   PopoverContent,
@@ -16,95 +16,85 @@ import { useNavigate } from "react-router-dom";
 import type { Database } from "@/integrations/supabase/types";
 import { EmptyState } from "@/components/ui/empty-state";
 
-type Notification = Database["public"]["Tables"]["notifications"]["Row"];
+type Notification = Pick<
+  Database["public"]["Tables"]["notifications"]["Row"],
+  "id" | "user_id" | "title" | "message" | "link" | "is_read" | "created_at"
+>;
 type FilterTab = "all" | "unread";
 
+const NOTIFICATIONS_QUERY_KEY = ["notifications"] as const;
+
+async function fetchNotificationsQuery(): Promise<Notification[]> {
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, user_id, title, message, link, is_read, created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    console.error("Error fetching notifications:", error);
+    return [];
+  }
+  return (data as Notification[]) || [];
+}
+
 export function NotificationBell({ variant = "header" }: { variant?: "default" | "header" } = {}) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [filterTab, setFilterTab] = useState<FilterTab>("all");
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const { data: notifications = [], isLoading: loading } = useQuery({
+    queryKey: NOTIFICATIONS_QUERY_KEY,
+    queryFn: fetchNotificationsQuery,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  });
+
+  const unreadCount = useMemo(
+    () => notifications.reduce((acc, n) => acc + (n.is_read ? 0 : 1), 0),
+    [notifications],
+  );
 
   const filteredNotifications = useMemo(() => {
-    if (filterTab === "unread") return notifications.filter(n => !n.is_read);
+    if (filterTab === "unread") return notifications.filter((n) => !n.is_read);
     return notifications;
   }, [notifications, filterTab]);
 
-  useEffect(() => {
-    fetchNotifications();
-
-    const channel = supabase
-      .channel("notifications-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications" },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            setNotifications((prev) => [payload.new as Notification, ...prev]);
-          } else if (payload.eventType === "UPDATE") {
-            setNotifications((prev) =>
-              prev.map((n) =>
-                n.id === (payload.new as Notification).id
-                  ? (payload.new as Notification)
-                  : n
-              )
-            );
-          } else if (payload.eventType === "DELETE") {
-            setNotifications((prev) =>
-              prev.filter((n) => n.id !== (payload.old as Notification).id)
-            );
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const fetchNotifications = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(50);
-
-      if (error) throw error;
-      setNotifications(data || []);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const markAsRead = async (id: string) => {
+    const previous = queryClient.getQueryData<Notification[]>(NOTIFICATIONS_QUERY_KEY);
+    queryClient.setQueryData<Notification[]>(NOTIFICATIONS_QUERY_KEY, (old = []) =>
+      old.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+    );
     try {
-      await supabase
+      const { error } = await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("id", id);
+      if (error) throw error;
     } catch (error) {
       console.error("Error marking notification as read:", error);
+      if (previous) queryClient.setQueryData(NOTIFICATIONS_QUERY_KEY, previous);
     }
   };
 
   const markAllAsRead = async () => {
-    try {
-      const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
-      if (unreadIds.length === 0) return;
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    if (unreadIds.length === 0) return;
 
-      await supabase
+    const previous = queryClient.getQueryData<Notification[]>(NOTIFICATIONS_QUERY_KEY);
+    queryClient.setQueryData<Notification[]>(NOTIFICATIONS_QUERY_KEY, (old = []) =>
+      old.map((n) => ({ ...n, is_read: true })),
+    );
+    try {
+      const { error } = await supabase
         .from("notifications")
         .update({ is_read: true })
         .in("id", unreadIds);
+      if (error) throw error;
     } catch (error) {
       console.error("Error marking all as read:", error);
+      if (previous) queryClient.setQueryData(NOTIFICATIONS_QUERY_KEY, previous);
     }
   };
 

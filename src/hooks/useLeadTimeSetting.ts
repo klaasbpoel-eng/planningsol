@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getBatchedAppSetting, setCachedAppSettingValue } from "@/lib/appSettingsBatch";
 import {
   DEFAULT_LEAD_TIME_CONFIG,
   LEAD_TIME_LOCAL_KEY,
@@ -52,14 +53,9 @@ export function useLeadTimeSetting() {
         staleTime: 1000 * 60 * 5,
         queryFn: async (): Promise<LeadTimeConfig> => {
           try {
-            const { data, error } = await supabase
-              .from("app_settings")
-              .select("value")
-              .eq("key", LEAD_TIME_SETTING_KEY)
-              .maybeSingle();
-
-            if (!error && data?.value) {
-              return parseLeadTimeConfig(data.value);
+            const val = await getBatchedAppSetting(LEAD_TIME_SETTING_KEY);
+            if (val) {
+              return parseLeadTimeConfig(val);
             }
           } catch {
             // val terug op lokale instelling
@@ -87,6 +83,7 @@ export function useLeadTimeSetting() {
       setIsSaving(true);
       setLeadTimeConfig(normalized);
       writeLocalLeadTimeConfig(normalized);
+      setCachedAppSettingValue(LEAD_TIME_SETTING_KEY, serialized);
       queryClient?.setQueryData(
         ["app_settings", LEAD_TIME_SETTING_KEY],
         normalized,

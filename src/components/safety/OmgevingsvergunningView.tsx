@@ -71,6 +71,18 @@ import {
 import type { ProductionLocationKey } from "@/lib/productionMetrics";
 
 const OVERRIDES_SETTING_KEY = "omgevingsvergunning_limit_overrides";
+const PERMIT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface PermitCachedBundle {
+  hoofd: VoorraadGemeenteRow[];
+  cilinders: VoorraadGemeenteCilinderRow[];
+  medisch: VoorraadGemeenteMedischRow[];
+  limitOverrides: Record<string, number>;
+  syncTaskUpdatedAt: string | null;
+  ts: number;
+}
+
+let permitDataCache: PermitCachedBundle | null = null;
 
 interface OmgevingsvergunningViewProps {
   location: "all" | "sol_emmen" | "sol_tilburg";
@@ -163,6 +175,21 @@ export function OmgevingsvergunningView({
   const [savingOverride, setSavingOverride] = useState(false);
 
   const fetchAllData = useCallback(async (isManualRefresh = false) => {
+    if (
+      !isManualRefresh &&
+      import.meta.env.MODE !== "test" &&
+      permitDataCache &&
+      Date.now() - permitDataCache.ts < PERMIT_CACHE_TTL_MS
+    ) {
+      setHoofdRows(permitDataCache.hoofd);
+      setCilinderRows(permitDataCache.cilinders);
+      setMedischRows(permitDataCache.medisch);
+      setLimitOverrides(permitDataCache.limitOverrides);
+      setSyncTaskUpdatedAt(permitDataCache.syncTaskUpdatedAt);
+      setLoading(false);
+      return;
+    }
+
     if (isManualRefresh) setRefreshing(true);
     else setLoading(true);
     setLoadError(null);
@@ -188,10 +215,12 @@ export function OmgevingsvergunningView({
       setCilinderRows(cilinders);
       setMedischRows(medisch);
 
+      let parsedOverrides: Record<string, number> = {};
       if (settingsRes.data?.value) {
         try {
           const parsed = JSON.parse(settingsRes.data.value);
           if (parsed && typeof parsed === "object") {
+            parsedOverrides = parsed;
             setLimitOverrides(parsed);
           }
         } catch {
@@ -200,7 +229,19 @@ export function OmgevingsvergunningView({
       }
 
       const syncMeta = syncMetaRes.data as { updated_at?: string } | null;
-      setSyncTaskUpdatedAt(syncMeta?.updated_at || null);
+      const updatedAt = syncMeta?.updated_at || null;
+      setSyncTaskUpdatedAt(updatedAt);
+
+      if (import.meta.env.MODE !== "test") {
+        permitDataCache = {
+          hoofd,
+          cilinders,
+          medisch,
+          limitOverrides: parsedOverrides,
+          syncTaskUpdatedAt: updatedAt,
+          ts: Date.now(),
+        };
+      }
     } catch (err: any) {
       console.error("[OmgevingsvergunningView] Fout bij laden:", err);
       setLoadError(err?.message || "Kon de Voorraad_Gemeente-tabellen niet ophalen.");
@@ -266,6 +307,9 @@ export function OmgevingsvergunningView({
 
       if (error) throw error;
       setLimitOverrides(nextOverrides);
+      if (permitDataCache) {
+        permitDataCache = { ...permitDataCache, limitOverrides: nextOverrides };
+      }
       setEditingSubstance(null);
       toast.success("Vergunde limiet bijgewerkt");
     } catch (err: any) {

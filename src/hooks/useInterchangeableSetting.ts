@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getBatchedAppSetting, setCachedAppSettingValue } from "@/lib/appSettingsBatch";
 import {
   DEFAULT_INTERCHANGEABLE_CONFIG,
   INTERCHANGEABLE_LOCAL_KEY,
@@ -55,14 +56,9 @@ export function useInterchangeableSetting() {
         staleTime: 1000 * 60 * 5,
         queryFn: async (): Promise<InterchangeableConfig> => {
           try {
-            const { data, error } = await supabase
-              .from("app_settings")
-              .select("value")
-              .eq("key", INTERCHANGEABLE_SETTING_KEY)
-              .maybeSingle();
-
-            if (!error && data?.value) {
-              return parseInterchangeableConfig(data.value);
+            const val = await getBatchedAppSetting(INTERCHANGEABLE_SETTING_KEY);
+            if (val) {
+              return parseInterchangeableConfig(val);
             }
           } catch {
             // val terug op lokale instelling
@@ -98,6 +94,7 @@ export function useInterchangeableSetting() {
       setIsSaving(true);
       setInterchangeableConfig(normalized);
       writeLocalInterchangeableConfig(normalized);
+      setCachedAppSettingValue(INTERCHANGEABLE_SETTING_KEY, serialized);
       queryClient?.setQueryData(
         ["app_settings", INTERCHANGEABLE_SETTING_KEY],
         normalized,

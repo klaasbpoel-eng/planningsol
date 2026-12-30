@@ -5,10 +5,21 @@ directories:
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!*.zip'
+  - '!dist.zip'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!node_modules/lucide-react/**'
+  - '!node_modules/@radix-ui/**'
+  - '!node_modules/tailwindcss/**'
+  - '!node_modules/tailwind-merge/**'
+  - '!node_modules/@monaco-editor/**'
+  - '!node_modules/sonner/**'
+  - '!node_modules/next-themes/**'
+  - '!node_modules/class-variance-authority/**'
+  - '!node_modules/clsx/**'
 asarUnpack:
   - resources/**
 win:

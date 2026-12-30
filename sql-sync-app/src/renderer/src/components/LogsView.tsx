@@ -59,12 +59,19 @@ export function LogsView() {
 
   useEffect(() => {
     fetchLogs()
-    const timer = setInterval(fetchLogs, 5000)
+    const timer = setInterval(() => {
+      if (!document.hidden) void fetchLogs()
+    }, 30_000)
+    const onVisibility = () => {
+      if (!document.hidden) void fetchLogs()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     const unsub = window.api?.onSyncStatus?.(() => {
       fetchLogs()
     })
     return () => {
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
       if (unsub) unsub()
     }
   }, [fetchLogs])
@@ -121,9 +128,17 @@ export function LogsView() {
     })
   }, [logs, filterStatus, filterTrigger, searchQuery])
 
-  const successCount = logs.filter((l) => l.status === 'success').length
-  const errorCount = logs.filter((l) => l.status === 'error').length
-  const totalSyncedRows = logs.reduce((acc, l) => acc + (l.rowsSynced || 0), 0)
+  const { successCount, errorCount, totalSyncedRows } = useMemo(() => {
+    let success = 0
+    let errors = 0
+    let totalRows = 0
+    for (const l of logs) {
+      if (l.status === 'success') success++
+      else if (l.status === 'error') errors++
+      totalRows += l.rowsSynced || 0
+    }
+    return { successCount: success, errorCount: errors, totalSyncedRows: totalRows }
+  }, [logs])
 
   return (
     <div className="max-w-7xl w-full mx-auto h-full flex flex-col gap-4 min-h-0">

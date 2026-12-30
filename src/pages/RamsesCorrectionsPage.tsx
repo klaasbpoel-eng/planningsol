@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnOrderKey, parseColumnOrder } from "@/lib/columnOrderPreferences";
 import { Navigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, FileSpreadsheet, Filter, GripVertical, ListChecks, Loader2, Pencil, RefreshCw, Search, Sparkles, X } from "lucide-react";
@@ -44,6 +44,7 @@ const COLUMN_ORDER_KEY = "ramses-correcties-kolomvolgorde";
 const EXPORT_BATCH = 1000;
 // Rows read to build a tick list of values; enough for the whole table in normal use.
 const VALUE_SCAN_LIMIT = 20000;
+const EMPTY_FILTERS: Array<{ key: string; op: string; value: unknown }> = [];
 
 /** "1 correctie" / "3 correcties" — the table shows corrections, not generic rows. */
 const correctieWord = (count: number) => (count === 1 ? "correctie" : "correcties");
@@ -177,6 +178,9 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     return () => clearTimeout(t);
   }, [filterInput]);
 
+  const columnsRef = useRef<DataColumn[] | null>(columns);
+  columnsRef.current = columns;
+
   const activeFilterColumn = useMemo(() => (columns ?? []).find((col) => col.key === filterColumn), [columns, filterColumn]);
   const columnFilters = useMemo(() => {
     const result = [...buildColumnFilters(activeFilterColumn, filterTerm), ...buildValueFilter(activeFilterColumn, pickedValues)];
@@ -184,16 +188,17 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       const col = (columns ?? []).find((c) => c.key === key);
       result.push(...buildColumnFilters(col, saved.term), ...buildValueFilter(col, saved.values));
     }
-    return result;
+    return result.length > 0 ? result : EMPTY_FILTERS;
   }, [activeFilterColumn, filterTerm, pickedValues, savedFilters, columns]);
-  const periodFilters = useMemo(
-    () => buildPeriodFilter(columns ? findTimestampColumn(columns) : null, period, new Date()),
-    [columns, period],
-  );
+  const periodFilters = useMemo(() => {
+    if (!period) return EMPTY_FILTERS;
+    const res = buildPeriodFilter(columns ? findTimestampColumn(columns) : null, period, new Date());
+    return res.length > 0 ? res : EMPTY_FILTERS;
+  }, [columns, period]);
   const valuesPickable = canPickValues(activeFilterColumn);
   const valueList = activeFilterColumn ? valueLists[activeFilterColumn.key] : undefined;
 
-  // Reads the values of one column once, so they can be ticked instead of typed.
+  // Reads the values of one column once via 10ms distinct RPC (with paginated fallback).
   const loadValues = useCallback(
     async (column: DataColumn) => {
       if (valueLists[column.key]) return;
@@ -202,6 +207,29 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       try {
         // The codes belonging to this column are read along with it, so the tick list shows "206091 UMCG".
         const codeColumn = findCodeColumn(columns ?? [], column);
+        if (typeof (supabase as any).rpc === "function") {
+          try {
+            const { data: rpcData, error: rpcError } = await (supabase as any).rpc(
+              "get_ramses_correcties_distinct_values",
+              {
+                p_column: column.key,
+                p_code_column: codeColumn?.key ?? null,
+              },
+            );
+            if (!rpcError && Array.isArray(rpcData)) {
+              setValueLists((current) => ({
+                ...current,
+                [column.key]: {
+                  values: collectDistinctValues(rpcData as DataRow[], column, codeColumn),
+                  partial: rpcData.length >= 2000,
+                },
+              }));
+              return;
+            }
+          } catch {
+            // fallback to paginated scan
+          }
+        }
         const select = [column.key, ...(codeColumn ? [codeColumn.key] : [])].map(quoteColumnName).join(",");
         const all: DataRow[] = [];
         let partial = false;
@@ -239,7 +267,8 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   const buildQuery = useCallback(
     (withCount: boolean) => {
       let query = (supabase as any).from(TABLE_NAME).select("*", withCount ? { count: "exact" } : undefined);
-      const filter = columns ? buildSearchFilter(columns, search) : null;
+      const cols = columnsRef.current;
+      const filter = cols ? buildSearchFilter(cols, search) : null;
       if (filter) query = query.or(filter);
       const apply = (f: { key: string; op: string; value: unknown }) => {
         query = f.op === "or" ? query.or(String(f.value)) : query.filter(quoteColumnName(f.key), f.op, f.value);
@@ -250,7 +279,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       if (sort) query = query.order(sort.key, { ascending: sort.ascending, nullsFirst: false });
       return query;
     },
-    [columns, search, sort, columnFilters, aiRules, periodFilters],
+    [search, sort, columnFilters, aiRules, periodFilters],
   );
 
   const load = useCallback(async () => {
@@ -266,10 +295,10 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       const result = (data ?? []) as DataRow[];
       setRows(result);
       setTotal(count ?? result.length);
-      if (!columns && result.length > 0) setColumns(deriveColumns(result, { hideEmpty: true }));
+      if (!columnsRef.current && result.length > 0) setColumns(deriveColumns(result, { hideEmpty: true }));
     }
     setLoading(false);
-  }, [buildQuery, page, pageSize, columns]);
+  }, [buildQuery, page, pageSize]);
 
   useEffect(() => {
     load();

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { api } from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import { DryIceQuickEntryBar } from "./DryIceQuickEntryBar";
 import { InlineDryIceKgEditor } from "./InlineDryIceKgEditor";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { extractQuickCustomers } from "@/lib/dryIceQuickEntry";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -93,23 +94,33 @@ interface DryIceOrder {
 
 type ProductionLocation = "sol_emmen" | "sol_tilburg" | "all";
 
+const DRY_ICE_META_TTL_MS = 5 * 60 * 1000;
+let dryIceMetaCache: {
+  productTypes: ProductType[];
+  packagingOptions: Packaging[];
+  dailyCapacity: number;
+  ts: number;
+} | null = null;
+
 interface DryIcePlanningProps {
   onDataChanged?: () => void;
   location?: ProductionLocation;
 }
 
 export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanningProps) {
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
   const [orders, setOrders] = useState<DryIceOrder[]>([]);
-  const [productTypes, setProductTypes] = useState<ProductType[]>([]);
-  const [packagingOptions, setPackagingOptions] = useState<Packaging[]>([]);
+  const [productTypes, setProductTypes] = useState<ProductType[]>(() => dryIceMetaCache?.productTypes ?? []);
+  const [packagingOptions, setPackagingOptions] = useState<Packaging[]>(() => dryIceMetaCache?.packagingOptions ?? []);
   const [loading, setLoading] = useState(true);
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<DryIceOrder | null>(null);
-  const [userId, setUserId] = useState<string | undefined>();
+  const userId = user?.id;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState<DryIceOrder | null>(null);
-  const [dailyCapacity, setDailyCapacity] = useState<number>(500);
+  const [dailyCapacity, setDailyCapacity] = useState<number>(() => dryIceMetaCache?.dailyCapacity ?? 500);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
@@ -129,7 +140,10 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
   const [deleteSeriesScope, setDeleteSeriesScope] = useState<"single" | "series">("single");
 
   // Unique customers from orders for filtering
-  const uniqueCustomers = [...new Set(orders.map(o => o.customer_name))].sort();
+  const uniqueCustomers = useMemo(
+    () => [...new Set(orders.map(o => o.customer_name))].sort(),
+    [orders],
+  );
 
   // Generate available years (2022 to current year + 1)
   const availableYears = Array.from(
@@ -176,31 +190,46 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
 
 
 
+  // Fetch static lookup metadata once (cached 5 min across tab switches & year changes)
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUserId(data.user?.id);
+    if (
+      import.meta.env.MODE !== "test" &&
+      dryIceMetaCache &&
+      Date.now() - dryIceMetaCache.ts < DRY_ICE_META_TTL_MS
+    ) {
+      setProductTypes(dryIceMetaCache.productTypes);
+      setPackagingOptions(dryIceMetaCache.packagingOptions);
+      setDailyCapacity(dryIceMetaCache.dailyCapacity);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      api.dryIceProductTypes.getAll().catch(() => null),
+      api.dryIcePackaging.getAll().catch(() => null),
+      api.appSettings.getByKey("dry_ice_daily_capacity_kg").catch(() => null),
+    ]).then(([pts, pkgs, capData]) => {
+      if (cancelled) return;
+      const nextPts = pts || [];
+      const nextPkgs = pkgs || [];
+      const nextCap = capData?.value ? Number(capData.value) : 500;
+      setProductTypes(nextPts);
+      setPackagingOptions(nextPkgs);
+      setDailyCapacity(nextCap);
+      if (import.meta.env.MODE !== "test") {
+        dryIceMetaCache = {
+          productTypes: nextPts,
+          packagingOptions: nextPkgs,
+          dailyCapacity: nextCap,
+          ts: Date.now(),
+        };
+      }
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  useEffect(() => {
-    fetchOrders();
-    fetchProductTypes();
-    fetchPackaging();
-    fetchDailyCapacity();
-  }, [yearFilter]);
-
-  const fetchDailyCapacity = async () => {
-    try {
-      const data = await api.appSettings.getByKey("dry_ice_daily_capacity_kg");
-      if (data?.value) {
-        setDailyCapacity(Number(data.value));
-      }
-    } catch (error) {
-      console.error("Error fetching daily capacity:", error);
-    }
-  };
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     const startDate = `${yearFilter}-01-01`;
@@ -215,29 +244,11 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
       toast.error("Fout bij ophalen orders");
     }
     setLoading(false);
-  };
+  }, [yearFilter]);
 
-  const fetchProductTypes = async () => {
-    try {
-      const data = await api.dryIceProductTypes.getAll();
-      if (data) {
-        setProductTypes(data);
-      }
-    } catch (error) {
-      console.error("Error fetching product types:", error);
-    }
-  };
-
-  const fetchPackaging = async () => {
-    try {
-      const data = await api.dryIcePackaging.getAll();
-      if (data) {
-        setPackagingOptions(data);
-      }
-    } catch (error) {
-      console.error("Error fetching packaging:", error);
-    }
-  };
+  useEffect(() => {
+    void fetchOrders();
+  }, [fetchOrders]);
 
   const handleDeleteClick = (order: DryIceOrder) => {
     setOrderToDelete(order);
@@ -350,62 +361,92 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
     );
   };
 
-  const getProductTypeLabel = (order: DryIceOrder) => {
-    if (order.product_type_id) {
-      const pt = productTypes.find(p => p.id === order.product_type_id);
-      if (pt) return pt.name;
-    }
-    // Fallback to old enum-based labels
-    const labels: Record<string, string> = {
-      blocks: "Blokken",
-      pellets: "Pellets",
-      sticks: "Sticks",
-    };
-    return labels[order.product_type] || order.product_type;
-  };
+  const productTypeMap = useMemo(
+    () => new Map(productTypes.map((p) => [p.id, p.name])),
+    [productTypes],
+  );
+  const packagingMap = useMemo(
+    () => new Map(packagingOptions.map((p) => [p.id, p.name])),
+    [packagingOptions],
+  );
 
-  const getPackagingLabel = (order: DryIceOrder) => {
-    if (order.packaging_id) {
-      const pkg = packagingOptions.find(p => p.id === order.packaging_id);
-      if (pkg) return pkg.name;
-    }
-    return "-";
-  };
+  const getProductTypeLabel = useCallback(
+    (order: DryIceOrder) => {
+      if (order.product_type_id) {
+        const pt = productTypeMap.get(order.product_type_id);
+        if (pt) return pt;
+      }
+      const labels: Record<string, string> = {
+        blocks: "Blokken",
+        pellets: "Pellets",
+        sticks: "Sticks",
+      };
+      return labels[order.product_type] || order.product_type;
+    },
+    [productTypeMap],
+  );
+
+  const getPackagingLabel = useCallback(
+    (order: DryIceOrder) => {
+      if (order.packaging_id) {
+        const pkg = packagingMap.get(order.packaging_id);
+        if (pkg) return pkg;
+      }
+      return "-";
+    },
+    [packagingMap],
+  );
 
   // Filtering logic (including location)
-  const filteredOrders = orders.filter(o => {
-    const matchesLocation = location === "all" || o.location === location;
-    const matchesCustomer = customerFilter === "all" || o.customer_name === customerFilter;
-    const matchesProductType = productTypeFilter === "all" || o.product_type_id === productTypeFilter;
-    const matchesStatus = statusFilter === "all" || o.status === statusFilter;
-    return matchesLocation && matchesCustomer && matchesProductType && matchesStatus;
-  });
+  const filteredOrders = useMemo(
+    () =>
+      orders.filter((o) => {
+        const matchesLocation = location === "all" || o.location === location;
+        const matchesCustomer = customerFilter === "all" || o.customer_name === customerFilter;
+        const matchesProductType = productTypeFilter === "all" || o.product_type_id === productTypeFilter;
+        const matchesStatus = statusFilter === "all" || o.status === statusFilter;
+        return matchesLocation && matchesCustomer && matchesProductType && matchesStatus;
+      }),
+    [orders, location, customerFilter, productTypeFilter, statusFilter],
+  );
 
-  // Sorting logic
-  const sortedOrders = [...filteredOrders].sort((a, b) => {
-    let comparison = 0;
-    switch (sortColumn) {
-      case "order_number":
-      case "customer_name":
-      case "product_type":
-      case "status":
-        comparison = (a[sortColumn] || "").localeCompare(b[sortColumn] || "");
-        break;
-      case "quantity_kg":
-        comparison = Number(a.quantity_kg) - Number(b.quantity_kg);
-        break;
-      case "scheduled_date":
-        comparison = new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime();
-        break;
-    }
-    return sortDirection === "asc" ? comparison : -comparison;
-  });
+  // Sorting logic (direct ISO string compare avoids allocating 2 Date objects per comparison)
+  const sortedOrders = useMemo(
+    () =>
+      [...filteredOrders].sort((a, b) => {
+        let comparison = 0;
+        switch (sortColumn) {
+          case "order_number":
+          case "customer_name":
+          case "product_type":
+          case "status":
+            comparison = (a[sortColumn] || "").localeCompare(b[sortColumn] || "");
+            break;
+          case "quantity_kg":
+            comparison = Number(a.quantity_kg) - Number(b.quantity_kg);
+            break;
+          case "scheduled_date":
+            comparison = (a.scheduled_date || "").localeCompare(b.scheduled_date || "");
+            break;
+        }
+        return sortDirection === "asc" ? comparison : -comparison;
+      }),
+    [filteredOrders, sortColumn, sortDirection],
+  );
+
+  const sortedTotalKg = useMemo(
+    () => sortedOrders.reduce((s, o) => s + Number(o.quantity_kg), 0),
+    [sortedOrders],
+  );
 
   const quickCustomers = useMemo(() => extractQuickCustomers(orders, 5), [orders]);
 
-  const todayTotal = filteredOrders
-    .filter(o => o.scheduled_date === format(new Date(), "yyyy-MM-dd") && o.status !== "cancelled")
-    .reduce((sum, o) => sum + Number(o.quantity_kg), 0);
+  const todayTotal = useMemo(() => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    return filteredOrders
+      .filter((o) => o.scheduled_date === todayStr && o.status !== "cancelled")
+      .reduce((sum, o) => sum + Number(o.quantity_kg), 0);
+  }, [filteredOrders]);
 
   const hasActiveFilters = customerFilter !== "all" || productTypeFilter !== "all" || statusFilter !== "all" || yearFilter !== new Date().getFullYear();
 
@@ -475,7 +516,7 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                   </CardDescription>
                 </div>
                 <span className="sol-telemetry rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-muted-foreground">
-                  {sortedOrders.length} {sortedOrders.length === 1 ? "order" : "orders"} · {formatNumber(sortedOrders.reduce((s, o) => s + Number(o.quantity_kg), 0), 0)} kg
+                  {sortedOrders.length} {sortedOrders.length === 1 ? "order" : "orders"} · {formatNumber(sortedTotalKg, 0)} kg
                 </span>
               </div>
 
@@ -569,48 +610,47 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                     : "Voeg een nieuwe productieorder toe om te beginnen."}
                   size="md"
                 />
+              ) : isMobile ? (
+                /* Mobile Card Layout (render only on mobile to halve DOM nodes) */
+                <div className="space-y-3">
+                  {sortedOrders.map((order) => (
+                    <MobileOrderCard
+                      key={order.id}
+                      id={order.id}
+                      customerName={order.customer_name}
+                      scheduledDate={order.scheduled_date}
+                      status={order.status}
+                      onStatusChange={canEditOrders ? handleStatusChange : undefined}
+                      onQuickComplete={canEditOrders ? () => handleStatusChange(order.id, "completed") : undefined}
+                      onEdit={() => handleEditOrder(order)}
+                      onDelete={() => handleDeleteClick(order)}
+                      canEdit={canEditOrders}
+                      canDelete={canDeleteOrders}
+                      isRecurring={order.is_recurring ?? false}
+                      quickActions={
+                        canEditOrders ? (
+                          <InlineDryIceKgEditor
+                            orderId={order.id}
+                            quantityKg={order.quantity_kg}
+                            canEdit={canEditOrders}
+                            onSaveQuantity={handleQuantityChange}
+                            compact={false}
+                          />
+                        ) : undefined
+                      }
+                    >
+                      <OrderDetail label="Type" value={getProductTypeLabel(order)} />
+                      <OrderDetail label="Hoeveelheid" value={`${formatNumber(order.quantity_kg, 0)} kg`} />
+                      <OrderDetail label="Verpakking" value={getPackagingLabel(order)} />
+                      {order.box_count && (
+                        <OrderDetail label="Dozen" value={order.box_count} />
+                      )}
+                    </MobileOrderCard>
+                  ))}
+                </div>
               ) : (
-                <>
-                  {/* Mobile Card Layout */}
-                  <div className="md:hidden space-y-3">
-                    {sortedOrders.map((order) => (
-                      <MobileOrderCard
-                        key={order.id}
-                        id={order.id}
-                        customerName={order.customer_name}
-                        scheduledDate={order.scheduled_date}
-                        status={order.status}
-                        onStatusChange={canEditOrders ? handleStatusChange : undefined}
-                        onQuickComplete={canEditOrders ? () => handleStatusChange(order.id, "completed") : undefined}
-                        onEdit={() => handleEditOrder(order)}
-                        onDelete={() => handleDeleteClick(order)}
-                        canEdit={canEditOrders}
-                        canDelete={canDeleteOrders}
-                        isRecurring={order.is_recurring ?? false}
-                        quickActions={
-                          canEditOrders ? (
-                            <InlineDryIceKgEditor
-                              orderId={order.id}
-                              quantityKg={order.quantity_kg}
-                              canEdit={canEditOrders}
-                              onSaveQuantity={handleQuantityChange}
-                              compact={false}
-                            />
-                          ) : undefined
-                        }
-                      >
-                        <OrderDetail label="Type" value={getProductTypeLabel(order)} />
-                        <OrderDetail label="Hoeveelheid" value={`${formatNumber(order.quantity_kg, 0)} kg`} />
-                        <OrderDetail label="Verpakking" value={getPackagingLabel(order)} />
-                        {order.box_count && (
-                          <OrderDetail label="Dozen" value={order.box_count} />
-                        )}
-                      </MobileOrderCard>
-                    ))}
-                  </div>
-
-                  {/* Desktop Table Layout */}
-                  <div className="hidden md:block rounded-lg border border-border/80 overflow-hidden">
+                /* Desktop Table Layout */
+                <div className="rounded-lg border border-border/80 overflow-hidden">
                     <Table>
                       <TableHeader className="bg-muted/45">
                         <TableRow className="hover:bg-transparent">
@@ -746,7 +786,6 @@ export function DryIcePlanning({ onDataChanged, location = "all" }: DryIcePlanni
                       </TableBody>
                     </Table>
                   </div>
-                </>
               )}
             </CardContent>
           </Card>

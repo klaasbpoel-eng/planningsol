@@ -177,7 +177,7 @@ import { ReportExcelButton, ReportHeader, ReportKpiTile } from "./ReportHeader";
 import { KPIDashboard } from "./KPIDashboard";
 import { useSearchParams } from "react-router-dom";
 import { calendarYearProgress, reportChange, REPORT_TABS, reportUsesSharedPeriod, resolveReportTab, type ReportTabValue } from "@/lib/reportPresentation";
-import { MONTHS_SHORT } from "@/lib/pdf/solPdfTheme";
+import { MONTHS_SHORT } from "@/lib/dateConstants";
 import {
   calculatePercentageChange,
   getComparisonRange,
