@@ -2,40 +2,41 @@
 @import "./base.css";
 
 @theme {
-  --color-background: #f4f7fb;
-  --color-foreground: #1e293b;
+  --color-background: #f4f6f9;
+  --color-foreground: #172336;
 
   --color-card: #ffffff;
-  --color-card-foreground: #1e293b;
+  --color-card-foreground: #172336;
 
   --color-popover: #ffffff;
-  --color-popover-foreground: #1e293b;
+  --color-popover-foreground: #172336;
 
-  --color-primary: #004B86;
+  --color-primary: #1c4a81;
   --color-primary-foreground: #ffffff;
 
-  --color-secondary: #eaf3fb;
-  --color-secondary-foreground: #004B86;
+  --color-secondary: #eef3fa;
+  --color-secondary-foreground: #1c4a81;
 
-  --color-muted: #eef3f8;
-  --color-muted-foreground: #64748b;
+  --color-muted: #edf2f8;
+  --color-muted-foreground: #5c6c81;
 
-  --color-accent: #e6f2fa;
-  --color-accent-foreground: #003b6b;
+  --color-accent: #e8f0fa;
+  --color-accent-foreground: #004277;
 
-  --color-destructive: #dc2626;
+  --color-destructive: #95124b;
   --color-destructive-foreground: #ffffff;
 
-  --color-border: #d7e2ec;
-  --color-input: #cbd5e1;
-  --color-ring: #62B5E5;
+  --color-border: #d9e2ee;
+  --color-input: #cbd6e5;
+  --color-ring: #1c4a81;
 
-  --color-sol-navy: #004B86;
-  --color-sol-navy-dark: #003663;
-  --color-sol-sky: #62B5E5;
-  --color-sol-coral: #F26B43;
+  --color-sol-navy: #1c4a81;
+  --color-sol-navy-dark: #004277;
+  --color-sol-sky: #8bb8e8;
+  --color-sol-gold: #f2ca48;
+  --color-sol-coral: #d97706;
 
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Noto Sans", "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-heading: "Noto Sans", "Inter", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -93,7 +94,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #cbd6e5;
   border-radius: 9999px;
 }
 

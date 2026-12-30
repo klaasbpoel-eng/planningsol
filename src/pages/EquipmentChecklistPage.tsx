@@ -309,52 +309,52 @@ function EquipmentChecklistContent({
 
       {/* KPI-strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        <Card>
+        <Card className="border-t-[2.5px] border-t-[#1c4a81] dark:border-t-sol-sky">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Totaal</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.total}</p>
-              <p className="text-xs text-muted-foreground">{CHECKLIST_DOC_CODE}</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Totaal</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.total}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{CHECKLIST_DOC_CODE}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/10 text-[#1c4a81] dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
               <ClipboardCheck className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-[#f2ca48]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Concept</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.draft}</p>
-              <p className="text-xs text-muted-foreground">wacht op QC</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Concept</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.draft}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">wacht op QC</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-amber-500/25 bg-amber-500/12 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Clock className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-success">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vrijgegeven</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.released}</p>
-              <p className="text-xs text-muted-foreground">definitief afgerond</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Vrijgegeven</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.released}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">definitief afgerond</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-destructive">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Afgekeurd</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.rejected}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Afgekeurd</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.rejected}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {stats.withNonConform} met afwijking
               </p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-red-500/10 text-red-700 dark:text-red-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-destructive/20 bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
               <XCircle className="h-5 w-5" />
             </div>
           </CardContent>

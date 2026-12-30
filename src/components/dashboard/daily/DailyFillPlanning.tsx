@@ -166,7 +166,7 @@ export function DailyFillPlanning({
   return (
     <section
       aria-label="Vulprioriteit"
-      className="space-y-2.5 rounded-[3px] border border-border border-t-2 border-t-[#1c4a81] dark:border-t-sol-sky bg-muted/55 p-3 sm:p-3.5 dark:bg-muted/20"
+      className="space-y-3 rounded-md border border-border/90 border-t-[2.5px] border-t-[#1c4a81] dark:border-t-sol-sky bg-muted/45 p-3.5 sm:p-4 dark:bg-muted/20"
     >
       {/* Compacte kopregel + snelfilter cilinders/bundels + acties */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,8 +336,8 @@ export function DailyFillPlanning({
                   key={plant}
                   aria-label={`Vulprioriteit ${plant}`}
                   className={cn(
-                    "min-w-0 rounded-lg border border-l-4 bg-card px-3 py-2.5 shadow-sm space-y-2",
-                    isEmmen ? "border-l-plant-emmen" : "border-l-plant-tilburg",
+                    "min-w-0 rounded-md border border-border/90 border-t-[3px] bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(15,35,66,0.04)] space-y-2.5",
+                    isEmmen ? "border-t-plant-emmen" : "border-t-plant-tilburg",
                   )}
                 >
                   {/* Vestigingskop */}
@@ -437,7 +437,7 @@ export function DailyFillPlanning({
                               <span
                                 className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
                                 style={{
-                                  backgroundColor: getGasColor(item.product, "#004B86"),
+                                  backgroundColor: getGasColor(item.product, "#1c4a81"),
                                 }}
                                 aria-hidden="true"
                               />

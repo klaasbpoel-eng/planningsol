@@ -255,7 +255,7 @@ export const YearComparisonReport = React.memo(function YearComparisonReport({ l
     return Array.from(counts.entries()).map(([name, c]) => ({
       id: name,
       name,
-      color: getGasColor(name, "#004B86"),
+      color: getGasColor(name, "#1c4a81"),
       count: c.current,
     }));
   }, [scopedCurrentRows, scopedPreviousRows, getRowProduct]);

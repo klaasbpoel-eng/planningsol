@@ -199,56 +199,56 @@ function ToolboxPageContent({
       {/* SOL Corporate Summary Strip */}
       {!loading && publishedToolboxes.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <Card className="border-sol-blue/20 dark:border-sol-sky/25">
+          <Card className="border-t-[2.5px] border-t-[#1c4a81] dark:border-t-sol-sky">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Beschikbare Toolboxen</p>
-                <p className="text-2xl font-bold text-sol-blue dark:text-sol-sky tabular-nums mt-0.5">
+                <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80 dark:text-sol-sky">Beschikbare Toolboxen</p>
+                <p className="text-2xl font-bold font-display text-foreground tabular-nums mt-1">
                   {publishedToolboxes.length}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Verdeeld over {Math.max(1, categories.length - 1)} categorieën
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-sol-blue/10 text-sol-blue dark:text-sol-sky">
+              <div className="p-2.5 rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/10 text-[#1c4a81] dark:bg-sol-sky/15 dark:text-sol-sky">
                 <BookOpen className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-sol-coral/25 dark:border-sol-coral/30">
+          <Card className="border-t-[2.5px] border-t-[#f2ca48]">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verplichte Modules</p>
-                <p className="text-2xl font-bold text-sol-coral tabular-nums mt-0.5">
+                <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80 dark:text-sol-sky">Verplichte Modules</p>
+                <p className="text-2xl font-bold font-display text-foreground tabular-nums mt-1">
                   {mandatoryCount}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Veiligheid, GMP & kritische processen
                 </p>
               </div>
-              <div className="p-2.5 rounded-xl bg-sol-coral/10 text-sol-coral">
+              <div className="p-2.5 rounded-[5px] border border-amber-500/25 bg-amber-500/12 text-amber-800 dark:text-amber-300">
                 <ShieldCheck className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-sol-sky/30 dark:border-sol-sky/25">
+          <Card className="border-t-[2.5px] border-t-[#8bb8e8]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Jouw Voortgang</p>
-                  <p className="text-2xl font-bold text-foreground tabular-nums mt-0.5">
+                  <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80 dark:text-sol-sky">Jouw Voortgang</p>
+                  <p className="text-2xl font-bold font-display text-foreground tabular-nums mt-1">
                     {completedPublishedCount} <span className="text-sm font-normal text-muted-foreground">/ {publishedToolboxes.length}</span>
                   </p>
                 </div>
-                <span className="text-sm font-bold text-sol-blue dark:text-sol-sky tabular-nums">
+                <span className="text-sm font-bold text-[#1c4a81] dark:text-sol-sky tabular-nums">
                   {completionPct}%
                 </span>
               </div>
               <div className="mt-2.5 h-2 w-full rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-sol-blue to-sol-sky transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-[#1c4a81] to-[#8bb8e8] transition-all duration-500"
                   style={{ width: `${completionPct}%` }}
                 />
               </div>
@@ -361,32 +361,28 @@ function ToolboxPageContent({
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#00284A]/75 via-transparent to-black/35" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0d2240]/80 via-transparent to-black/30" />
                     </>
                   ) : (
-                    <div className="h-full w-full relative overflow-hidden bg-gradient-to-br from-sol-blue via-[#003E70] to-[#00284A] flex items-center justify-center p-5">
-                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sol-sky/15 blur-sm" />
-                      <div className="absolute right-12 -bottom-12 h-32 w-32 rounded-full bg-sol-coral/15" />
-                      <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-white">
-                        <TopicIcon className="h-8 w-8 text-sol-sky" />
+                    <div className="h-full w-full relative overflow-hidden bg-gradient-to-br from-[#1c4a81] via-[#123866] to-[#0a2342] flex items-center justify-center p-5">
+                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#8bb8e8]/15 blur-sm" />
+                      <div className="absolute right-12 -bottom-12 h-32 w-32 rounded-full bg-[#f2ca48]/15" />
+                      <div className="p-3 rounded-md bg-white/10 border border-white/15 text-white">
+                        <TopicIcon className="h-8 w-8 text-[#f2ca48]" />
                       </div>
                     </div>
                   )}
 
-                  {/* SOL 3-Color Corporate Accent Bar */}
-                  <div className="absolute bottom-0 left-0 right-0 h-1 flex z-20">
-                    <div className="w-3/5 bg-sol-blue" />
-                    <div className="w-1/4 bg-sol-sky" />
-                    <div className="w-[15%] bg-sol-coral" />
-                  </div>
+                  {/* Official SOL Group 3-Color Corporate Accent Bar */}
+                  <div className="absolute bottom-0 left-0 right-0 h-[3px] sol-accent-bar z-20" />
 
                   {/* Top row: Category left, Verplicht right (never collides on narrow cards) */}
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-1.5 z-20">
-                    <Badge className="shadow-sm backdrop-blur-md bg-[#00284A]/80 hover:bg-[#00284A] border border-white/15 text-white text-[11px] px-2 py-0.5 truncate max-w-[65%]">
+                    <Badge className="shadow-sm backdrop-blur-md bg-[#0d2240]/82 hover:bg-[#0d2240] border border-white/15 text-white text-[11px] px-2 py-0.5 truncate max-w-[65%]">
                       {toolbox.category}
                     </Badge>
                     {toolbox.is_mandatory && (
-                      <Badge className="bg-[#BE4016] hover:bg-[#A63612] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
+                      <Badge className="bg-[#95124B] hover:bg-[#7d0f3f] text-white shadow-sm border-none text-[11px] px-2 py-0.5 shrink-0">
                         <AlertTriangle className="h-3 w-3 mr-1" /> Verplicht
                       </Badge>
                     )}
@@ -396,13 +392,13 @@ function ToolboxPageContent({
                   <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-end justify-between gap-1.5 z-20">
                     <div className="flex flex-wrap items-center gap-1 min-w-0">
                       {visualMeta.docCode && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#00284A]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[11px] font-mono font-semibold bg-[#0d2240]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
                           {visualMeta.docCode}
                         </span>
                       )}
                       {visualMeta.locationBadge && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#00284A]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
-                          <MapPin className="h-3 w-3 text-sol-sky" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#0d2240]/85 text-white backdrop-blur-md border border-white/15 shadow-sm">
+                          <MapPin className="h-3 w-3 text-[#f2ca48]" />
                           {visualMeta.locationBadge}
                         </span>
                       )}

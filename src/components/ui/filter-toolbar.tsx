@@ -24,7 +24,7 @@ export function FilterToolbar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/35 px-3 py-2",
+        "flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/90 bg-card/85 px-3 py-2 shadow-[0_1px_2px_rgba(15,35,66,0.03)]",
         className
       )}
     >

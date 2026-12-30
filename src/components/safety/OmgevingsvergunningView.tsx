@@ -528,163 +528,226 @@ export function OmgevingsvergunningView({
 
   const exportToPDF = async () => {
     try {
-      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-        import("jspdf"),
+      const [{ default: autoTable }, { SolReport, SOL, safe }] = await Promise.all([
         import("jspdf-autotable"),
+        import("@/lib/pdf/solPdfTheme"),
       ]);
-      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-      const nowStr = format(new Date(), "d MMMM yyyy HH:mm", { locale: nl });
+      const now = new Date();
+      const statusRgb = (status: PermitComplianceStatus) =>
+        status === "exceeded"
+          ? SOL.neg
+          : status === "critical" || status === "warning"
+            ? SOL.accent
+            : status === "exempt"
+              ? SOL.muted
+              : SOL.pos;
 
-      doc.setFillColor(0, 75, 134);
-      doc.rect(0, 0, 297, 23, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(13.5);
-      doc.text(
-        "SOL Nederland B.V. — Toetsing Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809)",
-        14,
-        10.5
-      );
-      doc.setFontSize(8.5);
-      doc.text(
-        `Inrichting: ${EMMEN_PERMIT_METADATA.address} (${EMMEN_PERMIT_METADATA.cadastral})   |   Besluit: ${EMMEN_PERMIT_METADATA.decisionDate}   |   Laatste ERP-sync: ${syncTimestampLabel}   |   Rapport: ${nowStr}`,
-        14,
-        17.5
+      const rep = await new SolReport({
+        orientation: "landscape",
+        runningTitle: "Toetsing Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809)",
+        runningRight: `SOL Emmen · ${EMMEN_PERMIT_METADATA.decisionDate}`,
+        generatedAt: now,
+      }).init();
+
+      rep.corporateBanner(
+        "Toetsing Omgevingsvergunning Emmen",
+        `${EMMEN_PERMIT_METADATA.address} (${EMMEN_PERMIT_METADATA.cadastral}) · Zaaknr. 97809`,
+        [
+          ["Algehele status", getPermitStatusLabel(model.overallStatus)],
+          ["Besluitdatum", EMMEN_PERMIT_METADATA.decisionDate],
+          ["Laatste ERP-sync", syncTimestampLabel],
+          ["Categorieën conform", `${model.totals.compliantCategoryCount} / ${model.totals.totalCategoryCount}`],
+        ],
       );
 
-      doc.setTextColor(30, 41, 59);
-      doc.setFontSize(9.5);
-      doc.text(
-        `Status: ${getPermitStatusLabel(model.overallStatus)}   |   Vergunningscategorieën conform: ${model.totals.compliantCategoryCount}/${model.totals.totalCategoryCount}   |   Verpakte gevaarlijke stoffen (BEVI/PGS 15): ${formatNumber(model.totals.beviPackagedHazardousKg, 1)} / 10.000 kg   |   Totaal cilinders: ${formatNumber(model.totals.totalCylinders, 0)} (${formatNumber(model.totals.medicalCylinders, 0)} medisch)`,
-        14,
-        29
-      );
+      rep.kpiRow([
+        {
+          label: "Vergunningsstatus",
+          value: getPermitStatusLabel(model.overallStatus),
+          footnote: `${model.totals.compliantCategoryCount}/${model.totals.totalCategoryCount} categorieën conform`,
+          accent: statusRgb(model.overallStatus),
+        },
+        {
+          label: "BEVI / PGS 15 verpakt",
+          value: `${formatNumber(model.totals.beviPackagedHazardousKg, 1)}`,
+          unit: "kg",
+          footnote: "Vergund max: 10.000 kg",
+          accent: model.totals.beviPackagedHazardousKg > 10000 ? SOL.neg : SOL.blue,
+        },
+        {
+          label: "Totaal cilinders",
+          value: formatNumber(model.totals.totalCylinders, 0),
+          unit: "stuks",
+          footnote: `${formatNumber(model.totals.medicalCylinders, 0)} medisch`,
+          accent: SOL.lightBlue,
+        },
+        {
+          label: "Gassoorten in toets",
+          value: String(model.substances.length),
+          footnote: "Vergunningsplichtig & ADR 2.2",
+          accent: SOL.navy,
+        },
+      ]);
 
       // Table 1: Official Permit Categories (Besluit 28-03-2014)
-      autoTable(doc, {
-        startY: 33,
-        head: [
-          [
-            "Vergunningscategorie (Besluit 28-03-2014)",
-            "BRZO",
-            "Wm",
-            "ADR",
-            "Actueel (kg)",
-            "Vergund max (kg)",
-            "Vrije ruimte",
-            "Benutting",
-            "BRZO-drempel",
-            "Status",
-          ],
-        ],
-        body: model.permitCategories.map((c) => [
-          c.title,
-          c.brzoCode,
-          c.wmsClassification,
-          c.adrLabel,
-          `${formatNumber(c.actueelKg, 1)} kg`,
-          `${formatNumber(c.vergundMaxKg, 0)} kg`,
-          `${c.remainingKg >= 0 ? "+" : ""}${formatNumber(c.remainingKg, 1)} kg`,
-          `${formatNumber(c.utilizationPct, 1)}%`,
-          `${formatNumber(c.brzoThresholdKg, 0)} kg (${formatNumber(c.brzoRatioPct, 1)}%)`,
-          getPermitStatusLabel(c.status),
-        ]),
-        headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
-        bodyStyles: { fontSize: 7.8 },
-        alternateRowStyles: { fillColor: [246, 249, 252] },
-      });
-
-      const afterCatY = ((doc as any).lastAutoTable?.finalY || 95) + 7;
-      doc.setFontSize(10);
-      doc.setTextColor(0, 75, 134);
-      doc.text("Actuele voorraad per gassoort (Vergunningsplichtig & Inerte ADR 2.2 gassen)", 14, afterCatY);
-
-      autoTable(doc, {
-        startY: afterCatY + 3,
-        head: [
-          [
-            "Stofnaam",
-            "UN-nr.",
-            "ADR-klasse",
-            "Cilinders (Tot / Med)",
-            "Waterinhoud",
-            "Actueel (kg)",
-            "Vergund max (kg)",
-            "Vrije ruimte",
-            "Status",
-          ],
-        ],
-        body: model.substances.map((s) => [
-          s.displayName,
-          s.unNummer,
-          s.adrKlasse,
-          `${formatNumber(s.totalCylinders, 0)} (${formatNumber(s.medicalCylinders, 0)} med.)`,
-          `${formatNumber(s.liters, 0)} L`,
-          `${formatNumber(s.actueelKg, 1)} kg`,
-          s.vergundMaxKg !== null ? `${formatNumber(s.vergundMaxKg, 0)} kg` : "Vrijgesteld",
-          s.remainingKg !== null
-            ? `${s.remainingKg >= 0 ? "+" : ""}${formatNumber(s.remainingKg, 1)} kg`
-            : "—",
-          s.utilizationPct !== null
-            ? `${getPermitStatusLabel(s.status)} (${formatNumber(s.utilizationPct, 1)}%)`
-            : getPermitStatusLabel(s.status),
-        ]),
-        headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
-        bodyStyles: { fontSize: 7.5 },
-        alternateRowStyles: { fillColor: [246, 249, 252] },
-      });
-
-      if (model.allCylinderRows.length > 0) {
-        doc.addPage();
-        doc.setFillColor(0, 75, 134);
-        doc.rect(0, 0, 297, 16, "F");
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(11.5);
-        doc.text("Bijlage: Cilinderopbouw & Splitsing Medisch (M) / Industrieel", 14, 10.5);
-
-        autoTable(doc, {
-          startY: 21,
+      rep.section("Vergunningscategorieën", "Besluit 28-03-2014 · BRZO & Wm toetsing", 34);
+      autoTable(
+        rep.doc,
+        rep.tableDefaults({
           head: [
             [
-              "Handelsnaam",
-              "ERP-code",
-              "Inhoud (L)",
-              "Totaal cilinders",
-              "Medisch (M)",
-              "Industrieel",
-              "Totaal Liters",
-              "Gewicht (kg)",
+              "Vergunningscategorie (Besluit 28-03-2014)",
+              "BRZO",
+              "Wm",
+              "ADR",
+              "Actueel (kg)",
+              "Vergund max (kg)",
+              "Vrije ruimte",
+              "Benutting",
+              "BRZO-drempel",
+              "Status",
             ],
           ],
-          body: model.allCylinderRows.map((c) => [
-            c.handelsnaam,
-            c.cdContentType,
-            `${formatNumber(c.capacityLiters, 0)} L`,
-            formatNumber(c.totalCount, 0),
-            formatNumber(c.medicalCount, 0),
-            formatNumber(c.industrialCount, 0),
-            `${formatNumber(c.totalLiters, 0)} L`,
-            `${formatNumber(c.totalKg, 1)} kg`,
+          body: model.permitCategories.map((c) => [
+            safe(c.title),
+            safe(c.brzoCode),
+            safe(c.wmsClassification),
+            safe(c.adrLabel),
+            `${formatNumber(c.actueelKg, 1)} kg`,
+            `${formatNumber(c.vergundMaxKg, 0)} kg`,
+            `${c.remainingKg >= 0 ? "+" : ""}${formatNumber(c.remainingKg, 1)} kg`,
+            `${formatNumber(c.utilizationPct, 1)}%`,
+            `${formatNumber(c.brzoThresholdKg, 0)} kg (${formatNumber(c.brzoRatioPct, 1)}%)`,
+            safe(getPermitStatusLabel(c.status)),
           ]),
-          headStyles: { fillColor: [0, 75, 134], textColor: 255, fontSize: 8 },
-          bodyStyles: { fontSize: 7.5 },
-          alternateRowStyles: { fillColor: [246, 249, 252] },
-        });
-      }
+          styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: SOL.text, halign: "right" },
+          columnStyles: {
+            0: { halign: "left", fontStyle: "bold" },
+            1: { halign: "center" },
+            2: { halign: "center" },
+            3: { halign: "center" },
+            7: { fontStyle: "bold" },
+            9: { halign: "center", fontStyle: "bold" },
+          },
+          didParseCell: (data) => {
+            if (data.section === "head") {
+              if (data.column.index === 0) data.cell.styles.halign = "left";
+              if (data.column.index === 1 || data.column.index === 2 || data.column.index === 3 || data.column.index === 9) {
+                data.cell.styles.halign = "center";
+              }
+              return;
+            }
+            const cat = model.permitCategories[data.row.index];
+            if (cat && (data.column.index === 7 || data.column.index === 9)) {
+              data.cell.styles.textColor = statusRgb(cat.status);
+            }
+          },
+        }),
+      );
+      rep.afterTable(6);
 
-      const pageCount = doc.getNumberOfPages();
-      for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        doc.setFontSize(7.5);
-        doc.setTextColor(130);
-        doc.text(
-          `SOL Nederland B.V. — Omgevingsvergunning Gemeente Emmen (Zaaknr. 97809) — Pagina ${i} van ${pageCount}`,
-          14,
-          203
+      rep.section("Actuele voorraad per gassoort", "Vergunningsplichtig & inerte ADR 2.2 gassen", 32);
+      autoTable(
+        rep.doc,
+        rep.tableDefaults({
+          head: [
+            [
+              "Stofnaam",
+              "UN-nr.",
+              "ADR-klasse",
+              "Cilinders (Tot / Med)",
+              "Waterinhoud",
+              "Actueel (kg)",
+              "Vergund max (kg)",
+              "Vrije ruimte",
+              "Status",
+            ],
+          ],
+          body: model.substances.map((s) => [
+            safe(s.displayName),
+            safe(s.unNummer),
+            safe(s.adrKlasse),
+            `${formatNumber(s.totalCylinders, 0)} (${formatNumber(s.medicalCylinders, 0)} med.)`,
+            `${formatNumber(s.liters, 0)} L`,
+            `${formatNumber(s.actueelKg, 1)} kg`,
+            s.vergundMaxKg !== null ? `${formatNumber(s.vergundMaxKg, 0)} kg` : "Vrijgesteld",
+            s.remainingKg !== null
+              ? `${s.remainingKg >= 0 ? "+" : ""}${formatNumber(s.remainingKg, 1)} kg`
+              : "-",
+            safe(
+              s.utilizationPct !== null
+                ? `${getPermitStatusLabel(s.status)} (${formatNumber(s.utilizationPct, 1)}%)`
+                : getPermitStatusLabel(s.status),
+            ),
+          ]),
+          styles: { font: "helvetica", fontSize: 7.4, cellPadding: { top: 1.6, bottom: 1.6, left: 1.8, right: 1.8 }, textColor: SOL.text, halign: "right" },
+          columnStyles: {
+            0: { halign: "left", fontStyle: "bold" },
+            1: { halign: "center" },
+            2: { halign: "center" },
+            8: { halign: "left", fontStyle: "bold" },
+          },
+          didParseCell: (data) => {
+            if (data.section === "head") {
+              if (data.column.index === 0 || data.column.index === 8) data.cell.styles.halign = "left";
+              if (data.column.index === 1 || data.column.index === 2) data.cell.styles.halign = "center";
+              return;
+            }
+            const sub = model.substances[data.row.index];
+            if (sub && data.column.index === 8) {
+              data.cell.styles.textColor = statusRgb(sub.status);
+            }
+          },
+        }),
+      );
+      rep.afterTable(6);
+
+      if (model.allCylinderRows.length > 0) {
+        rep.addPage();
+        rep.section("Bijlage: Cilinderopbouw & Splitsing", "Medisch (M) vs. Industrieel", 34);
+        autoTable(
+          rep.doc,
+          rep.tableDefaults({
+            head: [
+              [
+                "Handelsnaam",
+                "ERP-code",
+                "Inhoud (L)",
+                "Totaal cilinders",
+                "Medisch (M)",
+                "Industrieel",
+                "Totaal Liters",
+                "Gewicht (kg)",
+              ],
+            ],
+            body: model.allCylinderRows.map((c) => [
+              safe(c.handelsnaam),
+              safe(c.cdContentType),
+              `${formatNumber(c.capacityLiters, 0)} L`,
+              formatNumber(c.totalCount, 0),
+              formatNumber(c.medicalCount, 0),
+              formatNumber(c.industrialCount, 0),
+              `${formatNumber(c.totalLiters, 0)} L`,
+              `${formatNumber(c.totalKg, 1)} kg`,
+            ]),
+            styles: { font: "helvetica", fontSize: 7.4, cellPadding: { top: 1.6, bottom: 1.6, left: 1.8, right: 1.8 }, textColor: SOL.text, halign: "right" },
+            columnStyles: {
+              0: { halign: "left", fontStyle: "bold" },
+              1: { halign: "left" },
+              3: { fontStyle: "bold" },
+            },
+            didParseCell: (data) => {
+              if (data.section === "head" && (data.column.index === 0 || data.column.index === 1)) {
+                data.cell.styles.halign = "left";
+              }
+            },
+          }),
         );
+        rep.afterTable(5);
       }
 
-      const dateSlug = new Date().toISOString().slice(0, 10);
-      doc.save(`SOL_Emmen_Omgevingsvergunning_97809_${dateSlug}.pdf`);
+      const dateSlug = now.toISOString().slice(0, 10);
+      rep.save(`SOL_Emmen_Omgevingsvergunning_97809_${dateSlug}.pdf`);
       toast.success("PDF-inspectierapport gedownload");
     } catch (err) {
       console.error(err);

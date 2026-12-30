@@ -101,48 +101,45 @@ export function AuthForm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center gradient-mesh p-4 sm:p-6">
-      <div className="w-full max-w-[900px] overflow-hidden rounded-[3px] border border-border/85 bg-card shadow-[0_12px_40px_-12px_rgba(28,74,129,0.22)] grid md:grid-cols-[1.05fr_1fr]">
+      <div className="w-full max-w-[920px] overflow-hidden rounded-lg border border-border/90 bg-card shadow-[0_18px_48px_-14px_rgba(15,35,66,0.22)] grid md:grid-cols-[1.06fr_1fr]">
         {/* Left corporate SOL Group brand panel */}
         <div className="hidden md:flex flex-col justify-between sol-navy-surface text-white p-8 lg:p-10 relative overflow-hidden">
           <div
-            className="pointer-events-none absolute inset-0 opacity-[0.07]"
+            className="pointer-events-none absolute inset-0 opacity-[0.06]"
             style={{
               backgroundImage:
-                "radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0)",
-              backgroundSize: "24px 24px",
+                "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+              backgroundSize: "32px 32px",
             }}
             aria-hidden="true"
           />
           <div className="relative z-10 space-y-6">
             <SolGroupBrand variant="white" className="h-10 w-auto" />
-            <div className="space-y-2 pt-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#f2ca48]">
-                SOL Nederland B.V.
-              </p>
-              <h1 className="text-2xl font-bold font-display uppercase tracking-[0.02em] text-white leading-snug flex items-center gap-2.5">
+            <div className="space-y-2.5 pt-3">
+              <h1 className="text-2xl font-bold font-display tracking-[-0.015em] text-white leading-snug flex items-center gap-2.5">
                 <span>SOL Planner</span>
                 <span className="sol-deco" aria-hidden="true" />
               </h1>
-              <p className="text-sm text-white/80 leading-relaxed max-w-sm">
+              <p className="text-sm text-white/85 leading-relaxed max-w-sm">
                 Operationeel portaal voor productieplanning, logistiek en
                 veiligheidsbeheer op de vestigingen Emmen en Tilburg.
               </p>
             </div>
           </div>
 
-          <ul className="relative z-10 space-y-3.5 my-8">
+          <ul className="relative z-10 space-y-4 my-8">
             {PILLARS.map((pillar) => {
               const Icon = pillar.icon;
               return (
                 <li key={pillar.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sol-sky">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-white/15 bg-white/10 text-[#f2ca48]">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white leading-snug">
                       {pillar.title}
                     </p>
-                    <p className="text-xs text-white/85 leading-relaxed">
+                    <p className="text-xs text-white/80 leading-relaxed">
                       {pillar.detail}
                     </p>
                   </div>
@@ -152,7 +149,7 @@ export function AuthForm() {
           </ul>
 
           <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-xs text-white/80">
-            <span>SOL Group · Industrial &amp; Medical Gases</span>
+            <span>SOL Nederland B.V. · SOL Group</span>
             <span>Emmen · Tilburg</span>
           </div>
           <div className="absolute bottom-0 inset-x-0 h-[3px] sol-accent-bar" aria-hidden="true" />
@@ -166,14 +163,7 @@ export function AuthForm() {
           <div className="md:hidden h-[3px] w-full sol-accent-bar" aria-hidden="true" />
 
           <div className="p-6 sm:p-8 lg:p-10 flex-1 flex flex-col justify-center">
-            <div className="mb-6 space-y-2">
-              <div className="hidden md:flex items-center gap-2.5 mb-4">
-                <SolGroupBrand variant="adaptive" compact />
-                <span className="h-4 w-px bg-border" aria-hidden="true" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Medewerkersportaal
-                </span>
-              </div>
+            <div className="mb-6 space-y-1.5">
               <h2 className="text-xl font-bold font-display tracking-tight text-foreground">
                 {getTitle()}
               </h2>

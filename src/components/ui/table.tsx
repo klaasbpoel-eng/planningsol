@@ -19,7 +19,7 @@ const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttribut
   ({ className, ...props }, ref) => (
     <thead
       ref={ref}
-      className={cn("sticky top-0 z-10 bg-muted/95 backdrop-blur-sm [&_tr]:border-b [&_tr]:border-border", className)}
+      className={cn("sticky top-0 z-10 bg-[#f2f5fa]/95 dark:bg-muted/95 backdrop-blur-sm [&_tr]:border-b [&_tr]:border-border", className)}
       {...props}
     />
   ),
@@ -45,7 +45,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     <tr
       ref={ref}
       className={cn(
-        "border-b border-border/70 transition-colors even:bg-muted/20 hover:bg-accent/55 data-[state=selected]:bg-primary/[0.08]",
+        "border-b border-border/70 transition-colors even:bg-muted/25 hover:bg-primary/[0.045] data-[state=selected]:bg-primary/[0.08]",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        "h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "h-10 px-4 text-left align-middle text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80 dark:text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}

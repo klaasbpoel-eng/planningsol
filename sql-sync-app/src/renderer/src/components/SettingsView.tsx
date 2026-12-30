@@ -178,7 +178,7 @@ export function SettingsView() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#004B86]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1c4a81]">
             <span>SOL Nederland</span>
             <span className="text-slate-300">•</span>
             <span>Systeemconfiguratie</span>
@@ -194,7 +194,7 @@ export function SettingsView() {
         <Button
           onClick={handleSave}
           disabled={saving}
-          className="bg-[#004B86] hover:bg-[#003B6D] text-white gap-2 px-5 shadow-xs shrink-0"
+          className="bg-[#1c4a81] hover:bg-[#153a66] text-white gap-2 px-5 shadow-xs shrink-0"
         >
           {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Instellingen opslaan
@@ -203,10 +203,10 @@ export function SettingsView() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* MS SQL Server Card */}
-        <div className="bg-white border border-slate-200/90 border-t-4 border-t-[#004B86] rounded-xl p-6 shadow-2xs space-y-5">
+        <div className="bg-white border border-slate-200/90 border-t-4 border-t-[#1c4a81] rounded-xl p-6 shadow-2xs space-y-5">
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#004B86]/10 text-[#004B86] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#1c4a81]/10 text-[#1c4a81] flex items-center justify-center shrink-0">
                 <Server className="w-5 h-5" />
               </div>
               <div>
@@ -227,7 +227,7 @@ export function SettingsView() {
               size="sm"
               onClick={handleTestConnection}
               disabled={testing}
-              className="border-[#004B86]/25 text-[#004B86] hover:bg-[#eaf3fb] shrink-0"
+              className="border-[#1c4a81]/25 text-[#1c4a81] hover:bg-[#eaf3fb] shrink-0"
             >
               {testing ? (
                 <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
@@ -304,14 +304,14 @@ export function SettingsView() {
                 </Label>
                 <div className="flex items-center gap-2">
                   {fetchingDBs ? (
-                    <span className="text-xs text-[#004B86] flex items-center gap-1">
+                    <span className="text-xs text-[#1c4a81] flex items-center gap-1">
                       <RefreshCw className="w-3 h-3 animate-spin" /> Ophalen...
                     </span>
                   ) : availableDBs.length > 0 ? (
                     <button
                       type="button"
                       onClick={() => setManualDbInput(!manualDbInput)}
-                      className="text-[11px] text-[#004B86] hover:underline font-medium cursor-pointer"
+                      className="text-[11px] text-[#1c4a81] hover:underline font-medium cursor-pointer"
                     >
                       {manualDbInput ? 'Kies uit lijst' : 'Handmatig typen'}
                     </button>
@@ -319,7 +319,7 @@ export function SettingsView() {
                     <button
                       type="button"
                       onClick={handleFetchDatabases}
-                      className="text-[11px] text-[#004B86] hover:underline font-medium cursor-pointer"
+                      className="text-[11px] text-[#1c4a81] hover:underline font-medium cursor-pointer"
                     >
                       Lijst ophalen
                     </button>
@@ -337,7 +337,7 @@ export function SettingsView() {
                       sqlConfig: { ...config.sqlConfig, database: e.target.value }
                     })
                   }
-                  className="w-full h-9 px-3 rounded-md bg-slate-50/60 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#62B5E5]"
+                  className="w-full h-9 px-3 rounded-md bg-slate-50/60 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#8bb8e8]"
                 >
                   <option value="">-- Selecteer een database --</option>
                   {availableDBs.map((db) => (
@@ -451,10 +451,10 @@ export function SettingsView() {
         </div>
 
         {/* Supabase Cloud Card */}
-        <div className="bg-white border border-slate-200/90 border-t-4 border-t-[#62B5E5] rounded-xl p-6 shadow-2xs space-y-5">
+        <div className="bg-white border border-slate-200/90 border-t-4 border-t-[#8bb8e8] rounded-xl p-6 shadow-2xs space-y-5">
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#62B5E5]/15 text-[#004B86] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#8bb8e8]/15 text-[#1c4a81] flex items-center justify-center shrink-0">
                 <Cloud className="w-5 h-5" />
               </div>
               <div>
@@ -475,7 +475,7 @@ export function SettingsView() {
               size="sm"
               onClick={handleTestSupabase}
               disabled={testingSb}
-              className="border-[#004B86]/25 text-[#004B86] hover:bg-[#eaf3fb] shrink-0"
+              className="border-[#1c4a81]/25 text-[#1c4a81] hover:bg-[#eaf3fb] shrink-0"
             >
               {testingSb ? (
                 <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
@@ -542,7 +542,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => setManualTableInput(!manualTableInput)}
-                    className="text-[11px] text-[#004B86] hover:underline font-medium cursor-pointer"
+                    className="text-[11px] text-[#1c4a81] hover:underline font-medium cursor-pointer"
                   >
                     {manualTableInput ? 'Kies uit bestaande tabellen' : 'Handmatig typen'}
                   </button>
@@ -559,7 +559,7 @@ export function SettingsView() {
                       supabaseConfig: { ...config.supabaseConfig, defaultTable: e.target.value }
                     })
                   }
-                  className="w-full h-9 px-3 rounded-md bg-slate-50/60 border border-slate-200 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-[#62B5E5]"
+                  className="w-full h-9 px-3 rounded-md bg-slate-50/60 border border-slate-200 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-[#8bb8e8]"
                 >
                   <option value="">-- Kies standaard doeltabel --</option>
                   {availableTables.map((t) => (
@@ -624,7 +624,7 @@ export function SettingsView() {
       {/* Background Service & Windows Startup Card */}
       <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#F26B43]/10 text-[#F26B43] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#d97706]/10 text-[#d97706] flex items-center justify-center shrink-0">
             <MonitorCog className="w-5 h-5" />
           </div>
           <div>

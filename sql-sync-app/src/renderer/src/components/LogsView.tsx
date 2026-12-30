@@ -145,7 +145,7 @@ export function LogsView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#004B86]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1c4a81]">
             <span>SOL Nederland</span>
             <span className="text-slate-300">•</span>
             <span>Activiteiten &amp; Diagnose</span>
@@ -160,7 +160,7 @@ export function LogsView() {
             onClick={fetchLogs}
             className="h-9 bg-white border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#004B86]" />
+            <RefreshCw className="w-3.5 h-3.5 text-[#1c4a81]" />
             Vernieuwen
           </Button>
           <Button
@@ -188,7 +188,7 @@ export function LogsView() {
           <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
             Fouten: {errorCount}
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-[#eaf3fb] text-[#004B86] font-semibold tabular-nums">
+          <span className="px-2.5 py-1 rounded-full bg-[#eaf3fb] text-[#1c4a81] font-semibold tabular-nums">
             Verwerkte rijen: {totalSyncedRows.toLocaleString('nl-NL')}
           </span>
         </div>
@@ -289,7 +289,7 @@ export function LogsView() {
                       {log.name || 'Handmatige Sync'}
                     </TableCell>
                     <TableCell className="py-2.5">
-                      <span className="bg-[#eaf3fb] text-[#004B86] px-2 py-0.5 rounded text-xs font-mono font-medium">
+                      <span className="bg-[#eaf3fb] text-[#1c4a81] px-2 py-0.5 rounded text-xs font-mono font-medium">
                         {log.targetTable || 'Onbekend'}
                       </span>
                     </TableCell>
@@ -355,7 +355,7 @@ export function LogsView() {
                 </div>
                 <div>
                   <span className="text-slate-400 font-medium block">Supabase Doeltabel</span>
-                  <span className="font-mono font-semibold text-[#004B86] mt-0.5 block">
+                  <span className="font-mono font-semibold text-[#1c4a81] mt-0.5 block">
                     {selectedLog.targetTable || 'Onbekend'}
                   </span>
                 </div>

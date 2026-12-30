@@ -25,15 +25,17 @@ import {
   type EquipmentChecklist,
   type FindingValue,
 } from "@/lib/equipmentChecklist";
-import { loadSolLogo, safe, slugify } from "./solPdfTheme";
+import { SOL, loadSolLogo, safe, slugify } from "./solPdfTheme";
 
 const M = 14; // marge mm
 const W = 210 - M * 2; // 182 mm inhoudsbreedte
-const BLACK: [number, number, number] = [20, 20, 20];
-const MUTED: [number, number, number] = [80, 80, 80];
-const HEADER_BG: [number, number, number] = [232, 236, 240];
-const NON_CONFORM: [number, number, number] = [185, 28, 28];
-const CONFORM: [number, number, number] = [21, 128, 61];
+const BLACK: [number, number, number] = SOL.text;
+const MUTED: [number, number, number] = SOL.muted;
+const STROKE: [number, number, number] = [148, 163, 184];
+const HEADER_BG: [number, number, number] = [232, 239, 248];
+const SUBHEADER_BG: [number, number, number] = [245, 248, 252];
+const NON_CONFORM: [number, number, number] = SOL.neg;
+const CONFORM: [number, number, number] = SOL.pos;
 
 function fmtDateNl(iso: string): string {
   if (!iso) return "";
@@ -51,16 +53,16 @@ function drawCheckbox(
 ): number {
   const size = opts?.size ?? 3.1;
   const fontSize = opts?.fontSize ?? 7.8;
-  doc.setDrawColor(40, 40, 40);
+  doc.setDrawColor(STROKE[0], STROKE[1], STROKE[2]);
   doc.setLineWidth(0.25);
   doc.rect(x, y - size + 0.5, size, size);
   if (checked) {
-    const markColor = opts?.color ?? BLACK;
+    const markColor = opts?.color ?? SOL.navy;
     doc.setDrawColor(markColor[0], markColor[1], markColor[2]);
     doc.setLineWidth(0.5);
     doc.line(x + 0.55, y - size + 1.05, x + size - 0.55, y - 0.05);
     doc.line(x + size - 0.55, y - size + 1.05, x + 0.55, y - 0.05);
-    doc.setDrawColor(40, 40, 40);
+    doc.setDrawColor(STROKE[0], STROKE[1], STROKE[2]);
     doc.setLineWidth(0.25);
   }
   doc.setFont("helvetica", opts?.italic ? "italic" : "normal");
@@ -94,34 +96,44 @@ function drawSectionTable(
   const xNvt = colSplit + 58;
   let y = startY;
 
-  // Titelbalk + Serienummer
+  // Titelbalk + Serienummer (SOL Corporate Navy accent)
   doc.setFillColor(HEADER_BG[0], HEADER_BG[1], HEADER_BG[2]);
-  doc.setDrawColor(40, 40, 40);
-  doc.setLineWidth(0.3);
+  doc.setDrawColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
+  doc.setLineWidth(0.32);
   doc.rect(M, y, W, 5.8, "FD");
+  doc.setFillColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
+  doc.rect(M, y, 2.2, 5.8, "F");
+  doc.setDrawColor(STROKE[0], STROKE[1], STROKE[2]);
   doc.line(colSplit, y, colSplit, y + 5.8);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
-  doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
-  doc.text(safe(title), M + 2, y + 4.0);
+  doc.setTextColor(SOL.navy[0], SOL.navy[1], SOL.navy[2]);
+  doc.text(safe(title), M + 4.0, y + 4.0);
   doc.setFont("helvetica", "bolditalic");
   doc.text("Serienummer:", colSplit + 2, y + 4.0);
   if (serial) {
     doc.setFont("helvetica", "normal");
+    doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
     doc.text(safe(serial), colSplit + 26, y + 4.0);
   }
+  doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
   y += 5.8;
 
   // Subheader
-  doc.setFillColor(246, 248, 250);
+  doc.setFillColor(SUBHEADER_BG[0], SUBHEADER_BG[1], SUBHEADER_BG[2]);
+  doc.setDrawColor(STROKE[0], STROKE[1], STROKE[2]);
+  doc.setLineWidth(0.25);
   doc.rect(M, y, W, 4.9, "FD");
   doc.line(colSplit, y, colSplit, y + 4.9);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
+  doc.setTextColor(SOL.navy[0], SOL.navy[1], SOL.navy[2]);
   doc.text(safe(opts?.customSubHeaderLeft ?? "Controlepunten:"), M + 2, y + 3.4);
   doc.text("Bevindingen", colSplit + 2, y + 3.4);
   doc.setFont("helvetica", "normal");
+  doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
   doc.text("(aankruisen):", colSplit + 20.5, y + 3.4);
+  doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
   y += 4.9;
 
   // Controle-rijen
@@ -239,48 +251,65 @@ export async function buildEquipmentChecklistPdf(
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const logo = await loadSolLogo();
 
+  // SOL Group 3-kleurige kroonbalk bovenin het gecontroleerde formulier
+  doc.setFillColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
+  doc.rect(0, 0, 210 * 0.68, 2.0, "F");
+  doc.setFillColor(SOL.sky[0], SOL.sky[1], SOL.sky[2]);
+  doc.rect(210 * 0.68, 0, 210 * 0.18, 2.0, "F");
+  doc.setFillColor(SOL.gold[0], SOL.gold[1], SOL.gold[2]);
+  doc.rect(210 * 0.86, 0, 210 * 0.14, 2.0, "F");
+
   // ── 1. Officiële kopbalk (RE.SOL.053.97.9 | 1/1 | SOL logo) ──────────────
-  let y = 9;
-  const headerH = 13.5;
-  const logoBoxW = 36;
+  let y = 8.5;
+  const headerH = 14.0;
+  const logoBoxW = 40;
   const codeBoxW = 34;
   const mainBoxW = W - logoBoxW - codeBoxW;
 
-  doc.setDrawColor(40, 40, 40);
+  doc.setFillColor(SOL.panel[0], SOL.panel[1], SOL.panel[2]);
+  doc.rect(M, y, mainBoxW + codeBoxW, headerH / 2, "F");
+  doc.setDrawColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
   doc.setLineWidth(0.35);
-  doc.rect(M, y, mainBoxW + codeBoxW, headerH);
+  doc.rect(M, y, W, headerH);
   doc.line(M + mainBoxW, y, M + mainBoxW, y + headerH);
+  doc.line(M + mainBoxW + codeBoxW, y, M + mainBoxW + codeBoxW, y + headerH);
   doc.line(M, y + headerH / 2, M + mainBoxW + codeBoxW, y + headerH / 2);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
-  doc.text("RAPPORT", M + mainBoxW / 2, y + 4.6, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
+  doc.text("RAPPORT", M + mainBoxW / 2, y + 4.7, { align: "center" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.8);
-  doc.text(safe(CHECKLIST_DOC_TITLE), M + mainBoxW / 2, y + 10.9, { align: "center" });
+  doc.setTextColor(SOL.navy[0], SOL.navy[1], SOL.navy[2]);
+  doc.text(safe(CHECKLIST_DOC_TITLE), M + mainBoxW / 2, y + 11.2, { align: "center" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.0);
-  doc.text(CHECKLIST_DOC_CODE, M + mainBoxW + codeBoxW / 2, y + 4.0, { align: "center" });
+  doc.setTextColor(SOL.navy[0], SOL.navy[1], SOL.navy[2]);
+  doc.text(CHECKLIST_DOC_CODE, M + mainBoxW + codeBoxW / 2, y + 4.1, { align: "center" });
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
-  doc.text("1/1", M + mainBoxW + codeBoxW / 2, y + 6.3, { align: "center" });
+  doc.setFontSize(7.0);
+  doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+  doc.text("1/1", M + mainBoxW + codeBoxW / 2, y + 6.4, { align: "center" });
   doc.setFontSize(7.8);
-  doc.text(CHECKLIST_DOC_REVISION_DATE, M + mainBoxW + codeBoxW / 2, y + 10.9, { align: "center" });
+  doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
+  doc.text(CHECKLIST_DOC_REVISION_DATE, M + mainBoxW + codeBoxW / 2, y + 11.2, { align: "center" });
 
   if (logo) {
-    const lh = 10;
-    const lw = Math.min(logoBoxW - 3, lh * logo.ratio);
-    doc.addImage(logo.data, "PNG", M + mainBoxW + codeBoxW + (logoBoxW - lw) / 2, y + (headerH - lh) / 2, lw, lh);
+    const lh = 8.6;
+    const lw = Math.min(logoBoxW - 4, lh * logo.ratio);
+    const actualH = lw / logo.ratio;
+    doc.addImage(logo.data, "PNG", M + mainBoxW + codeBoxW + (logoBoxW - lw) / 2, y + (headerH - actualH) / 2, lw, actualH);
   } else {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.setTextColor(0, 75, 134);
-    doc.text("SOL", M + mainBoxW + codeBoxW + logoBoxW / 2, y + 9.0, { align: "center" });
+    doc.setFontSize(13);
+    doc.setTextColor(SOL.blue[0], SOL.blue[1], SOL.blue[2]);
+    doc.text("SOL GROUP", M + mainBoxW + codeBoxW + logoBoxW / 2, y + 9.2, { align: "center" });
     doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
   }
+  doc.setDrawColor(STROKE[0], STROKE[1], STROKE[2]);
 
   y += headerH + 3.5;
 

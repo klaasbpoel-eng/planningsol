@@ -172,7 +172,7 @@ export function ReportHeader({ title, guideSection, toggles = [], toggleActions,
     <ExcelSourcesContext.Provider value={excelSources}>
     <ExportAllContext.Provider value={exportAllValue}>
     <SlotContext.Provider value={slots}>
-      <header className="report-header space-y-3 rounded-xl border border-t-[3px] border-t-sol-blue bg-card p-4 shadow-sm dark:border-t-sol-sky print:hidden">
+      <header className="report-header space-y-3 rounded-md border border-border/90 border-t-[3px] border-t-[#1c4a81] bg-card p-4 shadow-[0_1px_2px_rgba(15,35,66,0.05),0_4px_12px_-2px_rgba(15,35,66,0.04)] dark:border-t-sol-sky print:hidden">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-xl font-semibold leading-tight text-foreground">{title}</h2>
@@ -266,10 +266,10 @@ interface ReportKpiTileProps {
 }
 
 const KPI_ACCENT_BORDER: Record<ReportKpiAccent, string> = {
-  blue: "border-t-sol-blue dark:border-t-sol-sky",
-  sky: "border-t-sol-sky",
-  teal: "border-t-sol-teal",
-  coral: "border-t-sol-coral",
+  blue: "border-t-[#1c4a81] dark:border-t-sol-sky",
+  sky: "border-t-[#8bb8e8]",
+  teal: "border-t-dryice",
+  coral: "border-t-[#f2ca48]",
   amber: "border-t-amber-500",
 };
 
@@ -285,7 +285,7 @@ export function ReportKpiTile({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border/80 border-t-[2.5px] bg-card p-4 shadow-xs transition-colors",
+        "rounded-md border border-border/90 border-t-[2.5px] bg-card p-4 shadow-[0_1px_2px_rgba(15,35,66,0.05),0_4px_12px_-2px_rgba(15,35,66,0.04)] dark:shadow-none transition-colors hover:border-primary/40",
         KPI_ACCENT_BORDER[accent],
       )}
       data-report-kpi

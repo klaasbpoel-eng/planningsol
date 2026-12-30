@@ -127,12 +127,12 @@ function WorkCard({ table, id, status, date, label, item, handlers, accent, chil
           onClick={() => handlers.onOpen(table, id)}
           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); handlers.onOpen(table, id); } }}
           className={cn(
-            "relative cursor-pointer rounded-md border border-l-4 bg-card p-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            accent ?? "border-l-transparent",
-            status === "in_progress" && "border-l-dryice",
-            done && "border-l-success bg-muted/40",
-            status === "cancelled" && "opacity-60",
-            overdue && "border-l-destructive bg-destructive/5",
+            "relative cursor-pointer rounded-md border border-border/90 bg-card p-3 shadow-[0_1px_2px_rgba(15,35,66,0.04)] transition-all duration-150 hover:border-primary/45 hover:shadow-[0_3px_10px_-3px_rgba(15,35,66,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            accent,
+            status === "in_progress" && "border-dryice/50 bg-dryice/[0.03]",
+            done && "border-success/35 bg-muted/45 shadow-none",
+            status === "cancelled" && "opacity-60 shadow-none",
+            overdue && "border-destructive/55 bg-destructive/[0.05]",
           )}
         >
           <div className="flex items-start gap-3">
@@ -248,7 +248,7 @@ function DryIceCard({ order, handlers }: { order: DryIceOrder; handlers: DailyHa
 }
 
 function TaskCard({ task, handlers }: { task: TaskItem; handlers: DailyHandlers }) {
-  const accent = task.priority === "high" ? "border-l-destructive" : task.priority === "low" ? "border-l-muted-foreground/30" : "border-l-primary/50";
+  const accent = task.priority === "high" ? "border-destructive/40" : undefined;
   return (
     <WorkCard table="tasks" id={task.id} status={task.status} date={task.due_date} label={taskTitle(task)} item={task} handlers={handlers} accent={accent}>
       <div className="text-sm font-semibold text-foreground">{taskTitle(task)}</div>

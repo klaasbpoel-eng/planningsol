@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 export default {
   darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {
     container: {
@@ -119,7 +119,7 @@ export default {
         "85": "0.85",
       },
       boxShadow: {
-        xs: "0 1px 2px 0 rgb(0 43 79 / 0.06)",
+        xs: "0 1px 2px 0 rgb(15 35 66 / 0.06)",
       },
       keyframes: {
         "accordion-down": {
@@ -165,5 +165,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
 } satisfies Config;

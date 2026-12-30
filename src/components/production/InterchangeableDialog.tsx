@@ -249,7 +249,7 @@ export function InterchangeableDialog({
                             style={{
                               backgroundColor: getGasColor(
                                 group.label,
-                                "#004B86",
+                                "#1c4a81",
                               ),
                             }}
                             aria-hidden="true"
@@ -399,7 +399,7 @@ export function InterchangeableDialog({
                           style={{
                             backgroundColor: getGasColor(
                               prod.displayName,
-                              "#004B86",
+                              "#1c4a81",
                             ),
                           }}
                           aria-hidden="true"

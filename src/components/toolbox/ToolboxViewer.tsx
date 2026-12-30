@@ -32,7 +32,7 @@ import type { SectionType, ToolboxItem } from "@/hooks/useToolbox";
 import { useToolboxSections } from "@/hooks/useToolbox";
 import { ToolboxSectionRenderer } from "./ToolboxSectionRenderer";
 import { getSolToolboxVisualMeta } from "./solToolboxTheme";
-import siteLogo from "@/assets/site_logo.png";
+import { SolGroupBrand } from "@/components/layout/SolGroupBrand";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 
@@ -223,10 +223,10 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
             alt=""
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#001D38]/95 via-[#003663]/55 to-black/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0d2240]/95 via-[#1c4a81]/55 to-black/20" />
           <div className="relative z-10 p-6 sm:p-8 md:p-10 pt-16">
             <div className="flex flex-wrap items-center gap-2 mb-3">
-              <Badge className="bg-sol-sky text-[#00284A] hover:bg-sol-sky font-semibold border-none">
+              <Badge className="bg-[#f2ca48] text-[#0d2240] hover:bg-[#f2ca48] font-bold border-none">
                 {toolbox.category}
               </Badge>
               {visualMeta.docCode && (
@@ -258,16 +258,16 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
       ) : (
         <div
           className={cn(
-            "relative overflow-hidden p-6 sm:p-8 md:p-10 bg-gradient-to-br from-sol-blue via-[#003E70] to-[#00284A] text-white",
+            "relative overflow-hidden p-6 sm:p-8 md:p-10 bg-gradient-to-br from-[#1c4a81] via-[#123866] to-[#0a2342] text-white",
             tall && "min-h-[22rem] flex items-center",
           )}
         >
-          <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-sol-sky/15" />
-          <div className="absolute right-20 -bottom-16 h-40 w-40 rounded-full bg-sol-coral/15" />
+          <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#8bb8e8]/15" />
+          <div className="absolute right-20 -bottom-16 h-40 w-40 rounded-full bg-[#f2ca48]/15" />
           <div className="relative z-10 flex items-start justify-between gap-6 w-full">
             <div className="space-y-3 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-sol-sky text-[#00284A] hover:bg-sol-sky font-semibold border-none">
+                <Badge className="bg-[#f2ca48] text-[#0d2240] hover:bg-[#f2ca48] font-bold border-none">
                   {toolbox.category}
                 </Badge>
                 {visualMeta.docCode && (
@@ -301,11 +301,7 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
           </div>
         </div>
       )}
-      <div className="h-1.5 w-full flex">
-        <div className="w-3/5 bg-sol-blue" />
-        <div className="w-1/4 bg-sol-sky" />
-        <div className="w-[15%] bg-sol-coral" />
-      </div>
+      <div className="h-[3px] w-full sol-accent-bar" />
     </div>
   );
 
@@ -348,16 +344,12 @@ export function ToolboxViewer({ open, onOpenChange, toolbox }: Props) {
         )}
       >
         {/* SOL Corporate Tri-Color Top Bar */}
-        <div className="h-1.5 w-full flex shrink-0">
-          <div className="w-3/5 bg-sol-blue" />
-          <div className="w-1/4 bg-sol-sky" />
-          <div className="w-[15%] bg-sol-coral" />
-        </div>
+        <div className="h-[3px] w-full sol-accent-bar shrink-0" />
 
         {/* Branding & Mode Header */}
-        <div className="min-h-16 border-b flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2 bg-white dark:bg-zinc-900 shrink-0 print:hidden">
+        <div className="min-h-16 border-b flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2 bg-card shrink-0 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
-            <img src={siteLogo} alt="SOL Group Logo" className="h-8 w-auto shrink-0" />
+            <SolGroupBrand variant="adaptive" compact />
             <div className="h-7 w-px bg-border shrink-0 hidden sm:block" />
             <div className="min-w-0">
               <h2 className="font-bold text-sol-blue dark:text-sol-sky text-sm sm:text-base leading-tight truncate">

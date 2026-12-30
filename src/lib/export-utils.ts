@@ -83,7 +83,7 @@ export function exportToExcel(data: ExportData, filename?: string): void {
  * Export data to PDF file (zakelijke SOL-huisstijl)
  */
 export async function exportToPDF(data: ExportData, filename?: string): Promise<void> {
-  const { SolReport, fmt, safe, fmtDate } = await import("@/lib/pdf/solPdfTheme");
+  const { SolReport, SOL, fmt, safe, fmtDate } = await import("@/lib/pdf/solPdfTheme");
   const landscape = data.columns.length > 7;
   const r = await new SolReport({
     orientation: landscape ? "landscape" : "portrait",
@@ -121,8 +121,8 @@ export async function exportToPDF(data: ExportData, filename?: string): Promise<
     styles: {
       font: "helvetica",
       fontSize: data.columns.length > 12 ? 6.8 : 8,
-      cellPadding: { top: 1.6, bottom: 1.6, left: 1.6, right: 1.6 },
-      textColor: [30, 41, 59],
+      cellPadding: { top: 1.7, bottom: 1.7, left: 1.8, right: 1.8 },
+      textColor: SOL.text,
       halign: "left",
       valign: "middle",
       overflow: "linebreak",
@@ -132,7 +132,7 @@ export async function exportToPDF(data: ExportData, filename?: string): Promise<
       if (d.section === "body") {
         const raw = String(d.cell.raw ?? "").trim();
         if (/^[+-]\d/.test(raw) && raw.endsWith("%")) {
-          d.cell.styles.textColor = raw.startsWith("-") ? [185, 28, 28] : [21, 128, 61];
+          d.cell.styles.textColor = raw.startsWith("-") ? SOL.neg : SOL.pos;
           d.cell.styles.halign = "right";
         }
       }
@@ -172,7 +172,7 @@ export async function exportChartToPDF(
       logging: false,
     });
 
-    const { SolReport, fmtDate, MARGIN } = await import("@/lib/pdf/solPdfTheme");
+    const { SolReport, SOL, fmtDate, MARGIN } = await import("@/lib/pdf/solPdfTheme");
     const r = await new SolReport({
       orientation: canvas.width > canvas.height ? "landscape" : "portrait",
       runningTitle: title,
@@ -193,7 +193,7 @@ export async function exportChartToPDF(
     const finalWidth = canvas.width * ratio;
     const finalHeight = canvas.height * ratio;
     const x = MARGIN + (r.contentW - finalWidth) / 2;
-    r.draw([226, 232, 240]);
+    r.draw(SOL.border);
     r.doc.setLineWidth(0.3);
     r.doc.roundedRect(MARGIN, r.y - 2, r.contentW, finalHeight + 6, 1.5, 1.5, "S");
     r.doc.addImage(canvas.toDataURL("image/png"), "PNG", x, r.y + 1, finalWidth, finalHeight);

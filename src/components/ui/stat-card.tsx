@@ -19,15 +19,15 @@ interface StatCardProps {
 }
 
 const ACCENT_SURFACE: Record<"blue" | "sky" | "coral", string> = {
-  blue: "border-border border-l-2 border-l-[#f2ca48]",
-  sky: "border-border border-l-2 border-l-[#8bb8e8]",
-  coral: "border-border border-l-2 border-l-sol-coral",
+  blue: "border-border/90",
+  sky: "border-border/90",
+  coral: "border-border/90",
 };
 
 const ACCENT_BAR: Record<"blue" | "sky" | "coral", string> = {
   blue: "bg-[#1c4a81] dark:bg-sol-sky",
   sky: "bg-[#8bb8e8]",
-  coral: "bg-sol-coral",
+  coral: "bg-[#f2ca48]",
 };
 
 export function StatCard({
@@ -70,11 +70,11 @@ export function StatCard({
   };
 
   return (
-    <Card className={cn("relative bg-card transition-colors duration-150 hover:border-primary/40 overflow-hidden", ACCENT_SURFACE[accentColor], cardBgColor, className)}>
-      <div className={cn("h-0.5 w-full", ACCENT_BAR[accentColor])} aria-hidden="true" />
+    <Card className={cn("relative bg-card transition-all duration-150 hover:border-primary/40 overflow-hidden", ACCENT_SURFACE[accentColor], cardBgColor, className)}>
+      <div className={cn("h-[2.5px] w-full", ACCENT_BAR[accentColor])} aria-hidden="true" />
       <CardContent className="pt-4 pb-4 px-4 sm:px-5 flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.03em] text-[#1c4a81] dark:text-sol-sky">{label}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/85 dark:text-sol-sky">{label}</p>
           <div className="flex items-center gap-2 flex-wrap mt-1.5">
             <p className="text-2xl sm:text-[1.75rem] font-bold font-display tabular-nums text-foreground leading-none tracking-tight">{value}</p>
             {trend && hasBaseline && (
@@ -95,7 +95,7 @@ export function StatCard({
             </p>
           )}
         </div>
-        <div className={cn("p-2.5 rounded-lg shrink-0", iconBgColor)}>
+        <div className={cn("p-2.5 rounded-[5px] border border-border/50 shrink-0", iconBgColor)}>
           {icon}
         </div>
       </CardContent>

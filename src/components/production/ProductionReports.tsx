@@ -1069,10 +1069,10 @@ export function ProductionReports({
         liters === null
           ? "#64748b"
           : liters >= 300
-            ? "#0D9488"
+            ? "#d97706"
             : liters <= 10
-              ? "#62B5E5"
-              : "#004B86";
+              ? "#4b89c8"
+              : "#1c4a81";
       return {
         name: item.category_name,
         value: Number(item.total_cylinders) || 0,

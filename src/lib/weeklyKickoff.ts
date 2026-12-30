@@ -101,8 +101,8 @@ export const TOPIC_CATEGORIES: TopicCategoryMeta[] = [
     shortLabel: "Veiligheid",
     normRef: "ISO 45001",
     promptHint: "Bijna-ongevallen, onveilige situaties, PBM's, noodvoorzieningen & orde/netheid.",
-    badgeClass: "bg-sol-coral/12 text-orange-900 border-sol-coral/35 dark:bg-sol-coral/20 dark:text-orange-200",
-    rgb: [240, 110, 60],
+    badgeClass: "bg-amber-500/12 text-amber-900 border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-200",
+    rgb: [180, 108, 12],
   },
   {
     key: "quality_gmp",
@@ -111,7 +111,7 @@ export const TOPIC_CATEGORIES: TopicCategoryMeta[] = [
     normRef: "ISO 9001 · EU GMP",
     promptHint: "Afwijkingen, klachten, CAPA's, spoelen/bestickering, hygiëne & aankomende audits.",
     badgeClass: "bg-sol-blue/10 text-sol-blue border-sol-blue/25 dark:bg-sol-sky/15 dark:text-sol-sky",
-    rgb: [0, 75, 134],
+    rgb: [28, 74, 129],
   },
   {
     key: "production",

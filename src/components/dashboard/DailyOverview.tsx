@@ -590,7 +590,7 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                 <p className="text-sm text-destructive print:hidden">Werk van eerdere dagen kon niet worden opgehaald.</p>
               )}
 
-              <div className="grid grid-cols-2 gap-2 print:hidden sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Kerncijfers">
+              <div className="grid grid-cols-2 gap-2.5 print:hidden sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Kerncijfers">
                 {tiles.map((tile) => {
                   const meta = tile.key === "open" ? null : KIND_META[tile.key];
                   const Icon = meta?.icon;
@@ -602,14 +602,14 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                       onClick={tile.onClick}
                       title={tile.active ? "Filter opheffen" : `Alleen ${tile.label.toLowerCase()} tonen`}
                       className={cn(
-                        "rounded-[3px] border border-l-2 border-l-[#f2ca48] bg-card p-2.5 text-left sm:p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        tile.active && "border-primary border-l-primary bg-[#f2ca48]/18 dark:bg-primary/15",
+                        "rounded-md border border-border/90 border-t-2 border-t-[#1c4a81]/30 dark:border-t-sol-sky/40 bg-card p-3 text-left shadow-[0_1px_2px_rgba(15,35,66,0.04)] transition-all duration-150 hover:border-primary/45 hover:border-t-[#1c4a81] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        tile.active && "border-primary border-t-[#f2ca48] bg-primary/[0.06] ring-1 ring-primary/20 dark:bg-primary/15",
                       )}
                     >
-                      <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.03em] text-[#1c4a81] dark:text-sol-sky">
+                      <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.03em] text-[#1c4a81]/85 dark:text-sol-sky">
                         {Icon && <Icon className={cn("h-3.5 w-3.5", meta!.text)} />}{tile.label}
                       </span>
-                      <span className="mt-1 block text-xl font-bold leading-tight tabular-nums text-foreground sm:text-2xl">{tile.value}</span>
+                      <span className="mt-1.5 block text-xl font-bold font-display leading-tight tabular-nums text-foreground sm:text-2xl">{tile.value}</span>
                     </button>
                   );
                 })}

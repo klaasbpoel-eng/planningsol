@@ -845,94 +845,102 @@ export function PGSRegistry({ location: initialLocation, isAdmin = false }: PGSR
   };
 
   const exportToPDF = async () => {
-    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-      import("jspdf"),
+    const [{ default: autoTable }, { SolReport, SOL, fmtDateTime, safe }] = await Promise.all([
       import("jspdf-autotable"),
+      import("@/lib/pdf/solPdfTheme"),
     ]);
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const now = new Date();
-    const dateStr = now.toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "numeric" });
-    const timeStr = now.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
     const locLabel = locationTab === "all" ? "Alle locaties" : locationTab === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg";
-
-    // Header
-    doc.setFontSize(16);
-    doc.setFont("helvetica", "bold");
-    doc.text("PGS Register — Gevaarlijke Stoffen", 14, 18);
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
-    doc.text(`Locatie: ${locLabel}  |  Datum: ${dateStr}  |  Tijd: ${timeStr}`, 14, 24);
-    doc.text(`Aantal stoffen: ${processedSubstances.length}  |  Waarschuwingen: ${stats.warning}  |  Kritiek: ${stats.critical}`, 14, 29);
-
-    // Separator line
-    doc.setDrawColor(200);
-    doc.line(14, 31, 283, 31);
-
-    // Table
     const pictoLabel = pictogramMode === "adr" ? "ADR" : pictogramMode === "both" ? "GHS/ADR" : "GHS";
+
+    const rep = await new SolReport({
+      orientation: "landscape",
+      runningTitle: "PGS Register - Gevaarlijke Stoffen",
+      runningRight: locLabel,
+      generatedAt: now,
+    }).init();
+
+    rep.corporateBanner(
+      "PGS Register — Gevaarlijke Stoffen",
+      `Overzicht opgeslagen gevaarlijke stoffen & normgrenzen · ${locLabel}`,
+      [
+        ["Datum & tijd", fmtDateTime(now)],
+        ["Vestiging", locLabel],
+        ["Stoffen", `${processedSubstances.length} geregistreerd`],
+        ["Pictogrammen", pictoLabel],
+      ],
+    );
+
+    rep.kpiRow([
+      { label: "Geregistreerde stoffen", value: String(processedSubstances.length), accent: SOL.blue },
+      { label: "Conform (< 80%)", value: String(Math.max(0, processedSubstances.length - stats.warning - stats.critical)), accent: SOL.pos },
+      { label: "Waarschuwing (80-95%)", value: String(stats.warning), accent: SOL.gold },
+      { label: "Kritiek (>= 95%)", value: String(stats.critical), accent: SOL.neg },
+    ]);
+
+    rep.section("Stoffenoverzicht", `${processedSubstances.length} regels gesorteerd op actuele weergave`, 32);
+
     const head = [["Gas", "PGS", "UN", "CAS", pictoLabel, "GEVI", "WMS", "Opslagkl.", "Max (kg)", "Huidig (kg)", "Bez. (%)", "H-zinnen", "P-zinnen", "Locatie"]];
-    const body = processedSubstances.map(s => {
+    const body = processedSubstances.map((s) => {
       const pct = Math.round(getPct(s));
       const stockKg = s.live ? (s.liveStockKg ?? 0) : s.current_stock_kg;
       return [
-        s.gas_type_name || "",
-        s.pgs_guideline,
-        s.un_number || "—",
-        s.cas_number || "—",
-        getExportSymbols(s.hazard_symbols || [], pictogramMode),
-        s.gevi_number || "—",
-        s.wms_classification || "—",
-        s.storage_class || "—",
+        safe(s.gas_type_name || ""),
+        safe(s.pgs_guideline),
+        safe(s.un_number || "-"),
+        safe(s.cas_number || "-"),
+        safe(getExportSymbols(s.hazard_symbols || [], pictogramMode)),
+        safe(s.gevi_number || "-"),
+        safe(s.wms_classification || "-"),
+        safe(s.storage_class || "-"),
         formatNumber(s.max_allowed_kg, 0),
         formatNumber(stockKg, 0),
         `${pct}%`,
-        s.risk_phrases || "—",
-        s.safety_phrases || "—",
+        safe(s.risk_phrases || "-"),
+        safe(s.safety_phrases || "-"),
         s.location === "sol_emmen" ? "Emmen" : "Tilburg",
       ];
     });
 
-    autoTable(doc, {
-      startY: 34,
-      head,
-      body,
-      theme: "grid",
-      headStyles: { fillColor: [41, 50, 65], fontSize: 7, fontStyle: "bold", halign: "left" },
-      bodyStyles: { fontSize: 7, cellPadding: 1.5 },
-      alternateRowStyles: { fillColor: [245, 245, 245] },
-      columnStyles: {
-        0: { cellWidth: 28 },
-        6: { halign: "right" },
-        7: { halign: "right" },
-        8: { halign: "center" },
-      },
-      didParseCell: (data) => {
-        // Color critical/warning rows
-        if (data.section === "body" && data.column.index === 8) {
-          const val = parseInt(data.cell.text[0] || "0");
-          if (val >= 95) {
-            data.cell.styles.textColor = [220, 38, 38];
-            data.cell.styles.fontStyle = "bold";
-          } else if (val >= 80) {
-            data.cell.styles.textColor = [234, 88, 12];
-            data.cell.styles.fontStyle = "bold";
+    autoTable(
+      rep.doc,
+      rep.tableDefaults({
+        head,
+        body,
+        styles: {
+          font: "helvetica",
+          fontSize: 6.9,
+          cellPadding: { top: 1.5, bottom: 1.5, left: 1.5, right: 1.5 },
+          textColor: SOL.text,
+          halign: "left",
+          overflow: "linebreak",
+        },
+        columnStyles: {
+          0: { cellWidth: 28, fontStyle: "bold" },
+          8: { halign: "right" },
+          9: { halign: "right", fontStyle: "bold" },
+          10: { halign: "right", fontStyle: "bold" },
+        },
+        didParseCell: (data) => {
+          if (data.section === "head" && (data.column.index === 8 || data.column.index === 9 || data.column.index === 10)) {
+            data.cell.styles.halign = "right";
           }
-        }
-      },
-      margin: { left: 14, right: 14 },
-    });
+          if (data.section === "body" && data.column.index === 10) {
+            const val = parseInt(String(data.cell.raw || "0"), 10);
+            if (val >= 95) data.cell.styles.textColor = SOL.neg;
+            else if (val >= 80) data.cell.styles.textColor = SOL.accent;
+            else data.cell.styles.textColor = SOL.pos;
+          }
+        },
+      }),
+    );
 
-    // Footer
-    const pageCount = doc.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(7);
-      doc.setTextColor(150);
-      doc.text(`PGS Register — ${dateStr} — Pagina ${i} van ${pageCount}`, 14, doc.internal.pageSize.height - 8);
-      doc.text("Vertrouwelijk — Alleen voor intern gebruik en inspectiedoeleinden", doc.internal.pageSize.width - 14, doc.internal.pageSize.height - 8, { align: "right" });
-    }
+    rep.afterTable(5);
+    rep.notes("Verantwoording & vertrouwelijkheid", [
+      "Vertrouwelijk document — uitsluitend voor intern gebruik, veiligheidstoezicht en inspectiedoeleinden.",
+    ]);
 
-    doc.save(`PGS_Register_${now.toISOString().slice(0, 10)}.pdf`);
+    rep.save(`SOL_PGS_Register_${now.toISOString().slice(0, 10)}.pdf`);
     toast.success("PDF geëxporteerd");
   };
 

@@ -1984,7 +1984,7 @@ export async function generateOverviewReportPDF(
     }
     r.calloutBox("Capaciteitsduiding & actiepotentieel", insightParts, {
       accent: SOL.accent,
-      bg: [255, 247, 243],
+      bg: SOL.goldTint,
       bodySize: 8.1,
     });
 
@@ -2364,7 +2364,7 @@ export async function generateOverviewReportPDF(
       ]);
       r.font("italic", 6.8);
       r.text(SOL.muted);
-      r.doc.text("Oranje = bundels en pakketten (waterinhoud vanaf 300 L).", MARGIN, afterBarsY + 14.5);
+      r.doc.text("Goud/amber = bundels en pakketten (waterinhoud vanaf 300 L).", MARGIN, afterBarsY + 14.5);
     }
 
     if (topCust.length > 0) {

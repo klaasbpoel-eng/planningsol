@@ -191,13 +191,13 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, pr
                   </button>
                   <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
                     <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                      <ImageIcon className="h-3.5 w-3.5 text-[#004B86]" />
+                      <ImageIcon className="h-3.5 w-3.5 text-[#1c4a81]" />
                       {section.title || "Praktijkschema / infographic"}
                     </span>
                     <button
                       type="button"
                       onClick={() => setZoomOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-medium text-[#004B86] hover:bg-[#004B86] hover:text-white hover:border-[#004B86] transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-medium text-[#1c4a81] hover:bg-[#1c4a81] hover:text-white hover:border-[#1c4a81] transition-colors"
                     >
                       <ZoomIn className="h-3.5 w-3.5" />
                       Groot bekijken
@@ -206,7 +206,7 @@ export function ToolboxSectionRenderer({ section, index, interactive = false, pr
                 </figure>
                 <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
                   <DialogContent className="w-[96vw] max-w-6xl max-h-[92vh] overflow-auto bg-white text-slate-900 p-4 sm:p-6">
-                    <DialogTitle className="text-base font-bold text-[#004B86] mb-3 pr-8">
+                    <DialogTitle className="text-base font-bold text-[#1c4a81] mb-3 pr-8">
                       {section.title || "Afbeelding"}
                     </DialogTitle>
                     <img

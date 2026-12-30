@@ -918,14 +918,14 @@ export function DashboardView({
       {/* Studio Top Bar */}
       <div className="bg-white border border-slate-200/90 rounded-xl px-5 py-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-[#004B86] text-white flex items-center justify-center shrink-0 shadow-2xs">
+          <div className="w-9 h-9 rounded-lg bg-[#1c4a81] text-white flex items-center justify-center shrink-0 shadow-2xs">
             <Database className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg font-bold text-slate-900 leading-tight">SQL Query Studio</h2>
               {newQueryName ? (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eaf3fb] text-[#004B86] border border-[#c8dff3]">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eaf3fb] text-[#1c4a81] border border-[#c8dff3]">
                   Pipeline: {newQueryName}
                 </span>
               ) : (
@@ -986,7 +986,7 @@ export function DashboardView({
               onClick={onNavigateToPipelines}
               className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5"
             >
-              <Layers className="w-4 h-4 text-[#004B86]" />
+              <Layers className="w-4 h-4 text-[#1c4a81]" />
               Pipelines
             </Button>
           )}
@@ -998,7 +998,7 @@ export function DashboardView({
             size="sm"
             onClick={handleDryRun}
             disabled={dryRunning || loading}
-            className="h-9 border-[#62B5E5] bg-[#eaf3fb]/60 text-[#004B86] hover:bg-[#eaf3fb] gap-1.5"
+            className="h-9 border-[#8bb8e8] bg-[#eaf3fb]/60 text-[#1c4a81] hover:bg-[#eaf3fb] gap-1.5"
             title="Controleer SQL en doeltabel zonder data weg te schrijven"
           >
             <ShieldCheck className={`w-4 h-4 ${dryRunning ? 'animate-spin' : ''}`} />
@@ -1009,7 +1009,7 @@ export function DashboardView({
             variant="outline"
             size="sm"
             onClick={() => setSaveQueryModalOpen(true)}
-            className="h-9 border-[#004B86]/30 text-[#004B86] hover:bg-[#eaf3fb] gap-1.5 font-semibold"
+            className="h-9 border-[#1c4a81]/30 text-[#1c4a81] hover:bg-[#eaf3fb] gap-1.5 font-semibold"
           >
             <Save className="w-4 h-4" />
             Pipeline opslaan
@@ -1019,7 +1019,7 @@ export function DashboardView({
             size="sm"
             onClick={handleExecute}
             disabled={loading}
-            className="h-9 bg-[#004B86] hover:bg-[#003B6D] text-white gap-1.5 px-4 shadow-2xs"
+            className="h-9 bg-[#1c4a81] hover:bg-[#153a66] text-white gap-1.5 px-4 shadow-2xs"
           >
             <Play className={`w-3.5 h-3.5 fill-current ${loading ? 'animate-pulse' : ''}`} />
             {loading ? 'Uitvoeren...' : 'Uitvoeren'}
@@ -1029,7 +1029,7 @@ export function DashboardView({
             size="sm"
             onClick={() => setSyncModalOpen(true)}
             disabled={selectedCount === 0}
-            className="h-9 bg-[#F26B43] hover:bg-[#e05b33] text-white gap-1.5 px-3.5 shadow-2xs"
+            className="h-9 bg-[#d97706] hover:bg-[#b45309] text-white gap-1.5 px-3.5 shadow-2xs"
           >
             <UploadCloud className="w-4 h-4" />
             Sync selectie ({selectedCount.toLocaleString('nl-NL')})
@@ -1041,7 +1041,7 @@ export function DashboardView({
       <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs shrink-0 flex flex-col">
         <div className="px-4 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-slate-600 font-medium">
-            <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#004B86]/10 text-[#004B86]">
+            <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#1c4a81]/10 text-[#1c4a81]">
               T-SQL
             </span>
             <span>MS SQL Query Editor</span>
@@ -1113,11 +1113,11 @@ export function DashboardView({
         {/* Results Header Bar */}
         <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 text-xs">
-            <Columns3 className="w-4 h-4 text-[#004B86]" />
+            <Columns3 className="w-4 h-4 text-[#1c4a81]" />
             <span className="font-bold text-slate-800">Queryresultaten</span>
             {results.length > 0 && (
               <>
-                <span className="px-2 py-0.5 rounded-full bg-[#eaf3fb] text-[#004B86] font-semibold tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-[#eaf3fb] text-[#1c4a81] font-semibold tabular-nums">
                   {results.length.toLocaleString('nl-NL')} rijen
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium tabular-nums">
@@ -1244,7 +1244,7 @@ export function DashboardView({
               <Label htmlFor="targetTable" className="text-slate-700 font-semibold">
                 Doeltabel in Supabase
                 {fetchingTables && (
-                  <span className="ml-2 text-xs font-normal text-[#004B86]">
+                  <span className="ml-2 text-xs font-normal text-[#1c4a81]">
                     Tabellen ophalen...
                   </span>
                 )}
@@ -1315,7 +1315,7 @@ export function DashboardView({
             <Button
               onClick={handleSync}
               disabled={syncing || !targetTable.trim()}
-              className="bg-[#004B86] hover:bg-[#003B6D] text-white gap-1.5"
+              className="bg-[#1c4a81] hover:bg-[#153a66] text-white gap-1.5"
             >
               {syncing ? (
                 <>
@@ -1387,7 +1387,7 @@ export function DashboardView({
                       onClick={() => setAutoSyncInterval(preset.val)}
                       className={`h-9 px-2.5 rounded-md text-xs font-medium border transition-colors shrink-0 cursor-pointer ${
                         autoSyncInterval === preset.val
-                          ? 'bg-[#004B86] border-[#004B86] text-white'
+                          ? 'bg-[#1c4a81] border-[#1c4a81] text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
@@ -1405,7 +1405,7 @@ export function DashboardView({
                   Doeltabel in Supabase
                 </Label>
                 {targetTable && (
-                  <span className="text-xs text-[#004B86] font-mono font-semibold">
+                  <span className="text-xs text-[#1c4a81] font-mono font-semibold">
                     Doel: {targetTable}
                   </span>
                 )}
@@ -1445,8 +1445,8 @@ export function DashboardView({
                       onClick={() => setTargetTable(tbl)}
                       className={`text-[11px] px-2 py-0.5 rounded font-mono border transition-colors cursor-pointer ${
                         targetTable === tbl
-                          ? 'bg-[#004B86] border-[#004B86] text-white font-semibold'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-[#62B5E5]'
+                          ? 'bg-[#1c4a81] border-[#1c4a81] text-white font-semibold'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-[#8bb8e8]'
                       }`}
                     >
                       {tbl}
@@ -1565,7 +1565,7 @@ export function DashboardView({
                             return (
                               <span
                                 key={p}
-                                className="inline-flex items-center gap-1 bg-white border border-slate-300 text-[#004B86] font-mono text-xs font-semibold px-2.5 py-1 rounded-md"
+                                className="inline-flex items-center gap-1 bg-white border border-slate-300 text-[#1c4a81] font-mono text-xs font-semibold px-2.5 py-1 rounded-md"
                               >
                                 {p}
                                 <XCircle
@@ -1641,8 +1641,8 @@ export function DashboardView({
 
               {/* Watermark Column Box (Only when Incremental) */}
               {syncStrategy === 'incremental' && (
-                <div className="p-3.5 rounded-lg bg-[#eaf3fb]/60 border border-[#62B5E5] space-y-2">
-                  <Label htmlFor="watermarkColumn" className="text-xs font-bold text-[#004B86]">
+                <div className="p-3.5 rounded-lg bg-[#eaf3fb]/60 border border-[#8bb8e8] space-y-2">
+                  <Label htmlFor="watermarkColumn" className="text-xs font-bold text-[#1c4a81]">
                     Watermark-kolom (Verplicht voor Incrementeel)
                   </Label>
                   <p className="text-xs text-slate-600">
@@ -1733,7 +1733,7 @@ export function DashboardView({
                     variant="outline"
                     onClick={handleExecute}
                     disabled={loading}
-                    className="h-8 text-xs border-[#004B86]/30 text-[#004B86]"
+                    className="h-8 text-xs border-[#1c4a81]/30 text-[#1c4a81]"
                   >
                     Kolommen detecteren uit query
                   </Button>
@@ -1833,7 +1833,7 @@ export function DashboardView({
             <Button
               onClick={handleSaveQuery}
               disabled={savingQuery || !newQueryName.trim()}
-              className="bg-[#004B86] hover:bg-[#003B6D] text-white gap-1.5"
+              className="bg-[#1c4a81] hover:bg-[#153a66] text-white gap-1.5"
             >
               <Save className="w-4 h-4" />
               {savingQuery ? 'Opslaan...' : 'Pipeline opslaan'}

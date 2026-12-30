@@ -162,7 +162,7 @@ export function Header({
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full sol-header-surface text-foreground border-b border-[#dcdcdc] dark:border-border shadow-[0_1px_4px_rgba(0,0,0,0.05)]">
+    <header className="sticky top-0 z-50 w-full sol-header-surface text-foreground border-b border-border/90 shadow-[0_1px_4px_rgba(15,35,66,0.06)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.4)]">
       {/* SOL Group architectural crown bar: Corporate Navy (#1c4a81) -> Biotech Sky (#8bb8e8) -> SOL Gold (#f2ca48) */}
       <div className="h-[3px] w-full sol-accent-bar" aria-hidden="true" />
 
@@ -299,7 +299,7 @@ export function Header({
             <Button
               variant="ghost"
               size="sm"
-              className="hidden md:flex items-center gap-2 h-8 px-2.5 border border-[#dcdcdc] bg-[#f4f5f7] text-[#565656] hover:border-[#1c4a81]/40 hover:bg-[#ededed] hover:text-[#1c4a81] dark:border-white/20 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/16 dark:hover:text-white transition-colors duration-150"
+              className="hidden md:flex items-center gap-2 h-8 px-2.5 rounded-[4px] border border-border bg-muted/60 text-muted-foreground hover:border-primary/40 hover:bg-accent/70 hover:text-[#1c4a81] dark:border-white/20 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/16 dark:hover:text-white transition-colors duration-150"
               onClick={openCommandPalette}
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />

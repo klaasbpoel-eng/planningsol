@@ -160,15 +160,11 @@ export function PipelinesOverview({
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#004B86]">
-            <span>SOL Nederland</span>
-            <span className="text-slate-300">•</span>
-            <span>SQL Synchronisatiebeheer</span>
-          </div>
-          <h2 className="text-2xl font-bold text-slate-900 mt-0.5">
-            Overzicht &amp; Sync Pipelines
+          <h2 className="text-2xl font-bold text-[#1c4a81] flex items-center gap-3">
+            <span>Overzicht &amp; Sync Pipelines</span>
+            <span className="inline-block h-[2px] w-9 bg-[#f2ca48]" aria-hidden="true" />
           </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-1">
             Realtime status van MS SQL-extracties en gekoppelde Supabase-productietabellen.
           </p>
         </div>
@@ -178,15 +174,15 @@ export function PipelinesOverview({
             variant="outline"
             onClick={handleSyncCloudQueries}
             disabled={syncingCloud}
-            className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 gap-2"
+            className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 gap-2 rounded-[4px]"
           >
-            <CloudDownload className={`w-4 h-4 text-[#004B86] ${syncingCloud ? 'animate-bounce' : ''}`} />
+            <CloudDownload className={`w-4 h-4 text-[#1c4a81] ${syncingCloud ? 'animate-bounce' : ''}`} />
             Cloud-queries ophalen
           </Button>
           <Button
             variant="outline"
             onClick={onCreateNewInStudio}
-            className="bg-white border-[#004B86]/25 text-[#004B86] hover:bg-[#eaf3fb] gap-2"
+            className="bg-white border-[#1c4a81]/25 text-[#1c4a81] hover:bg-[#eef3fa] gap-2 rounded-[4px]"
           >
             <Code2 className="w-4 h-4" />
             Query Studio openen
@@ -194,7 +190,7 @@ export function PipelinesOverview({
           <Button
             onClick={handleRunAll}
             disabled={runningAll || savedQueries.length === 0}
-            className="bg-[#004B86] hover:bg-[#003B6D] text-white gap-2 shadow-xs"
+            className="bg-[#1c4a81] hover:bg-[#153a66] text-white gap-2 shadow-xs rounded-[4px]"
           >
             <Play className="w-4 h-4 fill-current" />
             {runningAll ? 'Bezig met syncen...' : 'Alles nu synchroniseren'}
@@ -229,10 +225,10 @@ export function PipelinesOverview({
 
       {/* SOL Executive KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200/90 border-t-4 border-t-[#004B86] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-md border border-[#d9e2ee] border-t-[3px] border-t-[#1c4a81] p-4 shadow-[0_1px_3px_rgba(15,35,66,0.05)]">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80">
             <span>Ingestelde Pipelines</span>
-            <Layers className="w-4 h-4 text-[#004B86]" />
+            <Layers className="w-4 h-4 text-[#1c4a81]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tabular-nums">
@@ -247,13 +243,13 @@ export function PipelinesOverview({
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/90 border-t-4 border-t-[#62B5E5] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-md border border-[#d9e2ee] border-t-[3px] border-t-[#8bb8e8] p-4 shadow-[0_1px_3px_rgba(15,35,66,0.05)]">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80">
             <span>Totaal Rijen in Cloud</span>
-            <Database className="w-4 h-4 text-[#004B86]" />
+            <Database className="w-4 h-4 text-[#1c4a81]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#004B86] tabular-nums">
+            <span className="text-2xl font-bold text-[#1c4a81] tabular-nums">
               {totalCloudRows.toLocaleString('nl-NL')}
             </span>
           </div>
@@ -262,8 +258,8 @@ export function PipelinesOverview({
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/90 border-t-4 border-t-emerald-500 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-md border border-[#d9e2ee] border-t-[3px] border-t-emerald-600 p-4 shadow-[0_1px_3px_rgba(15,35,66,0.05)]">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80">
             <span>Laatste Synchronisatie</span>
             <Clock className="w-4 h-4 text-emerald-600" />
           </div>
@@ -290,10 +286,10 @@ export function PipelinesOverview({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/90 border-t-4 border-t-[#F26B43] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-white rounded-md border border-[#d9e2ee] border-t-[3px] border-t-[#f2ca48] p-4 shadow-[0_1px_3px_rgba(15,35,66,0.05)]">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.04em] text-[#1c4a81]/80">
             <span>Activiteit (24 uur)</span>
-            <ShieldCheck className="w-4 h-4 text-[#F26B43]" />
+            <ShieldCheck className="w-4 h-4 text-[#9a7209]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2.5">
             <span className="text-2xl font-bold text-slate-900 tabular-nums">{success24h}</span>
@@ -307,7 +303,7 @@ export function PipelinesOverview({
           <button
             type="button"
             onClick={onOpenLogs}
-            className="text-xs text-[#004B86] hover:text-[#F26B43] font-semibold inline-flex items-center gap-1 mt-1.5 cursor-pointer"
+            className="text-xs text-[#1c4a81] hover:text-[#9a7209] font-semibold inline-flex items-center gap-1 mt-1.5 cursor-pointer"
           >
             Bekijk logboek <ArrowRight className="w-3 h-3" />
           </button>

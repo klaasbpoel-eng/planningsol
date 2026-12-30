@@ -238,7 +238,7 @@ export function ItalyProductsDialog({
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
                           style={{
-                            backgroundColor: getGasColor(row.cleanName, "#004B86"),
+                            backgroundColor: getGasColor(row.cleanName, "#1c4a81"),
                           }}
                           aria-hidden="true"
                         />

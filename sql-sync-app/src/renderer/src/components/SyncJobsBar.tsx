@@ -60,7 +60,7 @@ interface SyncJobsBarProps {
 const STRATEGY_LABELS: Record<string, { label: string; className: string }> = {
   upsert: {
     label: 'Upsert',
-    className: 'bg-[#eaf3fb] text-[#004B86] border-[#c8dff3]'
+    className: 'bg-[#eaf3fb] text-[#1c4a81] border-[#c8dff3]'
   },
   hardSync: {
     label: 'Hard Sync',
@@ -206,7 +206,7 @@ export function SyncJobsBar({
     <section className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/60">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#004B86]/10 text-[#004B86] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#1c4a81]/10 text-[#1c4a81] flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4" />
           </div>
           <div>
@@ -223,7 +223,7 @@ export function SyncJobsBar({
           <Button
             size="sm"
             onClick={onCreateNew}
-            className="h-8 text-xs bg-[#004B86] hover:bg-[#003B6D] text-white gap-1.5"
+            className="h-8 text-xs bg-[#1c4a81] hover:bg-[#153a66] text-white gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             Nieuwe Pipeline
@@ -233,7 +233,7 @@ export function SyncJobsBar({
 
       {!savedQueries || savedQueries.length === 0 ? (
         <div className="p-10 text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-[#eaf3fb] text-[#004B86] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-full bg-[#eaf3fb] text-[#1c4a81] flex items-center justify-center mx-auto">
             <Layers className="w-6 h-6" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
@@ -247,7 +247,7 @@ export function SyncJobsBar({
           {onCreateNew && (
             <Button
               onClick={onCreateNew}
-              className="mt-2 bg-[#004B86] hover:bg-[#003B6D] text-white gap-2"
+              className="mt-2 bg-[#1c4a81] hover:bg-[#153a66] text-white gap-2"
             >
               <Plus className="w-4 h-4" />
               Eerste Pipeline Aanmaken
@@ -270,10 +270,10 @@ export function SyncJobsBar({
                 key={sq.id}
                 className={`rounded-xl border p-4 flex flex-col justify-between transition-all ${
                   isRunning
-                    ? 'bg-[#f4f9fe] border-[#62B5E5] ring-2 ring-[#62B5E5]/25 shadow-sm'
+                    ? 'bg-[#f4f9fe] border-[#8bb8e8] ring-2 ring-[#8bb8e8]/25 shadow-sm'
                     : isPaused
                     ? 'bg-slate-50/70 border-slate-200 opacity-85'
-                    : 'bg-white border-slate-200 hover:border-[#62B5E5] hover:shadow-xs'
+                    : 'bg-white border-slate-200 hover:border-[#8bb8e8] hover:shadow-xs'
                 }`}
               >
                 <div>
@@ -297,7 +297,7 @@ export function SyncJobsBar({
                           MSSQL
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span className="px-2 py-0.5 rounded bg-[#004B86]/8 text-[#004B86] font-semibold truncate">
+                        <span className="px-2 py-0.5 rounded bg-[#1c4a81]/8 text-[#1c4a81] font-semibold truncate">
                           {sq.targetTable || 'Geen tabel'}
                         </span>
                       </div>
@@ -338,10 +338,10 @@ export function SyncJobsBar({
 
                   {/* Live Batch Progress */}
                   {isRunning ? (
-                    <div className="mt-3.5 p-3 bg-white border border-[#62B5E5]/60 rounded-lg space-y-2 shadow-2xs">
+                    <div className="mt-3.5 p-3 bg-white border border-[#8bb8e8]/60 rounded-lg space-y-2 shadow-2xs">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#004B86] font-semibold flex items-center gap-1.5">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#004B86]" />
+                        <span className="text-[#1c4a81] font-semibold flex items-center gap-1.5">
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#1c4a81]" />
                           {progress
                             ? `Batch ${progress.currentBatch}/${progress.totalBatches} (${progress.percent}%)`
                             : 'Verbinden & SQL-query uitvoeren...'}
@@ -355,7 +355,7 @@ export function SyncJobsBar({
 
                       <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                         <div
-                          className="bg-gradient-to-r from-[#004B86] to-[#62B5E5] h-full rounded-full transition-all duration-300"
+                          className="bg-gradient-to-r from-[#1c4a81] to-[#8bb8e8] h-full rounded-full transition-all duration-300"
                           style={{ width: `${progress ? Math.max(progress.percent, 6) : 15}%` }}
                         />
                       </div>
@@ -426,7 +426,7 @@ export function SyncJobsBar({
                     size="sm"
                     disabled={isRunning}
                     onClick={() => handleRunNow(sq.id, sq.name)}
-                    className="h-8 text-xs bg-[#004B86] hover:bg-[#003B6D] text-white gap-1.5 px-3"
+                    className="h-8 text-xs bg-[#1c4a81] hover:bg-[#153a66] text-white gap-1.5 px-3"
                   >
                     <Play className="w-3 h-3 fill-current" />
                     Nu syncen
@@ -439,7 +439,7 @@ export function SyncJobsBar({
                         size="sm"
                         disabled={isRunning}
                         onClick={() => togglePause(sq.id, isPaused)}
-                        className="h-8 w-8 p-0 border-slate-200 text-slate-600 hover:text-[#004B86] hover:bg-slate-50"
+                        className="h-8 w-8 p-0 border-slate-200 text-slate-600 hover:text-[#1c4a81] hover:bg-slate-50"
                         title={isPaused ? 'Automatische sync hervatten' : 'Automatische sync pauzeren'}
                       >
                         {isPaused ? (
@@ -455,7 +455,7 @@ export function SyncJobsBar({
                       size="sm"
                       disabled={isRunning}
                       onClick={() => onLoadQuery(sq.id, false)}
-                      className="h-8 px-2.5 text-xs border-slate-200 text-slate-700 hover:text-[#004B86] hover:bg-[#eaf3fb]/60 gap-1"
+                      className="h-8 px-2.5 text-xs border-slate-200 text-slate-700 hover:text-[#1c4a81] hover:bg-[#eaf3fb]/60 gap-1"
                       title="Query openen in SQL Query Studio"
                     >
                       <FileEdit className="w-3.5 h-3.5" />
@@ -467,7 +467,7 @@ export function SyncJobsBar({
                       size="sm"
                       disabled={isRunning}
                       onClick={() => onLoadQuery(sq.id, true)}
-                      className="h-8 w-8 p-0 border-slate-200 text-slate-600 hover:text-[#004B86] hover:bg-slate-50"
+                      className="h-8 w-8 p-0 border-slate-200 text-slate-600 hover:text-[#1c4a81] hover:bg-slate-50"
                       title="Pipeline-instellingen en kolom-mapping bewerken"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />

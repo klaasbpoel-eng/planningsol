@@ -62,26 +62,28 @@ function drawSignatureBox(
   lines: [string, string][],
 ) {
   const { doc } = rep;
-  rep.fill(SOL.panel);
+  rep.fill(SOL.white);
   rep.draw(SOL.border);
   doc.setLineWidth(0.25);
   doc.roundedRect(x, y, w, h, 1.2, 1.2, "FD");
+  rep.fill(SOL.blue);
+  doc.rect(x + 0.3, y + 0.25, w - 0.6, 1.2, "F");
   rep.font("bold", 8);
   rep.text(SOL.navy);
-  doc.text(safe(title), x + 4, y + 5.5);
+  doc.text(safe(title), x + 4.2, y + 6.0);
 
-  let cy = y + 11;
+  let cy = y + 11.4;
   for (const [k, v] of lines) {
     rep.font("normal", 7.4);
     rep.text(SOL.muted);
-    doc.text(safe(k), x + 4, cy);
+    doc.text(safe(k), x + 4.2, cy);
     rep.font("bold", 7.8);
     rep.text(SOL.text);
     doc.text(safe(v || " "), x + 28, cy);
     if (!v) {
-      rep.draw(SOL.muted);
-      doc.setLineWidth(0.2);
-      doc.line(x + 28, cy + 0.8, x + w - 4, cy + 0.8);
+      rep.draw(SOL.border);
+      doc.setLineWidth(0.25);
+      doc.line(x + 28, cy + 0.8, x + w - 4.2, cy + 0.8);
     }
     cy += 6.2;
   }
@@ -90,10 +92,10 @@ function drawSignatureBox(
   const sigY = y + h - 5;
   rep.font("normal", 7);
   rep.text(SOL.muted);
-  doc.text("Handtekening:", x + 4, sigY);
+  doc.text("Handtekening:", x + 4.2, sigY);
   rep.draw(SOL.muted);
   doc.setLineWidth(0.25);
-  doc.line(x + 28, sigY + 0.5, x + w - 4, sigY + 0.5);
+  doc.line(x + 28, sigY + 0.5, x + w - 4.2, sigY + 0.5);
 }
 
 /**

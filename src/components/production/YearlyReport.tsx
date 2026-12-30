@@ -1202,9 +1202,9 @@ export function YearlyReport({
                   categories: MONTH_LABELS,
                   series: [
                     ...previous.slice(0, 1),
-                    { label: `Emmen ${year}`, color: "#004b86", values: perMonth(emmenData) },
+                    { label: `Emmen ${year}`, color: "#1c4a81", values: perMonth(emmenData) },
                     ...previous.slice(1),
-                    { label: `Tilburg ${year}`, color: "#56a0d6", values: perMonth(tilburgData) },
+                    { label: `Tilburg ${year}`, color: "#4b89c8", values: perMonth(tilburgData) },
                   ],
                 }];
               }}

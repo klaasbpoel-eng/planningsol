@@ -1,122 +1,113 @@
-import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
+import { SolReport, SOL, fmt, safe, slugify } from "@/lib/pdf/solPdfTheme";
 
-// Define interface locally or import from types if available shared
 export interface OrderItem {
-    articleId: string;
-    articleName: string;
-    quantity: number;
+  articleId: string;
+  articleName: string;
+  quantity: number;
 }
 
 export interface InternalOrder {
-    id: string;
-    order_number?: string;
-    date: Date;
-    from: string;
-    to: string;
-    items: OrderItem[];
-    status: "pending" | "shipped" | "received";
-    notes?: string;
+  id: string;
+  order_number?: string;
+  date: Date;
+  from: string;
+  to: string;
+  items: OrderItem[];
+  status: "pending" | "shipped" | "received";
+  notes?: string;
 }
 
-const getLocationName = (loc: string) => {
-    return loc === "sol_emmen" ? "SOL Emmen" : "SOL Tilburg";
+const getLocationName = (loc: string) =>
+  loc === "sol_emmen" ? "SOL Emmen" : loc === "sol_tilburg" ? "SOL Tilburg" : loc;
+
+const STATUS_LABELS: Record<InternalOrder["status"], string> = {
+  pending: "In behandeling",
+  shipped: "Verzonden",
+  received: "Ontvangen",
 };
 
-export const generateOrderPDF = (order: InternalOrder) => {
-    const doc = new jsPDF();
+export const generateOrderPDF = async (order: InternalOrder): Promise<void> => {
+  const displayOrderNumber = order.order_number || order.id;
+  const fromLabel = getLocationName(order.from);
+  const toLabel = getLocationName(order.to);
+  const totalQuantity = order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 
-    // Use order_number if available, otherwise fall back to id
-    const displayOrderNumber = order.order_number || order.id;
+  const report = await new SolReport({
+    orientation: "portrait",
+    runningTitle: `Interne bestelling ${displayOrderNumber}`,
+    runningRight: `${fromLabel} -> ${toLabel}`,
+    generatedAt: order.date,
+  }).init();
 
-    // Color settings
-    const primaryColor = [0, 82, 155] as [number, number, number]; // SOL Blue-ish check
-    const secondaryColor = [247, 148, 29] as [number, number, number]; // SOL Orange-ish
+  report.corporateBanner(
+    "Interne Bestelling",
+    `Vestigingslevering ${fromLabel} -> ${toLabel}`,
+    [
+      ["Ordernummer", displayOrderNumber],
+      ["Datum", format(order.date, "d MMM yyyy, HH:mm", { locale: nl })],
+      ["Status", STATUS_LABELS[order.status] ?? order.status],
+      ["Artikelen", `${order.items.length} regels (${fmt(totalQuantity)} st.)`],
+    ],
+  );
 
-    // Header / Logo area
-    doc.setFontSize(22);
-    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.text("Interne Bestelling", 14, 20);
+  report.kpiRow([
+    { label: "Afzender (Van)", value: fromLabel, accent: SOL.blue },
+    { label: "Bestemming (Naar)", value: toLabel, accent: SOL.lightBlue },
+    {
+      label: "Totaal aantal",
+      value: fmt(totalQuantity),
+      unit: "stuks",
+      footnote: `${order.items.length} artikelregels`,
+      accent: SOL.gold,
+    },
+  ]);
 
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`Ordernummer: ${displayOrderNumber}`, 14, 30);
-    doc.text(`Datum: ${format(order.date, "d MMMM yyyy, HH:mm", { locale: nl })}`, 14, 35);
+  report.section("Bestelde artikelen", `${order.items.length} regels`, 32);
 
-    // Line
-    doc.setDrawColor(200);
-    doc.line(14, 40, 196, 40);
+  const body = order.items.map((item, idx) => [
+    String(idx + 1),
+    safe(item.articleId),
+    safe(item.articleName),
+    fmt(item.quantity),
+  ]);
+  body.push(["", "", "Totaal", fmt(totalQuantity)]);
 
-    // Locations
-    doc.setFontSize(12);
-    doc.setTextColor(0);
+  autoTable(
+    report.doc,
+    report.tableDefaults({
+      head: [["#", "Artikelnummer", "Omschrijving", "Aantal"]],
+      body,
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10, textColor: SOL.muted },
+        1: { halign: "left", fontStyle: "bold", cellWidth: 38 },
+        2: { halign: "left" },
+        3: { halign: "right", fontStyle: "bold", cellWidth: 24 },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head") {
+          if (data.column.index === 0) data.cell.styles.halign = "center";
+          if (data.column.index === 1 || data.column.index === 2) data.cell.styles.halign = "left";
+          return;
+        }
+        if (data.row.index === body.length - 1) {
+          data.cell.styles.fillColor = SOL.totalRow;
+          data.cell.styles.fontStyle = "bold";
+        }
+      },
+    }),
+  );
 
-    // From
-    doc.setFont("helvetica", "bold");
-    doc.text("Van:", 14, 50);
-    doc.setFont("helvetica", "normal");
-    doc.text(getLocationName(order.from), 14, 56);
+  report.afterTable(6);
 
-    // To
-    doc.setFont("helvetica", "bold");
-    doc.text("Naar:", 100, 50);
-    doc.setFont("helvetica", "normal");
-    doc.text(getLocationName(order.to), 100, 56);
-
-    // Table
-    const tableColumn = ["Artikelnummer", "Omschrijving", "Aantal"];
-    const tableRows = order.items.map(item => [
-        item.articleId,
-        item.articleName,
-        item.quantity.toString()
-    ]);
-
-    autoTable(doc, {
-        startY: 65,
-        head: [tableColumn],
-        body: tableRows,
-        theme: 'striped',
-        headStyles: {
-            fillColor: primaryColor,
-            textColor: 255,
-            fontStyle: 'bold'
-        },
-        styles: {
-            fontSize: 10,
-            cellPadding: 3
-        },
-        columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 40 }, // ID column
-            2: { halign: 'center', cellWidth: 30 }   // Quantity column
-        },
+  if (order.notes?.trim()) {
+    report.calloutBox("Opmerkingen / leverinstructies", order.notes.trim(), {
+      accent: SOL.gold,
+      bg: SOL.goldTint,
     });
+  }
 
-    // Get the final Y position after the table
-    const finalY = (doc as any).lastAutoTable?.finalY || 100;
-
-    // Notes section
-    if (order.notes) {
-        doc.setFontSize(11);
-        doc.setTextColor(0);
-        doc.setFont("helvetica", "bold");
-        doc.text("Notities:", 14, finalY + 10);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(60);
-        
-        // Wrap long notes
-        const splitNotes = doc.splitTextToSize(order.notes, 180);
-        doc.text(splitNotes, 14, finalY + 17);
-    }
-
-    // Footer
-    const pageHeight = doc.internal.pageSize.height || 297;
-    doc.setFontSize(8);
-    doc.setTextColor(150);
-    doc.text("Gegenereerd door PlanningSOL", 14, pageHeight - 10);
-
-    // Save
-    doc.save(`Bestelling_${displayOrderNumber}.pdf`);
+  report.save(`SOL_Bestelling_${slugify(displayOrderNumber)}.pdf`);
 };

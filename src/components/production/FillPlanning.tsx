@@ -2518,7 +2518,7 @@ function ProductName({
   const pressure = detectFillPlanPressure(item);
   const badgeText = formatPackageBadge(item, { omitPressure: pressure !== null });
   const isItaly = isItalyOrderedProduct(item.product, italyConfig);
-  const gasColor = getGasColor(cleanName, "#004B86");
+  const gasColor = getGasColor(cleanName, "#1c4a81");
   const dayTilburg = item.tilburgTransport ?? 0;
   const periodTilburg = item.totalTilburgTransport ?? 0;
   const customLead =

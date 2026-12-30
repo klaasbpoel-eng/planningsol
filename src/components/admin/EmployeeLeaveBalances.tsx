@@ -396,7 +396,7 @@ export function EmployeeLeaveBalances({
                             <div className="flex items-center gap-2.5">
                               <div
                                 className="w-3.5 h-3.5 rounded-full shrink-0"
-                                style={{ backgroundColor: balance.time_off_type?.color || "#004B86" }}
+                                style={{ backgroundColor: balance.time_off_type?.color || "#1c4a81" }}
                               />
                               <span className="font-semibold">
                                 {balance.time_off_type?.name || "Onbekend verloftype"}

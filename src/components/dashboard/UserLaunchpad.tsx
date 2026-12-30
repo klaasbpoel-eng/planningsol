@@ -127,13 +127,14 @@ export function UserLaunchpad({ userEmail, isAdmin, permissions, role, onSwitchT
                 {/* Admin Card */}
                 {isAdmin && (
                     <Card
-                        className="group cursor-pointer border-l-4 border-l-destructive hover:shadow-lg hover:scale-[1.02] transition-all duration-300"
+                        interactive
+                        className="group border-t-[3px] border-t-destructive"
                         onClick={onSwitchToAdmin}
                     >
                         <CardHeader>
                             <div className="flex items-center justify-between">
-                                <div className="p-3 rounded-xl bg-destructive/10 group-hover:bg-destructive/20 transition-colors">
-                                    <Shield className="h-8 w-8 text-destructive" />
+                                <div className="p-2.5 rounded-md border border-destructive/20 bg-destructive/10 group-hover:bg-destructive/15 transition-colors">
+                                    <Shield className="h-7 w-7 text-destructive" />
                                 </div>
                             </div>
                             <CardTitle className="mt-4">Beheerpaneel</CardTitle>
@@ -152,15 +153,16 @@ export function UserLaunchpad({ userEmail, isAdmin, permissions, role, onSwitchT
                 {features.map((feature, index) => feature.enabled && (
                     <Card
                         key={index}
+                        interactive
                         className={cn(
-                            "group cursor-pointer border-l-4 border-l-transparent hover:shadow-lg hover:scale-[1.02] transition-all duration-300 hover:border-l-primary",
+                            "group border-t-[3px] border-t-[#1c4a81]/30 hover:border-t-[#1c4a81] dark:border-t-sol-sky/35 dark:hover:border-t-sol-sky",
                             feature.hero && "md:col-span-1 lg:col-span-1"
                         )}
                         onClick={() => navigate(feature.path)}
                     >
                         <CardHeader>
                             <div className="flex items-center justify-between">
-                                <div className={`p-3 rounded-xl transition-colors ${feature.color}`}>
+                                <div className={`p-2.5 rounded-md border border-border/60 transition-colors ${feature.color}`}>
                                     {feature.icon}
                                 </div>
                                 {feature.stat && (

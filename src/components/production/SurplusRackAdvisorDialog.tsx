@@ -195,11 +195,11 @@ export function SurplusRackAdvisorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-5xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden sm:rounded-xl">
-        <div className="h-1 w-full sol-accent-bar shrink-0" aria-hidden="true" />
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-5xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden sm:rounded-lg">
+        <div className="h-[3px] w-full sol-accent-bar shrink-0" aria-hidden="true" />
         <DialogHeader className="px-5 pt-4 pb-3 border-b border-border shrink-0 text-left">
-          <DialogTitle className="flex items-center gap-2 text-lg font-display">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sol-blue/15 bg-sol-blue/[0.08] text-sol-blue dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky">
+          <DialogTitle className="flex items-center gap-2 text-lg font-display text-[#1c4a81] dark:text-white">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/[0.07] text-[#1c4a81] dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky">
               <Cylinder className="h-4 w-4" aria-hidden="true" />
             </span>
             <span>Vulprioriteit — meest urgent bovenaan</span>

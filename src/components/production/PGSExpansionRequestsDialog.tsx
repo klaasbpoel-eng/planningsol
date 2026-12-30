@@ -11,8 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, TrendingUp, FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { SolReport, SOL, fmt, fmtDate, safe } from "@/lib/pdf/solPdfTheme";
 import type { StoragePlace } from "./StoragePlacesManager";
 
 type Status = "draft" | "submitted" | "approved" | "rejected";
@@ -148,36 +148,88 @@ export function PGSExpansionRequestsDialog({ open, onOpenChange, isAdmin, defaul
     else fetchAll();
   }
 
-  function exportPDF() {
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    doc.setFontSize(16);
-    doc.text("Aanvraag uitbreiding vergunde hoeveelheden", 14, 18);
-    doc.setFontSize(10);
-    doc.setTextColor(120);
-    doc.text(`Conform PGS 15:2021 v1.0 — gegenereerd ${new Date().toLocaleDateString("nl-NL")}`, 14, 24);
-    doc.setTextColor(0);
+  async function exportPDF() {
+    const now = new Date();
+    const rep = await new SolReport({
+      orientation: "portrait",
+      runningTitle: "Aanvraag uitbreiding vergunde hoeveelheden",
+      runningRight: "PGS 15:2021 v1.0",
+      generatedAt: now,
+    }).init();
 
-    autoTable(doc, {
-      startY: 30,
-      head: [["Stof", "Locatie", "Opslagplaats", "Huidig (kg)", "Gewenst (kg)", "Δ (kg)", "Status", "Motivatie"]],
-      body: requests.map(r => {
-        const place = places.find(p => p.id === r.target_storage_place_id);
-        return [
-          r.substance_name,
-          r.location === "sol_emmen" ? "Emmen" : "Tilburg",
-          place?.name || "—",
-          r.current_permitted_kg.toLocaleString("nl-NL"),
-          r.requested_permitted_kg.toLocaleString("nl-NL"),
-          (r.requested_permitted_kg - r.current_permitted_kg).toLocaleString("nl-NL"),
-          STATUS_LABEL[r.status],
-          r.motivation || "—",
-        ];
+    const approvedCount = requests.filter((r) => r.status === "approved").length;
+    const submittedCount = requests.filter((r) => r.status === "submitted").length;
+    const totalDeltaKg = requests.reduce(
+      (sum, r) => sum + (Number(r.requested_permitted_kg) - Number(r.current_permitted_kg)),
+      0,
+    );
+
+    rep.corporateBanner(
+      "Uitbreidingsaanvragen PGS",
+      "Aanvraag uitbreiding vergunde hoeveelheden gevaarlijke stoffen (PGS 15:2021)",
+      [
+        ["Datum", fmtDate(now)],
+        ["Aanvragen", String(requests.length)],
+        ["Ingediend", String(submittedCount)],
+        ["Goedgekeurd", String(approvedCount)],
+      ],
+    );
+
+    rep.kpiRow([
+      { label: "Totaal aanvragen", value: String(requests.length), accent: SOL.blue },
+      { label: "Ingediend / Open", value: String(submittedCount), accent: SOL.gold },
+      { label: "Goedgekeurd", value: String(approvedCount), accent: SOL.pos },
+      { label: "Netto uitbreiding", value: `${totalDeltaKg >= 0 ? "+" : ""}${fmt(totalDeltaKg)}`, unit: "kg", accent: SOL.lightBlue },
+    ]);
+
+    rep.section("Overzicht uitbreidingsaanvragen", `${requests.length} regels`, 32);
+
+    autoTable(
+      rep.doc,
+      rep.tableDefaults({
+        head: [["Stof", "Locatie", "Opslagplaats", "Huidig (kg)", "Gewenst (kg)", "Verschil (kg)", "Status", "Motivatie"]],
+        body: requests.map((r) => {
+          const place = places.find((p) => p.id === r.target_storage_place_id);
+          const delta = r.requested_permitted_kg - r.current_permitted_kg;
+          return [
+            safe(r.substance_name),
+            r.location === "sol_emmen" ? "Emmen" : "Tilburg",
+            safe(place?.name || "-"),
+            fmt(r.current_permitted_kg),
+            fmt(r.requested_permitted_kg),
+            `${delta >= 0 ? "+" : ""}${fmt(delta)}`,
+            safe(STATUS_LABEL[r.status]),
+            safe(r.motivation || "-"),
+          ];
+        }),
+        styles: { font: "helvetica", fontSize: 7.4, cellPadding: { top: 1.7, bottom: 1.7, left: 1.7, right: 1.7 }, textColor: SOL.text, halign: "left" },
+        columnStyles: {
+          0: { fontStyle: "bold" },
+          3: { halign: "right" },
+          4: { halign: "right", fontStyle: "bold" },
+          5: { halign: "right", fontStyle: "bold" },
+          6: { halign: "center", fontStyle: "bold" },
+          7: { cellWidth: 42 },
+        },
+        didParseCell: (data) => {
+          if (data.section === "head") {
+            if (data.column.index >= 3 && data.column.index <= 5) data.cell.styles.halign = "right";
+            if (data.column.index === 6) data.cell.styles.halign = "center";
+            return;
+          }
+          const req = requests[data.row.index];
+          if (req && data.column.index === 6) {
+            if (req.status === "approved") data.cell.styles.textColor = SOL.pos;
+            else if (req.status === "rejected") data.cell.styles.textColor = SOL.neg;
+            else if (req.status === "submitted") data.cell.styles.textColor = SOL.accent;
+            else data.cell.styles.textColor = SOL.muted;
+          }
+        },
       }),
-      styles: { fontSize: 8, cellPadding: 1.5 },
-      headStyles: { fillColor: [30, 64, 175] },
-      columnStyles: { 7: { cellWidth: 50 } },
-    });
-    doc.save(`uitbreidingsaanvraag-${new Date().toISOString().split("T")[0]}.pdf`);
+    );
+
+    rep.afterTable(5);
+    rep.save(`SOL_Uitbreidingsaanvraag_PGS_${now.toISOString().split("T")[0]}.pdf`);
     toast.success("PDF gegenereerd");
   }
 

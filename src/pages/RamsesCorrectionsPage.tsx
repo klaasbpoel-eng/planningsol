@@ -89,9 +89,9 @@ const COLUMN_GROUP_STYLES: Record<
 
 function getCylinderIndicatorColor(text: string): string {
   const lower = text.toLowerCase();
-  if (lower.includes("droogijs")) return "#62B5E5";
+  if (lower.includes("droogijs")) return "#4b89c8";
   if (lower.includes("crate") || lower.includes("krat") || lower.includes("pallet")) return "#64748B";
-  return getGasColor(text, "#004B86");
+  return getGasColor(text, "#1c4a81");
 }
 
 export default function RamsesCorrectionsPage() {

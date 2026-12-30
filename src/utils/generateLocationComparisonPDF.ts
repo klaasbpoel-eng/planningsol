@@ -415,7 +415,7 @@ export async function generateLocationComparisonPDF(input: LocationComparisonPdf
         `Verschil in schaal: ${leader} vulde ${fmt(shareDiff)} cilinders meer dan de andere vestiging (${fmtShare(tilburgTotal, grandTotal)} Tilburg vs. ${fmtShare(emmenTotal, grandTotal)} Emmen).`,
         "Advies: gebruik de maand- en gastypetabellen om productverdeling en voorraadbuffers gericht per vestiging bij te sturen.",
       ];
-  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNotes, { accent: SOL.accent, bg: [255, 247, 243], bodySize: 8.2 });
+  r.calloutBox("Strategische duiding voor capaciteits- en ketensturing", siteNotes, { accent: SOL.accent, bg: SOL.goldTint, bodySize: 8.2 });
 
   // ════════════════════════════════════════════════════════════════════════
   // PAGINA 4 — Gastypeverdeling per locatie + Toelichting

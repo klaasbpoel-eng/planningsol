@@ -88,10 +88,10 @@ const LineRow = memo(function LineRow({
       aria-label={`${line.Aantal}× ${line.Omschrijving ?? ""}${isPicked ? " (gepickt)" : ""}`}
       onClick={() => onToggle(line.id, isPicked)}
       className={cn(
-        "flex h-auto w-full justify-start whitespace-normal items-center gap-3 sm:gap-4 rounded-xl border px-3.5 sm:px-4 py-3 text-left transition-all select-none touch-manipulation active:scale-[0.99] min-h-[64px]",
+        "flex h-auto w-full justify-start whitespace-normal items-center gap-3 sm:gap-4 rounded-md border px-3.5 sm:px-4 py-3 text-left transition-all select-none touch-manipulation active:scale-[0.99] min-h-[64px]",
         isPicked
-          ? "border-primary/25 bg-primary/10 text-muted-foreground"
-          : "bg-card border-border/80 hover:border-primary/40 hover:bg-accent/60 shadow-sm",
+          ? "border-primary/25 bg-primary/[0.08] text-muted-foreground shadow-none"
+          : "bg-card border-border/90 hover:border-primary/45 hover:bg-accent/55 shadow-[0_1px_2px_rgba(15,35,66,0.05)]",
         !pickable && "cursor-default",
       )}
     >

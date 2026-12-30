@@ -126,10 +126,10 @@ export function PageLayout({
           </Suspense>
         )}
 
-        {/* Full-bleed architectural white page-title band on standard pages (alternates cleanly with #f3f3f3 workspace) */}
+        {/* Full-bleed architectural white page-title band on standard pages */}
         {!adminArea && (title || autoBreadcrumbs.length >= 2) && (
-          <div className="w-full bg-card border-b border-border print:hidden">
-            <div className={`container ${wide ? "max-w-none" : ""} py-3.5 sm:py-4`}>
+          <div className="w-full bg-card border-b border-border/90 shadow-[0_1px_3px_rgba(15,35,66,0.04)] dark:shadow-none print:hidden">
+            <div className={`container ${wide ? "max-w-none" : ""} py-4 sm:py-4.5`}>
               {autoBreadcrumbs.length >= 2 && (
                 <Breadcrumb className={title ? "mb-2" : ""}>
                   <BreadcrumbList className="text-xs">
@@ -151,11 +151,11 @@ export function PageLayout({
                 </Breadcrumb>
               )}
               {title && (
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-                  <div className="min-w-0 border-l-[3px] border-l-[#f2ca48] pl-3">
-                    <h1 className="text-lg sm:text-xl font-bold uppercase tracking-[0.02em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0">
+                    <h1 className="text-xl sm:text-[1.375rem] font-bold tracking-[-0.015em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
                       {titleIcon && (
-                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#1c4a81]/18 bg-[#1c4a81]/[0.07] text-[#1c4a81] dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky [&>svg]:h-4 [&>svg]:w-4">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/[0.07] text-[#1c4a81] dark:border-sol-sky/25 dark:bg-sol-sky/15 dark:text-sol-sky [&>svg]:h-4 [&>svg]:w-4">
                           {titleIcon}
                         </span>
                       )}
@@ -163,7 +163,7 @@ export function PageLayout({
                       <span className="sol-deco" aria-hidden="true" />
                     </h1>
                     {description && (
-                      <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm max-w-3xl leading-relaxed">
+                      <p className="text-muted-foreground mt-1 text-xs sm:text-sm max-w-3xl leading-relaxed">
                         {description}
                       </p>
                     )}
@@ -205,8 +205,8 @@ export function PageLayout({
           )}
           {title && adminArea && (
             <div className="mb-5 sm:mb-6 pb-4 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0 border-l-[3px] border-l-[#f2ca48] pl-3">
-                <h1 className="text-xl sm:text-2xl font-bold uppercase tracking-[0.02em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.015em] text-[#1c4a81] dark:text-white flex flex-wrap items-center gap-2.5 leading-tight">
                   <span>{title}</span>
                   <span className="sol-deco" aria-hidden="true" />
                 </h1>

@@ -24,29 +24,29 @@ export interface FillPriorityExportInput {
 const URGENCY_LABELS: Record<UrgencyLevel, { label: string; color: RGB; bgHex: string; textHex: string; borderHex: string }> = {
   kritiek: {
     label: "Kritiek",
-    color: [185, 28, 28],
-    bgHex: "#fef2f2",
-    textHex: "#b91c1c",
-    borderHex: "#fca5a5",
+    color: SOL.neg,
+    bgHex: "#fef2f4",
+    textHex: "#b4183a",
+    borderHex: "#f4a6b8",
   },
   krap: {
     label: "Krap",
-    color: [180, 83, 9],
-    bgHex: "#fffbeb",
-    textHex: "#b45309",
-    borderHex: "#fcd34d",
+    color: SOL.goldInk,
+    bgHex: "#fdf9ed",
+    textHex: "#9a7209",
+    borderHex: "#f2ca48",
   },
   let_op: {
     label: "Let op",
-    color: [0, 75, 134],
-    bgHex: "#eff6ff",
-    textHex: "#004b86",
-    borderHex: "#93c5fd",
+    color: SOL.blue,
+    bgHex: "#eef4fb",
+    textHex: "#1c4a81",
+    borderHex: "#8bb8e8",
   },
   ok: {
     label: "Op orde",
-    color: [21, 128, 61],
-    bgHex: "#f0fdf4",
+    color: SOL.pos,
+    bgHex: "#ecfdf5",
     textHex: "#15803d",
     borderHex: "#86efac",
   },
@@ -149,9 +149,8 @@ export function buildFillPriorityPrintHtml(input: FillPriorityExportInput): stri
     }
     .accent-bar {
       height: 4px;
-      background: linear-gradient(90deg, #004b86 0%, #004b86 64%, #62b5e5 64%, #62b5e5 84%, #f06e3c 84%, #f06e3c 100%);
-      margin-bottom: 10px;
-      border-radius: 2px;
+      background: linear-gradient(90deg, #1c4a81 0%, #1c4a81 68%, #8bb8e8 68%, #8bb8e8 86%, #f2ca48 86%, #f2ca48 100%);
+      margin-bottom: 12px;
     }
     header {
       display: flex;
@@ -159,27 +158,27 @@ export function buildFillPriorityPrintHtml(input: FillPriorityExportInput): stri
       align-items: flex-start;
       gap: 16px;
       padding-bottom: 10px;
-      border-bottom: 1px solid #cbd5e1;
+      border-bottom: 1px solid #d9e2ee;
       margin-bottom: 10px;
     }
     h1 {
       margin: 0 0 3px 0;
       font-size: 17px;
-      color: #00284a;
-      letter-spacing: -0.01em;
+      color: #002e5d;
+      letter-spacing: -0.015em;
     }
     .subtitle {
       margin: 0;
-      color: #475569;
+      color: #5c6c81;
       font-size: 11px;
     }
     .meta {
       text-align: right;
       font-size: 10px;
-      color: #475569;
+      color: #5c6c81;
       white-space: nowrap;
     }
-    .meta strong { color: #0f172a; }
+    .meta strong { color: #002e5d; }
     .chips {
       display: flex;
       flex-wrap: wrap;
@@ -188,31 +187,31 @@ export function buildFillPriorityPrintHtml(input: FillPriorityExportInput): stri
     }
     .chip {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 2.5px 9px;
       border-radius: 999px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #d9e2ee;
       font-size: 10px;
       font-weight: 600;
-      background: #f8fafc;
-      color: #0f172a;
+      background: #f6f8fc;
+      color: #172336;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #d9e2ee;
     }
     thead { display: table-header-group; }
     tr { page-break-inside: avoid; break-inside: avoid; }
     th {
-      background: #004b86;
+      background: #1c4a81;
       color: #ffffff;
       font-size: 9.5px;
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       text-align: left;
-      padding: 6px 7px;
-      border-bottom: 1px solid #003866;
+      padding: 6.5px 7px;
+      border-bottom: 2px solid #f2ca48;
     }
     th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
     td {
@@ -220,7 +219,7 @@ export function buildFillPriorityPrintHtml(input: FillPriorityExportInput): stri
       border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
     }
-    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:nth-child(even) { background: #f6f8fc; }
     .strong { font-weight: 700; color: #0f172a; }
     .muted { color: #64748b; }
     .nowrap { white-space: nowrap; }
@@ -285,10 +284,10 @@ export function buildFillPriorityPrintHtml(input: FillPriorityExportInput): stri
   </header>
 
   <div class="chips">
-    <span class="chip" style="background:#fef2f2;color:#b91c1c;border-color:#fca5a5;">Kritiek &lt; 14 d (${input.counts.kritiek})</span>
-    <span class="chip" style="background:#fffbeb;color:#b45309;border-color:#fcd34d;">Krap 14&ndash;21 d (${input.counts.krap})</span>
-    <span class="chip" style="background:#eff6ff;color:#004b86;border-color:#93c5fd;">Let op 21&ndash;35 d (${input.counts.let_op})</span>
-    <span class="chip" style="background:#f0fdf4;color:#15803d;border-color:#86efac;">Op orde &ge; 35 d (${input.counts.ok})</span>
+    <span class="chip" style="background:#fef2f4;color:#b4183a;border-color:#f4a6b8;">Kritiek &lt; 14 d (${input.counts.kritiek})</span>
+    <span class="chip" style="background:#fdf9ed;color:#9a7209;border-color:#f2ca48;">Krap 14&ndash;21 d (${input.counts.krap})</span>
+    <span class="chip" style="background:#eef4fb;color:#1c4a81;border-color:#8bb8e8;">Let op 21&ndash;35 d (${input.counts.let_op})</span>
+    <span class="chip" style="background:#ecfdf5;color:#15803d;border-color:#86efac;">Op orde &ge; 35 d (${input.counts.ok})</span>
   </div>
 
   <table>
@@ -377,21 +376,25 @@ export async function exportFillPriorityPdf(input: FillPriorityExportInput): Pro
     generatedAt: now,
   }).init();
 
-  report.titleBlock(
-    "Vulprioriteit - meest urgent bovenaan",
-    `${summaryText} · gesorteerd op voorraaddekking (12-wekenafname)`,
+  report.corporateBanner(
+    "Vulprioriteit",
+    `${summaryText} · meest urgent bovenaan (gesorteerd op 12-wekenafname)`,
     [
       ["Datum", fmtDateTime(now)],
       ["Selectie", `${input.items.length} producten`],
+      ["Vestiging", input.location === "Alle" ? "Emmen & Tilburg" : input.location],
+      ["Verpakking", input.packageFilter === "Alle" ? "Cilinders & bundels" : input.packageFilter],
     ],
   );
 
   report.kpiRow([
     { label: "Kritiek (< 14 d)", value: String(input.counts.kritiek), accent: SOL.neg },
-    { label: "Krap (14-21 d)", value: String(input.counts.krap), accent: SOL.accent },
+    { label: "Krap (14-21 d)", value: String(input.counts.krap), accent: SOL.gold },
     { label: "Let op (21-35 d)", value: String(input.counts.let_op), accent: SOL.blue },
     { label: "Op orde (>= 35 d)", value: String(input.counts.ok), accent: SOL.pos },
   ]);
+
+  report.section("Prioriteitenlijst", `${input.items.length} producten gesorteerd op voorraaddekking`, 30);
 
   const body = input.items.map((item, idx) => {
     const meta = URGENCY_LABELS[item.urgencyLevel];

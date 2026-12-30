@@ -51,7 +51,7 @@ export function MobileBottomNav() {
           onClick={openCommandPalette}
           className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
         >
-          <span className="flex items-center justify-center rounded-full px-3 py-0.5">
+          <span className="flex items-center justify-center rounded-[3px] px-3 py-0.5">
             <Search className="h-4 w-4" />
           </span>
           <span>Zoeken</span>

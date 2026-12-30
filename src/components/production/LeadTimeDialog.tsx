@@ -324,7 +324,7 @@ export function LeadTimeDialog({
                           style={{
                             backgroundColor: getGasColor(
                               row.cleanName,
-                              "#004B86",
+                              "#1c4a81",
                             ),
                           }}
                           aria-hidden="true"

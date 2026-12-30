@@ -70,10 +70,10 @@ export function AdminSidebar() {
         aria-current={isActive ? "page" : undefined}
         aria-label={compact ? name : undefined}
         className={cn(
-          "relative flex items-center gap-2.5 rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative flex items-center gap-2.5 rounded-[4px] text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           compact ? "h-10 w-10 justify-center" : "h-10 md:h-9 px-3",
           isActive
-            ? "bg-sol-blue text-white font-semibold shadow-xs dark:bg-sol-sky dark:text-slate-950"
+            ? "bg-[#1c4a81] text-white font-semibold shadow-[0_1px_3px_rgba(28,74,129,0.22)] dark:bg-[#8bb8e8] dark:text-[#081320]"
             : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
         )}
       >

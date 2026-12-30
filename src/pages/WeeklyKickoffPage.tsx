@@ -238,50 +238,50 @@ function WeeklyKickoffContent({
 
       {/* KPI-rij */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        <Card>
+        <Card className="border-t-[2.5px] border-t-success">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vastgesteld</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.finalized}</p>
-              <p className="text-xs text-muted-foreground">{stats.drafts} in concept</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Vastgesteld</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.finalized}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{stats.drafts} in concept</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-[#1c4a81] dark:border-t-sol-sky">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Deze maand</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.thisMonthCount}</p>
-              <p className="text-xs text-muted-foreground">weekaftrappen</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Deze maand</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.thisMonthCount}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">weekaftrappen</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/10 text-[#1c4a81] dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
               <Calendar className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-[#f2ca48]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Open acties</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.openActions}</p>
-              <p className="text-xs text-muted-foreground">uit laatste verslag/locatie</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Open acties</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.openActions}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">uit laatste verslag/locatie</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-sol-coral/12 text-orange-700 dark:text-orange-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-amber-500/25 bg-amber-500/12 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
               <AlertTriangle className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-t-[2.5px] border-t-[#8bb8e8]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Toolboxen</p>
-              <p className="text-2xl font-bold tabular-nums mt-0.5 text-foreground">{stats.toolboxesCount}</p>
-              <p className="text-xs text-muted-foreground">gekoppeld aan verslagen</p>
+              <p className="text-xs font-bold text-[#1c4a81]/80 dark:text-sol-sky uppercase tracking-[0.04em]">Toolboxen</p>
+              <p className="text-2xl font-bold font-display tabular-nums mt-1 text-foreground">{stats.toolboxesCount}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">gekoppeld aan verslagen</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-sol-blue/10 text-sol-blue dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-[5px] border border-[#1c4a81]/18 bg-[#1c4a81]/10 text-[#1c4a81] dark:bg-sol-sky/15 dark:text-sol-sky flex items-center justify-center shrink-0">
               <BookOpen className="h-5 w-5" />
             </div>
           </CardContent>

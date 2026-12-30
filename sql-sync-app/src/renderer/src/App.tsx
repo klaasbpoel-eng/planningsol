@@ -41,10 +41,10 @@ function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex bg-[#f4f7fb] text-slate-800 overflow-hidden font-sans">
+    <div className="h-screen w-screen flex bg-[#f4f6f9] text-[#172336] overflow-hidden font-sans">
       <Sidebar onNavigate={setCurrentView} currentView={currentView} />
 
-      <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#f4f7fb] overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#f4f6f9] overflow-hidden">
         {currentView === 'pipelines' && (
           <div className="flex-1 overflow-y-auto p-6 lg:p-8">
             <PipelinesOverview

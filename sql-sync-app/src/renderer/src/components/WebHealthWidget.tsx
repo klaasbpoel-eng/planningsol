@@ -77,7 +77,7 @@ export function WebHealthWidget({
     <section className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/60">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#004B86]/10 text-[#004B86] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#1c4a81]/10 text-[#1c4a81] flex items-center justify-center shrink-0">
             <Cloud className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -98,7 +98,7 @@ export function WebHealthWidget({
             disabled={loading}
             className="h-8 px-2.5 text-xs border-slate-200 text-slate-700 hover:bg-slate-100"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin text-[#004B86]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin text-[#1c4a81]' : ''}`} />
             Vernieuwen
           </Button>
           <Button
@@ -140,7 +140,7 @@ export function WebHealthWidget({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <Database className="w-3.5 h-3.5 text-[#004B86] shrink-0" />
+                      <Database className="w-3.5 h-3.5 text-[#1c4a81] shrink-0" />
                       <span className="font-bold text-slate-900 text-sm font-mono truncate">
                         {item.tableName}
                       </span>
@@ -154,7 +154,7 @@ export function WebHealthWidget({
                     <div className="mt-2 flex items-baseline gap-1.5">
                       {item.rowCount !== null ? (
                         <>
-                          <span className="text-xl font-bold text-[#004B86] tabular-nums">
+                          <span className="text-xl font-bold text-[#1c4a81] tabular-nums">
                             {item.rowCount.toLocaleString('nl-NL')}
                           </span>
                           <span className="text-xs text-slate-500 font-medium">rijen in cloud</span>
@@ -189,7 +189,7 @@ export function WebHealthWidget({
                     <button
                       type="button"
                       onClick={() => onTriggerSync(item.queryId || item.queryName)}
-                      className="text-[#004B86] hover:text-[#F26B43] font-semibold inline-flex items-center gap-0.5 shrink-0 transition-colors cursor-pointer"
+                      className="text-[#1c4a81] hover:text-[#d97706] font-semibold inline-flex items-center gap-0.5 shrink-0 transition-colors cursor-pointer"
                     >
                       Nu syncen <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
