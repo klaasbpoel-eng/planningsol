@@ -3,6 +3,9 @@ import {
   AlertCircle,
   ChevronDown,
   Cylinder,
+  FileDown,
+  Loader2,
+  Printer,
   Search,
   X,
 } from "lucide-react";
@@ -32,6 +35,10 @@ import {
   computeUrgencyFillList,
   type UrgencyLevel,
 } from "@/lib/fillPlanSurplusRack";
+import {
+  exportFillPriorityPdf,
+  printFillPriorityList,
+} from "@/lib/pdf/fillPriorityPdf";
 import { cn } from "@/lib/utils";
 
 interface SurplusRackAdvisorDialogProps {
@@ -118,6 +125,7 @@ export function SurplusRackAdvisorDialog({
   );
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyLevel | "alle">(initialUrgencyFilter);
   const [search, setSearch] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -157,6 +165,35 @@ export function SurplusRackAdvisorDialog({
       return haystack.includes(normalizedQuery);
     });
   }, [fullList.ineligible, normalizedQuery]);
+
+  const handlePrint = () => {
+    if (visibleUrgent.length === 0) return;
+    printFillPriorityList({
+      items: visibleUrgent,
+      location,
+      packageFilter,
+      urgencyFilter,
+      search,
+      counts: fullList.counts,
+    });
+  };
+
+  const handleDownloadPdf = async () => {
+    if (visibleUrgent.length === 0 || exportingPdf) return;
+    try {
+      setExportingPdf(true);
+      await exportFillPriorityPdf({
+        items: visibleUrgent,
+        location,
+        packageFilter,
+        urgencyFilter,
+        search,
+        counts: fullList.counts,
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -444,13 +481,41 @@ export function SurplusRackAdvisorDialog({
           )}
         </div>
 
-        <DialogFooter className="px-5 py-3 border-t border-border bg-muted/20 shrink-0 flex flex-row items-center justify-between gap-2">
+        <DialogFooter className="px-5 py-3 border-t border-border bg-muted/20 shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             Gebaseerd op 12-wekenafname (84 kalenderdagen) en de laatste voorraadsync. Controleer fysiek ventiel en keurdatum.
           </p>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Sluiten
-          </Button>
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={visibleUrgent.length === 0 || exportingPdf}
+              onClick={handleDownloadPdf}
+            >
+              {exportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              PDF
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={visibleUrgent.length === 0}
+              onClick={handlePrint}
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              Printen
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+              Sluiten
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
