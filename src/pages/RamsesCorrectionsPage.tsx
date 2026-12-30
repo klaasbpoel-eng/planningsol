@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { columnOrderKey, parseColumnOrder } from "@/lib/columnOrderPreferences";
 import { Navigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Filter, GripVertical, ListChecks, Loader2, Pencil, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, FileSpreadsheet, Filter, GripVertical, ListChecks, Loader2, Pencil, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -30,7 +30,13 @@ import { format } from "date-fns";
 import { knownListItems, planToRules, sampleValues, type AiRule } from "@/lib/aiFilters";
 import { requestFilterPlan } from "@/lib/aiFilterClient";
 import { getGasColor } from "@/constants/gasColors";
-import { buildColumnFilters, buildSearchFilter, buildValueFilter, canPickValues, cleanDisplayText, collectDistinctValues, findCodeColumn, listItemsWithCodes, applyColumnOrder, moveColumnKey, type DistinctValue, deriveColumns, findTimestampColumn, formatColumnValue, formatDateOnlyValue, groupRowsByTimestamp, buildPeriodFilter, PERIOD_PRESETS, type PeriodPreset, parseListValue, quoteColumnName, rowsToCsv, type DataColumn, type DataRow, type TimestampGroup } from "@/lib/dataTable";
+import {
+  exportRamsesCorrectionsExcel,
+  getRamsesColumnGroup,
+  normalizeColumnToken,
+  type RamsesColumnGroup,
+} from "@/lib/ramsesCorrectionsExcel";
+import { buildColumnFilters, buildSearchFilter, buildValueFilter, canPickValues, cleanDisplayText, collectDistinctValues, findCodeColumn, listItemsWithCodes, applyColumnOrder, moveColumnKey, type DistinctValue, deriveColumns, findTimestampColumn, formatColumnValue, formatDateOnlyValue, groupRowsByTimestamp, buildPeriodFilter, PERIOD_PRESETS, type PeriodPreset, parseListValue, quoteColumnName, type DataColumn, type DataRow, type TimestampGroup } from "@/lib/dataTable";
 
 const TABLE_NAME = "RamsesCorrecties";
 const PAGE_SIZES = [25, 50, 100];
@@ -41,46 +47,6 @@ const VALUE_SCAN_LIMIT = 20000;
 
 /** "1 correctie" / "3 correcties" — the table shows corrections, not generic rows. */
 const correctieWord = (count: number) => (count === 1 ? "correctie" : "correcties");
-
-type RamsesColumnGroup = "product" | "afgeboekt" | "retour" | "neutral";
-
-const normalizeColumnToken = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-function getRamsesColumnGroup(col: DataColumn): RamsesColumnGroup {
-  const key = normalizeColumnToken(col.key);
-  const label = normalizeColumnToken(col.label);
-  const tokens = [key, label];
-
-  if (
-    tokens.some(
-      (t) =>
-        t === "retourvia" ||
-        t === "othernrdnnum" ||
-        t === "debiteurnummer2" ||
-        t === "klant2" ||
-        t.includes("retour") ||
-        t.startsWith("other"),
-    )
-  ) {
-    return "retour";
-  }
-  if (
-    tokens.some(
-      (t) =>
-        t === "afgeboektop" ||
-        t === "nrdnnum" ||
-        t === "debiteurnummer" ||
-        t === "klant" ||
-        t.startsWith("afgeboekt"),
-    )
-  ) {
-    return "afgeboekt";
-  }
-  if (tokens.some((t) => t === "typecilinder" || t === "type" || t === "capaciteit" || t === "gassoort" || t === "product")) {
-    return "product";
-  }
-  return "neutral";
-}
 
 const COLUMN_GROUP_STYLES: Record<
   RamsesColumnGroup,
@@ -707,27 +673,27 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     );
   };
 
-  const exportCsv = async () => {
+  const fetchAllExportData = async () => {
+    const all: DataRow[] = [];
+    for (let from = 0; ; from += EXPORT_BATCH) {
+      const { data, error: queryError } = await buildQuery(false).range(from, from + EXPORT_BATCH - 1);
+      if (queryError) throw queryError;
+      all.push(...((data ?? []) as DataRow[]));
+      if (!data || data.length < EXPORT_BATCH) break;
+    }
+    const base = columns ?? deriveColumns(all, { hideEmpty: true });
+    const ordered = applyColumnLabels(applyColumnOrder(base, columnOrder), columnLabels);
+    return { all, exportCols: ordered };
+  };
+
+  const exportExcel = async () => {
     setExporting(true);
     try {
-      const all: DataRow[] = [];
-      for (let from = 0; ; from += EXPORT_BATCH) {
-        const { data, error: queryError } = await buildQuery(false).range(from, from + EXPORT_BATCH - 1);
-        if (queryError) throw queryError;
-        all.push(...((data ?? []) as DataRow[]));
-        if (!data || data.length < EXPORT_BATCH) break;
-      }
-      const csv = rowsToCsv(applyColumnLabels(columns ?? deriveColumns(all, { hideEmpty: true }), columnLabels), all);
-      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `ramses-correcties-${new Date().toLocaleDateString("nl-NL").replace(/\//g, "-")}.csv`;
-      link.click();
-      URL.revokeObjectURL(url);
-      toast({ title: "Export klaar", description: `${all.length.toLocaleString("nl-NL")} ${correctieWord(all.length)} gedownload.` });
+      const { all, exportCols } = await fetchAllExportData();
+      await exportRamsesCorrectionsExcel(exportCols, all);
+      toast({ title: "Excel-export klaar", description: `${all.length.toLocaleString("nl-NL")} ${correctieWord(all.length)} gedownload (.xlsx).` });
     } catch (e: any) {
-      toast({ title: "Export mislukt", description: e.message, variant: "destructive" });
+      toast({ title: "Excel-export mislukt", description: e.message, variant: "destructive" });
     } finally {
       setExporting(false);
     }
@@ -776,9 +742,9 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
               <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               Vernieuwen
             </Button>
-            <Button variant="outline" onClick={exportCsv} disabled={exporting || total === 0}>
-              <Download className="mr-2 h-4 w-4" />
-              {exporting ? "Exporteren…" : "Exporteer CSV"}
+            <Button variant="outline" onClick={exportExcel} disabled={exporting || total === 0}>
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              {exporting ? "Exporteren…" : "Exporteer Excel"}
             </Button>
           </div>
         </CardHeader>
