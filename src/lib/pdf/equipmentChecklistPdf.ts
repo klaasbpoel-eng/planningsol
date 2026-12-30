@@ -301,7 +301,7 @@ export async function buildEquipmentChecklistPdf(
     const lh = 8.6;
     const lw = Math.min(logoBoxW - 4, lh * logo.ratio);
     const actualH = lw / logo.ratio;
-    doc.addImage(logo.data, "PNG", M + mainBoxW + codeBoxW + (logoBoxW - lw) / 2, y + (headerH - actualH) / 2, lw, actualH);
+    doc.addImage(logo.data, "PNG", M + mainBoxW + codeBoxW + (logoBoxW - lw) / 2, y + (headerH - actualH) / 2, lw, actualH, undefined, "FAST");
   } else {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);

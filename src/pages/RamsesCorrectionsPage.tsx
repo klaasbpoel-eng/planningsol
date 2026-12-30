@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnOrderKey, parseColumnOrder } from "@/lib/columnOrderPreferences";
 import { Navigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, FileSpreadsheet, Filter, GripVertical, ListChecks, Loader2, Pencil, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, FileSpreadsheet, Filter, GripVertical, ListChecks, Pencil, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -26,9 +26,6 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
-import { knownListItems, planToRules, sampleValues, type AiRule } from "@/lib/aiFilters";
-import { requestFilterPlan } from "@/lib/aiFilterClient";
 import { getGasColor } from "@/constants/gasColors";
 import {
   exportRamsesCorrectionsExcel,
@@ -137,12 +134,6 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   const [valuesOpen, setValuesOpen] = useState(false);
   const [valuesLoading, setValuesLoading] = useState(false);
   const [valuesError, setValuesError] = useState<string | null>(null);
-  // Filters that Lovable AI made from a request in plain language.
-  const [aiQuestion, setAiQuestion] = useState("");
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiRules, setAiRules] = useState<AiRule[]>([]);
-  const [aiExplanation, setAiExplanation] = useState<string | null>(null);
 
   // Stored column names are optional: when they cannot be read, the automatic names stay in place.
   useEffect(() => {
@@ -273,13 +264,12 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       const apply = (f: { key: string; op: string; value: unknown }) => {
         query = f.op === "or" ? query.or(String(f.value)) : query.filter(quoteColumnName(f.key), f.op, f.value);
       };
-      for (const rule of aiRules) for (const f of rule.filters) apply(f);
       for (const columnFilter of columnFilters) apply(columnFilter);
       for (const periodFilter of periodFilters) apply(periodFilter);
       if (sort) query = query.order(sort.key, { ascending: sort.ascending, nullsFirst: false });
       return query;
     },
-    [search, sort, columnFilters, aiRules, periodFilters],
+    [search, sort, columnFilters, periodFilters],
   );
 
   const load = useCallback(async () => {
@@ -400,7 +390,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   const lastRow = Math.min(total, (page + 1) * pageSize);
 
   const anyFilter =
-    search.trim() !== "" || filterTerm.trim() !== "" || pickedValues.length > 0 || aiRules.length > 0 ||
+    search.trim() !== "" || filterTerm.trim() !== "" || pickedValues.length > 0 ||
     Object.keys(savedFilters).length > 0 || period !== null;
   // Every active column filter as a removable chip, the one being edited included.
   const filterChips = useMemo(() => {
@@ -492,55 +482,6 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     setPickedValues([]);
     setSavedFilters({});
     setPeriod(null);
-    setPage(0);
-  };
-
-  /** All list values straight from the table, so customers added after the page loaded are found too. */
-  const loadAllListRows = async (): Promise<Record<string, unknown>[]> => {
-    const listKeys = visibleColumns.filter((c) => c.list).map((c) => c.key);
-    if (listKeys.length === 0) return [];
-    const select = listKeys.map((k) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : `"${k}"`)).join(",");
-    const { data, error: listError } = await (supabase as any).from(TABLE_NAME).select(select).limit(10000);
-    return listError || !Array.isArray(data) ? [] : data;
-  };
-
-  const askAi = async () => {
-    const question = aiQuestion.trim();
-    if (!question || !columns) return;
-    setAiLoading(true);
-    setAiError(null);
-    try {
-      const extra = Object.fromEntries(Object.entries(valueLists).map(([key, list]) => [key, list.values.map((v) => v.value)]));
-      const plan = await requestFilterPlan({
-        question,
-        columns: visibleColumns,
-        samples: sampleValues(visibleColumns, rows, extra),
-        today: format(new Date(), "yyyy-MM-dd"),
-      });
-      const { rules, skipped } = planToRules(visibleColumns, plan, knownListItems(visibleColumns, [...rows, ...(await loadAllListRows())], extra));
-      setAiRules(rules);
-      setAiExplanation(
-        rules.length === 0
-          ? plan.explanation || "De AI kon hier geen filter van maken. Probeer het anders te omschrijven."
-          : `${plan.explanation}${skipped > 0 ? ` (${skipped} onderdeel${skipped === 1 ? "" : "en"} kon niet worden toegepast.)` : ""}`,
-      );
-      setPage(0);
-    } catch (e: any) {
-      setAiError(e.message ?? "De AI kon je vraag nu niet verwerken.");
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const removeAiRule = (id: string) => {
-    setAiRules((current) => current.filter((rule) => rule.id !== id));
-    setPage(0);
-  };
-
-  const clearAi = () => {
-    setAiRules([]);
-    setAiExplanation(null);
-    setAiError(null);
     setPage(0);
   };
 
@@ -778,61 +719,6 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form
-            className="space-y-2 rounded-lg border border-border bg-muted/35 p-3 dark:bg-muted/20"
-            onSubmit={(e) => {
-              e.preventDefault();
-              askAi();
-            }}
-          >
-            <label htmlFor="ai-vraag" className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-              <Sparkles className="h-4 w-4 text-primary" />
-              Zoeken in gewone taal
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                id="ai-vraag"
-                value={aiQuestion}
-                onChange={(e) => setAiQuestion(e.target.value)}
-                placeholder="Bijv. alle correcties van Jansen in oktober, of zending 123 en 456"
-                maxLength={500}
-                disabled={!columns || aiLoading}
-              />
-              <Button
-                type="submit"
-                disabled={!columns || aiLoading || aiQuestion.trim() === ""}
-                className="sm:w-auto"
-              >
-                {aiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                {aiLoading ? "Bezig…" : "Filters maken"}
-              </Button>
-            </div>
-            {aiError && <p className="text-sm text-destructive">{aiError}</p>}
-            {aiExplanation && <p className="text-sm text-muted-foreground">{aiExplanation}</p>}
-            {aiRules.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                {aiRules.map((rule) => (
-                  <span
-                    key={rule.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/15 py-0.5 pl-3 pr-1 text-xs"
-                  >
-                    {rule.description}
-                    <button
-                      type="button"
-                      onClick={() => removeAiRule(rule.id)}
-                      className="rounded-full p-0.5 text-muted-foreground hover:bg-primary/20 hover:text-foreground"
-                      aria-label={`Filter weghalen: ${rule.description}`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={clearAi}>
-                  AI-filters wissen
-                </Button>
-              </div>
-            )}
-          </form>
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Filter className="h-3.5 w-3.5" />

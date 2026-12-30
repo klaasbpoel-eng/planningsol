@@ -157,7 +157,11 @@ export const signColor = (raw: unknown): RGB => {
   return SOL.muted;
 };
 
-async function loadPngAsset(url: string | undefined, fallbackUrl?: string): Promise<{ data: string; ratio: number } | null> {
+async function loadPngAsset(
+  url: string | undefined,
+  fallbackUrl?: string,
+  bgColor = "#ffffff",
+): Promise<{ data: string; ratio: number } | null> {
   if (
     typeof Image === "undefined" ||
     typeof document === "undefined" ||
@@ -179,14 +183,18 @@ async function loadPngAsset(url: string | undefined, fallbackUrl?: string): Prom
       const natW = img.naturalWidth || 430;
       const natH = img.naturalHeight || 96;
       const ratio = natW / natH;
-      // Render SVG/small assets at high DPI (~900px wide) so PDF logos print razor-sharp
-      const targetW = Math.max(natW, 900);
+      // Render SVG/small assets at high DPI (1400px wide) on an opaque surface so
+      // jsPDF embeds a flat RGB image without an /SMask alpha layer (prevents
+      // grey border boxes and muted color-shifting in Adobe Acrobat / Edge).
+      const targetW = Math.max(natW, 1400);
       const targetH = Math.round(targetW / ratio);
       const canvas = document.createElement("canvas");
       canvas.width = targetW;
       canvas.height = targetH;
       const ctx = canvas.getContext("2d");
       if (!ctx) continue;
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, targetW, targetH);
       ctx.drawImage(img, 0, 0, targetW, targetH);
       return { data: canvas.toDataURL("image/png"), ratio };
     } catch {
@@ -200,12 +208,12 @@ let cachedSolLogo: Promise<{ data: string; ratio: number } | null> | null = null
 let cachedSolWhiteLogo: Promise<{ data: string; ratio: number } | null> | null = null;
 
 export async function loadSolLogo(): Promise<{ data: string; ratio: number } | null> {
-  if (!cachedSolLogo) cachedSolLogo = loadPngAsset(logo100Url, logoUrl);
+  if (!cachedSolLogo) cachedSolLogo = loadPngAsset(logo100Url, logoUrl, "#ffffff");
   return cachedSolLogo;
 }
 
 export async function loadSolWhiteLogo(): Promise<{ data: string; ratio: number } | null> {
-  if (!cachedSolWhiteLogo) cachedSolWhiteLogo = loadPngAsset(whiteLogo100Url, whiteLogoUrl);
+  if (!cachedSolWhiteLogo) cachedSolWhiteLogo = loadPngAsset(whiteLogo100Url, whiteLogoUrl, "#1c4a81");
   return cachedSolWhiteLogo;
 }
 
@@ -476,7 +484,7 @@ export class SolReport {
     this.doc.rect(x, y + 1.25, width, 0.55, "F");
   }
 
-  /** Directiebanner in officiële SOL Group-huisstijl (#1c4a81 navy, #f2ca48 goud, wit 100-jaar lockup). */
+  /** Directiebanner in officiële SOL Group-huisstijl (#1c4a81 navy, #f2ca48 goud, volledig kleurenlogo op wit paneel). */
   corporateBanner(title: string, subtitle: string, meta: [string, string][] = []) {
     const { doc } = this;
     const bannerH = 26;
@@ -485,9 +493,6 @@ export class SolReport {
     // Linker diep-navy architectuurstrook
     this.fill(SOL.navy);
     doc.rect(0, 0, 4.5, bannerH, "F");
-    // Subtiel rechter geometrisch accentvlak achter het witte lockup
-    this.fill([22, 62, 110]);
-    doc.rect(this.pageW - 64, 0, 64, bannerH, "F");
     // Onderliggende officiële SOL kroonbalk (Navy -> Biotech Sky -> SOL Gold)
     this.fill(SOL.navy);
     doc.rect(0, bannerH, this.pageW * 0.68, 1.5, "F");
@@ -497,11 +502,44 @@ export class SolReport {
     doc.rect(this.pageW * 0.86, bannerH, this.pageW * 0.14, 1.5, "F");
 
     let rightReserve = MARGIN + 48;
-    if (this.whiteLogo) {
+    if (this.logo) {
+      // Strak spierwit logopaneel rechts, uitgelijnd op de paginamarge, zodat het
+      // officiële SOL kobalt- & 100-jaar goudkleurige logo maximaal contrasteert.
+      const cardW = 58;
+      const cardH = 16.4;
+      const cardX = this.pageW - MARGIN - cardW;
+      const cardY = (bannerH - cardH) / 2;
+      this.fill(SOL.white);
+      doc.roundedRect(cardX, cardY, cardW, cardH, 1.8, 1.8, "F");
+      const maxLogoW = cardW - 7.6;
+      const maxLogoH = cardH - 4.2;
+      const lw = Math.min(maxLogoW, maxLogoH * this.logo.ratio);
+      const lh = lw / this.logo.ratio;
+      doc.addImage(
+        this.logo.data,
+        "PNG",
+        cardX + (cardW - lw) / 2,
+        cardY + (cardH - lh) / 2,
+        lw,
+        lh,
+        undefined,
+        "FAST",
+      );
+      rightReserve = MARGIN + cardW + 8;
+    } else if (this.whiteLogo) {
       const wh = 10.8;
       const ww = Math.min(52, wh * this.whiteLogo.ratio);
       const actualH = ww / this.whiteLogo.ratio;
-      doc.addImage(this.whiteLogo.data, "PNG", this.pageW - MARGIN - ww, (bannerH - actualH) / 2, ww, actualH);
+      doc.addImage(
+        this.whiteLogo.data,
+        "PNG",
+        this.pageW - MARGIN - ww,
+        (bannerH - actualH) / 2,
+        ww,
+        actualH,
+        undefined,
+        "FAST",
+      );
       rightReserve = MARGIN + ww + 10;
     } else {
       // Strakke typografische fallback wanneer geen bitmap geladen is (bijv. Node/tests)
@@ -574,7 +612,7 @@ export class SolReport {
       const h = 10.5;
       const w = Math.min(46, h * this.logo.ratio);
       const actualH = w / this.logo.ratio;
-      doc.addImage(this.logo.data, "PNG", MARGIN, 8.5 + (11 - actualH) / 2, w, actualH);
+      doc.addImage(this.logo.data, "PNG", MARGIN, 8.5 + (11 - actualH) / 2, w, actualH, undefined, "FAST");
       titleX = MARGIN + w + 7;
       this.draw(SOL.border);
       doc.setLineWidth(0.3);
@@ -1296,7 +1334,7 @@ export class SolReport {
           const lh = 4.9;
           const lw = Math.min(24, lh * this.logo.ratio);
           const actualH = lw / this.logo.ratio;
-          doc.addImage(this.logo.data, "PNG", MARGIN, 5.2 + (5.2 - actualH) / 2, lw, actualH);
+          doc.addImage(this.logo.data, "PNG", MARGIN, 5.2 + (5.2 - actualH) / 2, lw, actualH, undefined, "FAST");
           titleX = MARGIN + lw + 3.5;
         }
         this.font("bold", 8.8);
