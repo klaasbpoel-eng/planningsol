@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildColumnFilters, buildSearchFilter, buildValueFilter, canPickValues, cleanDisplayText, collectDistinctValues, deriveColumns, findCodeColumn, findTimestampColumn, formatCellValue, formatColumnValue, formatDateOnlyValue, groupRowsByTimestamp, humanizeColumnName, labelWithCode, listItemsWithCodes, quoteColumnName, rowsToCsv, timestampGroupParity } from "./dataTable";
+import { buildAnyColumnValueFilter, buildColumnFilters, buildCustomDateRangeFilter, buildSearchFilter, buildValueFilter, canPickValues, cleanDisplayText, collectDistinctValues, deriveColumns, findCodeColumn, findPairedCodeColumn, findTimestampColumn, formatCellValue, formatColumnValue, formatDateOnlyValue, groupRowsByTimestamp, humanizeColumnName, labelWithCode, listItemsWithCodes, quoteColumnName, rowsToCsv, timestampGroupParity } from "./dataTable";
 import { buildPeriodFilter, periodRange } from "./dataTable";
 import type { DataColumn } from "./dataTable";
 import { applyColumnOrder, moveColumnKey } from "./dataTable";
@@ -435,5 +435,59 @@ describe("kolommen verschuiven", () => {
   it("zet onbekende nieuwe kolommen achteraan", () => {
     const cols = [{ key: "a" }, { key: "b" }, { key: "nieuw" }];
     expect(applyColumnOrder(cols, ["b", "a"]).map((c) => c.key)).toEqual(["b", "a", "nieuw"]);
+  });
+});
+
+describe("numerieke codekolommen, RPC-aantallen en eigen datumbereik", () => {
+  const rows = [
+    { NR_DN_NUM: 101096, OTHER_NR_DN_NUM: 36134615, Klant: "UMCG", Debiteurnummer: "206091", "Klant 2": "AZG", "Debiteurnummer 2": "215184", Capaciteit: 2 },
+  ];
+  const cols = deriveColumns(rows);
+
+  it("stuurt geen ilike naar Postgres numeric codekolommen maar ondersteunt wel exact nummer zoeken", () => {
+    expect(cols.find((c) => c.key === "NR_DN_NUM")?.numericCode).toBe(true);
+    expect(buildSearchFilter(cols, "UMCG")).not.toContain("NR_DN_NUM");
+    expect(buildSearchFilter(cols, "UMCG")).toContain("Klant.ilike.*UMCG*");
+    expect(buildSearchFilter(cols, "101096")).toContain("NR_DN_NUM.eq.101096");
+    expect(buildSearchFilter(cols, "101096")).toContain("OTHER_NR_DN_NUM.eq.101096");
+    expect(buildColumnFilters(cols.find((c) => c.key === "NR_DN_NUM"), "101096")).toEqual([
+      { key: "NR_DN_NUM", op: "eq", value: 101096 },
+    ]);
+    expect(buildColumnFilters(cols.find((c) => c.key === "NR_DN_NUM"), "abc")).toEqual([]);
+    expect(buildValueFilter(cols.find((c) => c.key === "NR_DN_NUM"), ["101096"])).toEqual([
+      { key: "NR_DN_NUM", op: "in", value: "(101096)" },
+    ]);
+  });
+
+  it("gebruikt echte __count uit RPC en behoudt L-eenheid en debiteurnummer in waardelijst", () => {
+    const capCol = cols.find((c) => c.key === "Capaciteit")!;
+    const rpcCaps = [
+      { Capaciteit: "2", __count: 102 },
+      { Capaciteit: "50", __count: 38 },
+    ];
+    expect(collectDistinctValues(rpcCaps, capCol)).toEqual([
+      { value: "2", label: "2 L", count: 102 },
+      { value: "50", label: "50 L", count: 38 },
+    ]);
+
+    const klantCol = cols.find((c) => c.key === "Klant")!;
+    const debCol = findPairedCodeColumn(cols, klantCol);
+    expect(debCol?.key).toBe("Debiteurnummer");
+    const rpcKlanten = [{ Klant: "UMCG", Debiteurnummer: "206091", __count: 19 }];
+    expect(collectDistinctValues(rpcKlanten, klantCol, debCol)).toEqual([
+      { value: "UMCG", label: "206091 UMCG", count: 19 },
+    ]);
+  });
+
+  it("ondersteunt Vorig jaar, eigen Van-Tot bereik en betrokken klant over twee kolommen", () => {
+    expect(periodRange("vorig-jaar", new Date(2026, 11, 31))).toEqual({ from: "2025-01-01", to: "2026-01-01" });
+    expect(buildCustomDateRangeFilter("Datum", "2026-12-01", "2026-12-31")).toEqual([
+      { key: "Datum", op: "gte", value: "2026-12-01" },
+      { key: "Datum", op: "lt", value: "2027-01-01" },
+    ]);
+    const klantCols = cols.filter((c) => c.key === "Klant" || c.key === "Klant 2");
+    expect(buildAnyColumnValueFilter(klantCols, ["UMCG"])).toEqual([
+      { key: "Klant|Klant 2", op: "or", value: 'Klant.in.("UMCG"),"Klant 2".in.("UMCG")' },
+    ]);
   });
 });

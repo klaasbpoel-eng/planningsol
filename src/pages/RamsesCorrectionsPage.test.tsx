@@ -166,23 +166,23 @@ describe("tijdgroepen op de Ramses-correctiespagina", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kolomnamen" }));
     expect(columnNameInput("created_at")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sluiten" }));
-    // Not offered as a filter column either.
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    await screen.findByRole("option", { name: "Code" });
-    expect(screen.queryByRole("option", { name: "Created at" })).not.toBeInTheDocument();
   });
 
-  it("sorteert op datum via de knop bij de tijdgroepen", async () => {
+  it("sorteert standaard nieuwste eerst op datum en wisselt direct met één klik", async () => {
+    ORDER_CALLS.length = 0;
     await openPage();
     expect(screen.getByText("Nieuwste eerst")).toBeInTheDocument();
+    await waitFor(() => expect(ORDER_CALLS).toContainEqual(["dt_dn", "false"]));
+
+    ORDER_CALLS.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Sorteer op datum" }));
+    await waitFor(() => expect(ORDER_CALLS).toContainEqual(["dt_dn", "true"]));
+    expect(screen.getByText("Oudste eerst")).toBeInTheDocument();
 
     ORDER_CALLS.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "Sorteer op datum" }));
     await waitFor(() => expect(ORDER_CALLS).toContainEqual(["dt_dn", "false"]));
-
-    fireEvent.click(screen.getByRole("button", { name: "Sorteer op datum" }));
-    await waitFor(() => expect(ORDER_CALLS).toContainEqual(["dt_dn", "true"]));
-    expect(screen.getByText("Oudste eerst")).toBeInTheDocument();
+    expect(screen.getByText("Nieuwste eerst")).toBeInTheDocument();
   });
 
   it("toont geen (Leeg) en geen UN-nummer omschrijving in de tabel", async () => {
@@ -194,13 +194,9 @@ describe("tijdgroepen op de Ramses-correctiespagina", () => {
     expect(screen.queryByText(/UN 1066/)).not.toBeInTheDocument();
   });
 
-  it("kiest ook in de waardelijst zonder (Leeg) en zonder UN-nummer", async () => {
+  it("kiest ook in het type-snelfilter zonder (Leeg) en zonder UN-nummer", async () => {
     await openPage();
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Type" }));
-    // Let the column list finish closing first; it hands focus back to its own button.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    fireEvent.click(screen.getByRole("button", { name: "Waarden kiezen" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Type$/ }));
 
     expect(await screen.findByRole("option", { name: /Bundles Stikstof industrieel/ })).toBeInTheDocument();
     expect(screen.queryByText(/\(Leeg\)/i)).not.toBeInTheDocument();
@@ -220,11 +216,7 @@ describe("debiteurnummers bij de klantnaam", () => {
 
   it("houdt het nummer in het filterlabel als je een klant aanvinkt", async () => {
     await openPage();
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Klant" }));
-    // Let the column list finish closing first; it hands focus back to its own button.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    fireEvent.click(screen.getByRole("button", { name: "Waarden kiezen" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Klant$/ }));
 
     fireEvent.click(await screen.findByRole("option", { name: /206091 UMCG/ }));
 
@@ -234,13 +226,6 @@ describe("debiteurnummers bij de klantnaam", () => {
 });
 
 describe("kolomnamen op de Ramses-correctiespagina", () => {
-  it("gebruikt de opgeslagen kolomnamen bij het filteren", async () => {
-    await openPage();
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    expect(await screen.findByRole("option", { name: "Tijdstip" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Dt dn" })).not.toBeInTheDocument();
-  });
-
   it("leest een kolomnaam uit de backend en slaat een nieuwe naam daar op", async () => {
     await openPage();
     fireEvent.click(screen.getByRole("button", { name: "Kolomnamen" }));
@@ -256,8 +241,6 @@ describe("kolomnamen op de Ramses-correctiespagina", () => {
     expect(key).toBe("column_labels_RamsesCorrecties");
     expect(JSON.parse(value)).toEqual({ dt_dn: "Datumcorrectie" });
     expect(description).toContain("RamsesCorrecties");
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    expect(await screen.findByRole("option", { name: "Datumcorrectie" })).toBeInTheDocument();
   });
 
   it("zet alle kolomnamen terug naar de automatische namen", async () => {
@@ -267,79 +250,25 @@ describe("kolomnamen op de Ramses-correctiespagina", () => {
 
     await waitFor(() => expect(SETTINGS.upsert).toHaveBeenCalledWith("column_labels_RamsesCorrecties", "{}", expect.any(String)));
     fireEvent.click(screen.getByRole("button", { name: "Sluiten" }));
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    expect(await screen.findByRole("option", { name: "Dt dn" })).toBeInTheDocument();
   });
 });
 
-describe("filteren op kolom op de Ramses-correctiespagina", () => {
-  const kiesKolom = async (label: string) => {
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    fireEvent.click(await screen.findByRole("option", { name: label }));
-  };
-
-  it("vraagt alleen regels op van de gekozen kolom met de ingetypte waarde", async () => {
+describe("snelfilters en periode op de Ramses-correctiespagina", () => {
+  it("filtert direct via het Type- en Capaciteit-snelfilter en toont chips", async () => {
     await openPage();
-    // Nothing to filter on until a column is picked.
-    expect(screen.getByLabelText("Filterwaarde")).toBeDisabled();
-
+    fireEvent.click(screen.getByRole("button", { name: /^Type$/ }));
     FILTER_CALLS.length = 0;
-    await kiesKolom("Code");
-    fireEvent.change(screen.getByLabelText("Filterwaarde"), { target: { value: "a1" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Cilinder pallets/ }));
+    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["type", "in", '("Cilinder pallets")']));
 
-    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["code", "ilike", "*a1*"]), { timeout: 3000 });
+    expect(screen.getByRole("button", { name: "Filter op Type verwijderen" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filter op Type verwijderen" }));
+    expect(screen.queryByRole("button", { name: "Filter op Type verwijderen" })).not.toBeInTheDocument();
   });
 
-  it("wist de filterkeuze weer", async () => {
+  it("toont de overbodige kolom-keuzelijst niet meer", async () => {
     await openPage();
-    await kiesKolom("Code");
-    fireEvent.change(screen.getByLabelText("Filterwaarde"), { target: { value: "a1" } });
-    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["code", "ilike", "*a1*"]), { timeout: 3000 });
-
-    fireEvent.click(screen.getByRole("button", { name: "Filter wissen" }));
-    expect((screen.getByLabelText("Filterwaarde") as HTMLInputElement).value).toBe("");
-    // Back to no column picked, so the value box is out of use again.
-    expect(screen.getByLabelText("Filterwaarde")).toBeDisabled();
-  });
-
-  it("vraagt alleen de aangevinkte waarden op", async () => {
-    await openPage();
-    await kiesKolom("Code");
-    // Let the column list finish closing first; it hands focus back to its own button.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    fireEvent.click(screen.getByRole("button", { name: "Waarden kiezen" }));
-
-    FILTER_CALLS.length = 0;
-    fireEvent.click(await screen.findByRole("option", { name: /A1/ }));
-    fireEvent.click(screen.getByRole("option", { name: /A3/ }));
-
-    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["code", "in", '("A1","A3")']));
-
-    expect(screen.getByRole("button", { name: "2 waarden gekozen" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Vinkjes wissen" }));
-    expect(screen.getByRole("button", { name: "Waarden kiezen" })).toBeInTheDocument();
-  });
-});
-
-describe("meerdere filters en periode op de Ramses-correctiespagina", () => {
-  it("houdt het filter op een kolom actief als je een andere kolom kiest", async () => {
-    await openPage();
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Code" }));
-    fireEvent.change(screen.getByLabelText("Filterwaarde"), { target: { value: "a1" } });
-    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["code", "ilike", "*a1*"]), { timeout: 3000 });
-
-    await new Promise((r) => setTimeout(r, 50));
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    const tijdstip = await screen.findByRole("option", { name: "Tijdstip" });
-    FILTER_CALLS.length = 0;
-    fireEvent.click(tijdstip);
-    expect(screen.getByRole("button", { name: "Filter op Code verwijderen" })).toBeInTheDocument();
-    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["code", "ilike", "*a1*"]), { timeout: 3000 });
-
-    fireEvent.click(screen.getByRole("button", { name: "Filter op Code verwijderen" }));
-    expect(screen.queryByRole("button", { name: "Filter op Code verwijderen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Kolom kiezen om op te filteren/ })).not.toBeInTheDocument();
   });
 
   it("filtert met een periodeknop op de datumkolom", async () => {
@@ -349,6 +278,27 @@ describe("meerdere filters en periode op de Ramses-correctiespagina", () => {
     const year = new Date().getFullYear();
     await waitFor(() => expect(FILTER_CALLS).toContainEqual(["dt_dn", "gte", `${year}-01-01`]));
     expect(FILTER_CALLS).toContainEqual(["dt_dn", "lt", `${year + 1}-01-01`]);
+  });
+
+  it("filtert met Vorig jaar en eigen Van-Tot datumbereik en wist ook de zoekterm", async () => {
+    await openPage();
+    const year = new Date().getFullYear();
+    FILTER_CALLS.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Vorig jaar" }));
+    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["dt_dn", "gte", `${year - 1}-01-01`]));
+    expect(FILTER_CALLS).toContainEqual(["dt_dn", "lt", `${year}-01-01`]);
+
+    FILTER_CALLS.length = 0;
+    fireEvent.change(screen.getByLabelText("Datum vanaf"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Datum tot en met"), { target: { value: "2026-12-31" } });
+    await waitFor(() => expect(FILTER_CALLS).toContainEqual(["dt_dn", "gte", "2026-12-01"]));
+    expect(FILTER_CALLS).toContainEqual(["dt_dn", "lt", "2027-01-01"]);
+
+    fireEvent.change(screen.getByLabelText("Zoeken in correcties"), { target: { value: "UMCG" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filter wissen" }));
+    expect((screen.getByLabelText("Zoeken in correcties") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Datum vanaf") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Datum tot en met") as HTMLInputElement).value).toBe("");
   });
 });
 
@@ -364,11 +314,7 @@ describe("capaciteit in liters", () => {
 
   it("kiest de capaciteit met liter, terwijl er op het getal gefilterd wordt", async () => {
     await openPage();
-    fireEvent.click(screen.getByRole("combobox", { name: /Kolom kiezen om op te filteren/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Capaciteit" }));
-    // Let the column list finish closing first; it hands focus back to its own button.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    fireEvent.click(screen.getByRole("button", { name: "Waarden kiezen" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Capaciteit$/ }));
 
     FILTER_CALLS.length = 0;
     fireEvent.click(await screen.findByRole("option", { name: /^2 L/ }));

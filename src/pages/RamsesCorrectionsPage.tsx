@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnOrderKey, parseColumnOrder } from "@/lib/columnOrderPreferences";
 import { Navigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, FileSpreadsheet, Filter, GripVertical, ListChecks, Pencil, RefreshCw, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, GripVertical, Pencil, RefreshCw, Search, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -20,7 +20,6 @@ import {
 } from "@/lib/columnLabels";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +32,33 @@ import {
   normalizeColumnToken,
   type RamsesColumnGroup,
 } from "@/lib/ramsesCorrectionsExcel";
-import { buildColumnFilters, buildSearchFilter, buildValueFilter, canPickValues, cleanDisplayText, collectDistinctValues, findCodeColumn, listItemsWithCodes, applyColumnOrder, moveColumnKey, type DistinctValue, deriveColumns, findTimestampColumn, formatColumnValue, formatDateOnlyValue, groupRowsByTimestamp, buildPeriodFilter, PERIOD_PRESETS, type PeriodPreset, parseListValue, quoteColumnName, type DataColumn, type DataRow, type TimestampGroup } from "@/lib/dataTable";
+import {
+  applyColumnOrder,
+  buildAnyColumnValueFilter,
+  buildCustomDateRangeFilter,
+  buildPeriodFilter,
+  buildSearchFilter,
+  buildValueFilter,
+  cleanDisplayText,
+  collectDistinctValues,
+  deriveColumns,
+  findCodeColumn,
+  findPairedCodeColumn,
+  findTimestampColumn,
+  formatColumnValue,
+  formatDateOnlyValue,
+  groupRowsByTimestamp,
+  listItemsWithCodes,
+  moveColumnKey,
+  parseListValue,
+  PERIOD_PRESETS,
+  quoteColumnName,
+  type DataColumn,
+  type DataRow,
+  type DistinctValue,
+  type PeriodPreset,
+  type TimestampGroup,
+} from "@/lib/dataTable";
 
 const TABLE_NAME = "RamsesCorrecties";
 const PAGE_SIZES = [25, 50, 100];
@@ -91,6 +116,23 @@ function getCylinderIndicatorColor(text: string): string {
   return getGasColor(text, "#1c4a81");
 }
 
+type CustomerScope = "all" | "afgeboekt" | "retour";
+
+const CUSTOMER_SCOPE_OPTIONS: { id: CustomerScope; label: string; dotClass?: string }[] = [
+  { id: "all", label: "Alle" },
+  { id: "afgeboekt", label: "Afgeboekt", dotClass: "bg-sol-coral" },
+  { id: "retour", label: "Retour", dotClass: "bg-teal-700 dark:bg-teal-400" },
+];
+
+function formatIsoDayNl(iso: string): string {
+  const parts = iso.split("-");
+  return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : iso;
+}
+
+function summarizeLabels(labels: string[]): string {
+  return labels.length > 2 ? `${labels.slice(0, 2).join(", ")} +${labels.length - 2}` : labels.join(", ");
+}
+
 export default function RamsesCorrectionsPage() {
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
@@ -121,19 +163,19 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [labelDrafts, setLabelDrafts] = useState<ColumnLabelMap>({});
   const [savingLabels, setSavingLabels] = useState(false);
-  // Filter on one column: the picked column and the value typed for it.
-  const [filterColumn, setFilterColumn] = useState("none");
-  const [filterInput, setFilterInput] = useState("");
-  const [filterTerm, setFilterTerm] = useState("");
-  // Values ticked in the list for the picked column, and the lists already read per column.
-  const [pickedValues, setPickedValues] = useState<string[]>([]);
-  // Filters on other columns stay active while a new column is picked.
-  const [savedFilters, setSavedFilters] = useState<Record<string, { term: string; values: string[] }>>({});
+  // Direct quick filters: cylinder type, capacity, customer (with optional Afgeboekt/Retour scope), and period/date range.
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [selectedCapacities, setSelectedCapacities] = useState<string[]>([]);
+  const [selectedCustomers, setSelectedCustomers] = useState<string[]>([]);
+  const [customerScope, setCustomerScope] = useState<CustomerScope>("all");
   const [period, setPeriod] = useState<PeriodPreset | null>(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [typeQuickOpen, setTypeQuickOpen] = useState(false);
+  const [capQuickOpen, setCapQuickOpen] = useState(false);
+  const [customerQuickOpen, setCustomerQuickOpen] = useState(false);
   const [valueLists, setValueLists] = useState<Record<string, { values: DistinctValue[]; partial: boolean }>>({});
-  const [valuesOpen, setValuesOpen] = useState(false);
   const [valuesLoading, setValuesLoading] = useState(false);
-  const [valuesError, setValuesError] = useState<string | null>(null);
 
   // Stored column names are optional: when they cannot be read, the automatic names stay in place.
   useEffect(() => {
@@ -160,44 +202,75 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  // Same short pause for the column filter, so typing does not query per keystroke.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setFilterTerm(filterInput);
-      setPage(0);
-    }, 350);
-    return () => clearTimeout(t);
-  }, [filterInput]);
-
   const columnsRef = useRef<DataColumn[] | null>(columns);
   columnsRef.current = columns;
 
-  const activeFilterColumn = useMemo(() => (columns ?? []).find((col) => col.key === filterColumn), [columns, filterColumn]);
+  const baseColumns = useMemo(() => columns ?? deriveColumns(rows, { hideEmpty: true }), [columns, rows]);
+  const visibleColumns = useMemo(() => applyColumnLabels(baseColumns, columnLabels), [baseColumns, columnLabels]);
+  const timestampKey = useMemo(() => findTimestampColumn(visibleColumns), [visibleColumns]);
+  const detectedTimestampKey = useMemo(() => (columns ? findTimestampColumn(columns) : null), [columns]);
+
+  const typeQuickColumn = useMemo(
+    () => visibleColumns.find((c) => ["typecilinder", "type"].includes(normalizeColumnToken(c.key))) ?? null,
+    [visibleColumns],
+  );
+  const capQuickColumn = useMemo(
+    () => visibleColumns.find((c) => normalizeColumnToken(c.key) === "capaciteit") ?? null,
+    [visibleColumns],
+  );
+  const afgeboektCustomerCol = useMemo(
+    () => visibleColumns.find((c) => normalizeColumnToken(c.key) === "klant") ?? null,
+    [visibleColumns],
+  );
+  const retourCustomerCol = useMemo(
+    () => visibleColumns.find((c) => normalizeColumnToken(c.key) === "klant2") ?? null,
+    [visibleColumns],
+  );
+  const customerQuickColumns = useMemo(
+    () => [afgeboektCustomerCol, retourCustomerCol].filter((c): c is DataColumn => c !== null),
+    [afgeboektCustomerCol, retourCustomerCol],
+  );
+  const activeCustomerCols = useMemo(() => {
+    if (customerQuickColumns.length < 2) return customerQuickColumns;
+    if (customerScope === "afgeboekt" && afgeboektCustomerCol) return [afgeboektCustomerCol];
+    if (customerScope === "retour" && retourCustomerCol) return [retourCustomerCol];
+    return customerQuickColumns;
+  }, [customerQuickColumns, customerScope, afgeboektCustomerCol, retourCustomerCol]);
+
   const columnFilters = useMemo(() => {
-    const result = [...buildColumnFilters(activeFilterColumn, filterTerm), ...buildValueFilter(activeFilterColumn, pickedValues)];
-    for (const [key, saved] of Object.entries(savedFilters)) {
-      const col = (columns ?? []).find((c) => c.key === key);
-      result.push(...buildColumnFilters(col, saved.term), ...buildValueFilter(col, saved.values));
+    const result: Array<{ key: string; op: string; value: unknown }> = [];
+    if (typeQuickColumn && selectedTypes.length > 0) {
+      result.push(...buildValueFilter(typeQuickColumn, selectedTypes));
+    }
+    if (capQuickColumn && selectedCapacities.length > 0) {
+      result.push(...buildValueFilter(capQuickColumn, selectedCapacities));
+    }
+    if (activeCustomerCols.length > 0 && selectedCustomers.length > 0) {
+      result.push(...buildAnyColumnValueFilter(activeCustomerCols, selectedCustomers));
     }
     return result.length > 0 ? result : EMPTY_FILTERS;
-  }, [activeFilterColumn, filterTerm, pickedValues, savedFilters, columns]);
+  }, [typeQuickColumn, selectedTypes, capQuickColumn, selectedCapacities, activeCustomerCols, selectedCustomers]);
+
   const periodFilters = useMemo(() => {
-    if (!period) return EMPTY_FILTERS;
-    const res = buildPeriodFilter(columns ? findTimestampColumn(columns) : null, period, new Date());
-    return res.length > 0 ? res : EMPTY_FILTERS;
-  }, [columns, period]);
-  const valuesPickable = canPickValues(activeFilterColumn);
-  const valueList = activeFilterColumn ? valueLists[activeFilterColumn.key] : undefined;
+    if (period) {
+      const res = buildPeriodFilter(detectedTimestampKey, period, new Date());
+      return res.length > 0 ? res : EMPTY_FILTERS;
+    }
+    if (dateFrom || dateTo) {
+      const res = buildCustomDateRangeFilter(detectedTimestampKey, dateFrom, dateTo);
+      return res.length > 0 ? res : EMPTY_FILTERS;
+    }
+    return EMPTY_FILTERS;
+  }, [detectedTimestampKey, period, dateFrom, dateTo]);
 
   // Reads the values of one column once via 10ms distinct RPC (with paginated fallback).
   const loadValues = useCallback(
     async (column: DataColumn) => {
       if (valueLists[column.key]) return;
       setValuesLoading(true);
-      setValuesError(null);
       try {
-        // The codes belonging to this column are read along with it, so the tick list shows "206091 UMCG".
-        const codeColumn = findCodeColumn(columns ?? [], column);
+        // Pair customer columns with their debiteurnummer column so filter pickers show "206091 UMCG".
+        const codeColumn = findPairedCodeColumn(columns ?? [], column);
         if (typeof (supabase as any).rpc === "function") {
           try {
             const { data: rpcData, error: rpcError } = await (supabase as any).rpc(
@@ -241,8 +314,8 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
           ...current,
           [column.key]: { values: collectDistinctValues(all, column, codeColumn), partial },
         }));
-      } catch (e: any) {
-        setValuesError(e.message ?? "Onbekende fout");
+      } catch {
+        // ignore transient distinct-load error
       } finally {
         setValuesLoading(false);
       }
@@ -250,8 +323,35 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     [valueLists, columns],
   );
 
-  const togglePickedValue = (value: string) => {
-    setPickedValues((current) => (current.includes(value) ? current.filter((v) => v !== value) : [...current, value]));
+  // Distinct customers for the selected customerScope (Alle / Afgeboekt / Retour).
+  const scopedCustomerValues = useMemo(() => {
+    if (activeCustomerCols.length === 0) return [];
+    if (activeCustomerCols.length === 1) {
+      return [...(valueLists[activeCustomerCols[0].key]?.values ?? [])].sort(
+        (a, b) => b.count - a.count || a.label.localeCompare(b.label, "nl-NL", { numeric: true, sensitivity: "base" }),
+      );
+    }
+    const merged = new Map<string, DistinctValue>();
+    for (const col of activeCustomerCols) {
+      for (const opt of valueLists[col.key]?.values ?? []) {
+        const existing = merged.get(opt.value);
+        if (existing) {
+          existing.count += opt.count;
+          if (existing.label === cleanDisplayText(opt.value) && opt.label !== existing.label) {
+            existing.label = opt.label;
+          }
+        } else {
+          merged.set(opt.value, { ...opt });
+        }
+      }
+    }
+    return [...merged.values()].sort(
+      (a, b) => b.count - a.count || a.label.localeCompare(b.label, "nl-NL", { numeric: true, sensitivity: "base" }),
+    );
+  }, [activeCustomerCols, valueLists]);
+
+  const toggleValue = (setter: React.Dispatch<React.SetStateAction<string[]>>, value: string) => {
+    setter((curr) => (curr.includes(value) ? curr.filter((v) => v !== value) : [...curr, value]));
     setPage(0);
   };
 
@@ -266,10 +366,13 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
       };
       for (const columnFilter of columnFilters) apply(columnFilter);
       for (const periodFilter of periodFilters) apply(periodFilter);
-      if (sort) query = query.order(sort.key, { ascending: sort.ascending, nullsFirst: false });
+      const effectiveSort = sort ?? (detectedTimestampKey ? { key: detectedTimestampKey, ascending: false } : null);
+      if (effectiveSort) {
+        query = query.order(effectiveSort.key, { ascending: effectiveSort.ascending, nullsFirst: false });
+      }
       return query;
     },
-    [search, sort, columnFilters, periodFilters],
+    [search, sort, detectedTimestampKey, columnFilters, periodFilters],
   );
 
   const load = useCallback(async () => {
@@ -293,10 +396,6 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   useEffect(() => {
     load();
   }, [load]);
-
-  const baseColumns = useMemo(() => columns ?? deriveColumns(rows, { hideEmpty: true }), [columns, rows]);
-  const visibleColumns = useMemo(() => applyColumnLabels(baseColumns, columnLabels), [baseColumns, columnLabels]);
-  const timestampKey = useMemo(() => findTimestampColumn(visibleColumns), [visibleColumns]);
   // The column used for grouping is not repeated as a table column: its value is already in every group header.
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
   const [columnOrderLoaded, setColumnOrderLoaded] = useState(false);
@@ -390,66 +489,49 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   const lastRow = Math.min(total, (page + 1) * pageSize);
 
   const anyFilter =
-    search.trim() !== "" || filterTerm.trim() !== "" || pickedValues.length > 0 ||
-    Object.keys(savedFilters).length > 0 || period !== null;
-  // Every active column filter as a removable chip, the one being edited included.
-  const filterChips = useMemo(() => {
-    const entries: { key: string; term: string; values: string[] }[] = Object.entries(savedFilters).map(([key, f]) => ({ key, ...f }));
-    if (filterColumn !== "none" && (filterTerm.trim() !== "" || pickedValues.length > 0))
-      entries.push({ key: filterColumn, term: filterTerm.trim(), values: pickedValues });
-    return entries.map((e) => {
-      const label = visibleColumns.find((c) => c.key === e.key)?.label ?? e.key;
-      // A ticked customer is shown the way the tick list showed it, so the chip keeps the number in front of the name.
-      const shown = (value: string) => valueLists[e.key]?.values.find((v) => v.value === value)?.label ?? cleanDisplayText(value);
-      const parts = [...(e.term ? [`"${e.term}"`] : []), ...e.values.map(shown)];
-      const text = parts.length > 2 ? `${parts.slice(0, 2).join(", ")} +${parts.length - 2}` : parts.join(", ");
-      return { key: e.key, label, text };
-    });
-  }, [savedFilters, filterColumn, filterTerm, pickedValues, visibleColumns, valueLists]);
+    search.trim() !== "" ||
+    selectedTypes.length > 0 ||
+    selectedCapacities.length > 0 ||
+    selectedCustomers.length > 0 ||
+    period !== null ||
+    dateFrom !== "" ||
+    dateTo !== "";
 
-  // Switching column keeps the current filter and opens the saved one of the new column for editing.
-  const switchFilterColumn = (value: string) => {
-    setSavedFilters((current) => {
-      const next = { ...current };
-      if (filterColumn !== "none" && (filterInput.trim() !== "" || pickedValues.length > 0))
-        next[filterColumn] = { term: filterInput.trim(), values: pickedValues };
-      const target = next[value];
-      delete next[value];
-      setFilterInput(target?.term ?? "");
-      setFilterTerm(target?.term ?? "");
-      setPickedValues(target?.values ?? []);
-      return next;
-    });
-    setFilterColumn(value);
-    setPage(0);
-  };
+  const typeChipText = useMemo(() => {
+    if (!typeQuickColumn || selectedTypes.length === 0) return "";
+    const list = valueLists[typeQuickColumn.key]?.values ?? [];
+    return summarizeLabels(selectedTypes.map((v) => list.find((opt) => opt.value === v)?.label ?? cleanDisplayText(v)));
+  }, [typeQuickColumn, selectedTypes, valueLists]);
 
-  const removeFilterChip = (key: string) => {
-    if (key === filterColumn) {
-      setFilterInput("");
-      setFilterTerm("");
-      setPickedValues([]);
-    } else {
-      setSavedFilters((current) => {
-        const next = { ...current };
-        delete next[key];
-        return next;
-      });
-    }
-    setPage(0);
-  };
-  // What the value box expects depends on the kind of the picked column.
-  const filterPlaceholder =
-    activeFilterColumn?.kind === "number"
-      ? "Bijv. 5 of >10"
-      : activeFilterColumn?.kind === "date"
-        ? "Bijv. 03-11-2026 of 11-2026"
-        : activeFilterColumn?.kind === "boolean"
-          ? "Ja of Nee"
-          : "Waarde invoegen…";
-  const filterInvalid =
-    filterTerm.trim() !== "" && !!activeFilterColumn && activeFilterColumn.kind !== "text" && columnFilters.length === 0;
-  const filterHint = activeFilterColumn ? `Gebruik voor "${activeFilterColumn.label}" ${filterPlaceholder}` : "";
+  const capChipText = useMemo(() => {
+    if (!capQuickColumn || selectedCapacities.length === 0) return "";
+    const list = valueLists[capQuickColumn.key]?.values ?? [];
+    return summarizeLabels(selectedCapacities.map((v) => list.find((opt) => opt.value === v)?.label ?? `${v}${capQuickColumn.unit ?? ""}`));
+  }, [capQuickColumn, selectedCapacities, valueLists]);
+
+  const customerChipLabel =
+    customerQuickColumns.length >= 2
+      ? customerScope === "afgeboekt"
+        ? "Klant (Afgeboekt)"
+        : customerScope === "retour"
+          ? "Klant (Retour)"
+          : "Klant"
+      : customerQuickColumns[0]?.label ?? "Klant";
+
+  const customerChipText = useMemo(() => {
+    if (selectedCustomers.length === 0) return "";
+    return summarizeLabels(
+      selectedCustomers.map((v) => scopedCustomerValues.find((opt) => opt.value === v)?.label ?? cleanDisplayText(v)),
+    );
+  }, [selectedCustomers, scopedCustomerValues]);
+
+  const activePeriodLabel = useMemo(() => {
+    if (period) return PERIOD_PRESETS.find((p) => p.id === period)?.label ?? "";
+    if (dateFrom && dateTo) return `${formatIsoDayNl(dateFrom)} t/m ${formatIsoDayNl(dateTo)}`;
+    if (dateFrom) return `Vanaf ${formatIsoDayNl(dateFrom)}`;
+    if (dateTo) return `T/m ${formatIsoDayNl(dateTo)}`;
+    return "";
+  }, [period, dateFrom, dateTo]);
 
   const toggleSort = (key: string) => {
     setPage(0);
@@ -461,14 +543,16 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
   };
 
   // The grouping column has no header in the table, so sorting on it lives next to the group count.
+  // Default view is already newest-first on timestampKey, so the first click toggles directly to oldest-first.
   const toggleDateSort = () => {
     if (!timestampKey) return;
     setPage(0);
-    setSort((current) =>
-      current?.key === timestampKey && !current.ascending
+    setSort((current) => {
+      const currentlyNewestFirst = !current || (current.key === timestampKey && !current.ascending);
+      return currentlyNewestFirst
         ? { key: timestampKey, ascending: true }
-        : { key: timestampKey, ascending: false },
-    );
+        : { key: timestampKey, ascending: false };
+    });
   };
   const dateSortAscending = !!sort && sort.key === timestampKey && sort.ascending;
 
@@ -476,12 +560,15 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
     setCollapsedGroups((current) => (current.includes(label) ? current.filter((l) => l !== label) : [...current, label]));
 
   const clearFilter = () => {
-    setFilterColumn("none");
-    setFilterInput("");
-    setFilterTerm("");
-    setPickedValues([]);
-    setSavedFilters({});
+    setSearchInput("");
+    setSearch("");
+    setSelectedTypes([]);
+    setSelectedCapacities([]);
+    setSelectedCustomers([]);
+    setCustomerScope("all");
     setPeriod(null);
+    setDateFrom("");
+    setDateTo("");
     setPage(0);
   };
 
@@ -687,18 +774,7 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
               {loading ? "Laden…" : `${total.toLocaleString("nl-NL")} ${correctieWord(total)}${anyFilter ? " gevonden" : ""}`}
             </CardDescription>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative sm:w-72">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Zoeken…"
-                className="pl-9"
-                aria-label="Zoeken in correcties"
-                disabled={!columns}
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={openLabels} disabled={!columns}>
               <Pencil className="mr-2 h-4 w-4" />
               Kolomnamen
@@ -714,168 +790,468 @@ function RamsesCorrectionsContent({ userId, userEmail, role }: { userId: string;
             </Button>
             <Button variant="outline" onClick={exportExcel} disabled={exporting || total === 0}>
               <FileSpreadsheet className="mr-2 h-4 w-4" />
-              {exporting ? "Exporteren…" : "Exporteer Excel"}
+              {exporting
+                ? "Exporteren…"
+                : anyFilter
+                  ? `Exporteer Excel (${total.toLocaleString("nl-NL")})`
+                  : "Exporteer Excel"}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Filter className="h-3.5 w-3.5" />
-              Filteren op kolom
-            </span>
-            <SearchableSelect
-              options={[
-                { value: "none", label: "Kies een kolom" },
-                ...visibleColumns.map((col) => ({ value: col.key, label: col.label })),
-              ]}
-              value={filterColumn}
-              onValueChange={switchFilterColumn}
-              placeholder="Kies een kolom"
-              searchPlaceholder="Zoek een kolom…"
-              className="w-full sm:w-60"
-              disabled={!columns}
-              ariaLabel={`Kolom kiezen om op te filteren, nu: ${
-                visibleColumns.find((col) => col.key === filterColumn)?.label ?? "geen"
-              }`}
-            />
-            <Input
-              value={filterInput}
-              onChange={(e) => setFilterInput(e.target.value)}
-              placeholder={filterPlaceholder}
-              className="w-full sm:w-56"
-              aria-label="Filterwaarde"
-              disabled={!columns || filterColumn === "none"}
-            />
-            {valuesPickable && activeFilterColumn && (
-              <Popover
-                open={valuesOpen}
-                onOpenChange={(open) => {
-                  setValuesOpen(open);
-                  if (open) loadValues(activeFilterColumn);
-                }}
-              >
-                <PopoverTrigger asChild>
-                  <Button variant={pickedValues.length > 0 ? "secondary" : "outline"} className="w-full sm:w-auto">
-                    <ListChecks className="mr-2 h-4 w-4" />
-                    {pickedValues.length === 0
-                      ? "Waarden kiezen"
-                      : `${pickedValues.length.toLocaleString("nl-NL")} ${pickedValues.length === 1 ? "waarde" : "waarden"} gekozen`}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder={`Zoek in ${activeFilterColumn.label}…`} />
-                    <CommandList className="max-h-72">
-                      {valuesLoading ? (
-                        <p className="p-4 text-center text-sm text-muted-foreground">Waarden laden…</p>
-                      ) : valuesError ? (
-                        <p className="p-4 text-sm text-destructive">De waarden konden niet worden geladen: {valuesError}</p>
-                      ) : (
-                        <>
-                          <CommandEmpty>Geen waarden gevonden.</CommandEmpty>
-                          <CommandGroup>
-                            {(valueList?.values ?? []).map((option) => {
-                              const picked = pickedValues.includes(option.value);
-                              return (
-                                <CommandItem
-                                  key={option.value}
-                                  value={option.label}
-                                  onSelect={() => togglePickedValue(option.value)}
-                                  aria-selected={picked}
-                                >
-                                  <span
-                                    className={`mr-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary ${
-                                      picked ? "bg-primary text-primary-foreground" : "opacity-60"
-                                    }`}
-                                    aria-hidden="true"
-                                  >
-                                    {picked && <Check className="h-3 w-3" />}
-                                  </span>
-                                  <span className="flex-1 truncate">{option.label}</span>
-                                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">
-                                    {option.count.toLocaleString("nl-NL")}
-                                  </span>
-                                </CommandItem>
-                              );
-                            })}
-                          </CommandGroup>
-                        </>
-                      )}
-                    </CommandList>
-                  </Command>
-                  <div className="flex items-center justify-between gap-2 border-t p-2 text-xs text-muted-foreground">
-                    <span>
-                      {valueList?.partial
-                        ? `Eerste ${VALUE_SCAN_LIMIT.toLocaleString("nl-NL")} correcties bekeken`
-                        : `${(valueList?.values.length ?? 0).toLocaleString("nl-NL")} verschillende waarden`}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => {
-                        setPickedValues([]);
-                        setPage(0);
-                      }}
-                      disabled={pickedValues.length === 0}
-                    >
-                      Vinkjes wissen
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            )}
-            {(filterColumn !== "none" || filterInput !== "" || filterChips.length > 0 || period !== null) && (
-              <Button variant="ghost" size="sm" onClick={clearFilter}>
-                Filter wissen
-              </Button>
-            )}
-            {filterInvalid && <p className="w-full text-xs text-muted-foreground">{filterHint}</p>}
-          </div>
-          {timestampKey && (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Periode">
-              <span className="text-sm text-muted-foreground">Periode</span>
-              {PERIOD_PRESETS.map((preset) => (
-                <Button
-                  key={preset.id}
-                  size="sm"
-                  variant={period === preset.id ? "default" : "outline"}
-                  aria-pressed={period === preset.id}
-                  className="h-8 rounded-full"
-                  onClick={() => {
-                    setPeriod((current) => (current === preset.id ? null : preset.id));
-                    setPage(0);
-                  }}
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          {filterChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2" aria-label="Actieve filters">
-              <span className="text-sm text-muted-foreground">Actieve filters</span>
-              {filterChips.map((chip) => (
-                <span
-                  key={chip.key}
-                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${
-                    chip.key === filterColumn ? "border-primary bg-primary/10" : "bg-muted"
-                  }`}
-                >
-                  <button type="button" className="hover:underline" onClick={() => chip.key !== filterColumn && switchFilterColumn(chip.key)}>
-                    <span className="font-medium">{chip.label}:</span> {chip.text}
-                  </button>
+          <div className="space-y-3 rounded-lg border border-border/80 bg-muted/25 p-3">
+            {/* Rij 1: Zoeken + directe snelfilters */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-80">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Zoek klant, debiteur, cilinder of bonnr…"
+                  className="bg-background pl-9 pr-8"
+                  aria-label="Zoeken in correcties"
+                  disabled={!columns}
+                />
+                {searchInput && (
                   <button
                     type="button"
-                    aria-label={`Filter op ${chip.label} verwijderen`}
+                    onClick={() => {
+                      setSearchInput("");
+                      setSearch("");
+                      setPage(0);
+                    }}
+                    aria-label="Zoekterm wissen"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {typeQuickColumn && (
+                <Popover
+                  open={typeQuickOpen}
+                  onOpenChange={(open) => {
+                    setTypeQuickOpen(open);
+                    if (open) void loadValues(typeQuickColumn);
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={selectedTypes.length > 0 ? "secondary" : "outline"}
+                      size="sm"
+                      className="h-10 bg-background"
+                    >
+                      <span className="mr-1.5 h-2 w-2 rounded-full bg-sol-blue dark:bg-sol-sky" aria-hidden="true" />
+                      {typeQuickColumn.label}
+                      {selectedTypes.length > 0 && (
+                        <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.2 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                          {selectedTypes.length}
+                        </span>
+                      )}
+                      <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder={`Zoek in ${typeQuickColumn.label}…`} />
+                      <CommandList className="max-h-72">
+                        {valuesLoading && !valueLists[typeQuickColumn.key] ? (
+                          <p className="p-4 text-center text-sm text-muted-foreground">Waarden laden…</p>
+                        ) : (
+                          <>
+                            <CommandEmpty>Geen cilinders gevonden.</CommandEmpty>
+                            <CommandGroup>
+                              {(valueLists[typeQuickColumn.key]?.values ?? []).map((option) => {
+                                const picked = selectedTypes.includes(option.value);
+                                return (
+                                  <CommandItem
+                                    key={option.value}
+                                    value={option.label}
+                                    onSelect={() => toggleValue(setSelectedTypes, option.value)}
+                                    aria-selected={picked}
+                                  >
+                                    <span
+                                      className={`mr-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary ${
+                                        picked ? "bg-primary text-primary-foreground" : "opacity-60"
+                                      }`}
+                                      aria-hidden="true"
+                                    >
+                                      {picked && <Check className="h-3 w-3" />}
+                                    </span>
+                                    <span
+                                      className="mr-2 h-2 w-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: getCylinderIndicatorColor(option.label) }}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="flex-1 truncate">{option.label}</span>
+                                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">
+                                      {option.count.toLocaleString("nl-NL")}
+                                    </span>
+                                  </CommandItem>
+                                );
+                              })}
+                            </CommandGroup>
+                          </>
+                        )}
+                      </CommandList>
+                    </Command>
+                    <div className="flex items-center justify-between gap-2 border-t p-2 text-xs text-muted-foreground">
+                      <span>{(valueLists[typeQuickColumn.key]?.values.length ?? 0).toLocaleString("nl-NL")} typen</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setSelectedTypes([]);
+                          setPage(0);
+                        }}
+                        disabled={selectedTypes.length === 0}
+                      >
+                        Wissen
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {capQuickColumn && (
+                <Popover
+                  open={capQuickOpen}
+                  onOpenChange={(open) => {
+                    setCapQuickOpen(open);
+                    if (open) void loadValues(capQuickColumn);
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={selectedCapacities.length > 0 ? "secondary" : "outline"}
+                      size="sm"
+                      className="h-10 bg-background"
+                    >
+                      {capQuickColumn.label}
+                      {selectedCapacities.length > 0 && (
+                        <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.2 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                          {selectedCapacities.length}
+                        </span>
+                      )}
+                      <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-60 p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Zoek inhoud (bijv. 50 L)…" />
+                      <CommandList className="max-h-72">
+                        {valuesLoading && !valueLists[capQuickColumn.key] ? (
+                          <p className="p-4 text-center text-sm text-muted-foreground">Waarden laden…</p>
+                        ) : (
+                          <>
+                            <CommandEmpty>Geen capaciteiten gevonden.</CommandEmpty>
+                            <CommandGroup>
+                              {(valueLists[capQuickColumn.key]?.values ?? []).map((option) => {
+                                const picked = selectedCapacities.includes(option.value);
+                                return (
+                                  <CommandItem
+                                    key={option.value}
+                                    value={option.label}
+                                    onSelect={() => toggleValue(setSelectedCapacities, option.value)}
+                                    aria-selected={picked}
+                                  >
+                                    <span
+                                      className={`mr-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary ${
+                                        picked ? "bg-primary text-primary-foreground" : "opacity-60"
+                                      }`}
+                                      aria-hidden="true"
+                                    >
+                                      {picked && <Check className="h-3 w-3" />}
+                                    </span>
+                                    <span className="flex-1 tabular-nums">{option.label}</span>
+                                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">
+                                      {option.count.toLocaleString("nl-NL")}
+                                    </span>
+                                  </CommandItem>
+                                );
+                              })}
+                            </CommandGroup>
+                          </>
+                        )}
+                      </CommandList>
+                    </Command>
+                    <div className="flex items-center justify-between gap-2 border-t p-2 text-xs text-muted-foreground">
+                      <span>{(valueLists[capQuickColumn.key]?.values.length ?? 0).toLocaleString("nl-NL")} maten</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setSelectedCapacities([]);
+                          setPage(0);
+                        }}
+                        disabled={selectedCapacities.length === 0}
+                      >
+                        Wissen
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {customerQuickColumns.length > 0 && (
+                <Popover
+                  open={customerQuickOpen}
+                  onOpenChange={(open) => {
+                    setCustomerQuickOpen(open);
+                    if (open) {
+                      for (const col of customerQuickColumns) void loadValues(col);
+                    }
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={selectedCustomers.length > 0 ? "secondary" : "outline"}
+                      size="sm"
+                      className="h-10 bg-background"
+                    >
+                      <Users className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+                      {customerChipLabel}
+                      {selectedCustomers.length > 0 && (
+                        <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.2 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                          {selectedCustomers.length}
+                        </span>
+                      )}
+                      <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 p-0" align="start">
+                    {customerQuickColumns.length >= 2 && (
+                      <div className="flex items-center gap-1 border-b bg-muted/40 p-1.5" role="group" aria-label="Klantrol filter">
+                        {CUSTOMER_SCOPE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={customerScope === opt.id}
+                            onClick={() => {
+                              setCustomerScope(opt.id);
+                              setPage(0);
+                            }}
+                            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                              customerScope === opt.id
+                                ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {opt.dotClass && <span className={`h-2 w-2 rounded-full ${opt.dotClass}`} aria-hidden="true" />}
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <Command>
+                      <CommandInput placeholder="Zoek op klantnaam of debiteurnummer…" />
+                      <CommandList className="max-h-72">
+                        {valuesLoading && scopedCustomerValues.length === 0 ? (
+                          <p className="p-4 text-center text-sm text-muted-foreground">Klanten laden…</p>
+                        ) : (
+                          <>
+                            <CommandEmpty>Geen klanten gevonden.</CommandEmpty>
+                            <CommandGroup>
+                              {scopedCustomerValues.map((option) => {
+                                const picked = selectedCustomers.includes(option.value);
+                                return (
+                                  <CommandItem
+                                    key={option.value}
+                                    value={option.label}
+                                    onSelect={() => toggleValue(setSelectedCustomers, option.value)}
+                                    aria-selected={picked}
+                                  >
+                                    <span
+                                      className={`mr-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary ${
+                                        picked ? "bg-primary text-primary-foreground" : "opacity-60"
+                                      }`}
+                                      aria-hidden="true"
+                                    >
+                                      {picked && <Check className="h-3 w-3" />}
+                                    </span>
+                                    <span className="flex-1 truncate">{option.label}</span>
+                                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">
+                                      {option.count.toLocaleString("nl-NL")}
+                                    </span>
+                                  </CommandItem>
+                                );
+                              })}
+                            </CommandGroup>
+                          </>
+                        )}
+                      </CommandList>
+                    </Command>
+                    <div className="flex items-center justify-between gap-2 border-t p-2 text-xs text-muted-foreground">
+                      <span>{scopedCustomerValues.length.toLocaleString("nl-NL")} klanten</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setSelectedCustomers([]);
+                          setCustomerScope("all");
+                          setPage(0);
+                        }}
+                        disabled={selectedCustomers.length === 0 && customerScope === "all"}
+                      >
+                        Wissen
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {anyFilter && (
+                <Button variant="ghost" size="sm" onClick={clearFilter} className="ml-auto text-muted-foreground hover:text-foreground">
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  Filter wissen
+                </Button>
+              )}
+            </div>
+
+            {/* Rij 2: Periode-presets + eigen datumbereik */}
+            {timestampKey && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5" role="group" aria-label="Periode">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Calendar className="h-3.5 w-3.5" />
+                  Periode
+                </span>
+                {PERIOD_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    size="sm"
+                    variant={period === preset.id ? "default" : "outline"}
+                    aria-pressed={period === preset.id}
+                    className={`h-8 rounded-full text-xs ${period === preset.id ? "" : "bg-background"}`}
+                    onClick={() => {
+                      setPeriod((current) => (current === preset.id ? null : preset.id));
+                      setDateFrom("");
+                      setDateTo("");
+                      setPage(0);
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+                <div className="flex flex-wrap items-center gap-1.5 pl-1 text-xs text-muted-foreground">
+                  <span>of</span>
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      if (e.target.value) setPeriod(null);
+                      setPage(0);
+                    }}
+                    aria-label="Datum vanaf"
+                    className="h-8 w-36 bg-background px-2 text-xs"
+                  />
+                  <span>t/m</span>
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      if (e.target.value) setPeriod(null);
+                      setPage(0);
+                    }}
+                    aria-label="Datum tot en met"
+                    className="h-8 w-36 bg-background px-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {anyFilter && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Actieve filters">
+              <span className="text-sm text-muted-foreground">Actieve filters</span>
+              {search.trim() !== "" && (
+                <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-sm">
+                  <span className="font-medium">Zoekterm:</span> &ldquo;{search.trim()}&rdquo;
+                  <button
+                    type="button"
+                    aria-label="Zoekterm verwijderen"
                     className="rounded-full p-0.5 hover:bg-background"
-                    onClick={() => removeFilterChip(chip.key)}
+                    onClick={() => {
+                      setSearchInput("");
+                      setSearch("");
+                      setPage(0);
+                    }}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </span>
-              ))}
+              )}
+              {activePeriodLabel && (
+                <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-sm">
+                  <span className="font-medium">Periode:</span> {activePeriodLabel}
+                  <button
+                    type="button"
+                    aria-label="Periodefilter verwijderen"
+                    className="rounded-full p-0.5 hover:bg-background"
+                    onClick={() => {
+                      setPeriod(null);
+                      setDateFrom("");
+                      setDateTo("");
+                      setPage(0);
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              )}
+              {typeQuickColumn && selectedTypes.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-sm">
+                  <span className="font-medium">{typeQuickColumn.label}:</span> {typeChipText}
+                  <button
+                    type="button"
+                    aria-label={`Filter op ${typeQuickColumn.label} verwijderen`}
+                    className="rounded-full p-0.5 hover:bg-background"
+                    onClick={() => {
+                      setSelectedTypes([]);
+                      setPage(0);
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              )}
+              {capQuickColumn && selectedCapacities.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-sm">
+                  <span className="font-medium">{capQuickColumn.label}:</span> {capChipText}
+                  <button
+                    type="button"
+                    aria-label={`Filter op ${capQuickColumn.label} verwijderen`}
+                    className="rounded-full p-0.5 hover:bg-background"
+                    onClick={() => {
+                      setSelectedCapacities([]);
+                      setPage(0);
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              )}
+              {selectedCustomers.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-sm">
+                  <span className="font-medium">{customerChipLabel}:</span> {customerChipText}
+                  <button
+                    type="button"
+                    aria-label={`Filter op ${customerChipLabel} verwijderen`}
+                    className="rounded-full p-0.5 hover:bg-background"
+                    onClick={() => {
+                      setSelectedCustomers([]);
+                      setPage(0);
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              )}
             </div>
           )}
           {error ? (

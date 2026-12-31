@@ -8,6 +8,9 @@ export interface DataColumn {
   key: string;
   label: string;
   kind: ColumnKind;
+  /** True when a code column (such as `NR_DN_NUM`) holds numeric values in the database while staying
+   * unformatted text on screen — prevents PostgREST `.ilike` errors on Postgres `numeric` columns. */
+  numericCode?: boolean;
   /** Set when every value is a list (e.g. `["UMCG","AZG"]`): "array" when the database sends real arrays
    * (jsonb/array column), "text" when it sends the list as JSON text. Kind stays "text". */
   list?: "array" | "text";
@@ -63,9 +66,16 @@ const PAIRED_CODE_COLUMNS: { name: string; code: string }[] = [
   { name: "klant2", code: "debiteurnummer2" },
 ];
 
-/** Column with the codes belonging to a name column, or null when this column has no codes of its own. */
+/** Column with the codes belonging to a list name column, or null when this column has no list codes of its own. */
 export function findCodeColumn(columns: DataColumn[], nameColumn: DataColumn): DataColumn | null {
   if (!nameColumn.list) return null;
+  const pair = PAIRED_CODE_COLUMNS.find((p) => p.name === normalizeKey(nameColumn.key));
+  if (!pair) return null;
+  return columns.find((c) => normalizeKey(c.key) === pair.code) ?? null;
+}
+
+/** Paired code column for filter pickers (works for both list and scalar `Klant` / `Klant 2` columns). */
+export function findPairedCodeColumn(columns: DataColumn[], nameColumn: DataColumn): DataColumn | null {
   const pair = PAIRED_CODE_COLUMNS.find((p) => p.name === normalizeKey(nameColumn.key));
   if (!pair) return null;
   return columns.find((c) => normalizeKey(c.key) === pair.code) ?? null;
@@ -128,11 +138,14 @@ export function deriveColumns(rows: DataRow[], options?: { hideEmpty?: boolean }
   return (nonEmpty.length ? nonEmpty : candidates).map((key) => {
     const values = rows.map((r) => r[key]);
     const list = detectList(values);
+    const isTextOnlyCode = TEXT_ONLY_COLUMNS.has(normalizeKey(key));
+    const detected = detectKind(values);
     const column: DataColumn = {
       key,
       label: humanizeColumnName(key),
-      kind: list || TEXT_ONLY_COLUMNS.has(normalizeKey(key)) ? "text" : detectKind(values),
+      kind: list || isTextOnlyCode ? "text" : detected,
     };
+    if (!list && isTextOnlyCode && detected === "number") column.numericCode = true;
     if (list) column.list = list;
     const unit = COLUMN_UNITS[normalizeKey(key)];
     if (unit && column.kind === "number") column.unit = unit;
@@ -247,8 +260,15 @@ export function formatCellValue(value: unknown, kind: ColumnKind, unit?: string)
   if (value === null || value === undefined || value === "") return "—";
   const items = Array.isArray(value) || kind === "text" ? parseListValue(value) : null;
   if (items) return items.map((item) => cleanDisplayText(item)).filter(Boolean).join(", ") || "—";
-  if (kind === "number" && typeof value === "number")
-    return `${numberFormat.format(value)}${unit ?? ""}`;
+  if (kind === "number") {
+    const num =
+      typeof value === "number"
+        ? value
+        : typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim())
+          ? Number(value.trim())
+          : null;
+    if (num !== null && !Number.isNaN(num)) return `${numberFormat.format(num)}${unit ?? ""}`;
+  }
   if (kind === "boolean" || typeof value === "boolean") return value ? "Ja" : "Nee";
   if (kind === "date" && typeof value === "string") {
     const hasTime = /[T ]\d{2}:\d{2}/.test(value);
@@ -286,13 +306,19 @@ export function quoteColumnName(key: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? key : `"${key.replace(/"/g, "")}"`;
 }
 
-/** PostgREST `or` filter that searches all text columns; null when there is nothing to search. */
+/** PostgREST `or` filter that searches text columns (and exact-matches numeric code columns when digits are typed). */
 export function buildSearchFilter(columns: DataColumn[], term: string): string | null {
   const cleaned = term.trim().replace(/[,()*"\\]/g, " ").replace(/\s+/g, " ").trim();
-  // Real arrays cannot be searched with "contains"; lists stored as text can.
-  const textColumns = columns.filter((c) => c.kind === "text" && c.list !== "array");
-  if (!cleaned || textColumns.length === 0) return null;
-  return textColumns.map((c) => `${quoteColumnName(c.key)}.ilike.*${cleaned}*`).join(",");
+  if (!cleaned) return null;
+  // Real arrays and numeric code columns cannot be searched with Postgres `.ilike`.
+  const textColumns = columns.filter((c) => c.kind === "text" && c.list !== "array" && !c.numericCode);
+  const parts = textColumns.map((c) => `${quoteColumnName(c.key)}.ilike.*${cleaned}*`);
+  if (/^\d+$/.test(cleaned)) {
+    for (const c of columns.filter((col) => col.numericCode)) {
+      parts.push(`${quoteColumnName(c.key)}.eq.${cleaned}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(",") : null;
 }
 
 /** "or" carries a complete PostgREST or-expression in `value` (used for "one of these list items"). */
@@ -367,6 +393,9 @@ export function buildColumnFilters(column: DataColumn | undefined, term: string)
   // Commas stay: this filter is sent on its own, so a comma is part of the value, not a separator.
   const cleaned = term.trim().replace(/[()*"\\]/g, " ").replace(/\s+/g, " ").trim();
   if (!column || !cleaned) return [];
+  if (column.numericCode) {
+    return /^\d+$/.test(cleaned) ? [{ key: column.key, op: "eq", value: Number(cleaned) }] : [];
+  }
   if (column.kind === "number") {
     const parsed = parseNumberTerm(cleaned);
     return parsed ? [{ key: column.key, op: parsed.op, value: parsed.value }] : [];
@@ -414,21 +443,39 @@ export function collectDistinctValues(rows: DataRow[], column: DataColumn, codeC
   for (const row of rows) {
     const raw = row[column.key];
     if (raw === null || raw === undefined || raw === "") continue;
+    const rowCount =
+      typeof row.__count === "number" && Number.isFinite(row.__count) && row.__count > 0 ? row.__count : 1;
     if (column.list) {
       const items = parseListValue(raw) ?? [];
       const codes = codeColumn ? parseListValue(row[codeColumn.key]) ?? [] : [];
       items.forEach((item, i) => {
         if (!item) return;
         const entry = counts.get(item);
-        if (entry) entry.count += 1;
-        else counts.set(item, { raw: item, count: 1, label: labelWithCode(item, codes[i]) });
+        if (entry) entry.count += rowCount;
+        else counts.set(item, { raw: item, count: rowCount, label: labelWithCode(item, codes[i]) });
       });
       continue;
     }
+    const parsedNum =
+      column.kind === "number" && typeof raw === "string" && /^-?\d+(?:\.\d+)?$/.test(raw.trim())
+        ? Number(raw.trim())
+        : raw;
     const value = typeof raw === "object" ? JSON.stringify(raw) : String(raw);
     const entry = counts.get(value);
-    if (entry) entry.count += 1;
-    else counts.set(value, { raw, count: 1, label: formatCellValue(raw, column.kind, column.unit) });
+    if (entry) {
+      entry.count += rowCount;
+    } else {
+      const baseLabel = formatCellValue(parsedNum, column.kind, column.unit);
+      const scalarCode =
+        codeColumn && row[codeColumn.key] !== null && row[codeColumn.key] !== undefined
+          ? String(row[codeColumn.key])
+          : null;
+      counts.set(value, {
+        raw: parsedNum,
+        count: rowCount,
+        label: scalarCode ? labelWithCode(baseLabel, scalarCode) : baseLabel,
+      });
+    }
   }
   const list = [...counts.entries()].map(([value, { raw, count, label }]) => ({ value, label, count, raw }));
   list.sort((a, b) =>
@@ -452,8 +499,23 @@ export function buildValueFilter(column: DataColumn | undefined, values: string[
     return [{ key: column.key, op: "or", value: parts.join(",") }];
   }
   const quote = (v: string) =>
-    column.kind === "number" ? v : `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+    column.kind === "number" || column.numericCode ? v : `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
   return [{ key: column.key, op: "in", value: `(${values.map(quote).join(",")})` }];
+}
+
+/** Matches rows where ANY of the given columns matches one of the selected values (e.g. `Klant` OR `Klant 2`). */
+export function buildAnyColumnValueFilter(columns: DataColumn[], values: string[]): ColumnFilter[] {
+  if (columns.length === 0 || values.length === 0) return [];
+  if (columns.length === 1) return buildValueFilter(columns[0], values);
+  const parts: string[] = [];
+  for (const col of columns) {
+    const filters = buildValueFilter(col, values);
+    for (const f of filters) {
+      if (f.op === "or") parts.push(String(f.value));
+      else parts.push(`${quoteColumnName(f.key)}.${f.op}.${String(f.value)}`);
+    }
+  }
+  return parts.length > 0 ? [{ key: columns.map((c) => c.key).join("|"), op: "or", value: parts.join(",") }] : [];
 }
 
 function csvCell(value: unknown): string {
@@ -478,13 +540,14 @@ export function rowsToCsv(columns: DataColumn[], rows: DataRow[]): string {
   return [header, ...body].join("\r\n");
 }
 
-export type PeriodPreset = "week" | "maand" | "vorige-maand" | "jaar";
+export type PeriodPreset = "week" | "maand" | "vorige-maand" | "jaar" | "vorig-jaar";
 
 export const PERIOD_PRESETS: { id: PeriodPreset; label: string }[] = [
   { id: "week", label: "Deze week" },
   { id: "maand", label: "Deze maand" },
   { id: "vorige-maand", label: "Vorige maand" },
   { id: "jaar", label: "Dit jaar" },
+  { id: "vorig-jaar", label: "Vorig jaar" },
 ];
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -500,6 +563,7 @@ export function periodRange(preset: PeriodPreset, now: Date): { from: string; to
   }
   if (preset === "maand") return { from: ymd(new Date(y, m, 1)), to: ymd(new Date(y, m + 1, 1)) };
   if (preset === "vorige-maand") return { from: ymd(new Date(y, m - 1, 1)), to: ymd(new Date(y, m, 1)) };
+  if (preset === "vorig-jaar") return { from: ymd(new Date(y - 1, 0, 1)), to: ymd(new Date(y, 0, 1)) };
   return { from: ymd(new Date(y, 0, 1)), to: ymd(new Date(y + 1, 0, 1)) };
 }
 
@@ -511,6 +575,22 @@ export function buildPeriodFilter(key: string | null, preset: PeriodPreset | nul
     { key, op: "gte", value: from },
     { key, op: "lt", value: to },
   ];
+}
+
+/** Conditions for a custom inclusive [fromDate, toDate] date range (YYYY-MM-DD strings). */
+export function buildCustomDateRangeFilter(key: string | null, fromDate: string, toDate: string): ColumnFilter[] {
+  if (!key) return [];
+  const filters: ColumnFilter[] = [];
+  const isoDayRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (isoDayRe.test(fromDate)) {
+    filters.push({ key, op: "gte", value: fromDate });
+  }
+  if (isoDayRe.test(toDate)) {
+    const [y, m, d] = toDate.split("-").map(Number);
+    const nextDay = new Date(Date.UTC(y, m - 1, d + 1));
+    filters.push({ key, op: "lt", value: isoDay(nextDay.getTime()) });
+  }
+  return filters;
 }
 
 /** Columns in the user's saved order; columns missing from the order keep their place at the end. */
