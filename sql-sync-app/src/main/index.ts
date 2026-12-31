@@ -1,6 +1,3 @@
-// Allow SSL inspection proxies commonly present in corporate networks
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
-
 import { app, shell, BrowserWindow, ipcMain, Tray, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -35,7 +32,9 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
 
@@ -51,8 +50,26 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    try {
+      const parsed = new URL(details.url)
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(details.url)
+      }
+    } catch {
+      // ignore invalid external URL
+    }
     return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    const devUrl = process.env['ELECTRON_RENDERER_URL']
+    if (is.dev && devUrl && navigationUrl.startsWith(devUrl)) {
+      return
+    }
+    if (navigationUrl.startsWith('file://')) {
+      return
+    }
+    event.preventDefault()
   })
 
   // HMR for renderer based on electron-vite cli.
@@ -137,15 +154,6 @@ function createTray() {
     mainWindow?.show()
   })
 }
-
-// Ignore SSL certificate errors (useful behind corporate proxies / SSL inspection)
-app.commandLine.appendSwitch('ignore-certificate-errors')
-app.commandLine.appendSwitch('allow-insecure-localhost')
-
-app.on('certificate-error', (event, _webContents, _url, _error, _certificate, callback) => {
-  event.preventDefault()
-  callback(true)
-})
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('nl.solgroup.sqlsync')

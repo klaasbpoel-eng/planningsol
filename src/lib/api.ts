@@ -18,7 +18,10 @@ function getConfig(): DataSourceConfig | null {
 
 export function getPrimarySource(): PrimarySource {
     const config = getConfig();
-    return config?.primarySource || "cloud";
+    if (!config?.primarySource || config.primarySource === "mysql") {
+        return "cloud";
+    }
+    return config.primarySource;
 }
 
 export function getPrimarySupabaseClient(): SupabaseClient {
@@ -31,48 +34,16 @@ export function getPrimarySupabaseClient(): SupabaseClient {
     return supabase; // cloud (default)
 }
 
-// Generic MySQL Query Executor
-async function executeMySQL(query: string, params: any[] = []) {
-    const config = getConfig();
-    if (!config) throw new Error("Geen database configuratie gevonden.");
-
-    const { data, error } = await supabase.functions.invoke('query-mysql', {
-        body: {
-            host: config.mysqlHost,
-            port: parseInt(config.mysqlPort),
-            user: config.mysqlUser,
-            password: config.mysqlPassword,
-            database: config.mysqlDatabase,
-            query,
-            params
-        }
-    });
-
-    if (error) {
-        console.error("Supabase Function Error:", error);
-        throw error;
-    }
-    if (data.error) {
-        console.error("MySQL Query Error:", data.error);
-        throw new Error(data.error);
-    }
-    return data.data;
+// Legacy MySQL bridge decommissioned for security (no direct DB credentials over HTTP)
+async function executeMySQL(_query: string, _params: any[] = []): Promise<any> {
+    throw new Error("De legacy MySQL-bridge is uitgeschakeld om veiligheidsredenen.");
 }
 
 // --- Smart Sync Helpers ---
 // Only sync to targets that are NOT the primary source
 
-async function syncToMySQL(fn: () => Promise<void>) {
-    const config = getConfig();
-    if (!config?.useMySQL) return;
-    if (getPrimarySource() === "mysql") return; // already written to MySQL as primary
-
-    try {
-        await fn();
-    } catch (err) {
-        console.error("MySQL sync failed:", err);
-        toast.error("MySQL sync mislukt - data staat wel in de primaire database");
-    }
+async function syncToMySQL(_fn: () => Promise<void>) {
+    return;
 }
 
 async function syncToExternalSupabase(fn: (client: SupabaseClient) => Promise<void>) {

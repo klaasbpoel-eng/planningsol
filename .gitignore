@@ -25,7 +25,8 @@ dist-ssr
 
 supabase/.temp
 
-# Environment variables (contain credentials)
+# Environment variables & local backups (contain credentials / PII)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+backup-*.json

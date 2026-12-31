@@ -13,7 +13,6 @@ Deno.serve(async (req) => {
     const githubPat = Deno.env.get("GITHUB_PAT");
 
     if (!githubPat) {
-      console.error("Missing GITHUB_PAT env variable");
       throw new Error("Server configuratie fout: GITHUB_PAT ontbreekt");
     }
 
@@ -29,6 +28,14 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
+    const { data: { user }, error: userError } = await userClient.auth.getUser();
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: "Niet geautoriseerd" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { data: roleCheck, error: roleError } = await userClient.rpc("is_admin");
     if (roleError || !roleCheck) {
       return new Response(JSON.stringify({ error: "Alleen admins kunnen deployen" }), {
@@ -38,8 +45,9 @@ Deno.serve(async (req) => {
     }
 
     const { primary_source } = await req.json().catch(() => ({}));
+    const allowedSources = ["cloud", "external_supabase"];
+    const safeSource = allowedSources.includes(primary_source) ? primary_source : "cloud";
 
-    console.log(`Triggering GitHub Workflow with primary_source: ${primary_source || 'default'}...`);
     const res = await fetch(
       "https://api.github.com/repos/klaasbpoel-eng/planningsol/actions/workflows/deploy-directadmin.yml/dispatches",
       {
@@ -51,23 +59,19 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           ref: "main",
-          inputs: { primary_source: primary_source || "cloud" },
+          inputs: { primary_source: safeSource },
         }),
       }
     );
 
     if (!res.ok) {
-      const errorText = await res.text();
-      console.error("GitHub API Error:", res.status, errorText);
       throw new Error(`Fout bij communicatie met GitHub: ${res.status}`);
     }
 
     return new Response(JSON.stringify({ message: "Deployment succesvol gestart! Het kan enkele minuten duren." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-
   } catch (error: any) {
-    console.error("Error in trigger-github-workflow:", error);
     return new Response(JSON.stringify({ error: error.message || "Interne server fout" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

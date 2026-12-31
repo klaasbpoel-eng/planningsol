@@ -1,9 +1,72 @@
 import fs from 'fs'
 import path from 'path'
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import Store from 'electron-store'
 import { createClient } from '@supabase/supabase-js'
 import { createSupabaseTable } from './db'
+
+const DPAPI_PREFIX = 'enc:dpapi:v1:'
+
+function canUseSafeStorage(): boolean {
+    try {
+        return Boolean(safeStorage && typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable())
+    } catch {
+        return false
+    }
+}
+
+function encryptSecret(value: unknown): string {
+    if (typeof value !== 'string' || value.length === 0) return ''
+    if (value.startsWith(DPAPI_PREFIX)) return value
+    if (!canUseSafeStorage()) return value
+    try {
+        return DPAPI_PREFIX + safeStorage.encryptString(value).toString('base64')
+    } catch {
+        return value
+    }
+}
+
+function decryptSecret(value: unknown): { plain: string; needsMigration: boolean } {
+    if (typeof value !== 'string' || value.length === 0) {
+        return { plain: '', needsMigration: false }
+    }
+    if (!value.startsWith(DPAPI_PREFIX)) {
+        return { plain: value, needsMigration: true }
+    }
+    if (!canUseSafeStorage()) {
+        return { plain: '', needsMigration: false }
+    }
+    try {
+        const buf = Buffer.from(value.slice(DPAPI_PREFIX.length), 'base64')
+        return { plain: safeStorage.decryptString(buf), needsMigration: false }
+    } catch (err) {
+        console.error('Failed to decrypt DPAPI credential from config store:', err)
+        return { plain: '', needsMigration: false }
+    }
+}
+
+function serializeSettingsForDisk(settings: any): any {
+    if (!settings || typeof settings !== 'object') return settings
+    const copy: any = { ...settings }
+    if (copy.sqlConfig && typeof copy.sqlConfig === 'object') {
+        copy.sqlConfig = {
+            ...copy.sqlConfig,
+            password: encryptSecret(copy.sqlConfig.password)
+        }
+    }
+    if (copy.supabaseConfig && typeof copy.supabaseConfig === 'object') {
+        copy.supabaseConfig = {
+            ...copy.supabaseConfig,
+            key: encryptSecret(copy.supabaseConfig.key),
+            connectionString: encryptSecret(copy.supabaseConfig.connectionString)
+        }
+    }
+    return copy
+}
+
+function persistSettingsToStore(settings: any): void {
+    store.set('settings', serializeSettingsForDisk(settings))
+}
 
 function loadLocalEnv(): void {
     const candidates: string[] = [
@@ -166,8 +229,31 @@ export const DEFAULT_SAVED_QUERIES: SavedQuery[] = [
 const CLOUD_QUERIES_TABLE = 'sql_sync_saved_queries'
 
 export function getSettings(): any {
-    const raw: any = store.get('settings') || {}
+    const stored: any = store.get('settings') || {}
+    const raw: any = {
+        ...stored,
+        sqlConfig: stored.sqlConfig ? { ...stored.sqlConfig } : undefined,
+        supabaseConfig: stored.supabaseConfig ? { ...stored.supabaseConfig } : undefined
+    }
     let needsSave = false
+
+    if (raw.sqlConfig && typeof raw.sqlConfig.password === 'string') {
+        const dec = decryptSecret(raw.sqlConfig.password)
+        raw.sqlConfig.password = dec.plain
+        if (dec.needsMigration && canUseSafeStorage()) needsSave = true
+    }
+    if (raw.supabaseConfig) {
+        if (typeof raw.supabaseConfig.key === 'string') {
+            const decKey = decryptSecret(raw.supabaseConfig.key)
+            raw.supabaseConfig.key = decKey.plain
+            if (decKey.needsMigration && canUseSafeStorage()) needsSave = true
+        }
+        if (typeof raw.supabaseConfig.connectionString === 'string') {
+            const decConn = decryptSecret(raw.supabaseConfig.connectionString)
+            raw.supabaseConfig.connectionString = decConn.plain
+            if (decConn.needsMigration && canUseSafeStorage()) needsSave = true
+        }
+    }
 
     if (!raw.sqlConfig || !raw.sqlConfig.server) {
         raw.sqlConfig = { ...DEFAULT_SQL_CONFIG, options: { ...DEFAULT_SQL_CONFIG.options } }
@@ -199,14 +285,14 @@ export function getSettings(): any {
     }
 
     if (needsSave) {
-        store.set('settings', raw)
+        persistSettingsToStore(raw)
     }
 
     return raw
 }
 
 export async function saveSettings(settings: any, syncCloud = true): Promise<void> {
-    const existing: any = store.get('settings') || {}
+    const existing: any = getSettings()
     const merged = {
         ...existing,
         ...settings,
@@ -214,7 +300,7 @@ export async function saveSettings(settings: any, syncCloud = true): Promise<voi
         savedQueries: Array.isArray(settings.savedQueries) ? settings.savedQueries : (existing.savedQueries || DEFAULT_SAVED_QUERIES),
         syncLogs: Array.isArray(settings.syncLogs) ? settings.syncLogs : (existing.syncLogs || [])
     }
-    store.set('settings', merged)
+    persistSettingsToStore(merged)
 
     if (syncCloud && Array.isArray(settings.savedQueries)) {
         try {
@@ -232,7 +318,7 @@ export function saveConnectionSettingsOnly(partial: { sqlConfig?: any; supabaseC
         ...(partial.sqlConfig ? { sqlConfig: partial.sqlConfig } : {}),
         ...(partial.supabaseConfig ? { supabaseConfig: partial.supabaseConfig } : {})
     }
-    store.set('settings', updated)
+    persistSettingsToStore(updated)
     return updated
 }
 
@@ -353,7 +439,7 @@ export async function pullSavedQueriesFromCloud(): Promise<SavedQuery[]> {
                 })
             }
             const merged = Array.from(mergedMap.values())
-            store.set('settings', { ...current, savedQueries: merged })
+            persistSettingsToStore({ ...current, savedQueries: merged })
             return merged
         }
     } catch (err: any) {
@@ -378,7 +464,7 @@ export async function updateQuerySyncMetadata(
         ...(patch.lastWatermarkValue !== undefined ? { lastWatermarkValue: patch.lastWatermarkValue } : {})
     }
     sq[qIdx] = updatedQuery
-    store.set('settings', { ...current, savedQueries: sq })
+    persistSettingsToStore({ ...current, savedQueries: sq })
 
     const sbConfig = current?.supabaseConfig
     if (!sbConfig?.url || !sbConfig?.key) return
@@ -405,7 +491,7 @@ export async function updateQuerySyncMetadata(
 export function clearSyncLogs(): void {
     const settings: any = getSettings()
     settings.syncLogs = []
-    store.set('settings', settings)
+    persistSettingsToStore(settings)
 }
 
 export function addSyncLog(log: any) {
@@ -425,5 +511,5 @@ export function addSyncLog(log: any) {
     }
 
     settings.syncLogs = logs
-    store.set('settings', settings)
+    persistSettingsToStore(settings)
 }

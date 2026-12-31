@@ -1,6 +1,49 @@
+import tls from 'tls'
 import sql from 'mssql'
 import { Client } from 'pg'
 import { createClient } from '@supabase/supabase-js'
+import { assertReadOnlySelectQuery } from './sql-guard'
+export { assertReadOnlySelectQuery }
+
+// Official Supabase Root 2021 CA (valid through 2031) used by Supabase Supavisor PG poolers
+const SUPABASE_ROOT_2021_CA_PEM = `-----BEGIN CERTIFICATE-----
+MIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL
+BQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l
+dyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh
+c2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow
+azELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD
+YXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug
+Um9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW
+QyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q
+DmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2
+GtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi
+cvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4
+O4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt
+NaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX
+uXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt
+aUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU
+tVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b
+VW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6
+jB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx
+Cea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2
+CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
+o/bKiIz+Fq8=
+-----END CERTIFICATE-----`
+
+function getStrictPgSslOptions(): tls.ConnectionOptions {
+    const extraCa = process.env.SQL_SYNC_PG_CA_CERT ? [process.env.SQL_SYNC_PG_CA_CERT] : []
+    return {
+        rejectUnauthorized: true,
+        ca: [...tls.rootCertificates, SUPABASE_ROOT_2021_CA_PEM, ...extraCa]
+    }
+}
+
+function stripSslModeParam(connStr: string): string {
+    if (!connStr) return connStr
+    return connStr
+        .replace(/([?&])sslmode=[^&]*(&?)/gi, (_m, p1, p2) => (p1 === '?' && p2 === '&' ? '?' : p2 ? p1 : ''))
+        .replace(/[?&]$/, '')
+}
 
 // Global connection pool + config fingerprint so concurrent sync jobs never close an active pool
 let pool: sql.ConnectionPool | null = null
@@ -97,6 +140,7 @@ function mapMsSqlMetaType(colMeta: any): string {
 }
 
 export async function executeQueryWithMeta(query: string): Promise<{ rows: any[]; columns: { name: string; type: string }[] }> {
+    assertReadOnlySelectQuery(query)
     if (!pool) {
         throw new Error('Not connected to database')
     }
@@ -289,6 +333,10 @@ DECLARE
     quoted_pks text := '';
     constraint_name text;
 BEGIN
+    IF (SELECT auth.uid()) IS NOT NULL AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Unauthorized' USING ERRCODE = '42501';
+    END IF;
+
     IF p_table_name IS NULL OR btrim(p_table_name) = '' THEN
         RAISE EXCEPTION 'Table name cannot be empty';
     END IF;
@@ -393,7 +441,7 @@ BEGIN
         END IF;
     END IF;
 
-    -- Grants & RLS Policies (service_role writes; authenticated reads; no anon access)
+    -- Grants & RLS Policies (service_role writes; approved authenticated colleagues read; no anon access)
     EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon', p_table_name);
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM authenticated', p_table_name);
     EXECUTE format('GRANT ALL ON TABLE public.%I TO postgres, service_role', p_table_name);
@@ -402,17 +450,21 @@ BEGIN
 
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'anon_read_' || p_table_name, p_table_name);
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'sync_write_' || p_table_name, p_table_name);
-
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'authenticated_read_' || p_table_name, p_table_name);
-    EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (true)', 'authenticated_read_' || p_table_name, p_table_name);
-
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'service_role_all_' || p_table_name, p_table_name);
-    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)', 'service_role_all_' || p_table_name, p_table_name);
 
     IF p_table_name = 'sql_sync_saved_queries' THEN
         EXECUTE 'DROP POLICY IF EXISTS "Admins can manage sql_sync_saved_queries" ON public.sql_sync_saved_queries';
         EXECUTE 'CREATE POLICY "Admins can manage sql_sync_saved_queries" ON public.sql_sync_saved_queries FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin())';
+    ELSE
+        EXECUTE format(
+            'CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (public.is_user_approved())',
+            'authenticated_read_' || p_table_name,
+            p_table_name
+        );
     END IF;
+
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'service_role_all_' || p_table_name, p_table_name);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)', 'service_role_all_' || p_table_name, p_table_name);
 
     NOTIFY pgrst, 'reload schema';
 
@@ -500,7 +552,7 @@ export async function createSupabaseTable(
         }
     }
 
-    let effectiveConnString = (connectionString || '').trim()
+    let effectiveConnString = stripSslModeParam((connectionString || '').trim())
     if (effectiveConnString && sbConfig?.url) {
         const urlMatch = sbConfig.url.match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i)
         const connMatch = effectiveConnString.match(/postgres\.([a-z0-9-]+):/i)
@@ -523,7 +575,7 @@ export async function createSupabaseTable(
         try {
             client = new Client({
                 connectionString: effectiveConnString,
-                ssl: { rejectUnauthorized: false },
+                ssl: getStrictPgSslOptions(),
                 connectionTimeoutMillis: 15000
             })
 
@@ -655,8 +707,8 @@ export async function createSupabaseTable(
                 }
             }
 
-            // Ensure Grants & RLS policies (service_role writes; authenticated reads; no anon access)
-            const adminQueriesPolicySql =
+            // Ensure Grants & RLS policies (service_role writes; approved colleagues read; no anon access)
+            const readOrAdminPolicySql =
                 cleanTable === 'sql_sync_saved_queries'
                     ? `
                 DROP POLICY IF EXISTS "Admins can manage sql_sync_saved_queries" ON public.sql_sync_saved_queries;
@@ -667,7 +719,13 @@ export async function createSupabaseTable(
                     USING (public.is_admin())
                     WITH CHECK (public.is_admin());
                 `
-                    : ''
+                    : `
+                CREATE POLICY "authenticated_read_${escapedTable}"
+                    ON public."${escapedTable}"
+                    FOR SELECT
+                    TO authenticated
+                    USING (public.is_user_approved());
+                `
 
             const rlsText = `
                 REVOKE ALL ON TABLE public."${escapedTable}" FROM PUBLIC, anon;
@@ -678,13 +736,8 @@ export async function createSupabaseTable(
 
                 DROP POLICY IF EXISTS "anon_read_${escapedTable}" ON public."${escapedTable}";
                 DROP POLICY IF EXISTS "sync_write_${escapedTable}" ON public."${escapedTable}";
-
                 DROP POLICY IF EXISTS "authenticated_read_${escapedTable}" ON public."${escapedTable}";
-                CREATE POLICY "authenticated_read_${escapedTable}"
-                    ON public."${escapedTable}"
-                    FOR SELECT
-                    TO authenticated
-                    USING (true);
+                ${readOrAdminPolicySql}
 
                 DROP POLICY IF EXISTS "service_role_all_${escapedTable}" ON public."${escapedTable}";
                 CREATE POLICY "service_role_all_${escapedTable}"
@@ -693,7 +746,6 @@ export async function createSupabaseTable(
                     TO service_role
                     USING (true)
                     WITH CHECK (true);
-                ${adminQueriesPolicySql}
             `
             await client.query(rlsText)
             await client.query(`NOTIFY pgrst, 'reload schema';`)
@@ -781,7 +833,7 @@ export async function deleteStaleRowsDirectPg(
         if (!client) {
             client = new Client({
                 connectionString: effectiveConnString,
-                ssl: { rejectUnauthorized: false },
+                ssl: getStrictPgSslOptions(),
                 connectionTimeoutMillis: 15000
             })
             await client.connect()
@@ -841,7 +893,7 @@ export async function deleteSpecificKeysDirectPg(
         if (!activeClient) {
             activeClient = new Client({
                 connectionString: effectiveConnString,
-                ssl: { rejectUnauthorized: false },
+                ssl: getStrictPgSslOptions(),
                 connectionTimeoutMillis: 15000
             })
             await activeClient.connect()
@@ -871,7 +923,7 @@ export async function deleteSpecificKeysDirectPg(
  * Resolves the effective PostgreSQL connection string (keeping the project ref aligned with sbConfig.url).
  */
 function resolveEffectivePgConnString(connectionString: string, sbConfig?: { url: string; key: string }): string {
-    let effectiveConnString = (connectionString || '').trim()
+    let effectiveConnString = stripSslModeParam((connectionString || '').trim())
     if (!effectiveConnString) return ''
     if (sbConfig?.url) {
         const urlMatch = sbConfig.url.match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i)

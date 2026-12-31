@@ -9,14 +9,17 @@
 import { createClient } from '@supabase/supabase-js';
 
 // ─── Oud (Lovable) ────────────────────────────────────────────────────────────
-const OLD_URL = 'https://lrgjeqsvgsxarneegzmd.supabase.co';
-const OLD_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyZ2plcXN2Z3N4YXJuZWVnem1kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkyMDgyODgsImV4cCI6MjA4NDc4NDI4OH0.KcAhdD4r15tX4FQ5ZKAdNs7-M0MTyXmH9TRpn8rQmFI';
-const EMAIL = 'kbpoel@solnederland.nl';
-const PASSWORD = 'Iselin13112010!';
+const OLD_URL = process.env.OLD_SUPABASE_URL || '';
+const OLD_ANON = process.env.OLD_SUPABASE_ANON_KEY || '';
+const EMAIL = process.env.OLD_ADMIN_EMAIL || '';
+const PASSWORD = process.env.OLD_ADMIN_PASSWORD || '';
 
 // ─── Nieuw (extern) ───────────────────────────────────────────────────────────
-const NEW_URL = 'https://sbngjpnvxwwlchenyhhy.supabase.co';
-const NEW_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'VUL_HIER_JE_SERVICE_ROLE_KEY_IN';
+const NEW_URL = process.env.VITE_SUPABASE_URL || 'https://sbngjpnvxwwlchenyhhy.supabase.co';
+const NEW_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!OLD_URL || !OLD_ANON || !EMAIL || !PASSWORD || !NEW_KEY) {
+  throw new Error('Stel OLD_SUPABASE_URL, OLD_SUPABASE_ANON_KEY, OLD_ADMIN_EMAIL, OLD_ADMIN_PASSWORD en SUPABASE_SERVICE_ROLE_KEY in via environment variables.');
+}
 
 // ─── Tabellen ─────────────────────────────────────────────────────────────────
 const TABLES = ['pgs_substances', 'bulk_storage_tanks'];

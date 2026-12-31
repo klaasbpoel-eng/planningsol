@@ -15,10 +15,10 @@ dotenv.config();
 
 // ─── SQL Server Configuratie (Lokaal) ───────────────────────────────────────
 const sqlConfig = {
-    user: process.env.SQL_USER || 'sa',             // Vul in of gebruik .env
-    password: process.env.SQL_PASSWORD || 'Secret123!', // Vul in of gebruik .env
-    database: process.env.SQL_DATABASE || 'MijnDatabase', // Vul in of gebruik .env
-    server: process.env.SQL_SERVER || 'localhost',  // Bijv. 'localhost' of '192.168.1.100'
+    user: process.env.SQL_USER || '',
+    password: process.env.SQL_PASSWORD || '',
+    database: process.env.SQL_DATABASE || '',
+    server: process.env.SQL_SERVER || 'localhost',
     pool: {
         max: 10,
         min: 0,

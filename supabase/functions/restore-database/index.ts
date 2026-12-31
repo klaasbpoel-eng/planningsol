@@ -85,6 +85,16 @@ Deno.serve(async (req) => {
         }
 
         const columns = Object.keys(rows[0]);
+        const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+        for (const col of columns) {
+          if (!IDENT_RE.test(col)) {
+            return new Response(
+              JSON.stringify({ error: `Ongeldige kolomnaam: ${col}` }),
+              { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+        const quotedCols = columns.map((c) => `"${c.replace(/"/g, '""')}"`).join(", ");
         const batchSize = 500;
         let totalInserted = 0;
 
@@ -101,7 +111,7 @@ Deno.serve(async (req) => {
           );
 
           await sql.unsafe(
-            `INSERT INTO public.${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES ${placeholders}`,
+            `INSERT INTO public.${table} (${quotedCols}) VALUES ${placeholders}`,
             values as any[]
           );
           totalInserted += batch.length;

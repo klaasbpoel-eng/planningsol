@@ -1,4 +1,13 @@
-import { ElectronAPI } from '@electron-toolkit/preload'
+export interface SafeElectronInfo {
+  process: {
+    versions: {
+      electron?: string
+      chrome?: string
+      node?: string
+      [key: string]: string | undefined
+    }
+  }
+}
 
 export interface SyncProgressData {
   queryId: string
@@ -36,7 +45,7 @@ export interface HealthCheckResult {
 
 declare global {
   interface Window {
-    electron: ElectronAPI
+    electron: SafeElectronInfo
     api: {
       connectDb: (config: any) => Promise<{ success: boolean; error?: string }>
       getDbStatus: () => Promise<{ connected: boolean }>

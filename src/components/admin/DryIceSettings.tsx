@@ -133,29 +133,9 @@ export function DryIceSettings() {
   };
 
   const handleResetTable = async () => {
-    setIsResetting(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("reset-dry-ice-orders");
-
-      if (error) {
-        throw error;
-      }
-
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-
-      toast.success("Tabel succesvol gereset", {
-        description: "De dry_ice_orders tabel is verwijderd en opnieuw aangemaakt.",
-      });
-    } catch (error: any) {
-      console.error("Error resetting table:", error);
-      toast.error("Fout bij resetten van tabel", {
-        description: error.message || "Er is een onbekende fout opgetreden.",
-      });
-    } finally {
-      setIsResetting(false);
-    }
+    toast.error("Destructieve tabel-reset is uitgeschakeld", {
+      description: "Het verwijderen van de productietabel is geblokkeerd voor dataveiligheid. Gebruik de reguliere jaar-opschoning indien nodig.",
+    });
   };
 
   return (

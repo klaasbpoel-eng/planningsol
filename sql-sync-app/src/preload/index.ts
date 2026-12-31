@@ -1,7 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
 
-// Custom APIs for renderer
+// Minimal read-only version metadata (no raw ipcRenderer exposed to renderer)
+const safeElectronInfo = {
+  process: {
+    versions: {
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node
+    }
+  }
+}
+
+// Explicitly allowlisted IPC APIs for renderer
 const api = {
   connectDb: (config: any) => ipcRenderer.invoke('sql:connect', config),
   getDbStatus: () => ipcRenderer.invoke('sql:status'),
@@ -43,16 +53,5 @@ const api = {
   }
 }
 
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
-  }
-} else {
-  // @ts-ignore
-  window.electron = electronAPI
-  // @ts-ignore
-  window.api = api
-}
+contextBridge.exposeInMainWorld('electron', safeElectronInfo)
+contextBridge.exposeInMainWorld('api', api)

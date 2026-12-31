@@ -1,13 +1,7 @@
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
-
 import fs from 'fs'
 import path from 'path'
 import { createClient } from '@supabase/supabase-js'
 import { app, Notification } from 'electron'
-import https from 'https'
-if (https.globalAgent && https.globalAgent.options) {
-    https.globalAgent.options.rejectUnauthorized = false
-}
 import { getSettings, addSyncLog, pullSavedQueriesFromCloud, updateQuerySyncMetadata, SavedQuery } from './store'
 import { connectToDatabase, executeQueryWithMeta, inferColumnsFromRowsAndMeta, createSupabaseTable, deleteStaleRowsDirectPg, deleteSpecificKeysDirectPg, openDirectPgClient, upsertBatchDiffOnlyDirectPg, normalizeEuropeanDatesInRows } from './db'
 
