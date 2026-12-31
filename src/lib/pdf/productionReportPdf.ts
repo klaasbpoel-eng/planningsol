@@ -234,14 +234,27 @@ function sizeTable(r: SolReport, s: LocSet, compact = false) {
   const sizes = Array.from(new Set([...s.emmen.sizeDistribution, ...s.tilburg.sizeDistribution].map((x) => x.size)));
   if (!sizes.length) return;
   const get = (k: ProdLocationKPI, size: string) => k.sizeDistribution.find((x) => x.size === size)?.count ?? 0;
-  const rows = sizes
+  const allRows = sizes
     .map((size) => ({ size, e: get(s.emmen, size), t: get(s.tilburg, size) }))
     .map((x) => ({ ...x, tot: x.e + x.t }))
     .sort((a, b) => b.tot - a.tot);
-  const grand = rows.reduce((a, x) => a + x.tot, 0);
-  r.section("Verdeling naar cilindergrootte", "Aantallen gevulde cilinders", 14 + (sizes.length + 1) * (compact ? 5.2 : 7));
-  const body = rows.map((x) => [SIZE_LABELS[x.size] ?? safe(x.size), fmt(x.e), fmt(x.t), fmt(x.tot), fmtShare(x.tot, grand)]);
-  body.push(["Totaal", fmt(rows.reduce((a, x) => a + x.e, 0)), fmt(rows.reduce((a, x) => a + x.t, 0)), fmt(grand), "100,0%"]);
+  const grand = allRows.reduce((a, x) => a + x.tot, 0);
+  const TOP_N = 12;
+  const shown = allRows.slice(0, TOP_N);
+  const rest = allRows.slice(TOP_N);
+  const subtitle = rest.length
+    ? `Top ${shown.length} van ${allRows.length} maten + overige · Aantallen gevulde cilinders`
+    : "Aantallen gevulde cilinders";
+  const body = shown.map((x) => [SIZE_LABELS[x.size] ?? safe(x.size), fmt(x.e), fmt(x.t), fmt(x.tot), fmtShare(x.tot, grand)]);
+  if (rest.length) {
+    const restE = rest.reduce((a, x) => a + x.e, 0);
+    const restT = rest.reduce((a, x) => a + x.t, 0);
+    const restTot = restE + restT;
+    body.push([`Overige maten (${rest.length})`, fmt(restE), fmt(restT), fmt(restTot), fmtShare(restTot, grand)]);
+  }
+  const totalIdx = body.length;
+  body.push(["Totaal", fmt(allRows.reduce((a, x) => a + x.e, 0)), fmt(allRows.reduce((a, x) => a + x.t, 0)), fmt(grand), "100,0%"]);
+  r.section("Verdeling naar cilindergrootte", subtitle, 14 + body.length * (compact ? 5.2 : 6.2));
   autoTable(r.doc, r.tableDefaults({
     head: [["Cilindergrootte", "Emmen", "Tilburg", "Totaal", "Aandeel"]],
     body,
@@ -255,7 +268,11 @@ function sizeTable(r: SolReport, s: LocSet, compact = false) {
     columnStyles: { 0: { halign: "left", cellWidth: 60 }, 3: { fontStyle: "bold" } },
     didParseCell: (d) => {
       if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
-      if (d.section === "body" && d.row.index === body.length - 1) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
+      if (d.section === "body" && rest.length > 0 && d.row.index === totalIdx - 1) {
+        d.cell.styles.fontStyle = "italic";
+        d.cell.styles.textColor = SOL.muted;
+      }
+      if (d.section === "body" && d.row.index === totalIdx) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
     },
   }));
   r.afterTable(compact ? 4.5 : 8);
@@ -1045,72 +1062,133 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
     r.afterTable(5.5);
   }
 
-  // ── Pagina 3: Gastypeverdeling + Side-by-side Cilindergrootte & Topklanten ──
-  if (input.toggles.gasTypes || input.toggles.sizeDistribution || input.toggles.topCustomers) {
+  // ── Pagina 4: Gastypeverdeling + Cilindergrootte (grafiek en tabel naast elkaar) ──
+  const hasSizes = input.toggles.sizeDistribution && (input.emmen.sizeDistribution.length > 0 || input.tilburg.sizeDistribution.length > 0);
+  const hasCust = input.toggles.topCustomers && input.total.topCustomers.length > 0;
+  if (input.toggles.gasTypes || hasSizes) {
     r.addPage();
     if (input.toggles.gasTypes) gasTypeTable(r, input, 12, String(prevYear), true);
-    const hasSizes = input.toggles.sizeDistribution && (input.emmen.sizeDistribution.length > 0 || input.tilburg.sizeDistribution.length > 0);
-    const hasCust = input.toggles.topCustomers && input.total.topCustomers.length > 0;
-    if (hasSizes && hasCust) {
-      const gap = 8;
-      const leftW = 120;
-      const rightW = r.contentW - leftW - gap;
-      const secY = r.beginSectionRow(52);
-      const ly = r.sectionAt(MARGIN, secY, leftW, "Cilindergrootte", "Verdeling Emmen vs. Tilburg");
+    if (hasSizes) {
       const sizes = Array.from(new Set([...input.emmen.sizeDistribution, ...input.tilburg.sizeDistribution].map((x) => x.size)));
       const getSz = (k: ProdLocationKPI, size: string) => k.sizeDistribution.find((x) => x.size === size)?.count ?? 0;
-      const szRows = sizes.map((size) => ({ size, e: getSz(input.emmen, size), t: getSz(input.tilburg, size) })).map((x) => ({ ...x, tot: x.e + x.t })).sort((a, b) => b.tot - a.tot);
-      const szGrand = szRows.reduce((a, x) => a + x.tot, 0) || 1;
-      const afterBars = r.hBarList(MARGIN, ly + 2, leftW, szRows.map((x) => ({ label: SIZE_LABELS[x.size] ?? safe(x.size), value: x.tot, color: x.size === "bundle" ? SOL.accent : SOL.blue })), szGrand);
+      const allSzRows = sizes
+        .map((size) => ({ size, e: getSz(input.emmen, size), t: getSz(input.tilburg, size) }))
+        .map((x) => ({ ...x, tot: x.e + x.t }))
+        .sort((a, b) => b.tot - a.tot);
+      const szGrand = allSzRows.reduce((a, x) => a + x.tot, 0) || 1;
+      const TOP_SIZES = 9;
+      const topSz = allSzRows.slice(0, TOP_SIZES);
+      const restSz = allSzRows.slice(TOP_SIZES);
+      const restE = restSz.reduce((a, x) => a + x.e, 0);
+      const restT = restSz.reduce((a, x) => a + x.t, 0);
+      const restTot = restE + restT;
+
+      const barItems = [
+        ...topSz.map((x) => ({
+          label: SIZE_LABELS[x.size] ?? safe(x.size),
+          value: x.tot,
+          color: x.size === "bundle" || parseLiters(x.size) >= 300 ? SOL.accent : SOL.blue,
+        })),
+        ...(restSz.length > 0 ? [{ label: `Overige maten (${restSz.length})`, value: restTot, color: SOL.blueTint }] : []),
+      ];
+      const tblBody = [
+        ...topSz.map((x) => [SIZE_LABELS[x.size] ?? safe(x.size), fmt(x.e), fmt(x.t), fmt(x.tot), fmtShare(x.tot, szGrand)]),
+        ...(restSz.length > 0 ? [[`Overige maten (${restSz.length})`, fmt(restE), fmt(restT), fmt(restTot), fmtShare(restTot, szGrand)]] : []),
+        ["Totaal", fmt(allSzRows.reduce((a, x) => a + x.e, 0)), fmt(allSzRows.reduce((a, x) => a + x.t, 0)), fmt(szGrand), "100,0%"],
+      ];
+      const szTotalIdx = tblBody.length - 1;
+      const barRowH = 5.4;
+      const neededBlockH = Math.max(barItems.length * barRowH + 5, (tblBody.length + 1) * 4.8 + 4);
+      const szSubtitle = restSz.length > 0
+        ? `Top ${topSz.length} van ${allSzRows.length} maten + overige · Verdeling Emmen vs. Tilburg`
+        : "Verdeling Emmen vs. Tilburg";
+      r.section("Cilindergrootte", szSubtitle, neededBlockH);
+
+      const blockTopY = r.y;
+      const gap = 9;
+      const leftW = 124;
+      const rx = MARGIN + leftW + gap;
+
+      // Links: horizontale staafgrafiek
+      const afterBarsY = r.hBarList(MARGIN, blockTopY + 3.0, leftW, barItems, szGrand, { rowH: barRowH, fontSize: 7.4 });
+      r.font("italic", 6.8);
+      r.text(SOL.muted);
+      r.doc.text("Goud/amber = bundels en pakketten (vanaf 300 L).", MARGIN, afterBarsY + 1.8);
+
+      // Rechts naast de grafiek: uitsplitsing Emmen vs. Tilburg
       autoTable(r.doc, r.tableDefaults({
-        startY: afterBars + 1.5,
+        startY: blockTopY,
         pageBreak: "avoid",
-        margin: { left: MARGIN, right: r.pageW - MARGIN - leftW, top: 18, bottom: 11 },
+        margin: { left: rx, right: MARGIN, top: 18, bottom: FOOTER_SPACE },
         head: [["Grootte", "Emmen", "Tilburg", "Totaal", "Aandeel"]],
-        body: [...szRows.map((x) => [SIZE_LABELS[x.size] ?? safe(x.size), fmt(x.e), fmt(x.t), fmt(x.tot), fmtShare(x.tot, szGrand)]), ["Totaal", fmt(szRows.reduce((a, x) => a + x.e, 0)), fmt(szRows.reduce((a, x) => a + x.t, 0)), fmt(szGrand), "100,0%"]],
-        styles: { font: "helvetica", fontSize: 7.1, cellPadding: { top: 0.95, bottom: 0.95, left: 1.3, right: 1.3 }, textColor: SOL.text, halign: "right" },
+        body: tblBody,
+        styles: { font: "helvetica", fontSize: 7.3, cellPadding: { top: 1.05, bottom: 1.05, left: 1.5, right: 1.5 }, textColor: SOL.text, halign: "right" },
         columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 3: { fontStyle: "bold" } },
         didParseCell: (d) => {
           if (d.section === "head" && d.column.index === 0) d.cell.styles.halign = "left";
-          if (d.section === "body" && d.row.index === szRows.length) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
+          if (d.section === "body" && restSz.length > 0 && d.row.index === szTotalIdx - 1) {
+            d.cell.styles.fontStyle = "italic";
+            d.cell.styles.textColor = SOL.muted;
+          }
+          if (d.section === "body" && d.row.index === szTotalIdx) { d.cell.styles.fillColor = SOL.totalRow; d.cell.styles.fontStyle = "bold"; }
         },
       }));
-
-      const rx = MARGIN + leftW + gap;
-      const cList = [...input.total.topCustomers].sort((a, b) => b.cylinders - a.cylinders).slice(0, 10);
-      const top3C = fmtShare(cList.slice(0, 3).reduce((a, c) => a + c.cylinders, 0), input.total.totalCylinders);
-      const ry = r.sectionAt(rx, secY, rightW, "Topklanten (Top 10)", `Top 3: ${top3C}`);
-      const findC = (k: ProdLocationKPI, name: string) => k.topCustomers.find((c) => c.name === name)?.cylinders ?? 0;
-      autoTable(r.doc, r.tableDefaults({
-        startY: ry,
-        pageBreak: "avoid",
-        margin: { left: rx, right: MARGIN, top: 18, bottom: 11 },
-        head: [["#", "Klant", "Type", "Emmen", "Tilburg", "Totaal", "Aandeel"]],
-        body: cList.map((c, i) => [String(i + 1), safe(c.name), classifyCustomerType(c.name), fmt(findC(input.emmen, c.name)), fmt(findC(input.tilburg, c.name)), fmt(c.cylinders), fmtShare(c.cylinders, input.total.totalCylinders)]),
-        styles: { font: "helvetica", fontSize: 7.0, cellPadding: { top: 0.9, bottom: 0.9, left: 1.2, right: 1.2 }, textColor: SOL.text, halign: "right" },
-        columnStyles: { 0: { halign: "center", cellWidth: 6, textColor: SOL.muted }, 1: { halign: "left", cellWidth: 46 }, 2: { halign: "center", cellWidth: 14 }, 5: { fontStyle: "bold" } },
-        didParseCell: (d) => {
-          if (d.section === "head") {
-            if (d.column.index === 1) d.cell.styles.halign = "left";
-            if (d.column.index === 0 || d.column.index === 2) d.cell.styles.halign = "center";
-            return;
-          }
-          if (d.column.index === 2) {
-            if (d.cell.raw === "Intern") { d.cell.styles.textColor = SOL.blue; d.cell.styles.fontStyle = "bold"; }
-            else if (d.cell.raw === "Verzamel") { d.cell.styles.textColor = SOL.muted; d.cell.styles.fontStyle = "italic"; }
-          }
-        },
-      }));
-    } else {
-      if (hasSizes) sizeTable(r, input);
-      if (hasCust) customerTable(r, input, 10, input.toggles.dryIce);
+      const szTblEndY = ((r.doc as any).lastAutoTable?.finalY ?? blockTopY) as number;
+      r.y = Math.max(afterBarsY + 4.5, szTblEndY + 4);
     }
   }
 
-  // ── Pagina 4: Meerjarentrend (grafiek + tabel) + Jaarconclusies + Toelichting ──
+  // ── Pagina 5: Topklanten (eigen pagina) + Meerjarentrend ──
   const trend = (input.multiYear ?? []).filter((t) => t.total > 0).sort((a, b) => a.year - b.year);
   const showTrend = input.toggles.multiYearTrend && trend.length > 1;
-  r.addPage();
+  if (hasCust) {
+    r.addPage();
+    const cList = [...input.total.topCustomers].sort((a, b) => b.cylinders - a.cylinders).slice(0, 10);
+    const top3C = fmtShare(cList.slice(0, 3).reduce((a, c) => a + c.cylinders, 0), input.total.totalCylinders);
+    const top10C = fmtShare(cList.reduce((a, c) => a + c.cylinders, 0), input.total.totalCylinders);
+    const withDry = input.toggles.dryIce && cList.some((c) => (c.dryIceKg ?? 0) > 0);
+    const findC = (k: ProdLocationKPI, name: string) => k.topCustomers.find((c) => c.name === name)?.cylinders ?? 0;
+    r.section("Topklanten (Top 10)", `Top 3: ${top3C} · Top 10: ${top10C} van totaalvolume`, 64);
+    const head = ["#", "Klant", "Type", "Emmen", "Tilburg", "Totaal", "Aandeel", ...(withDry ? ["Droogijs (kg)"] : [])];
+    autoTable(r.doc, r.tableDefaults({
+      startY: r.y,
+      pageBreak: "avoid",
+      head: [head],
+      body: cList.map((c, i) => [
+        String(i + 1),
+        safe(c.name),
+        classifyCustomerType(c.name),
+        fmt(findC(input.emmen, c.name)),
+        fmt(findC(input.tilburg, c.name)),
+        fmt(c.cylinders),
+        fmtShare(c.cylinders, input.total.totalCylinders),
+        ...(withDry ? [fmt(c.dryIceKg ?? 0)] : []),
+      ]),
+      styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 1.25, bottom: 1.25, left: 1.6, right: 1.6 }, textColor: SOL.text, halign: "right" },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 8, textColor: SOL.muted },
+        1: { halign: "left", cellWidth: withDry ? 96 : 114 },
+        2: { halign: "center", cellWidth: 18 },
+        5: { fontStyle: "bold" },
+      },
+      didParseCell: (d) => {
+        if (d.section === "head") {
+          if (d.column.index === 1) d.cell.styles.halign = "left";
+          if (d.column.index === 0 || d.column.index === 2) d.cell.styles.halign = "center";
+          return;
+        }
+        if (d.column.index === 2) {
+          if (d.cell.raw === "Intern") { d.cell.styles.textColor = SOL.blue; d.cell.styles.fontStyle = "bold"; }
+          else if (d.cell.raw === "Verzamel") { d.cell.styles.textColor = SOL.muted; d.cell.styles.fontStyle = "italic"; }
+        }
+      },
+    }));
+    r.afterTable(5.5);
+  } else {
+    r.addPage();
+  }
+
+  // ── Meerjarentrend (op dezelfde pagina onder Topklanten indien voldoende ruimte, anders automatisch nieuwe pagina) ──
   if (showTrend) {
     const fullTrend = trend.filter((t) => !(ytdMode && t.year === year && year === now.getFullYear()));
     const cagrText = fullTrend.length >= 2 && fullTrend[0].total > 0
@@ -1121,14 +1199,14 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
           return ` · Gem. groei (${fullTrend[0].year}-${fullTrend[fullTrend.length - 1].year}): ${fmtPct(cagr)}/jr`;
         })()
       : "";
-    r.section("Meerjarentrend", `Volledige kalenderjaren; lopend jaar t/m vandaag${cagrText}`, 54);
+    r.section("Meerjarentrend", `Volledige kalenderjaren; lopend jaar t/m vandaag${cagrText}`, 62);
     const gap = 8;
     const chartW = 108;
     const trendStartY = r.y;
     r.barChart({
       x: MARGIN,
       width: chartW,
-      height: 44,
+      height: 42,
       categories: trend.map((t) => (ytdMode && t.year === year && year === now.getFullYear() ? `${t.year} (YTD)` : String(t.year))),
       series: [
         { label: "SOL Emmen", color: SOL.blue, values: trend.map((t) => t.emmen) },
@@ -1158,8 +1236,8 @@ export async function generateYearlyReportPDF(rawInput: YearlyReportPdfInput): P
     r.y = Math.max(chartEndY, tblEndY + 3.5);
   }
 
-  // Strategische jaarconclusies (2 gestructureerde kaarten naast elkaar met gepaarde hoogte)
-  r.section("Jaarconclusies & aandachtspunten voor volgend jaar", "Gebaseerd op geregistreerde jaarcijfers", 26);
+  // Strategische jaarconclusies (op nieuwe slotpagina als de huidige pagina al gevuld is)
+  r.section("Jaarconclusies & aandachtspunten voor volgend jaar", "Gebaseerd op geregistreerde jaarcijfers", 78);
   const sortedYearCust = [...input.total.topCustomers].sort((a, b) => b.cylinders - a.cylinders);
   const extYearTop = sortedYearCust.find((c) => classifyCustomerType(c.name) === "Extern") ?? sortedYearCust[0];
   const gTop3Year = [...input.total.gasTypeDistribution].sort((a, b) => b.count - a.count).slice(0, 3);

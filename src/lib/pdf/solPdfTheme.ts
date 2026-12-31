@@ -1297,26 +1297,35 @@ export class SolReport {
     this.hasContentOnPage = true;
   }
 
-  /** Horizontale staafjes-lijst (bijv. top-gastypen) op een vaste positie. */
-  hBarList(x: number, y: number, w: number, items: { label: string; value: number; color?: RGB }[], total: number) {
+  /** Horizontale staafjes-lijst (bijv. top-gastypen of cilindergroottes) op een vaste positie. */
+  hBarList(
+    x: number,
+    y: number,
+    w: number,
+    items: { label: string; value: number; color?: RGB }[],
+    total: number,
+    opts?: { rowH?: number; fontSize?: number },
+  ) {
     const { doc } = this;
     const max = Math.max(...items.map((i) => i.value), 1);
-    const rowH = 6.4;
+    const rowH = opts?.rowH ?? 6.4;
+    const fontSize = opts?.fontSize ?? 7.8;
+    const shareSize = Math.max(6.8, fontSize - 0.6);
     items.forEach((it, i) => {
       const yy = y + i * rowH;
-      this.font("normal", 7.8);
+      this.font("normal", fontSize);
       this.text(SOL.text);
       const label = doc.splitTextToSize(safe(it.label), w * 0.62)[0] as string;
       doc.text(label, x, yy);
-      this.font("bold", 7.8);
+      this.font("bold", fontSize);
       doc.text(`${fmt(it.value)}`, x + w - 13, yy, { align: "right" });
-      this.font("normal", 7.2);
+      this.font("normal", shareSize);
       this.text(SOL.muted);
       doc.text(fmtShare(it.value, total), x + w, yy, { align: "right" });
       this.fill(SOL.panel);
-      doc.rect(x, yy + 1.2, w, 1.5, "F");
+      doc.rect(x, yy + 1.15, w, 1.45, "F");
       this.fill(it.color ?? SOL.blue);
-      doc.rect(x, yy + 1.2, (it.value / max) * w, 1.5, "F");
+      doc.rect(x, yy + 1.15, (it.value / max) * w, 1.45, "F");
     });
     return y + items.length * rowH;
   }

@@ -35,7 +35,8 @@ import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useYearlyTargetsSetting } from "@/hooks/useYearlyTargetsSetting";
 import { calendarYearProgress, reportChange, targetProgress } from "@/lib/reportPresentation";
 import { mapProductionLocation, matchesPressureFilter, summarizePressureSplit, type PressureFilter, type PressureSplitSummary } from "@/lib/productionMetrics";
-import { classifyReportCustomer, groupByCustomer } from "@/lib/customerNormalize";
+import { buildCustomerMovement, classifyReportCustomer, groupByCustomer, normalizeKlant, type CustomerMovementSummary } from "@/lib/customerNormalize";
+import { CustomerMovementDialog, type CustomerMovementTab } from "./CustomerMovementDialog";
 import { fetchCachedDryIceEfficiency, fetchCachedProductiePeriodAgg } from "@/lib/productieReportCache";
 import { toast } from "sonner";
 
@@ -65,7 +66,7 @@ interface YearLocationKPI {
   avgCylindersPerOrder: number;
   totalDryIceKg: number;
   dryIceOrders: number;
-  topCustomers: { name: string; cylinders: number }[];
+  topCustomers: { name: string; cylinders: number; topProducts?: string[] }[];
   allCustomerNames: string[];
   gasTypeDistribution: GasTypeItem[];
   sizeDistribution: SizeItem[];
@@ -174,6 +175,11 @@ export function YearlyReport({
   const [editingTargets, setEditingTargets] = useState(false);
   const [targetInputs, setTargetInputs] = useState({ emmen: "", tilburg: "" });
   const [cumulativeMode, setCumulativeMode] = useState(false);
+  const [movementModal, setMovementModal] = useState<{
+    locationLabel: string;
+    tab: CustomerMovementTab;
+    movement: CustomerMovementSummary;
+  } | null>(null);
 
   useEffect(() => {
     localStorage.setItem(TOGGLES_STORAGE_KEY, JSON.stringify(toggles));
@@ -309,11 +315,32 @@ export function YearlyReport({
       orders: d.orders,
     }));
 
-    // Top customers + all unique normalized names
+    // Top customers + all unique normalized names (+ top 3 products per customer)
     const { totals: custMap, labels: custLabels } = groupByCustomer(rows, (r) => r.Klant, (r) => Number(r.Aantal) || 0);
+    const custProductMap = new Map<string, Map<string, number>>();
+    for (const row of rows) {
+      const cKey = normalizeKlant(row.Klant);
+      const prod = (row.Product || "").trim();
+      if (!prod) continue;
+      let pm = custProductMap.get(cKey);
+      if (!pm) {
+        pm = new Map();
+        custProductMap.set(cKey, pm);
+      }
+      pm.set(prod, (pm.get(prod) || 0) + (Number(row.Aantal) || 0));
+    }
     const topCustomers = Array.from(custMap.entries())
       .sort((a, b) => b[1] - a[1])
-      .map(([key, cylinders]) => ({ name: custLabels.get(key) || key, cylinders }));
+      .map(([key, cylinders]) => {
+        const pm = custProductMap.get(key);
+        const topProducts = pm
+          ? Array.from(pm.entries())
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 3)
+              .map(([p]) => p)
+          : [];
+        return { name: custLabels.get(key) || key, cylinders, topProducts };
+      });
     const allCustomerNames = Array.from(custMap.keys()).map((key) => custLabels.get(key) || key);
 
     // Gas types
@@ -396,16 +423,39 @@ export function YearlyReport({
     load();
   }, [fromDate, toDate, prevFromDate, prevToDate, hideDigital, hideExternal, italyConfig, pressureFilter]);
 
+  const mergeCustomerLists = (
+    a: { name: string; cylinders: number; topProducts?: string[] }[],
+    b: { name: string; cylinders: number; topProducts?: string[] }[],
+  ) => {
+    const map = new Map<string, { name: string; bestQty: number; cylinders: number; products: Set<string> }>();
+    for (const c of [...a, ...b]) {
+      const key = normalizeKlant(c.name);
+      const ex = map.get(key);
+      if (!ex) {
+        map.set(key, {
+          name: c.name,
+          bestQty: c.cylinders,
+          cylinders: c.cylinders,
+          products: new Set(c.topProducts ?? []),
+        });
+      } else {
+        if (c.cylinders > ex.bestQty) {
+          ex.name = c.name;
+          ex.bestQty = c.cylinders;
+        }
+        ex.cylinders += c.cylinders;
+        (c.topProducts ?? []).forEach((p) => ex.products.add(p));
+      }
+    }
+    return Array.from(map.values())
+      .map((x) => ({ name: x.name, cylinders: x.cylinders, topProducts: Array.from(x.products).slice(0, 3) }))
+      .sort((x, y) => y.cylinders - x.cylinders);
+  };
+
   const totalData = useMemo((): YearLocationKPI | null => {
     if (!emmenData || !tilburgData) return null;
 
-    const customerMap = new Map<string, number>();
-    [...emmenData.topCustomers, ...tilburgData.topCustomers].forEach((c) => {
-      customerMap.set(c.name, (customerMap.get(c.name) || 0) + c.cylinders);
-    });
-    const mergedCustomers = Array.from(customerMap.entries())
-      .map(([name, cylinders]) => ({ name, cylinders }))
-      .sort((a, b) => b.cylinders - a.cylinders);
+    const mergedCustomers = mergeCustomerLists(emmenData.topCustomers, tilburgData.topCustomers);
 
     const gasMap = new Map<string, { color: string; count: number }>();
     [...emmenData.gasTypeDistribution, ...tilburgData.gasTypeDistribution].forEach((g) => {
@@ -414,8 +464,7 @@ export function YearlyReport({
     });
     const mergedGas = Array.from(gasMap.entries())
       .map(([name, d]) => ({ name, ...d }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+      .sort((a, b) => b.count - a.count);
 
     const sizeMap = new Map<string, number>();
     [...emmenData.sizeDistribution, ...tilburgData.sizeDistribution].forEach((s) => {
@@ -458,6 +507,15 @@ export function YearlyReport({
 
   const prevTotalData = useMemo((): YearLocationKPI | null => {
     if (!prevEmmenData || !prevTilburgData) return null;
+    const mergedCustomers = mergeCustomerLists(prevEmmenData.topCustomers, prevTilburgData.topCustomers);
+    const gasMap = new Map<string, { color: string; count: number }>();
+    [...prevEmmenData.gasTypeDistribution, ...prevTilburgData.gasTypeDistribution].forEach((g) => {
+      const ex = gasMap.get(g.name) || { color: g.color, count: 0 };
+      gasMap.set(g.name, { color: ex.color, count: ex.count + g.count });
+    });
+    const mergedGas = Array.from(gasMap.entries())
+      .map(([name, d]) => ({ name, ...d }))
+      .sort((a, b) => b.count - a.count);
     const totalCyl = prevEmmenData.totalCylinders + prevTilburgData.totalCylinders;
     const totalOrders = prevEmmenData.cylinderOrders + prevTilburgData.cylinderOrders;
     return {
@@ -468,9 +526,9 @@ export function YearlyReport({
       avgCylindersPerOrder: totalOrders > 0 ? Math.round((totalCyl / totalOrders) * 10) / 10 : 0,
       totalDryIceKg: prevEmmenData.totalDryIceKg + prevTilburgData.totalDryIceKg,
       dryIceOrders: prevEmmenData.dryIceOrders + prevTilburgData.dryIceOrders,
-      topCustomers: [],
-      allCustomerNames: Array.from(new Set([...prevEmmenData.allCustomerNames, ...prevTilburgData.allCustomerNames])),
-      gasTypeDistribution: [],
+      topCustomers: mergedCustomers,
+      allCustomerNames: mergedCustomers.map((c) => c.name),
+      gasTypeDistribution: mergedGas,
       sizeDistribution: [],
       monthlyBreakdown: MONTH_LABELS.map((lbl, i) => ({ month: i + 1, label: lbl, cylinders: 0, orders: 0 })),
     };
@@ -891,17 +949,34 @@ export function YearlyReport({
         {/* Gas Type Distribution */}
         {toggles.gasTypes && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              <BarChart3 className="h-3 w-3" />
-              Top gassoorten
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              <span className="flex items-center gap-1.5">
+                <BarChart3 className="h-3 w-3" />
+                Top gassoorten
+              </span>
+              {prevData && (
+                <span className="text-[10px] font-normal normal-case tracking-normal text-muted-foreground/80">
+                  aandeel · t.o.v. {prevYear} (pp)
+                </span>
+              )}
             </div>
             <div className="space-y-1.5">
               {data.gasTypeDistribution.length > 0 ? (
                 data.gasTypeDistribution.slice(0, 5).map((g) => {
-                  const pct = totalGas > 0 ? Math.round((g.count / totalGas) * 100) : 0;
+                  const exactPct = totalGas > 0 ? (g.count / totalGas) * 100 : 0;
+                  const pct = Math.round(exactPct);
                   const prevG = prevData?.gasTypeDistribution.find((x) => x.name === g.name);
-                  const prevPct = prevG && prevTotalGas > 0 ? (prevG.count / prevTotalGas) * 100 : 0;
-                  const ppDelta = prevData ? Math.round(pct - prevPct) : null;
+                  const prevCount = prevG?.count ?? 0;
+                  const exactPrevPct = prevTotalGas > 0 ? (prevCount / prevTotalGas) * 100 : 0;
+                  const prevPctRounded = Math.round(exactPrevPct);
+                  const ppDelta = prevData ? Math.round(exactPct - exactPrevPct) : null;
+                  const ppLabel = ppDelta === null ? "" : ppDelta > 0 ? `+${ppDelta}pp` : `${ppDelta}pp`;
+                  const ppTone =
+                    ppDelta === null || ppDelta === 0
+                      ? "text-muted-foreground/70"
+                      : ppDelta > 0
+                        ? "text-success"
+                        : "text-destructive";
                   return (
                     <div key={g.name} className="space-y-0.5">
                       <div className="flex items-center justify-between text-xs">
@@ -909,12 +984,39 @@ export function YearlyReport({
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
                           <span className="truncate">{g.name}</span>
                         </span>
-                        <span className="flex items-center gap-1.5 font-mono font-medium shrink-0 ml-2">
-                          {pct}%
-                          {ppDelta !== null && ppDelta !== 0 && (
-                            <span className={`text-[10px] font-normal ${ppDelta > 0 ? "text-success" : "text-destructive"}`}>
-                              {ppDelta > 0 ? `+${ppDelta}` : ppDelta}pp
-                            </span>
+                        <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums shrink-0 ml-2">
+                          <span>{pct}%</span>
+                          {ppDelta !== null && (
+                            <TooltipProvider delayDuration={150}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span
+                                    tabIndex={0}
+                                    className={`inline-block min-w-[2.4rem] text-right text-[10px] font-normal underline decoration-dotted underline-offset-2 cursor-help ${ppTone}`}
+                                  >
+                                    {ppLabel}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" align="end" className="text-xs max-w-[240px] space-y-1">
+                                  <p className="font-semibold text-foreground">{g.name}</p>
+                                  <p className="tabular-nums">
+                                    Aandeel {selectedYear}: <span className="font-medium">{pct}%</span> ({formatNumber(g.count, 0)} cil.)
+                                  </p>
+                                  <p className="tabular-nums text-muted-foreground">
+                                    Aandeel {prevYear}: <span className="font-medium text-foreground">{prevPctRounded}%</span> ({formatNumber(prevCount, 0)} cil.)
+                                  </p>
+                                  <p className="tabular-nums">
+                                    Verschil:{" "}
+                                    <span className={`font-medium ${ppTone}`}>
+                                      {ppDelta > 0 ? `+${ppDelta}` : ppDelta} procentpunt
+                                    </span>
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground border-t border-border/60 pt-1">
+                                    Procentpunt (pp) is het verschil in aandeel tussen {selectedYear} en {prevYear}, niet de volumegroei in %.
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           )}
                         </span>
                       </div>
@@ -1079,30 +1181,88 @@ export function YearlyReport({
         {/* Customer movement: new / returning / lost (externe klanten) */}
         {toggles.newCustomers && prevData && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              <Users className="h-3 w-3" />
-              Externe klantbeweging t.o.v. {prevYear}
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              <span className="flex items-center gap-1.5">
+                <Users className="h-3 w-3" />
+                Externe klantbeweging t.o.v. {prevYear}
+              </span>
+              <span className="text-[10px] font-normal normal-case tracking-normal text-primary/80 dark:text-sol-sky">
+                Klik voor details
+              </span>
             </div>
             {(() => {
-              const current = new Set(data.allCustomerNames.filter((n) => classifyReportCustomer(n) === "extern"));
-              const prev = new Set(prevData.allCustomerNames.filter((n) => classifyReportCustomer(n) === "extern"));
-              const newC = [...current].filter((n) => !prev.has(n)).length;
-              const returning = [...current].filter((n) => prev.has(n)).length;
-              const lost = [...prev].filter((n) => !current.has(n)).length;
+              const otherCur =
+                data.location === "sol_emmen"
+                  ? tilburgData?.topCustomers
+                  : data.location === "sol_tilburg"
+                    ? emmenData?.topCustomers
+                    : undefined;
+              const otherPrev =
+                data.location === "sol_emmen"
+                  ? prevTilburgData?.topCustomers
+                  : data.location === "sol_tilburg"
+                    ? prevEmmenData?.topCustomers
+                    : undefined;
+              const otherLabel =
+                data.location === "sol_emmen"
+                  ? "Tilburg"
+                  : data.location === "sol_tilburg"
+                    ? "Emmen"
+                    : undefined;
+              const movement = buildCustomerMovement({
+                current: data.topCustomers,
+                previous: prevData.topCustomers,
+                otherLocationLabel: otherLabel,
+                otherLocationCurrent: otherCur,
+                otherLocationPrevious: otherPrev,
+              });
+              const openTab = (tab: CustomerMovementTab) =>
+                setMovementModal({
+                  locationLabel: data.label,
+                  tab,
+                  movement,
+                });
               return (
                 <div className="grid grid-cols-3 gap-1.5">
-                  <div className="bg-success/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold tabular-nums text-success">{newC}</div>
-                    <div className="text-[10px] text-muted-foreground">Nieuw</div>
-                  </div>
-                  <div className="bg-muted/30 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold tabular-nums">{returning}</div>
-                    <div className="text-[10px] text-muted-foreground">Terugkerend</div>
-                  </div>
-                  <div className="bg-destructive/10 rounded-lg p-2 text-center">
-                    <div className="text-base font-bold tabular-nums text-destructive">{lost}</div>
-                    <div className="text-[10px] text-muted-foreground">Verloren</div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openTab("new")}
+                    className="bg-success/10 hover:bg-success/15 border border-success/20 hover:border-success/45 rounded-md p-2 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <div className="text-base font-bold tabular-nums text-success">{movement.newCustomers.length}</div>
+                    <div className="text-[10px] font-medium text-foreground/80">Nieuw</div>
+                    <div className="text-[10px] font-mono tabular-nums text-success/90 mt-0.5">
+                      +{formatNumber(movement.totalNewCylinders, 0)} cil.
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openTab("returning")}
+                    className="bg-secondary/50 hover:bg-secondary/80 border border-border/80 hover:border-primary/45 rounded-md p-2 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <div className="text-base font-bold tabular-nums text-foreground">{movement.returningCustomers.length}</div>
+                    <div className="text-[10px] font-medium text-foreground/80">Terugkerend</div>
+                    <div
+                      className={cnReport(
+                        "text-[10px] font-mono tabular-nums mt-0.5",
+                        movement.netReturningDelta >= 0 ? "text-success" : "text-destructive",
+                      )}
+                    >
+                      {movement.netReturningDelta > 0 ? "+" : ""}
+                      {formatNumber(movement.netReturningDelta, 0)} cil.
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openTab("lost")}
+                    className="bg-destructive/10 hover:bg-destructive/15 border border-destructive/20 hover:border-destructive/45 rounded-md p-2 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <div className="text-base font-bold tabular-nums text-destructive">{movement.lostCustomers.length}</div>
+                    <div className="text-[10px] font-medium text-foreground/80">Verloren</div>
+                    <div className="text-[10px] font-mono tabular-nums text-destructive/90 mt-0.5">
+                      -{formatNumber(movement.totalLostCylinders, 0)} cil.
+                    </div>
+                  </button>
                 </div>
               );
             })()}
@@ -1465,6 +1625,19 @@ export function YearlyReport({
           </div>
         )}
       </CardContent>
+      {movementModal && (
+        <CustomerMovementDialog
+          open={Boolean(movementModal)}
+          onOpenChange={(open) => {
+            if (!open) setMovementModal(null);
+          }}
+          locationLabel={movementModal.locationLabel}
+          selectedYear={selectedYear}
+          prevYear={prevYear}
+          initialTab={movementModal.tab}
+          movement={movementModal.movement}
+        />
+      )}
     </Card>
   );
 }
