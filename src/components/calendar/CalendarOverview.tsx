@@ -1299,29 +1299,29 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
   const getDryIceStatusColor = (status: string) => {
     switch (status) {
       case "completed":
-        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200";
+        return "bg-primary/[0.06] text-primary/85 border border-primary/20 dark:bg-primary/15 dark:text-sol-sky/90 dark:border-primary/30";
       case "in_progress":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200";
+        return "bg-primary/[0.12] text-primary border border-primary/35 dark:bg-primary/25 dark:text-sol-sky dark:border-primary/50";
       case "pending":
-        return "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200";
+        return "bg-dryice/[0.11] text-[#0c4a5e] border border-dryice/35 dark:bg-dryice/20 dark:text-sky-100 dark:border-dryice/45";
       case "cancelled":
-        return "bg-muted text-muted-foreground";
+        return "bg-muted text-muted-foreground border border-border/70";
       default:
-        return "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200";
+        return "bg-dryice/[0.11] text-[#0c4a5e] border border-dryice/35 dark:bg-dryice/20 dark:text-sky-100 dark:border-dryice/45";
     }
   };
   const getGasCylinderStatusColor = (status: string) => {
     switch (status) {
       case "completed":
-        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200";
+        return "bg-primary/[0.06] text-primary/85 border border-primary/20 dark:bg-primary/15 dark:text-sol-sky/90 dark:border-primary/30";
       case "in_progress":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200";
+        return "bg-primary/[0.12] text-primary border border-primary/35 dark:bg-primary/25 dark:text-sol-sky dark:border-primary/50";
       case "pending":
-        return "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200";
+        return "bg-sol-coral/[0.10] text-[#7c2d12] border border-sol-coral/35 dark:bg-sol-coral/20 dark:text-orange-100 dark:border-sol-coral/45";
       case "cancelled":
-        return "bg-muted text-muted-foreground";
+        return "bg-muted text-muted-foreground border border-border/70";
       default:
-        return "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200";
+        return "bg-sol-coral/[0.10] text-[#7c2d12] border border-sol-coral/35 dark:bg-sol-coral/20 dark:text-orange-100 dark:border-sol-coral/45";
     }
   };
   const getGasCylinderStatusLabel = (status: string) => {
@@ -1377,13 +1377,13 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
   const getTaskStatusColor = (status: string) => {
     switch (status) {
       case "completed":
-        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200";
+        return "bg-primary/[0.06] text-primary/85 border border-primary/20 hover:bg-primary/[0.11] dark:bg-primary/15 dark:text-sol-sky/90 dark:border-primary/30";
       case "in_progress":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200";
+        return "bg-primary/[0.13] text-primary border border-primary/35 hover:bg-primary/[0.18] dark:bg-primary/25 dark:text-sol-sky dark:border-primary/50";
       case "pending":
-        return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200";
+        return "bg-[#fdf8e4] text-[#6b4f05] border border-[#e3c155] hover:bg-[#faf0c8] dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-700/60";
       default:
-        return "bg-muted text-muted-foreground";
+        return "bg-muted text-muted-foreground border border-border/70";
     }
   };
 
@@ -1435,16 +1435,16 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
     return employeeColorMap.get(userId) || "bg-muted";
   };
   const getTypeColor = (type: string, status: string) => {
-    if (status === "pending") return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200";
+    if (status === "pending") return "bg-[#fdf8e4] text-[#6b4f05] border border-[#e3c155] hover:bg-[#faf0c8] dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-700/60";
     switch (type) {
       case "vacation":
-        return "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200";
+        return "bg-success/[0.10] text-[#14532d] border border-success/30 hover:bg-success/[0.16] dark:bg-success/20 dark:text-emerald-100 dark:border-success/45";
       case "sick":
-        return "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200";
+        return "bg-destructive/[0.09] text-[#7a1030] border border-destructive/30 hover:bg-destructive/[0.15] dark:bg-destructive/20 dark:text-rose-100 dark:border-destructive/45";
       case "personal":
-        return "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200";
+        return "bg-secondary text-secondary-foreground border border-primary/20 hover:bg-secondary/80 dark:bg-secondary/80 dark:text-foreground dark:border-border";
       default:
-        return "bg-muted text-muted-foreground";
+        return "bg-muted text-muted-foreground border border-border/70";
     }
   };
   const getTypeLabel = (type: string) => {
@@ -1651,85 +1651,77 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
 
     const sortedGroups = Object.values(groupedItems).sort((a, b) => a.date.getTime() - b.date.getTime());
     if (sortedGroups.length === 0) {
-      return <div className="text-center text-muted-foreground py-16 bg-muted/30 rounded-xl animate-fade-in">
-        <List className="h-12 w-12 mx-auto mb-3 opacity-30" />
-        <p className="font-medium">Geen items gevonden</p>
-        <p className="text-sm opacity-70">Pas de filters aan om items te zien</p>
+      return <div className="text-center text-muted-foreground py-16 bg-secondary/35 border border-border/75 rounded-md">
+        <List className="h-10 w-10 mx-auto mb-3 text-primary/35" />
+        <p className="font-semibold text-foreground">Geen items gevonden</p>
+        <p className="text-sm text-muted-foreground mt-1">Pas de filters aan of kies een andere periode</p>
       </div>;
     }
-    return <div className="space-y-4">
+    return <div className="space-y-3">
       {sortedGroups.map(({
         date,
         items
-      }, groupIndex) => <motion.div key={format(date, "yyyy-MM-dd")} className="rounded-xl border border-border/50 overflow-hidden" initial={{
+      }, groupIndex) => <motion.div key={format(date, "yyyy-MM-dd")} className={cn("rounded-md border overflow-hidden bg-card", isToday(date) ? "border-primary/65 ring-1 ring-primary/20" : "border-border/80")} initial={{
         opacity: 0,
-        y: 20
+        y: 8
       }} animate={{
         opacity: 1,
         y: 0
       }} transition={{
-        duration: 0.3,
-        delay: groupIndex * 0.05
+        duration: 0.18,
+        delay: Math.min(groupIndex * 0.03, 0.15)
       }}>
           {/* Date Header */}
-          <div className={cn("px-4 py-3 flex items-center gap-3 font-medium", isToday(date) ? "bg-primary/10 text-primary" : "bg-muted/30 text-foreground")}>
-            <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center text-lg font-bold", isToday(date) ? "bg-primary text-primary-foreground" : "bg-background border")}>
+          <div className={cn("px-4 py-2.5 flex items-center gap-3 font-medium border-b", isToday(date) ? "bg-primary text-primary-foreground border-primary" : "bg-secondary/50 text-foreground border-border/75")}>
+            <div className={cn("w-9 h-9 rounded-[4px] flex items-center justify-center text-base font-bold tabular-nums", isToday(date) ? "bg-white/15 text-primary-foreground ring-1 ring-sol-gold/70" : "bg-card text-primary border border-border/80")}>
               {format(date, "d")}
             </div>
             <div>
-              <div className="capitalize">{format(date, "EEEE", {
+              <div className="capitalize font-semibold">{format(date, "EEEE", {
                 locale: nl
               })}</div>
-              <div className="text-xs text-muted-foreground">{format(date, "d MMMM yyyy", {
+              <div className={cn("text-xs tabular-nums", isToday(date) ? "text-primary-foreground/80" : "text-muted-foreground")}>{format(date, "d MMMM yyyy", {
                 locale: nl
               })}</div>
             </div>
-            <Badge variant="outline" className="text-[10px] font-semibold uppercase tracking-wider ml-2">
+            <Badge variant="outline" className={cn("text-[10px] font-mono font-semibold uppercase tracking-wider ml-2 tabular-nums", isToday(date) ? "border-white/30 text-primary-foreground bg-white/10" : "border-primary/25 text-primary bg-primary/5")}>
               Wk {getWeek(date, { weekStartsOn: 1 })}
             </Badge>
-            {isToday(date) && <Badge variant="secondary" className="ml-auto text-xs">Vandaag</Badge>}
+            {isToday(date) && <Badge className="ml-auto text-[11px] font-semibold bg-sol-gold text-[#172336] hover:bg-sol-gold border-0">Vandaag</Badge>}
           </div>
 
           {/* Items for this date */}
-          <div className="divide-y divide-border/50">
-            {items.map((calendarItem, index) => {
+          <div className="divide-y divide-border/65">
+            {items.map((calendarItem) => {
               if (calendarItem.type === "timeoff") {
                 const request = calendarItem.data;
                 return <CalendarItemPreview key={`timeoff-${request.id}`} item={request} type="timeoff" side="right">
-                  <motion.div initial={{
-                    opacity: 0,
-                    x: -20
-                  }} animate={{
-                    opacity: 1,
-                    x: 0
-                  }} transition={{
-                    duration: 0.25,
-                    delay: groupIndex * 0.05 + index * 0.03
-                  }} onClick={e => handleItemClick(calendarItem, e)} className="p-4 hover:bg-muted/30 cursor-pointer transition-colors flex items-center gap-4">
-                    <div className={cn("w-1 h-12 rounded-full", getTypeColor(request.type, request.status).split(" ")[0])} />
+                  <div onClick={e => handleItemClick(calendarItem, e)} className="px-4 py-3 hover:bg-primary/[0.03] cursor-pointer transition-colors flex items-center gap-3.5">
+                    <div className="h-8 w-8 rounded-md bg-success/12 text-success flex items-center justify-center shrink-0">
+                      <Palmtree className="h-4 w-4" />
+                    </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Palmtree className="h-4 w-4 text-primary flex-shrink-0" />
-                        <span className="font-medium truncate">{getEmployeeName(request)}</span>
-                        <Badge variant="outline" className={cn("text-xs flex-shrink-0", getTypeColor(request.type, request.status))}>
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="font-semibold text-foreground truncate">{getEmployeeName(request)}</span>
+                        <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", getTypeColor(request.type, request.status))}>
                           {getLeaveTypeLabel(request)}
                         </Badge>
                       </div>
-                      <div className="text-sm text-muted-foreground flex items-center gap-2">
+                      <div className="text-xs text-muted-foreground flex items-center gap-2 tabular-nums">
                         <span>{format(parseISO(request.start_date), "d MMM", {
                           locale: nl
                         })} — {format(parseISO(request.end_date), "d MMM", {
                           locale: nl
                         })}</span>
-                        {request.day_part && request.day_part !== "full_day" && <span className="flex items-center gap-1 text-xs">
-                          {request.day_part === "morning" ? <Sun className="h-3 w-3" /> : <Sunset className="h-3 w-3" />}
+                        {request.day_part && request.day_part !== "full_day" && <span className="flex items-center gap-1">
+                          {request.day_part === "morning" ? <Sun className="h-3 w-3 text-warning" /> : <Sunset className="h-3 w-3 text-warning" />}
                           {getDayPartLabel(request.day_part)}
                         </span>}
                       </div>
-                      {request.reason && <div className="text-xs text-muted-foreground/70 mt-1 truncate italic">{request.reason}</div>}
+                      {request.reason && <div className="text-xs text-muted-foreground/80 mt-0.5 truncate italic">{request.reason}</div>}
                     </div>
                     <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(request.profile?.id || request.profile_id || request.user_id))} />
-                  </motion.div>
+                  </div>
                 </CalendarItemPreview>;
               } else if (calendarItem.type === "task") {
                 const task = calendarItem.data;
@@ -1737,29 +1729,30 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                   <ContextMenuTrigger asChild>
                     <div>
                       <CalendarItemPreview item={task} type="task" side="right">
-                        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: groupIndex * 0.05 + index * 0.03 }} onClick={e => handleItemClick(calendarItem, e)} className="p-4 hover:bg-muted/30 cursor-pointer transition-colors flex items-center gap-4">
-                          <div className="w-1 h-12 rounded-full" style={{ backgroundColor: task.task_type?.color || "#888" }} />
+                        <div onClick={e => handleItemClick(calendarItem, e)} className="px-4 py-3 hover:bg-primary/[0.03] cursor-pointer transition-colors flex items-center gap-3.5">
+                          <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            {task.status === "completed" ? <CheckCircle2 className="h-4 w-4 text-success" /> : <ClipboardList className="h-4 w-4" />}
+                          </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <ClipboardList className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                              <span className="font-medium truncate">{task.title || task.task_type?.name || "Taak"}</span>
-                              <Badge variant="outline" className={cn("text-xs flex-shrink-0", getTaskStatusColor(task.status))}>
+                            <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                              <span className="font-semibold text-foreground truncate">{task.title || task.task_type?.name || "Taak"}</span>
+                              <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", getTaskStatusColor(task.status))}>
                                 {task.status === "pending" ? "Te doen" : task.status === "in_progress" ? "Bezig" : "Voltooid"}
                               </Badge>
-                              <Badge variant="outline" className={cn("text-xs flex-shrink-0", getTaskPriorityColor(task.priority))}>
+                              <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", getTaskPriorityColor(task.priority))}>
                                 {task.priority === "high" ? "Hoog" : task.priority === "medium" ? "Gemiddeld" : "Laag"}
                               </Badge>
                             </div>
-                            <div className="text-sm text-muted-foreground flex items-center gap-2">
+                            <div className="text-xs text-muted-foreground flex items-center gap-2 tabular-nums">
                               <span>{getEmployeeName(task)}</span>
-                              {hasTimeInfo(task.start_time, task.end_time) && <span className="flex items-center gap-1 text-xs">
+                              {hasTimeInfo(task.start_time, task.end_time) && <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
                                 {formatTimeRange(task.start_time, task.end_time)}
                               </span>}
                             </div>
                           </div>
                           <div className={cn("w-2 h-2 rounded-full flex-shrink-0", getEmployeeColor(task.profile?.id || task.assigned_to))} />
-                        </motion.div>
+                        </div>
                       </CalendarItemPreview>
                     </div>
                   </ContextMenuTrigger>
@@ -1773,25 +1766,26 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                   <ContextMenuTrigger asChild>
                     <div>
                       <DryIceOrderPreview order={order} side="right">
-                        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: groupIndex * 0.05 + index * 0.03 }} draggable onDragStartCapture={(e: any) => handleDryIceDragStart(e, order)} onDragEndCapture={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("p-4 hover:bg-muted/30 cursor-pointer transition-colors flex items-center gap-4", draggedDryIceOrder?.id === order.id && "opacity-50 border-2 border-dashed border-cyan-500/50 bg-cyan-50/50")}>
-                          <div className="w-1 h-12 rounded-full bg-cyan-500" />
+                        <div draggable onDragStartCapture={(e: any) => handleDryIceDragStart(e, order)} onDragEndCapture={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("px-4 py-3 hover:bg-primary/[0.03] cursor-pointer transition-colors flex items-center gap-3.5", draggedDryIceOrder?.id === order.id && "opacity-50 bg-dryice/10")}>
+                          <div className="h-8 w-8 rounded-md bg-dryice/12 text-dryice flex items-center justify-center shrink-0">
+                            <Snowflake className="h-4 w-4" />
+                          </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <Snowflake className="h-4 w-4 text-cyan-500 flex-shrink-0" />
-                              <span className="font-medium truncate">{order.customer_name}</span>
-                              <Badge variant="outline" className={cn("text-xs flex-shrink-0", getDryIceStatusColor(order.status))}>
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span className="font-semibold text-foreground truncate">{order.customer_name}</span>
+                              <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", getDryIceStatusColor(order.status))}>
                                 {getDryIceStatusLabel(order.status)}
                               </Badge>
                             </div>
-                            <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
+                            <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap tabular-nums">
                               <span>{order.quantity_kg} kg {order.product_type_info?.name || ""}</span>
-                              {order.packaging_info && <span className="text-xs">• {order.packaging_info.name}</span>}
-                              {order.packaging_info?.name?.toLowerCase().includes("container") && <span className="text-xs">• {order.container_has_wheels ? "Met wielen" : "Zonder wielen"}</span>}
+                              {order.packaging_info && <span>• {order.packaging_info.name}</span>}
+                              {order.packaging_info?.name?.toLowerCase().includes("container") && <span>• {order.container_has_wheels ? "Met wielen" : "Zonder wielen"}</span>}
                             </div>
-                            {order.notes && <div className="text-xs text-muted-foreground/70 mt-1 truncate italic">{order.notes}</div>}
+                            {order.notes && <div className="text-xs text-muted-foreground/80 mt-0.5 truncate italic">{order.notes}</div>}
                           </div>
-                          <div className="w-2 h-2 rounded-full flex-shrink-0 bg-cyan-500" />
-                        </motion.div>
+                          <div className="w-2 h-2 rounded-full flex-shrink-0 bg-dryice" />
+                        </div>
                       </DryIceOrderPreview>
                     </div>
                   </ContextMenuTrigger>
@@ -1803,30 +1797,31 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                 const order = calendarItem.data;
                 return <ContextMenu key={`gascylinder-${order.id}`}>
                   <ContextMenuTrigger asChild>
-                    <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: groupIndex * 0.05 + index * 0.03 }} onClick={e => handleGasCylinderOrderClick(order, e)} className="p-4 hover:bg-muted/30 cursor-pointer transition-colors flex items-center gap-4">
-                      <div className="w-1 h-12 rounded-full bg-orange-500" />
+                    <div onClick={e => handleGasCylinderOrderClick(order, e)} className="px-4 py-3 hover:bg-primary/[0.03] cursor-pointer transition-colors flex items-center gap-3.5">
+                      <div className="h-8 w-8 rounded-md bg-sol-coral/12 text-sol-coral flex items-center justify-center shrink-0">
+                        <Cylinder className="h-4 w-4" />
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Cylinder className="h-4 w-4 text-orange-500 flex-shrink-0" />
-                          <span className="font-medium truncate">{order.customer_name}</span>
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className="font-semibold text-foreground truncate">{order.customer_name}</span>
                           {(order as any).series_id && (
-                            <span className="text-cyan-500 flex-shrink-0" title="Herhalende order">
+                            <span className="text-dryice flex-shrink-0" title="Herhalende order">
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
                             </span>
                           )}
-                          <Badge variant="outline" className={cn("text-xs flex-shrink-0", getGasCylinderStatusColor(order.status))}>
+                          <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", getGasCylinderStatusColor(order.status))}>
                             {getGasCylinderStatusLabel(order.status)}
                           </Badge>
                         </div>
-                        <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
+                        <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap tabular-nums">
                           <span>{order.cylinder_count}x {order.gas_type_info?.name || order.gas_type}</span>
-                          <span className="text-xs">• {order.cylinder_size}</span>
-                          <span className="text-xs">• {order.pressure} bar</span>
+                          <span>• {order.cylinder_size}</span>
+                          <span>• {order.pressure} bar</span>
                         </div>
-                        {order.notes && <div className="text-xs text-muted-foreground/70 mt-1 truncate italic">{order.notes}</div>}
+                        {order.notes && <div className="text-xs text-muted-foreground/80 mt-0.5 truncate italic">{order.notes}</div>}
                       </div>
-                      <div className="w-2 h-2 rounded-full flex-shrink-0 bg-orange-500" />
-                    </motion.div>
+                      <div className="w-2 h-2 rounded-full flex-shrink-0 bg-sol-coral" />
+                    </div>
                   </ContextMenuTrigger>
                   <ContextMenuContent>
                     {renderStatusContextMenuItems(order.status, productionStatuses, (s) => handleQuickGasCylinderStatus(order, s))}
@@ -1836,17 +1831,18 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                 const trip = calendarItem.data;
                 return <ContextMenu key={`ambulance-${trip.id}`}>
                   <ContextMenuTrigger asChild>
-                    <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: groupIndex * 0.05 + index * 0.03 }} onClick={e => handleAmbulanceTripClick(trip, e)} className="p-4 hover:bg-muted/30 cursor-pointer transition-colors flex items-center gap-4">
-                      <div className="w-1 h-12 rounded-full bg-red-500" />
+                    <div onClick={e => handleAmbulanceTripClick(trip, e)} className="px-4 py-3 hover:bg-primary/[0.03] cursor-pointer transition-colors flex items-center gap-3.5">
+                      <div className="h-8 w-8 rounded-md bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                        <Ambulance className="h-4 w-4" />
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Ambulance className="h-4 w-4 text-red-500 flex-shrink-0" />
-                          <span className="font-medium truncate">Ambulance rit</span>
-                          <Badge variant="outline" className={cn("text-xs flex-shrink-0", trip.status === "completed" ? "bg-success/80 text-success-foreground" : trip.status === "cancelled" ? "bg-muted text-muted-foreground" : "bg-red-500/80 text-white")}>
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className="font-semibold text-foreground truncate">Ambulance rit</span>
+                          <Badge variant="outline" className={cn("text-xs rounded-[4px] flex-shrink-0", trip.status === "completed" ? "bg-success/15 text-[#14532d] border-success/35 dark:text-emerald-200" : trip.status === "cancelled" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-[#7a1030] border-destructive/30 dark:text-rose-200")}>
                             {trip.status === "completed" ? "Voltooid" : trip.status === "cancelled" ? "Geannuleerd" : "Gepland"}
                           </Badge>
                         </div>
-                        <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
+                        <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap tabular-nums">
                           {(() => {
                             const parts: string[] = [];
                             if (trip.cylinders_2l_300_o2 > 0) parts.push(`${trip.cylinders_2l_300_o2}x 2L 300 O2`);
@@ -1860,13 +1856,13 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                           })()}
                         </div>
                         {trip.customers.length > 0 && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs text-muted-foreground mt-0.5">
                             Klanten: {trip.customers.map(c => c.customer_name).join(", ")}
                           </div>
                         )}
                       </div>
-                      <div className="w-2 h-2 rounded-full flex-shrink-0 bg-red-500" />
-                    </motion.div>
+                      <div className="w-2 h-2 rounded-full flex-shrink-0 bg-destructive" />
+                    </div>
                   </ContextMenuTrigger>
                   <ContextMenuContent>
                     {renderStatusContextMenuItems(trip.status, productionStatuses, (s) => handleQuickAmbulanceStatus(trip, s))}
@@ -1887,98 +1883,97 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
     const dayDryIceOrders = getDryIceOrdersForDay(currentDate);
     const dayGasCylinderOrders = getGasCylinderOrdersForDay(currentDate);
     const hasItems = dayRequests.length > 0 || dayTasks.length > 0 || dayDryIceOrders.length > 0 || dayGasCylinderOrders.length > 0;
-    return <div className="space-y-4 animate-fade-in">
-      <div className={cn("p-4 md:p-8 rounded-2xl border backdrop-blur-sm transition-all duration-300", isToday(currentDate) ? "ring-2 ring-primary/50 bg-gradient-to-br from-primary/5 to-primary/10 shadow-lg shadow-primary/10" : "bg-card/80 hover:bg-card")}>
-        <div className="text-center mb-6">
-          <div className="text-4xl md:text-6xl font-bold bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
+    return <div className="space-y-4">
+      <div className={cn("p-4 md:p-6 rounded-md border transition-colors duration-150 bg-card", isToday(currentDate) ? "border-primary/70 ring-1 ring-primary/25 shadow-[0_2px_10px_-2px_rgba(28,74,129,0.12)]" : "border-border/80")}>
+        <div className="flex flex-col items-center text-center mb-6 pb-4 border-b border-border/75">
+          <div className="text-4xl md:text-5xl font-bold text-primary dark:text-foreground tabular-nums">
             {format(currentDate, "d")}
           </div>
-          <div className="text-lg text-muted-foreground mt-1 capitalize">
+          <div className="sol-deco mt-2 mb-1.5" aria-hidden="true" />
+          <div className="text-base font-semibold text-foreground capitalize">
             {format(currentDate, "EEEE", {
               locale: nl
             })}
           </div>
-          <div className="text-xs text-muted-foreground/70 mt-1 uppercase tracking-wider">
-            Week {getWeek(currentDate, { weekStartsOn: 1 })}
+          <div className="mt-1 inline-flex items-center gap-2">
+            <span className="text-xs font-mono font-semibold text-primary/75 dark:text-sol-sky uppercase tracking-wider tabular-nums">
+              Week {getWeek(currentDate, { weekStartsOn: 1 })}
+            </span>
+            {isToday(currentDate) && (
+              <span className="px-1.5 py-0.5 rounded-[4px] bg-sol-gold/25 text-[#6b4f05] dark:text-sol-gold text-[10px] font-semibold">
+                Vandaag
+              </span>
+            )}
           </div>
         </div>
 
-        {!hasItems ? <div className="text-center text-muted-foreground py-12 bg-muted/30 rounded-xl">
-          <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-30" />
-          <p className="font-medium">Geen items gepland</p>
-          <p className="text-sm opacity-70">voor deze dag</p>
+        {!hasItems ? <div className="text-center text-muted-foreground py-12 bg-secondary/35 border border-border/70 rounded-md">
+          <CalendarDays className="h-10 w-10 mx-auto mb-3 text-primary/35" />
+          <p className="font-semibold text-foreground">Geen items gepland</p>
+          <p className="text-sm text-muted-foreground mt-1">voor deze dag</p>
         </div> : <div className="space-y-4">
           {/* Time Off Requests */}
-          {dayRequests.length > 0 && <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          {dayRequests.length > 0 && <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-success">
               <Palmtree className="h-4 w-4" />
               <span>Verlof</span>
             </div>
-            {dayRequests.map((request, index) => <CalendarItemPreview key={request.id} item={request} type="timeoff" side="right">
-              <motion.div initial={{
-                opacity: 0,
-                y: 10
-              }} animate={{
-                opacity: 1,
-                y: 0
-              }} transition={{
-                duration: 0.25,
-                delay: index * 0.05
-              }} onClick={e => handleItemClick({
+            {dayRequests.map((request) => <CalendarItemPreview key={request.id} item={request} type="timeoff" side="right">
+              <div onClick={e => handleItemClick({
                 type: "timeoff",
                 data: request
-              }, e)} className={cn("p-4 rounded-xl text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md cursor-pointer", getTypeColor(request.type, request.status))}>
+              }, e)} className={cn("p-3.5 rounded-md text-sm transition-colors duration-150 cursor-pointer", getTypeColor(request.type, request.status))}>
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className={cn("w-3 h-3 rounded-full ring-2 ring-white/30", getEmployeeColor(request.user_id))} />
+                  <div className="flex items-center gap-2.5">
+                    <div className={cn("w-2.5 h-2.5 rounded-full", getEmployeeColor(request.user_id))} />
                     <span className="font-semibold">{getEmployeeName(request)}</span>
                   </div>
-                  {request.day_part && request.day_part !== "full_day" && <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/20 text-xs font-medium">
+                  {request.day_part && request.day_part !== "full_day" && <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-card/70 text-xs font-medium">
                     {request.day_part === "morning" ? <Sun className="h-3 w-3" /> : <Sunset className="h-3 w-3" />}
                     <span>{getDayPartLabel(request.day_part)}</span>
                   </div>}
                 </div>
-                <div className="font-medium mt-2 opacity-90">{getLeaveTypeLabel(request)}</div>
-                <div className="text-xs opacity-75 mt-1">
+                <div className="font-medium mt-1.5">{getLeaveTypeLabel(request)}</div>
+                <div className="text-xs opacity-80 mt-1 tabular-nums">
                   {format(parseISO(request.start_date), "d MMM", {
                     locale: nl
                   })} — {format(parseISO(request.end_date), "d MMM", {
                     locale: nl
                   })}
                 </div>
-                {request.reason && <div className="text-xs opacity-60 mt-2 italic">{request.reason}</div>}
-              </motion.div>
+                {request.reason && <div className="text-xs opacity-75 mt-1.5 italic">{request.reason}</div>}
+              </div>
             </CalendarItemPreview>)}
           </div>}
 
           {/* Tasks */}
-          {dayTasks.length > 0 && <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          {dayTasks.length > 0 && <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <ClipboardList className="h-4 w-4" />
               <span>Taken</span>
             </div>
-            {dayTasks.map((task, index) => <ContextMenu key={task.id}>
+            {dayTasks.map((task) => <ContextMenu key={task.id}>
               <ContextMenuTrigger asChild>
                 <div>
                   <CalendarItemPreview item={task} type="task" side="right">
-                    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: (dayRequests.length + index) * 0.05 }} onClick={e => handleItemClick({ type: "task", data: task }, e)} className={cn("p-4 rounded-xl text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md border-l-4 cursor-pointer", getTaskStatusColor(task.status))}>
+                    <div onClick={e => handleItemClick({ type: "task", data: task }, e)} className={cn("p-3.5 rounded-md text-sm transition-colors duration-150 cursor-pointer", getTaskStatusColor(task.status))}>
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className={cn("w-3 h-3 rounded-full ring-2 ring-white/30", getEmployeeColor(task.profile?.id || task.assigned_to))} />
+                        <div className="flex items-center gap-2.5">
+                          <div className={cn("w-2.5 h-2.5 rounded-full", getEmployeeColor(task.profile?.id || task.assigned_to))} />
                           <span className="font-semibold">{getEmployeeName(task)}</span>
                         </div>
-                        {hasTimeInfo(task.start_time, task.end_time) && <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/20 text-xs font-medium">
+                        {hasTimeInfo(task.start_time, task.end_time) && <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-card/70 text-xs font-medium tabular-nums">
                           <Clock className="h-3 w-3" />
                           <span>{formatTimeRange(task.start_time, task.end_time)}</span>
                         </div>}
                       </div>
-                      <div className="font-medium mt-2">{task.title || task.task_type?.name || "Taak"}</div>
+                      <div className="font-medium mt-1.5">{task.title || task.task_type?.name || "Taak"}</div>
                       <div className="flex items-center gap-2 mt-2">
                         <Badge variant="outline" className={cn("text-xs", getTaskPriorityColor(task.priority))}>
                           {task.priority === "high" ? "Hoog" : task.priority === "medium" ? "Gemiddeld" : "Laag"}
                         </Badge>
                       </div>
-                    </motion.div>
+                    </div>
                   </CalendarItemPreview>
                 </div>
               </ContextMenuTrigger>
@@ -1989,34 +1984,34 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           </div>}
 
           {/* Dry Ice Orders */}
-          {dayDryIceOrders.length > 0 && <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-              <Snowflake className="h-4 w-4 text-cyan-500" />
+          {dayDryIceOrders.length > 0 && <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-dryice">
+              <Snowflake className="h-4 w-4" />
               <span>Droogijs productie</span>
             </div>
-            {dayDryIceOrders.map((order, index) => <ContextMenu key={order.id}>
+            {dayDryIceOrders.map((order) => <ContextMenu key={order.id}>
               <ContextMenuTrigger asChild>
                 <div>
                   <DryIceOrderPreview order={order} side="right">
-                    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: (dayRequests.length + dayTasks.length + index) * 0.05 }} draggable onDragStartCapture={(e: any) => handleDryIceDragStart(e, order)} onDragEndCapture={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("p-4 rounded-xl text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md cursor-pointer", getDryIceStatusColor(order.status), draggedDryIceOrder?.id === order.id && "opacity-50 border-2 border-dashed border-cyan-500/50")}>
+                    <div draggable onDragStartCapture={(e: any) => handleDryIceDragStart(e, order)} onDragEndCapture={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("p-3.5 rounded-md text-sm transition-colors duration-150 cursor-pointer", getDryIceStatusColor(order.status), draggedDryIceOrder?.id === order.id && "opacity-50 border-dashed")}>
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <Snowflake className="w-4 h-4" />
+                        <div className="flex items-center gap-2.5">
+                          <Snowflake className="w-4 h-4 text-dryice" />
                           <span className="font-semibold">{order.customer_name}</span>
                         </div>
-                        <Badge variant="outline" className="text-xs bg-white/20">
+                        <Badge variant="outline" className="text-xs font-mono tabular-nums bg-card/70">
                           {order.order_number}
                         </Badge>
                       </div>
-                      <div className="font-medium mt-2">
+                      <div className="font-medium mt-1.5 tabular-nums">
                         {order.quantity_kg} kg {order.product_type_info?.name || ""}
                       </div>
-                      {order.packaging_info && <div className="text-xs opacity-75 mt-1">
+                      {order.packaging_info && <div className="text-xs opacity-80 mt-1">
                         {order.packaging_info.name}
                         {order.packaging_info.name?.toLowerCase().includes("container") && <span> • {order.container_has_wheels ? "Met wielen" : "Zonder wielen"}</span>}
                       </div>}
-                      {order.notes && <div className="text-xs opacity-60 mt-2 italic">{order.notes}</div>}
-                    </motion.div>
+                      {order.notes && <div className="text-xs opacity-75 mt-1.5 italic">{order.notes}</div>}
+                    </div>
                   </DryIceOrderPreview>
                 </div>
               </ContextMenuTrigger>
@@ -2027,31 +2022,31 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           </div>}
 
           {/* Gas Cylinder Orders */}
-          {dayGasCylinderOrders.length > 0 && <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-              <Cylinder className="h-4 w-4 text-orange-500" />
+          {dayGasCylinderOrders.length > 0 && <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sol-coral">
+              <Cylinder className="h-4 w-4" />
               <span>Gascilinders</span>
             </div>
-            {dayGasCylinderOrders.map((order, index) => <ContextMenu key={order.id}>
+            {dayGasCylinderOrders.map((order) => <ContextMenu key={order.id}>
               <ContextMenuTrigger asChild>
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: (dayRequests.length + dayTasks.length + dayDryIceOrders.length + index) * 0.05 }} onClick={e => handleGasCylinderOrderClick(order, e)} className={cn("p-4 rounded-xl text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md cursor-pointer", getGasCylinderStatusColor(order.status))}>
+                <div onClick={e => handleGasCylinderOrderClick(order, e)} className={cn("p-3.5 rounded-md text-sm transition-colors duration-150 cursor-pointer", getGasCylinderStatusColor(order.status))}>
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <Cylinder className="w-4 h-4" />
+                    <div className="flex items-center gap-2.5">
+                      <Cylinder className="w-4 h-4 text-sol-coral" />
                       <span className="font-semibold">{order.customer_name}</span>
                     </div>
-                    <Badge variant="outline" className="text-xs bg-white/20">
+                    <Badge variant="outline" className="text-xs font-mono tabular-nums bg-card/70">
                       {order.order_number}
                     </Badge>
                   </div>
-                  <div className="font-medium mt-2">
+                  <div className="font-medium mt-1.5 tabular-nums">
                     {order.cylinder_count}x {order.gas_type_info?.name || order.gas_type}
                   </div>
-                  <div className="text-xs opacity-75 mt-1">
+                  <div className="text-xs opacity-80 mt-1 tabular-nums">
                     {order.pressure} bar • {order.cylinder_size}
                   </div>
-                  {order.notes && <div className="text-xs opacity-60 mt-2 italic">{order.notes}</div>}
-                </motion.div>
+                  {order.notes && <div className="text-xs opacity-75 mt-1.5 italic">{order.notes}</div>}
+                </div>
               </ContextMenuTrigger>
               <ContextMenuContent>
                 {renderStatusContextMenuItems(order.status, productionStatuses, (s) => handleQuickGasCylinderStatus(order, s))}
@@ -2076,25 +2071,40 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       end: weekEnd
     });
     const weekNumber = getWeek(weekStart, { weekStartsOn: 1 });
-    return <div className="flex flex-col gap-2 animate-fade-in flex-1 min-h-0">
-      <div className="grid grid-cols-[2.25rem_repeat(7,1fr)] gap-2 flex-shrink-0">
-        <div className="text-center text-[10px] font-semibold py-2 uppercase tracking-wider text-muted-foreground/60">Wk</div>
+    return <div className="flex flex-col gap-2.5 flex-1 min-h-0">
+      <div className="grid grid-cols-[2.5rem_repeat(7,1fr)] gap-2 flex-shrink-0">
+        <div className="flex items-center justify-center rounded-md bg-secondary/50 border border-border/75 text-[10px] font-mono font-semibold uppercase tracking-wider text-primary/75 dark:text-sol-sky/80">
+          Wk
+        </div>
         {days.map((day, index) => {
           const isWeekendDay = index >= 5;
           const isCurrentDay = isToday(day);
-          return <div key={day.toISOString()} className={cn("text-center py-2 rounded-lg", isWeekendDay ? "bg-primary/5" : "")}>
-            <div className={cn("text-[10px] font-semibold uppercase tracking-wider", isWeekendDay ? "text-primary/70" : "text-muted-foreground")}>
+          return <div
+            key={day.toISOString()}
+            className={cn(
+              "text-center py-2 px-1.5 rounded-md border transition-colors",
+              isCurrentDay
+                ? "bg-primary text-primary-foreground border-primary shadow-[0_1px_3px_rgba(28,74,129,0.22)]"
+                : isWeekendDay
+                  ? "bg-muted/60 border-border/60"
+                  : "bg-secondary/50 border-border/75"
+            )}
+          >
+            <div className={cn("text-[10px] font-semibold uppercase tracking-wider", isCurrentDay ? "text-primary-foreground/80" : isWeekendDay ? "text-muted-foreground/80" : "text-primary/75 dark:text-sol-sky/80")}>
               {weekDays[index]}
             </div>
-            <div className={cn("text-sm font-bold mt-0.5", isCurrentDay ? "text-primary" : "text-foreground")}>
+            <div className={cn("text-sm font-bold mt-0.5 tabular-nums", isCurrentDay ? "text-primary-foreground" : isWeekendDay ? "text-muted-foreground" : "text-foreground")}>
               {format(day, "d MMM", { locale: nl })}
             </div>
+            {isCurrentDay && <div className="h-[2px] w-8 mx-auto mt-1 rounded-full bg-sol-gold" aria-hidden="true" />}
           </div>;
         })}
       </div>
-      <div className="grid grid-cols-[2.25rem_repeat(7,1fr)] gap-2 flex-1 min-h-0">
-        <div className="flex items-start justify-center pt-2 text-xs font-bold text-muted-foreground/60">
-          {weekNumber}
+      <div className="grid grid-cols-[2.5rem_repeat(7,1fr)] gap-2 flex-1 min-h-0">
+        <div className="flex items-start justify-center pt-2.5">
+          <span className="inline-flex items-center justify-center min-w-[1.75rem] px-1.5 py-0.5 rounded-[4px] bg-primary/10 text-primary dark:bg-primary/20 dark:text-sol-sky font-mono text-[11px] font-bold tabular-nums">
+            {weekNumber}
+          </span>
         </div>
         {days.map((day, index) => {
           const dayRequests = getRequestsForDay(day);
@@ -2122,29 +2132,36 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           const isCurrentDay = isToday(day);
           const isDragOver = dragOverDate && isSameDay(dragOverDate, day);
           const isWeekendDay = isWeekend(day);
-          return <div key={day.toISOString()} onClick={e => handleDayClick(day, e)} className={cn("p-3 rounded-xl border transition-all duration-300 hover:shadow-md flex flex-col flex-1 min-w-0 overflow-hidden", isWeekendDay ? "bg-primary/5 backdrop-blur-sm border-primary/20 hover:bg-primary/10" : "bg-card/80 backdrop-blur-sm border-border/50", isCurrentDay && "ring-2 ring-primary/50 bg-gradient-to-br from-primary/10 to-transparent shadow-lg shadow-primary/5", isDragOver && "ring-2 ring-blue-500 bg-blue-50/50 dark:bg-blue-950/30 scale-[1.02]", isAdmin && "cursor-pointer")} style={{
+          return <div key={day.toISOString()} onClick={e => handleDayClick(day, e)} className={cn("p-2.5 rounded-md border transition-colors duration-150 flex flex-col flex-1 min-w-0 overflow-hidden", isWeekendDay ? "bg-muted/35 border-border/60 hover:bg-muted/50" : "bg-card border-border/80 hover:border-primary/40", isCurrentDay && "border-primary/70 ring-1 ring-primary/25 bg-primary/[0.03] shadow-[0_2px_10px_-2px_rgba(28,74,129,0.12)]", isDragOver && "ring-2 ring-primary bg-primary/10 border-primary", isAdmin && "cursor-pointer")} style={{
             animationDelay: `${index * 30}ms`
           }} onDragOver={e => handleDragOver(e, day)} onDragLeave={handleDragLeave} onDrop={e => handleDrop(e, day)}>
-             <div className={cn("text-sm font-bold mb-1 flex items-center justify-center w-7 h-7 rounded-full", isCurrentDay ? "bg-primary text-primary-foreground" : "text-foreground")}>
-              {format(day, "d")}
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <div className={cn("text-xs font-bold flex items-center justify-center w-6 h-6 rounded-[4px] tabular-nums", isCurrentDay ? "bg-primary text-primary-foreground ring-1 ring-sol-gold/75" : isWeekendDay ? "text-muted-foreground" : "text-primary dark:text-foreground")}>
+                {format(day, "d")}
+              </div>
+              {isCurrentDay && (
+                <span className="px-1.5 py-0.5 rounded-[4px] bg-sol-gold/25 text-[#6b4f05] dark:bg-sol-gold/20 dark:text-sol-gold text-[10px] font-semibold leading-none">
+                  Vandaag
+                </span>
+              )}
             </div>
             {/* Category summary badges */}
             {allItems.length > 0 && (
-              <div className="flex flex-wrap gap-0.5 mb-1.5">
-                {dayRequests.length > 0 && <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-lime-100 text-lime-700 dark:bg-lime-900/40 dark:text-lime-300"><Palmtree className="w-2.5 h-2.5" />{dayRequests.length}</span>}
-                {dayTasks.length > 0 && <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"><ClipboardList className="w-2.5 h-2.5" />{dayTasks.length}</span>}
-                {dayDryIceOrders.length > 0 && <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300"><Snowflake className="w-2.5 h-2.5" />{dayDryIceOrders.length}</span>}
-                {dayGasCylinderOrders.length > 0 && <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"><Cylinder className="w-2.5 h-2.5" />{dayGasCylinderOrders.length}</span>}
-                {dayAmbulanceTrips.length > 0 && <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"><Ambulance className="w-2.5 h-2.5" />{dayAmbulanceTrips.length}</span>}
+              <div className="flex flex-wrap gap-1 mb-1.5">
+                {dayRequests.length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] border border-success/25 bg-success/10 text-[#14532d] dark:text-emerald-200 text-[10px] font-mono font-semibold tabular-nums"><Palmtree className="w-2.5 h-2.5 text-success" />{dayRequests.length}</span>}
+                {dayTasks.length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] border border-primary/25 bg-primary/10 text-primary dark:text-sol-sky text-[10px] font-mono font-semibold tabular-nums"><ClipboardList className="w-2.5 h-2.5" />{dayTasks.length}</span>}
+                {dayDryIceOrders.length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] border border-dryice/30 bg-dryice/10 text-[#0c4a5e] dark:text-sky-200 text-[10px] font-mono font-semibold tabular-nums"><Snowflake className="w-2.5 h-2.5 text-dryice" />{dayDryIceOrders.length}</span>}
+                {dayGasCylinderOrders.length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] border border-sol-coral/30 bg-sol-coral/10 text-[#7c2d12] dark:text-orange-200 text-[10px] font-mono font-semibold tabular-nums"><Cylinder className="w-2.5 h-2.5 text-sol-coral" />{dayGasCylinderOrders.length}</span>}
+                {dayAmbulanceTrips.length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] border border-destructive/30 bg-destructive/10 text-[#7a1030] dark:text-rose-200 text-[10px] font-mono font-semibold tabular-nums"><Ambulance className="w-2.5 h-2.5 text-destructive" />{dayAmbulanceTrips.length}</span>}
               </div>
             )}
             {/* Capacity indicator bar */}
             {allItems.length > 0 && (
-              <div className="w-full h-1 rounded-full bg-muted/50 mb-1.5 overflow-hidden">
+              <div className="w-full h-1 rounded-full bg-border/60 mb-2 overflow-hidden">
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-300",
-                    allItems.length <= 2 ? "bg-emerald-500" : allItems.length <= 4 ? "bg-amber-500" : "bg-destructive"
+                    "h-full rounded-full transition-all duration-200",
+                    allItems.length <= 3 ? "bg-primary/65" : allItems.length <= 6 ? "bg-sol-gold" : "bg-destructive/80"
                   )}
                   style={{ width: `${Math.min(allItems.length / 8 * 100, 100)}%` }}
                 />
@@ -2158,8 +2175,8 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                     <div onClick={e => handleItemClick({
                       type: "timeoff",
                       data: request
-                    }, e)} className={cn("text-xs px-2 py-1.5 rounded-lg truncate flex items-center gap-1.5 transition-transform hover:scale-105 cursor-pointer", getTypeColor(request.type, request.status))} title={`${getEmployeeName(request)} - ${getLeaveTypeLabel(request)}${request.day_part && request.day_part !== "full_day" ? ` (${getDayPartLabel(request.day_part)})` : ""}`}>
-                      {request.day_part === "morning" ? <Sun className="w-3 h-3 shrink-0 text-amber-300" /> : request.day_part === "afternoon" ? <Sunset className="w-3 h-3 shrink-0" /> : <Palmtree className="w-3 h-3 shrink-0" />}
+                    }, e)} className={cn("text-xs px-2 py-1.5 rounded-[4px] truncate flex items-center gap-1.5 transition-colors duration-150 cursor-pointer", getTypeColor(request.type, request.status))} title={`${getEmployeeName(request)} - ${getLeaveTypeLabel(request)}${request.day_part && request.day_part !== "full_day" ? ` (${getDayPartLabel(request.day_part)})` : ""}`}>
+                      {request.day_part === "morning" ? <Sun className="w-3 h-3 shrink-0 text-warning" /> : request.day_part === "afternoon" ? <Sunset className="w-3 h-3 shrink-0 text-warning" /> : <Palmtree className="w-3 h-3 shrink-0 text-success" />}
                       <span className="truncate font-medium">{getEmployeeName(request)} • {getLeaveTypeLabel(request)}</span>
                     </div>
                   </CalendarItemPreview>;
@@ -2172,11 +2189,11 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                           <div draggable onDragStart={e => handleDragStart(e, task)} onDragEnd={handleDragEnd} onClick={e => handleItemClick({
                             type: "task",
                             data: task
-                          }, e)} className={cn("text-xs px-2 py-1.5 rounded-lg truncate flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer group", getTaskStatusColor(task.status), draggedTask?.id === task.id && "opacity-50")} title={`${task.task_type?.name || "Taak"}${hasTimeInfo(task.start_time, task.end_time) ? ` (${formatTimeRange(task.start_time, task.end_time)})` : ""}`}>
-                            {hasTimeInfo(task.start_time, task.end_time) ? <Clock className="w-3 h-3 shrink-0 opacity-70" /> : <GripVertical className="w-3 h-3 shrink-0 opacity-50 group-hover:opacity-100 cursor-grab" />}
-                            <ClipboardList className="w-3 h-3 shrink-0" />
+                          }, e)} className={cn("text-xs px-2 py-1.5 rounded-[4px] truncate flex items-center gap-1.5 transition-colors duration-150 cursor-pointer group", getTaskStatusColor(task.status), draggedTask?.id === task.id && "opacity-50")} title={`${task.task_type?.name || "Taak"}${hasTimeInfo(task.start_time, task.end_time) ? ` (${formatTimeRange(task.start_time, task.end_time)})` : ""}`}>
+                            {hasTimeInfo(task.start_time, task.end_time) ? <Clock className="w-3 h-3 shrink-0 opacity-70" /> : <GripVertical className="w-3 h-3 shrink-0 opacity-45 group-hover:opacity-90 cursor-grab" />}
+                            {task.status === "completed" ? <CheckCircle2 className="w-3 h-3 shrink-0 text-success" /> : <ClipboardList className="w-3 h-3 shrink-0" />}
                             <span className="truncate font-medium">
-                              {hasTimeInfo(task.start_time, task.end_time) && <span className="opacity-80 mr-1">{formatTimeRange(task.start_time, task.end_time)}</span>}
+                              {hasTimeInfo(task.start_time, task.end_time) && <span className="opacity-80 mr-1 tabular-nums">{formatTimeRange(task.start_time, task.end_time)}</span>}
                               {task.title || task.task_type?.name || "Taak"}
                             </span>
                           </div>
@@ -2193,9 +2210,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                     <ContextMenuTrigger asChild>
                       <div>
                         <DryIceOrderPreview order={order} side="bottom" align="start">
-                          <div draggable onDragStart={(e: any) => handleDryIceDragStart(e, order)} onDragEnd={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("text-xs px-2 py-1.5 rounded-lg truncate flex items-center gap-1.5 transition-transform hover:scale-105 cursor-pointer bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30", draggedDryIceOrder?.id === order.id && "opacity-50")}>
-                            <Snowflake className="w-3 h-3 shrink-0" />
-                            <span className="truncate font-medium">{order.customer_name} • {order.quantity_kg}kg</span>
+                          <div draggable onDragStart={(e: any) => handleDryIceDragStart(e, order)} onDragEnd={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("text-xs px-2 py-1.5 rounded-[4px] truncate flex items-center gap-1.5 transition-colors duration-150 cursor-pointer bg-dryice/[0.11] text-[#0c4a5e] border border-dryice/35 hover:bg-dryice/[0.18] dark:bg-dryice/20 dark:text-sky-100 dark:border-dryice/45 tabular-nums", draggedDryIceOrder?.id === order.id && "opacity-50")}>
+                            <Snowflake className="w-3 h-3 shrink-0 text-dryice" />
+                            <span className="truncate font-medium">{order.customer_name} • {order.quantity_kg} kg</span>
                           </div>
                         </DryIceOrderPreview>
                       </div>
@@ -2208,8 +2225,8 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                   const order = entry.item as GasCylinderOrderWithDetails;
                   return <ContextMenu key={order.id}>
                     <ContextMenuTrigger asChild>
-                      <div onClick={e => handleGasCylinderOrderClick(order, e)} className={cn("text-xs px-2 py-1.5 rounded-lg truncate flex items-center gap-1.5 transition-transform hover:scale-105 cursor-pointer bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-500/30")}>
-                        <Cylinder className="w-3 h-3 shrink-0" />
+                      <div onClick={e => handleGasCylinderOrderClick(order, e)} className={cn("text-xs px-2 py-1.5 rounded-[4px] truncate flex items-center gap-1.5 transition-colors duration-150 cursor-pointer bg-sol-coral/[0.10] text-[#7c2d12] border border-sol-coral/35 hover:bg-sol-coral/[0.16] dark:bg-sol-coral/20 dark:text-orange-100 dark:border-sol-coral/45 tabular-nums")}>
+                        <Cylinder className="w-3 h-3 shrink-0 text-sol-coral" />
                         <span className="truncate font-medium">{order.customer_name} • {order.cylinder_count}x {order.cylinder_size} {order.gas_type_info?.name || order.gas_type}</span>
                       </div>
                     </ContextMenuTrigger>
@@ -2230,12 +2247,12 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                   const tripCustomerNames = trip.customers.map(c => c.customer_name).join(", ");
                   return <ContextMenu key={trip.id}>
                     <ContextMenuTrigger asChild>
-                      <div onClick={e => handleAmbulanceTripClick(trip, e)} className={cn("text-xs px-2 py-1.5 rounded-lg flex flex-col gap-0.5 transition-transform hover:scale-105 cursor-pointer bg-red-500/20 text-red-700 dark:text-red-300 border border-red-500/30")}>
-                        <div className="flex items-center gap-1.5">
-                          <Ambulance className="w-3 h-3 shrink-0" />
-                          <span className="truncate font-medium">{tripParts.join(" · ")}</span>
+                      <div onClick={e => handleAmbulanceTripClick(trip, e)} className={cn("text-xs px-2 py-1.5 rounded-[4px] flex flex-col gap-0.5 transition-colors duration-150 cursor-pointer bg-destructive/[0.08] text-[#7a1030] border border-destructive/30 hover:bg-destructive/[0.14] dark:bg-destructive/20 dark:text-rose-100 dark:border-destructive/45")}>
+                        <div className="flex items-center gap-1.5 tabular-nums">
+                          <Ambulance className="w-3 h-3 shrink-0 text-destructive" />
+                          <span className="truncate font-semibold">{tripParts.join(" · ")}</span>
                         </div>
-                        {tripCustomerNames && <span className="truncate text-red-600/70 dark:text-red-400/70 pl-[18px]">{tripCustomerNames}</span>}
+                        {tripCustomerNames && <span className="truncate text-[11px] text-[#7a1030]/80 dark:text-rose-200/80 pl-[18px]">{tripCustomerNames}</span>}
                       </div>
                     </ContextMenuTrigger>
                     <ContextMenuContent>
@@ -2266,18 +2283,18 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       start: calendarStart,
       end: calendarEnd
     });
-    return <div className="space-y-3 animate-fade-in">
-      <div className="grid grid-cols-[2rem_repeat(7,1fr)] gap-1">
-        <div className="text-center text-[10px] font-semibold py-2 uppercase tracking-wider text-muted-foreground/50">Wk</div>
+    return <div className="space-y-2.5">
+      <div className="grid grid-cols-[2.25rem_repeat(7,1fr)] gap-1.5">
+        <div className="flex items-center justify-center rounded-[4px] bg-secondary/50 border border-border/75 text-[10px] font-mono font-semibold py-2 uppercase tracking-wider text-primary/75 dark:text-sol-sky/80">Wk</div>
         {weekDays.map((day, index) => {
           const isWeekendDay = index >= 5;
-          return <div key={day} className={cn("text-center text-xs font-semibold py-2 uppercase tracking-wider", isWeekendDay ? "text-primary/70 bg-primary/5 rounded-lg" : "text-muted-foreground")}>
+          return <div key={day} className={cn("text-center text-xs font-semibold py-2 uppercase tracking-wider rounded-[4px] border", isWeekendDay ? "text-muted-foreground/80 bg-muted/60 border-border/60" : "text-primary/80 dark:text-sol-sky/85 bg-secondary/50 border-border/75")}>
             {day}
           </div>;
         })}
       </div>
-      <div className="grid grid-cols-[2rem_repeat(7,1fr)] gap-1.5">
-        {days.map((day, index) => {
+      <div className="grid grid-cols-[2.25rem_repeat(7,1fr)] gap-1.5">
+        {days.map((day) => {
           const dayOfWeek = getDay(day);
           // Monday = 1, so first col of each row
           const isMonday = dayOfWeek === 1;
@@ -2302,21 +2319,28 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
           return <React.Fragment key={day.toISOString()}>
             {/* Week number cell at the start of each row */}
             {weekNumber !== null && (
-              <div className="flex items-start justify-center pt-2 text-[10px] font-bold text-muted-foreground/50">
-                {weekNumber}
+              <div className="flex items-start justify-center pt-2">
+                <span className="inline-flex items-center justify-center min-w-[1.6rem] px-1 py-0.5 rounded-[4px] bg-primary/10 text-primary dark:bg-primary/20 dark:text-sol-sky font-mono text-[10px] font-bold tabular-nums">
+                  {weekNumber}
+                </span>
               </div>
             )}
-            <div onClick={e => isCurrentMonth && handleDayClick(day, e)} className={cn("min-h-[90px] p-2 rounded-xl border transition-all duration-200", isCurrentMonth ? isWeekendDay ? "bg-primary/5 backdrop-blur-sm border-primary/20 hover:bg-primary/10 hover:shadow-sm" : "bg-card/80 backdrop-blur-sm border-border/50 hover:bg-card hover:shadow-sm" : "bg-muted/20 border-transparent opacity-50", isCurrentDay && "ring-2 ring-primary/50 bg-gradient-to-br from-primary/10 to-transparent", isDragOver && "ring-2 ring-blue-500 bg-blue-50/50 dark:bg-blue-950/30 scale-[1.02]", isCurrentMonth && isAdmin && "cursor-pointer")} onDragOver={e => handleDragOver(e, day)} onDragLeave={handleDragLeave} onDrop={e => handleDrop(e, day)}>
-              <div className={cn("text-xs font-bold mb-1 flex items-center justify-center w-6 h-6 rounded-full transition-colors", isCurrentDay ? "bg-primary text-primary-foreground" : isCurrentMonth ? "text-foreground" : "text-muted-foreground/50")}>
-                {format(day, "d")}
+            <div onClick={e => isCurrentMonth && handleDayClick(day, e)} className={cn("min-h-[96px] p-2 rounded-md border transition-colors duration-150", isCurrentMonth ? isWeekendDay ? "bg-muted/35 border-border/60 hover:bg-muted/50" : "bg-card border-border/80 hover:border-primary/40" : "bg-muted/20 border-transparent opacity-45", isCurrentDay && "border-primary/70 ring-1 ring-primary/25 bg-primary/[0.03]", isDragOver && "ring-2 ring-primary bg-primary/10 border-primary", isCurrentMonth && isAdmin && "cursor-pointer")} onDragOver={e => handleDragOver(e, day)} onDragLeave={handleDragLeave} onDrop={e => handleDrop(e, day)}>
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <div className={cn("text-xs font-bold flex items-center justify-center w-6 h-6 rounded-[4px] tabular-nums transition-colors", isCurrentDay ? "bg-primary text-primary-foreground ring-1 ring-sol-gold/75" : isCurrentMonth ? isWeekendDay ? "text-muted-foreground" : "text-primary dark:text-foreground" : "text-muted-foreground/50")}>
+                  {format(day, "d")}
+                </div>
+                {allItems.length > 0 && isCurrentMonth && (
+                  <span className="text-[10px] font-mono text-muted-foreground tabular-nums">{allItems.length}</span>
+                )}
               </div>
               {/* Capacity bar */}
               {allItems.length > 0 && isCurrentMonth && (
-                <div className="w-full h-0.5 rounded-full bg-muted/50 mb-1 overflow-hidden">
+                <div className="w-full h-0.5 rounded-full bg-border/60 mb-1.5 overflow-hidden">
                   <div
                     className={cn(
                       "h-full rounded-full",
-                      allItems.length <= 2 ? "bg-emerald-500" : allItems.length <= 4 ? "bg-amber-500" : "bg-destructive"
+                      allItems.length <= 3 ? "bg-primary/65" : allItems.length <= 5 ? "bg-sol-gold" : "bg-destructive/80"
                     )}
                     style={{ width: `${Math.min(allItems.length / 6 * 100, 100)}%` }}
                   />
@@ -2330,8 +2354,8 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                       <div onClick={e => handleItemClick({
                         type: "timeoff",
                         data: request
-                      }, e)} className={cn("text-[10px] px-1.5 py-1 rounded-md truncate flex items-center gap-1 transition-transform hover:scale-105 cursor-pointer", getTypeColor(request.type, request.status))}>
-                        {request.day_part === "morning" ? <Sun className="w-2.5 h-2.5 shrink-0" /> : request.day_part === "afternoon" ? <Sunset className="w-2.5 h-2.5 shrink-0" /> : <Palmtree className="w-2.5 h-2.5 shrink-0" />}
+                      }, e)} className={cn("text-[10px] px-1.5 py-1 rounded-[4px] truncate flex items-center gap-1 transition-colors duration-150 cursor-pointer", getTypeColor(request.type, request.status))}>
+                        {request.day_part === "morning" ? <Sun className="w-2.5 h-2.5 shrink-0 text-warning" /> : request.day_part === "afternoon" ? <Sunset className="w-2.5 h-2.5 shrink-0 text-warning" /> : <Palmtree className="w-2.5 h-2.5 shrink-0 text-success" />}
                         <span className="truncate font-medium">{getEmployeeName(request)} • {getLeaveTypeLabel(request)}</span>
                       </div>
                     </CalendarItemPreview>;
@@ -2341,11 +2365,11 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                       <div draggable onDragStart={e => handleDragStart(e, task)} onDragEnd={handleDragEnd} onClick={e => handleItemClick({
                         type: "task",
                         data: task
-                      }, e)} className={cn("text-[10px] px-1.5 py-1 rounded-md truncate flex items-center gap-1 transition-all hover:scale-105 cursor-pointer group", getTaskStatusColor(task.status), draggedTask?.id === task.id && "opacity-50")}>
-                        {hasTimeInfo(task.start_time, task.end_time) ? <Clock className="w-2.5 h-2.5 shrink-0 opacity-70" /> : <GripVertical className="w-2.5 h-2.5 shrink-0 opacity-50 group-hover:opacity-100 cursor-grab" />}
-                        <ClipboardList className="w-2.5 h-2.5 shrink-0" />
+                      }, e)} className={cn("text-[10px] px-1.5 py-1 rounded-[4px] truncate flex items-center gap-1 transition-colors duration-150 cursor-pointer group", getTaskStatusColor(task.status), draggedTask?.id === task.id && "opacity-50")}>
+                        {hasTimeInfo(task.start_time, task.end_time) ? <Clock className="w-2.5 h-2.5 shrink-0 opacity-70" /> : <GripVertical className="w-2.5 h-2.5 shrink-0 opacity-45 group-hover:opacity-90 cursor-grab" />}
+                        {task.status === "completed" ? <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-success" /> : <ClipboardList className="w-2.5 h-2.5 shrink-0" />}
                         <span className="truncate font-medium">
-                          {hasTimeInfo(task.start_time, task.end_time) && <span className="opacity-80 mr-0.5">{formatTimeRange(task.start_time, task.end_time)}</span>}
+                          {hasTimeInfo(task.start_time, task.end_time) && <span className="opacity-80 mr-0.5 tabular-nums">{formatTimeRange(task.start_time, task.end_time)}</span>}
                           {task.task_type?.name || "Taak"}
                         </span>
                       </div>
@@ -2353,9 +2377,9 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
                   } else if (entry.type === 'dryice') {
                     const order = entry.item as DryIceOrderWithDetails;
                     return <DryIceOrderPreview key={order.id} order={order} side="bottom" align="start">
-                      <div draggable onDragStart={(e: any) => handleDryIceDragStart(e, order)} onDragEnd={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("text-[10px] px-1.5 py-1 rounded-md truncate flex items-center gap-1 transition-transform hover:scale-105 cursor-pointer bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30", draggedDryIceOrder?.id === order.id && "opacity-50")}>
-                        <Snowflake className="w-2.5 h-2.5 shrink-0" />
-                        <span className="truncate font-medium">{order.customer_name} • {order.quantity_kg}kg</span>
+                      <div draggable onDragStart={(e: any) => handleDryIceDragStart(e, order)} onDragEnd={handleDragEnd} onClick={e => handleDryIceOrderClick(order, e)} className={cn("text-[10px] px-1.5 py-1 rounded-[4px] truncate flex items-center gap-1 transition-colors duration-150 cursor-pointer bg-dryice/[0.11] text-[#0c4a5e] border border-dryice/35 hover:bg-dryice/[0.18] dark:bg-dryice/20 dark:text-sky-100 dark:border-dryice/45 tabular-nums", draggedDryIceOrder?.id === order.id && "opacity-50")}>
+                        <Snowflake className="w-2.5 h-2.5 shrink-0 text-dryice" />
+                        <span className="truncate font-medium">{order.customer_name} • {order.quantity_kg} kg</span>
                       </div>
                     </DryIceOrderPreview>;
                   }
@@ -2392,35 +2416,34 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
         
         const totalItems = monthRequests.length + monthTasks.length + monthDryIceOrders.length;
         const isCurrentMonth = isSameMonth(month, new Date());
-        return <Card key={month.toISOString()} className={cn("cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border-border/50 bg-card/80 backdrop-blur-sm overflow-hidden group", isCurrentMonth && "ring-2 ring-primary/50 shadow-lg shadow-primary/10")} onClick={() => {
+        return <Card key={month.toISOString()} className={cn("cursor-pointer transition-colors duration-150 hover:border-primary/50 hover:shadow-[0_2px_8px_-2px_rgba(28,74,129,0.12)] border-border/80 bg-card rounded-md overflow-hidden group", isCurrentMonth && "border-primary/70 ring-1 ring-primary/25")} onClick={() => {
           setCurrentDate(month);
           setViewType("month");
         }} style={{
           animationDelay: `${index * 40}ms`
         }}>
-          <div className={cn("h-1 w-full transition-all duration-300", isCurrentMonth ? "gradient-primary" : "bg-border group-hover:bg-primary/50")} />
-          <CardHeader className="pb-2 pt-4 px-4">
-            <CardTitle className="text-base font-semibold capitalize">
-              {format(month, "MMMM", {
-                locale: nl
-              })}
+          <div className={cn("h-1 w-full transition-colors duration-150", isCurrentMonth ? "sol-accent-bar" : "bg-border/70 group-hover:bg-primary/55")} />
+          <CardHeader className="pb-2 pt-3.5 px-4">
+            <CardTitle className={cn("text-base font-semibold capitalize flex items-center justify-between", isCurrentMonth ? "text-primary" : "text-foreground")}>
+              <span>{format(month, "MMMM", { locale: nl })}</span>
+              {totalItems > 0 && <span className="text-xs font-mono font-semibold text-muted-foreground tabular-nums">{totalItems}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {totalItems === 0 ? <div className="text-xs text-muted-foreground italic">Geen items gepland</div> : <div className="space-y-1.5">
-              {monthRequests.slice(0, 1).map(request => <Badge key={request.id} variant="secondary" className={cn("text-[10px] px-2 py-0.5 font-medium flex items-center gap-1 w-fit", getTypeColor(request.type, request.status))}>
-                <Palmtree className="w-2.5 h-2.5" />
+              {monthRequests.slice(0, 1).map(request => <Badge key={request.id} variant="secondary" className={cn("text-[10px] px-2 py-0.5 rounded-[4px] font-medium flex items-center gap-1 w-fit", getTypeColor(request.type, request.status))}>
+                <Palmtree className="w-2.5 h-2.5 text-success" />
                 {getLeaveTypeLabel(request)}
               </Badge>)}
-              {monthTasks.slice(0, 1).map(task => <Badge key={task.id} variant="secondary" className={cn("text-[10px] px-2 py-0.5 font-medium flex items-center gap-1 w-fit", getTaskStatusColor(task.status))}>
+              {monthTasks.slice(0, 1).map(task => <Badge key={task.id} variant="secondary" className={cn("text-[10px] px-2 py-0.5 rounded-[4px] font-medium flex items-center gap-1 w-fit", getTaskStatusColor(task.status))}>
                 <ClipboardList className="w-2.5 h-2.5" />
                 {(task.task_type?.name || "Taak").substring(0, 15)}{(task.task_type?.name || "Taak").length > 15 ? '...' : ''}
               </Badge>)}
-              {monthDryIceOrders.slice(0, 1).map(order => <Badge key={order.id} variant="secondary" className="text-[10px] px-2 py-0.5 font-medium flex items-center gap-1 w-fit bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-500/30">
-                <Snowflake className="w-2.5 h-2.5" />
+              {monthDryIceOrders.slice(0, 1).map(order => <Badge key={order.id} variant="secondary" className="text-[10px] px-2 py-0.5 rounded-[4px] font-medium flex items-center gap-1 w-fit bg-dryice/[0.11] text-[#0c4a5e] border border-dryice/35 dark:bg-dryice/20 dark:text-sky-100">
+                <Snowflake className="w-2.5 h-2.5 text-dryice" />
                 {order.customer_name.substring(0, 12)}{order.customer_name.length > 12 ? '...' : ''}
               </Badge>)}
-              {totalItems > 3 && <div className="text-xs text-primary font-semibold">
+              {totalItems > 3 && <div className="text-xs text-primary font-semibold tabular-nums">
                 +{totalItems - 3} meer
               </div>}
             </div>}
@@ -2429,61 +2452,64 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       })}
     </div>;
   };
-  return <div className="flex-1 flex flex-col bg-card/90 backdrop-blur-xl overflow-hidden">
+  return <div className="flex-1 flex flex-col bg-card border border-border/85 rounded-md shadow-[0_1px_2px_rgba(15,35,66,0.05),0_4px_12px_-2px_rgba(15,35,66,0.04)] dark:shadow-none overflow-hidden">
     {/* Sticky Header */}
-    <div className="sticky top-0 z-20 bg-card/95 backdrop-blur-xl">
-      {/* Decorative gradient bar */}
-      <div className="h-1 w-full gradient-primary" />
+    <div className="sticky top-0 z-20 bg-card">
+      {/* Official SOL Group 3-color crown accent bar (#1c4a81 -> #8bb8e8 -> #f2ca48) */}
+      <div className="h-1 w-full sol-accent-bar" />
 
-      <div className="px-4 py-4 border-b border-border/50">
-        <div className="flex flex-col gap-5">
+      <div className="px-4 py-4 border-b border-border/75">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <CardTitle className="flex items-center gap-3 text-xl font-bold">
-                <div className="p-2 rounded-xl bg-primary/10">
-                  <CalendarDays className="h-5 w-5 text-primary" />
+              <CardTitle className="flex items-center gap-3 text-xl font-bold text-primary dark:text-foreground tracking-tight">
+                <div className="p-2 rounded-md bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(28,74,129,0.22)]">
+                  <CalendarDays className="h-5 w-5" />
                 </div>
-                Kalenderoverzicht
+                <div>
+                  <div>Kalenderoverzicht</div>
+                  <span className="sol-deco block mt-1" aria-hidden="true" />
+                </div>
               </CardTitle>
               <CardDescription className="mt-1.5 text-muted-foreground">
-                Bekijk alle verlofaanvragen en taken van het team
+                Bekijk alle verlofaanvragen, taken, productieorders en ritten van het team
               </CardDescription>
             </div>
 
             {/* Show/Hide Toggle - Desktop */}
-            <div className="hidden md:flex items-center gap-4 p-2 rounded-lg bg-muted/30 border border-border/50">
+            <div className="hidden md:flex items-center gap-4 px-3 py-2 rounded-md bg-secondary/50 border border-border/80">
               <div className="flex items-center gap-2">
                 <Checkbox id="showTimeOff" checked={showTimeOff} onCheckedChange={checked => setShowTimeOff(checked as boolean)} />
                 <label htmlFor="showTimeOff" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                  <Palmtree className="h-3.5 w-3.5 text-lime-800" />
+                  <Palmtree className="h-3.5 w-3.5 text-success" />
                   Verlof
                 </label>
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="showTasks" checked={showTasks} onCheckedChange={checked => setShowTasks(checked as boolean)} />
                 <label htmlFor="showTasks" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                  <ClipboardList className="h-3.5 w-3.5 text-blue-500" />
+                  <ClipboardList className="h-3.5 w-3.5 text-primary" />
                   Taken
                 </label>
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="showDryIce" checked={showDryIce} onCheckedChange={checked => setShowDryIce(checked as boolean)} />
                 <label htmlFor="showDryIce" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                  <Snowflake className="h-3.5 w-3.5 text-cyan-500" />
+                  <Snowflake className="h-3.5 w-3.5 text-dryice" />
                   Droogijs
                 </label>
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="showGasCylinders" checked={showGasCylinders} onCheckedChange={checked => setShowGasCylinders(checked as boolean)} />
                 <label htmlFor="showGasCylinders" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                  <Cylinder className="h-3.5 w-3.5 text-orange-500" />
+                  <Cylinder className="h-3.5 w-3.5 text-sol-coral" />
                   Gascilinders
                 </label>
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="showAmbulance" checked={showAmbulance} onCheckedChange={checked => setShowAmbulance(checked as boolean)} />
                 <label htmlFor="showAmbulance" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                  <Ambulance className="h-3.5 w-3.5 text-red-500" />
+                  <Ambulance className="h-3.5 w-3.5 text-destructive" />
                   Ambulance
                 </label>
               </div>
@@ -2492,20 +2518,20 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
             {/* Show/Hide Toggle - Mobile: compact chips */}
             <div className="flex md:hidden flex-wrap gap-1.5">
               {[
-                { id: "showTimeOff-m", checked: showTimeOff, onChange: setShowTimeOff, icon: <Palmtree className="h-3 w-3" />, label: "Verlof", activeClass: "bg-lime-100 border-lime-400 text-lime-800 dark:bg-lime-900/40 dark:border-lime-600 dark:text-lime-300" },
-                { id: "showTasks-m", checked: showTasks, onChange: setShowTasks, icon: <ClipboardList className="h-3 w-3" />, label: "Taken", activeClass: "bg-blue-100 border-blue-400 text-blue-800 dark:bg-blue-900/40 dark:border-blue-600 dark:text-blue-300" },
-                { id: "showDryIce-m", checked: showDryIce, onChange: setShowDryIce, icon: <Snowflake className="h-3 w-3" />, label: "Droogijs", activeClass: "bg-cyan-100 border-cyan-400 text-cyan-800 dark:bg-cyan-900/40 dark:border-cyan-600 dark:text-cyan-300" },
-                { id: "showGasCylinders-m", checked: showGasCylinders, onChange: setShowGasCylinders, icon: <Cylinder className="h-3 w-3" />, label: "Gas", activeClass: "bg-orange-100 border-orange-400 text-orange-800 dark:bg-orange-900/40 dark:border-orange-600 dark:text-orange-300" },
-                { id: "showAmbulance-m", checked: showAmbulance, onChange: setShowAmbulance, icon: <Ambulance className="h-3 w-3" />, label: "Ambu", activeClass: "bg-red-100 border-red-400 text-red-800 dark:bg-red-900/40 dark:border-red-600 dark:text-red-300" },
+                { id: "showTimeOff-m", checked: showTimeOff, onChange: setShowTimeOff, icon: <Palmtree className="h-3 w-3 text-success" />, label: "Verlof", activeClass: "bg-success/10 border-success/35 text-[#14532d] dark:bg-success/20 dark:border-success/50 dark:text-emerald-200" },
+                { id: "showTasks-m", checked: showTasks, onChange: setShowTasks, icon: <ClipboardList className="h-3 w-3 text-primary" />, label: "Taken", activeClass: "bg-primary/10 border-primary/35 text-primary dark:bg-primary/20 dark:border-primary/50 dark:text-sol-sky" },
+                { id: "showDryIce-m", checked: showDryIce, onChange: setShowDryIce, icon: <Snowflake className="h-3 w-3 text-dryice" />, label: "Droogijs", activeClass: "bg-dryice/10 border-dryice/35 text-[#0c4a5e] dark:bg-dryice/20 dark:border-dryice/50 dark:text-sky-200" },
+                { id: "showGasCylinders-m", checked: showGasCylinders, onChange: setShowGasCylinders, icon: <Cylinder className="h-3 w-3 text-sol-coral" />, label: "Gas", activeClass: "bg-sol-coral/10 border-sol-coral/35 text-[#7c2d12] dark:bg-sol-coral/20 dark:border-sol-coral/50 dark:text-orange-200" },
+                { id: "showAmbulance-m", checked: showAmbulance, onChange: setShowAmbulance, icon: <Ambulance className="h-3 w-3 text-destructive" />, label: "Ambu", activeClass: "bg-destructive/10 border-destructive/35 text-[#7a1030] dark:bg-destructive/20 dark:border-destructive/50 dark:text-rose-200" },
               ].map(filter => (
                 <button
                   key={filter.id}
                   onClick={() => filter.onChange(!filter.checked)}
                   className={cn(
-                    "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-200",
+                    "inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-medium border transition-colors duration-150",
                     filter.checked
                       ? filter.activeClass
-                      : "bg-muted/30 border-border/50 text-muted-foreground opacity-60"
+                      : "bg-muted/40 border-border/60 text-muted-foreground opacity-65"
                   )}
                 >
                   {filter.icon}
@@ -2516,12 +2542,12 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
 
             {/* Mobile View Toggle */}
             <div className="md:hidden">
-              <ToggleGroup type="single" value={viewType} onValueChange={value => value && setViewType(value as ViewType)} className="bg-muted/50 p-1 rounded-xl border border-border/50">
-                <ToggleGroupItem value="day" aria-label="Dagweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+              <ToggleGroup type="single" value={viewType} onValueChange={value => value && setViewType(value as ViewType)} className="bg-secondary/60 p-1 rounded-md border border-border/80">
+                <ToggleGroupItem value="day" aria-label="Dagweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <CalendarDays className="h-4 w-4 mr-1.5" />
                   Dag
                 </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="Lijstweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+                <ToggleGroupItem value="list" aria-label="Lijstweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <List className="h-4 w-4 mr-1.5" />
                   Lijst
                 </ToggleGroupItem>
@@ -2529,24 +2555,24 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
             </div>
 
             <div className="hidden md:block">
-              <ToggleGroup type="single" value={viewType} onValueChange={value => value && setViewType(value as ViewType)} className="bg-muted/50 p-1 rounded-xl border border-border/50">
-                <ToggleGroupItem value="list" aria-label="Lijstweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+              <ToggleGroup type="single" value={viewType} onValueChange={value => value && setViewType(value as ViewType)} className="bg-secondary/60 p-1 rounded-md border border-border/80">
+                <ToggleGroupItem value="list" aria-label="Lijstweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <List className="h-4 w-4 mr-1.5" />
                   Lijst
                 </ToggleGroupItem>
-                <ToggleGroupItem value="day" aria-label="Dagweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+                <ToggleGroupItem value="day" aria-label="Dagweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <CalendarDays className="h-4 w-4 mr-1.5" />
                   Dag
                 </ToggleGroupItem>
-                <ToggleGroupItem value="week" aria-label="Weekweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+                <ToggleGroupItem value="week" aria-label="Weekweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <Grid3X3 className="h-4 w-4 mr-1.5" />
                   Week
                 </ToggleGroupItem>
-                <ToggleGroupItem value="month" aria-label="Maandweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+                <ToggleGroupItem value="month" aria-label="Maandweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <CalendarIcon className="h-4 w-4 mr-1.5" />
                   Maand
                 </ToggleGroupItem>
-                <ToggleGroupItem value="year" aria-label="Jaarweergave" className="text-xs px-3 rounded-lg transition-all data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-md data-[state=on]:shadow-primary/25">
+                <ToggleGroupItem value="year" aria-label="Jaarweergave" className="text-xs px-3 rounded-[4px] transition-colors data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                   <LayoutGrid className="h-4 w-4 mr-1.5" />
                   Jaar
                 </ToggleGroupItem>
@@ -2557,54 +2583,54 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
         </div>
 
         {/* Navigation */}
-        <div className="flex items-center justify-between mt-6 p-3 rounded-xl bg-muted/30 border border-border/50">
+        <div className="flex items-center justify-between mt-4 px-3 py-2 rounded-md bg-secondary/50 border border-border/80">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-background" onClick={() => navigate("prev")}>
-              <ChevronLeft className="h-5 w-5" />
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-[4px] text-primary hover:bg-primary/10 hover:text-primary" onClick={() => navigate("prev")}>
+              <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button variant="outline" size="sm" onClick={() => {
               setCurrentDate(new Date());
               if (viewType === 'list') setViewType('day');
-            }} className="text-xs font-medium border-primary/30 text-primary hover:bg-primary/10">
+            }} className="h-8 text-xs font-semibold border-primary/35 text-primary bg-card hover:bg-primary hover:text-primary-foreground transition-colors">
               Vandaag
             </Button>
           </div>
-          <span className="text-base font-semibold capitalize text-foreground">
+          <span className="text-sm sm:text-base font-bold capitalize text-primary dark:text-foreground tabular-nums tracking-tight">
             {getDateRangeLabel()}
           </span>
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-background" onClick={() => navigate("next")}>
-            <ChevronRight className="h-5 w-5" />
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-[4px] text-primary hover:bg-primary/10 hover:text-primary" onClick={() => navigate("next")}>
+            <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
     </div>
 
-    <div className="flex-1 flex flex-col overflow-auto px-4 pb-4">
+    <div className="flex-1 flex flex-col overflow-auto px-4 pt-3 pb-4">
       {/* Expiring Series Banner */}
       {expiringSeries.length > 0 && (
         <div className="mb-4 space-y-2">
           {expiringSeries.map((series) => (
             <div
               key={`${series.type}-${series.seriesId}`}
-              className="flex items-center gap-3 p-3 rounded-lg border border-warning/50 bg-warning/10"
+              className="flex items-center gap-3 p-3 rounded-md border border-[#e3c155] bg-[#fdf8e4] dark:border-amber-700/60 dark:bg-amber-950/35"
             >
               <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">
-                  {series.type === "task" && <ClipboardList className="h-3.5 w-3.5 inline mr-1.5 text-blue-500" />}
-                  {series.type === "dryice" && <Snowflake className="h-3.5 w-3.5 inline mr-1.5 text-cyan-500" />}
-                  {series.type === "gascylinder" && <Cylinder className="h-3.5 w-3.5 inline mr-1.5 text-orange-500" />}
+                  {series.type === "task" && <ClipboardList className="h-3.5 w-3.5 inline mr-1.5 text-primary" />}
+                  {series.type === "dryice" && <Snowflake className="h-3.5 w-3.5 inline mr-1.5 text-dryice" />}
+                  {series.type === "gascylinder" && <Cylinder className="h-3.5 w-3.5 inline mr-1.5 text-sol-coral" />}
                   {series.type === "ambulance" && <Ambulance className="h-3.5 w-3.5 inline mr-1.5 text-destructive" />}
                   {series.label}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   Reeks eindigt op {format(parseISO(series.lastDate), "d MMM yyyy", { locale: nl })} · {series.itemCount} items · elke {series.interval === 1 ? "week" : "2 weken"}
                 </p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                className="shrink-0 gap-1.5 border-warning/50 hover:bg-warning/20"
+                className="shrink-0 gap-1.5 border-[#d8b13d] bg-card hover:bg-primary hover:text-primary-foreground hover:border-primary"
                 disabled={extendingSeriesId === series.seriesId}
                 onClick={() => handleExtendSeries(series)}
               >
@@ -2620,19 +2646,13 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
       </div> : <FadeIn show={!loading} className="flex-1 flex flex-col">
         <AnimatePresence mode="wait">
           <motion.div key={viewType} initial={{
-            opacity: 0,
-            y: 20,
-            scale: 0.98
+            opacity: 0
           }} animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1
+            opacity: 1
           }} exit={{
-            opacity: 0,
-            y: -20,
-            scale: 0.98
+            opacity: 0
           }} transition={{
-            duration: 0.3,
+            duration: 0.15,
             ease: [0.4, 0, 0.2, 1]
           }} className="flex-1 flex flex-col">
             {viewType === "list" && renderListView()}
@@ -2687,25 +2707,25 @@ export function CalendarOverview({ currentUser }: CalendarOverviewProps) {
             }) : "deze dag"}?
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 py-4">
-          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 hover:bg-blue-50 hover:border-blue-300 dark:hover:bg-blue-950/30" onClick={handleCreateTask}>
-            <ClipboardList className="h-8 w-8 text-blue-500" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-4">
+          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 rounded-md border-border/80 hover:bg-primary/[0.06] hover:border-primary/45" onClick={handleCreateTask}>
+            <ClipboardList className="h-7 w-7 text-primary" />
             <span className="font-medium">Taak</span>
           </Button>
-          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 hover:bg-primary/5 hover:border-primary/30" onClick={handleCreateLeave}>
-            <Palmtree className="h-8 w-8 text-primary" />
+          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 rounded-md border-border/80 hover:bg-success/[0.08] hover:border-success/45" onClick={handleCreateLeave}>
+            <Palmtree className="h-7 w-7 text-success" />
             <span className="font-medium">Verlof</span>
           </Button>
-          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 hover:bg-cyan-50 hover:border-cyan-300 dark:hover:bg-cyan-950/30" onClick={handleCreateDryIce}>
-            <Snowflake className="h-8 w-8 text-cyan-500" />
+          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 rounded-md border-border/80 hover:bg-dryice/[0.09] hover:border-dryice/45" onClick={handleCreateDryIce}>
+            <Snowflake className="h-7 w-7 text-dryice" />
             <span className="font-medium">Droogijs</span>
           </Button>
-          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 hover:bg-orange-50 hover:border-orange-300 dark:hover:bg-orange-950/30" onClick={handleCreateGasCylinder}>
-            <Cylinder className="h-8 w-8 text-orange-500" />
+          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 rounded-md border-border/80 hover:bg-sol-coral/[0.09] hover:border-sol-coral/45" onClick={handleCreateGasCylinder}>
+            <Cylinder className="h-7 w-7 text-sol-coral" />
             <span className="font-medium">Cilindervulling</span>
           </Button>
-          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 hover:bg-red-50 hover:border-red-300 dark:hover:bg-red-950/30" onClick={handleCreateAmbulance}>
-            <Ambulance className="h-8 w-8 text-red-500" />
+          <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2 rounded-md border-border/80 hover:bg-destructive/[0.08] hover:border-destructive/45" onClick={handleCreateAmbulance}>
+            <Ambulance className="h-7 w-7 text-destructive" />
             <span className="font-medium">Ambulance</span>
           </Button>
         </div>

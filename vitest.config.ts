@@ -11,6 +11,16 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@/integrations/supabase/client": path.resolve(
+        __dirname,
+        "./src/integrations/external-supabase/client.ts",
+      ),
+      "@/integrations/supabase/types": path.resolve(
+        __dirname,
+        "./src/integrations/external-supabase/types.ts",
+      ),
+      "@": path.resolve(__dirname, "./src"),
+    },
   },
 });
