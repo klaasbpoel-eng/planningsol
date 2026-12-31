@@ -319,4 +319,13 @@ describe("FillPlanning plannerweergave", () => {
     expect(within(popover).getByText("Verwachte uitgifte")).toBeTruthy();
     expect(within(popover).getByText(/geen vaste orders/)).toBeTruthy();
   });
+  it("biedt de tab Bestellijst extern in Weergave en houdt extern bestelde producten uit Per dag", () => {
+    open("&vul_italie=include");
+    const viewGroup = screen.getByRole("group", { name: "Weergave" });
+    expect(
+      within(viewGroup).getByRole("button", { name: "Bestellijst extern" }),
+    ).toBeTruthy();
+    // Op Per dag wordt de Externe bestellingen-schakelaar niet getoond (altijd eigen vulling)
+    expect(screen.queryByRole("group", { name: "Externe bestellingen" })).toBeNull();
+  });
 });

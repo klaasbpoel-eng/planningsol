@@ -628,7 +628,7 @@ All colors MUST be HSL.
     display: flex !important;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 2px solid #1a1a1a;
+    border-bottom: 2px solid #1c4a81;
     padding-bottom: 8px;
     margin-bottom: 12px;
   }
@@ -636,12 +636,13 @@ All colors MUST be HSL.
   .print-header-title {
     font-size: 18px !important;
     font-weight: 700 !important;
+    color: #1c4a81 !important;
     letter-spacing: -0.025em;
   }
 
   .print-header-meta {
     font-size: 10px !important;
-    color: #666 !important;
+    color: #475569 !important;
     text-align: right;
   }
 
@@ -652,20 +653,29 @@ All colors MUST be HSL.
   }
 
   .print-daily-overview .daily-section,
-  .print-daily-overview .daily-day {
+  .print-daily-overview .daily-day,
+  .print-daily-overview .week-grid-item {
     break-inside: avoid;
+    page-break-inside: avoid;
   }
 
-  /* Weekoverzicht: het raster vult één liggend A4 */
+  /* Weekoverzicht: het raster vult één liggend A4 met strakke koppen */
   .print-daily-overview .daily-week-grid {
     min-width: 0 !important;
-    font-size: 10px !important;
+    font-size: 9.5px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-daily-overview .daily-week-grid thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
   }
 
   .print-daily-overview .daily-week-grid th,
   .print-daily-overview .daily-week-grid td {
-    border: 1px solid #999 !important;
-    padding: 4px !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px !important;
   }
 
   /* Section cards */

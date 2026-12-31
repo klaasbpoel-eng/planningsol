@@ -61,6 +61,7 @@ import { useInterchangeableSetting } from "@/hooks/useInterchangeableSetting";
 import { useItalyProductsSetting } from "@/hooks/useItalyProductsSetting";
 import { useLeadTimeSetting } from "@/hooks/useLeadTimeSetting";
 import { useMinStockSetting } from "@/hooks/useMinStockSetting";
+import { ExternalOrderListView } from "@/components/production/ExternalOrderListView";
 import { InterchangeableDialog } from "@/components/production/InterchangeableDialog";
 import { ItalyProductsDialog } from "@/components/production/ItalyProductsDialog";
 import { LeadTimeDialog } from "@/components/production/LeadTimeDialog";
@@ -442,6 +443,9 @@ export function FillPlanning() {
     leadTimeConfig,
     interchangeableConfig,
   ]);
+  const isOrderListView = view === "bestellijst";
+  const effectiveItalyFilter: ItalyFilterMode =
+    view === "perDag" ? "exclude" : italyFilter;
   const filtered = useMemo(
     () =>
       filterFillPlan(
@@ -451,13 +455,13 @@ export function FillPlanning() {
           location: loc,
           search: deferredQ,
           packageFilter,
-          italyFilter,
+          italyFilter: effectiveItalyFilter,
           italyConfig,
         },
         computed.zeroStockWarnings ?? [],
         computed.substitutions ?? [],
       ),
-    [computed, loc, deferredQ, packageFilter, italyFilter, italyConfig],
+    [computed, loc, deferredQ, packageFilter, effectiveItalyFilter, italyConfig],
   );
   const minStockSelectableItems = useMemo<MinStockSelectableItem[]>(() => {
     const inputs = data?.fillPlanInputs ?? [];
@@ -573,10 +577,10 @@ export function FillPlanning() {
         ) {
           return false;
         }
-        if (italyFilter === "exclude" && isItalyOrderedProduct(input.product, italyConfig)) {
+        if (effectiveItalyFilter === "exclude" && isItalyOrderedProduct(input.product, italyConfig)) {
           return false;
         }
-        if (italyFilter === "only" && !isItalyOrderedProduct(input.product, italyConfig)) {
+        if (effectiveItalyFilter === "only" && !isItalyOrderedProduct(input.product, italyConfig)) {
           return false;
         }
         const combined = `${input.product} ${input.packageType || ""}`.toLowerCase();
@@ -595,7 +599,7 @@ export function FillPlanning() {
         };
       })
       .sort((a, b) => b.stockUnits - a.stockUnits);
-  }, [data?.fillPlanInputs, filtered.fillPlan, q, onlyFill, loc, packageFilter, italyFilter, italyConfig]);
+  }, [data?.fillPlanInputs, filtered.fillPlan, q, onlyFill, loc, packageFilter, effectiveItalyFilter, italyConfig]);
   const activeDay = days.find((d) => d.date === selectedDay);
   const isFirstPlanningDay = days.length > 0 && activeDay?.date === days[0].date;
   const nextBusyDay = useMemo(() => {
@@ -631,11 +635,11 @@ export function FillPlanning() {
       ) {
         return false;
       }
-      if (italyFilter === "exclude") return !isItalyOrderedProduct(item.product, italyConfig);
-      if (italyFilter === "only") return isItalyOrderedProduct(item.product, italyConfig);
+      if (effectiveItalyFilter === "exclude") return !isItalyOrderedProduct(item.product, italyConfig);
+      if (effectiveItalyFilter === "only") return isItalyOrderedProduct(item.product, italyConfig);
       return true;
     });
-  }, [computed.fillPlan, q, packageFilter, italyFilter, italyConfig]);
+  }, [computed.fillPlan, q, packageFilter, effectiveItalyFilter, italyConfig]);
   const dayLocations = summarizeLocations(filtered.fillPlan, selectedDay);
   const splitLocations = periodLocations.length > 1;
   const productsToFill = filtered.fillPlan.filter(
@@ -659,7 +663,7 @@ export function FillPlanning() {
     Type: packageFilter,
     Zoekfilter: q || "Geen",
     Productselectie: onlyFill ? "Alleen met vuladvies" : "Alle producten",
-    "Externe bestellingen": italyFilterLabel[italyFilter],
+    "Externe bestellingen": italyFilterLabel[effectiveItalyFilter],
     Berekening: METHODS[method].label,
     Buffer: bufferLabel,
     Minimumvoorraad: minStockSummaryLabel,
@@ -801,13 +805,15 @@ export function FillPlanning() {
     : 0;
 
   const liveStatusText =
-    view === "perDag"
-      ? activeDay
-        ? activeDay.items.length > 0
-          ? `${fullDay(activeDay.date)}: ${nl(activeDay.items.length)} ${activeDay.items.length === 1 ? "product" : "producten"} met vuladvies`
-          : `${fullDay(activeDay.date)}: geen vuladvies nodig`
-        : "Geen planningsdag geselecteerd"
-      : `${nl(products.length)} ${products.length === 1 ? "product" : "producten"} weergegeven over ${horizonDays} werkdagen`;
+    view === "bestellijst"
+      ? "Bestellijst externe producten weergegeven"
+      : view === "perDag"
+        ? activeDay
+          ? activeDay.items.length > 0
+            ? `${fullDay(activeDay.date)}: ${nl(activeDay.items.length)} ${activeDay.items.length === 1 ? "product" : "producten"} met vuladvies`
+            : `${fullDay(activeDay.date)}: geen vuladvies nodig`
+          : "Geen planningsdag geselecteerd"
+        : `${nl(products.length)} ${products.length === 1 ? "product" : "producten"} weergegeven over ${horizonDays} werkdagen`;
 
   return (
     <ItalyConfigContext.Provider value={italyConfig}>
@@ -876,39 +882,43 @@ export function FillPlanning() {
                 />
                 <span>Vernieuwen</span>
               </Button>
-              <Label htmlFor="fill-export-scope" className="sr-only">
-                Exportbereik
-              </Label>
-              <select
-                id="fill-export-scope"
-                aria-label="Exportbereik"
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={scope}
-                onChange={(e) => setScope(e.target.value as ExportScope)}
-              >
-                <option value="day">Geselecteerde dag</option>
-                <option value="period">Volledige periode</option>
-              </select>
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
-                disabled={!scopeDays.length}
-                onClick={doExport}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Excel
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
-                disabled={!scopeDays.length}
-                onClick={() => window.print()}
-              >
-                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                Afdrukken
-              </Button>
+              {!isOrderListView && (
+                <>
+                  <Label htmlFor="fill-export-scope" className="sr-only">
+                    Exportbereik
+                  </Label>
+                  <select
+                    id="fill-export-scope"
+                    aria-label="Exportbereik"
+                    className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    value={scope}
+                    onChange={(e) => setScope(e.target.value as ExportScope)}
+                  >
+                    <option value="day">Geselecteerde dag</option>
+                    <option value="period">Volledige periode</option>
+                  </select>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
+                    disabled={!scopeDays.length}
+                    onClick={doExport}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Excel
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-10 sm:min-h-9 h-9 gap-1.5 text-xs touch-manipulation"
+                    disabled={!scopeDays.length}
+                    onClick={() => window.print()}
+                  >
+                    <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                    Afdrukken
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
@@ -934,7 +944,14 @@ export function FillPlanning() {
 
           {/* Overzichtelijke 2-laags filterbalk: dagelijks filteren bovenaan, regels & drempels rustig eronder */}
           <div className="space-y-2.5 rounded-lg border border-border/75 bg-slate-50/90 p-3 dark:bg-muted/25">
-            <div className="grid grid-cols-2 lg:grid-cols-[minmax(200px,1.2fr)_auto_auto_auto_auto] gap-2.5 items-end">
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-2.5 items-end",
+                isOrderListView
+                  ? "lg:grid-cols-[minmax(200px,1.2fr)_auto_auto_auto]"
+                  : "lg:grid-cols-[minmax(200px,1.2fr)_auto_auto_auto_auto]",
+              )}
+            >
               <div className="col-span-2 lg:col-span-1">
                 <Label htmlFor="fill-search" className="text-xs font-medium text-muted-foreground">
                   Product of verpakking
@@ -972,70 +989,78 @@ export function FillPlanning() {
                 options={["Alle", "Cilinders", "Bundels"]}
                 onChange={(v) => update({ type: v })}
               />
-              <div>
-                <Label htmlFor="fill-horizon" className="text-xs font-medium text-muted-foreground">
-                  Periode
-                </Label>
-                <select
-                  id="fill-horizon"
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  value={horizonDays}
-                  onChange={(e) => update({ periode: e.target.value })}
-                >
-                  {[5, 10, 15].map((n) => (
-                    <option key={n} value={n}>
-                      {n} werkdagen
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {!isOrderListView && (
+                <div>
+                  <Label htmlFor="fill-horizon" className="text-xs font-medium text-muted-foreground">
+                    Periode
+                  </Label>
+                  <select
+                    id="fill-horizon"
+                    className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    value={horizonDays}
+                    onChange={(e) => update({ periode: e.target.value })}
+                  >
+                    {[5, 10, 15].map((n) => (
+                      <option key={n} value={n}>
+                        {n} werkdagen
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <Choice
                 label="Weergave"
                 value={view}
-                options={["perDag", "perProduct"]}
-                labels={["Per dag", "Per product"]}
+                options={["perDag", "perProduct", "bestellijst"]}
+                labels={["Per dag", "Per product", "Bestellijst extern"]}
                 onChange={(v) => update({ weergave: v })}
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
               <div className="flex flex-wrap items-center gap-2">
-                <div
-                  role="group"
-                  aria-label="Externe bestellingen"
-                  className="inline-flex rounded-md border bg-background p-0.5 gap-0.5 shadow-xs"
-                >
-                  {(
-                    [
-                      ["exclude", "Eigen vulling"],
-                      ["include", "Alles"],
-                      ["only", "Extern besteld"],
-                    ] as const
-                  ).map(([opt, lbl]) => {
-                    const active = italyFilter === opt;
-                    return (
-                      <Button
-                        key={opt}
-                        type="button"
-                        size="sm"
-                        variant={active ? "default" : "ghost"}
-                        aria-pressed={active}
-                        className={cn(
-                          "min-h-9 sm:min-h-7 h-7 px-2.5 text-xs font-medium touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
-                          active
-                            ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                        onClick={() =>
-                          update({ italie: opt === "exclude" ? null : opt })
-                        }
-                      >
-                        {lbl}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <span className="hidden sm:inline h-4 w-px bg-border/80" aria-hidden="true" />
+                {view === "perProduct" && (
+                  <>
+                    <div
+                      role="group"
+                      aria-label="Externe bestellingen"
+                      className="inline-flex rounded-md border bg-background p-0.5 gap-0.5 shadow-xs"
+                    >
+                      {(
+                        [
+                          ["exclude", "Eigen vulling"],
+                          ["include", "Alles"],
+                          ["only", "Extern besteld"],
+                        ] as const
+                      ).map(([opt, lbl]) => {
+                        const active = italyFilter === opt;
+                        return (
+                          <Button
+                            key={opt}
+                            type="button"
+                            size="sm"
+                            variant={active ? "default" : "ghost"}
+                            aria-pressed={active}
+                            className={cn(
+                              "min-h-9 sm:min-h-7 h-7 px-2.5 text-xs font-medium touch-manipulation transition-colors duration-150 motion-reduce:transition-none",
+                              active
+                                ? "bg-sol-blue text-white shadow-xs hover:bg-sol-blue/90 dark:bg-sol-sky dark:text-slate-950"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                            onClick={() =>
+                              opt === "only"
+                                ? update({ weergave: "bestellijst", italie: null })
+                                : update({ italie: opt === "exclude" ? null : opt })
+                            }
+                          >
+                            {lbl}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    <span className="hidden sm:inline h-4 w-px bg-border/80" aria-hidden="true" />
+                  </>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -1063,30 +1088,34 @@ export function FillPlanning() {
                     : minStockCount}
                   )
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-9 sm:min-h-8 h-8 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-background touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
-                  onClick={() => {
-                    setLeadTimeInitialSearch("");
-                    setLeadTimeDialogOpen(true);
-                  }}
-                >
-                  <Clock className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
-                  Doorlooptijd ({leadTimeConfig.defaultDays} wd
-                  {leadTimeOverrideCount > 0 ? ` · +${leadTimeOverrideCount}` : ""})
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-9 sm:min-h-8 h-8 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-background touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
-                  onClick={() => setInterchangeableDialogOpen(true)}
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
-                  Uitwisselbaar ({activeInterchangeableGroups.length})
-                </Button>
+                {!isOrderListView && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-9 sm:min-h-8 h-8 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-background touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
+                      onClick={() => {
+                        setLeadTimeInitialSearch("");
+                        setLeadTimeDialogOpen(true);
+                      }}
+                    >
+                      <Clock className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
+                      Doorlooptijd ({leadTimeConfig.defaultDays} wd
+                      {leadTimeOverrideCount > 0 ? ` · +${leadTimeOverrideCount}` : ""})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-9 sm:min-h-8 h-8 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-background touch-manipulation transition-colors duration-150 motion-reduce:transition-none"
+                      onClick={() => setInterchangeableDialogOpen(true)}
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 text-sol-blue dark:text-sol-sky" aria-hidden="true" />
+                      Uitwisselbaar ({activeInterchangeableGroups.length})
+                    </Button>
+                  </>
+                )}
               </div>
               {hasFilters && (
                 <Button
@@ -1101,6 +1130,7 @@ export function FillPlanning() {
             </div>
           </div>
 
+          {!isOrderListView && (
           <div className="grid gap-2 lg:grid-cols-2 pt-0.5">
             <details className="group min-w-0">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -1333,10 +1363,13 @@ export function FillPlanning() {
               </div>
             </details>
           </div>
+          )}
         </CardContent>
       </Card>
 
       {/* 2. Rustige samenvattingsbalk: Werkvloer toont alleen Te vullen + Producten; Onderbouwing toont alle 4 */}
+      {!isOrderListView && (
+      <>
       <div className="print:hidden overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs">
         <div
           className={cn(
@@ -1652,8 +1685,20 @@ export function FillPlanning() {
             )}
         </section>
       )}
+      </>
+      )}
       <div className="print:hidden space-y-4">
-        {view === "perDag" ? (
+        {view === "bestellijst" ? (
+          <ExternalOrderListView
+            inputs={data?.fillPlanInputs ?? []}
+            italyConfig={italyConfig}
+            minStockMap={effectiveMinStockMap}
+            location={loc}
+            packageFilter={packageFilter}
+            search={deferredQ}
+            onOpenItalyConfig={() => setItalyDialogOpen(true)}
+          />
+        ) : view === "perDag" ? (
           <>
             <DayNavigation
               days={days}

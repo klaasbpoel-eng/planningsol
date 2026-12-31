@@ -189,4 +189,73 @@ describe("Vandaag-scherm", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Container bij de weg afronden" }));
     await waitFor(() => expect(db.updates).toContainEqual({ table: "tasks", id: "t1", patch: { status: "completed" } }));
   });
+
+  it("toont cilinders, klantnummers en klantnamen van ambulanceritten in het weekoverzicht", async () => {
+    open("/?dag=2026-12-14&weergave=week");
+    expect(await screen.findByText("Rit · 12 klanten")).toBeInTheDocument();
+    expect(screen.getByText("2L 300 O2")).toBeInTheDocument();
+    expect(screen.getByText("74×")).toBeInTheDocument();
+    expect(screen.getByText("5L O2 (Laag / Hoog)")).toBeInTheDocument();
+    expect(screen.getByText("50×")).toBeInTheDocument();
+    expect(screen.getByText("215236")).toBeInTheDocument();
+    expect(screen.getByText("UMCG locatie 1")).toBeInTheDocument();
+    expect(screen.getByText("215247")).toBeInTheDocument();
+    expect(screen.getByText("UMCG locatie 12")).toBeInTheDocument();
+  });
+
+  it("laat de gebruiker flexibel kiezen wat in het weekoverzicht zichtbaar is en bewaart dit", async () => {
+    open("/?dag=2026-12-14&weergave=week");
+    expect(await screen.findByText("Rit · 12 klanten")).toBeInTheDocument();
+
+    // Soorten werk los aan- en uitzetten via de knoppenbalk boven het raster
+    const kindsBar = screen.getByRole("group", { name: "Zichtbare soorten in weekoverzicht" });
+    fireEvent.click(within(kindsBar).getByRole("button", { name: "Droogijs" }));
+    expect(screen.queryByText(/Sanquin Groningen/)).not.toBeInTheDocument();
+    expect(screen.getByText("Rit · 12 klanten")).toBeInTheDocument();
+
+    // Details per onderdeel aan/uit via "Weekweergave aanpassen"
+    fireEvent.click(screen.getByRole("button", { name: "Weekweergave aanpassen" }));
+    fireEvent.click(screen.getByLabelText("Klantnamen"));
+    expect(screen.queryByText("UMCG locatie 1")).not.toBeInTheDocument();
+    expect(screen.getByText("215236")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Klaar te zetten cilinders" }));
+    expect(screen.queryByText("2L 300 O2")).not.toBeInTheDocument();
+
+    // Snelle preset "Standaard" zet details weer terug (behoudt rijenfilter)
+    fireEvent.click(screen.getByRole("button", { name: "Standaard" }));
+    expect(screen.getByText("2L 300 O2")).toBeInTheDocument();
+    expect(screen.getByText("UMCG locatie 1")).toBeInTheDocument();
+    expect(localStorage.getItem("vandaag-weekoverzicht-opties")).toContain('"droogijs":false');
+  });
+
+  it("opent de afdrukdialoog met flexibele keuzes en drukt precies de geselecteerde onderdelen af", async () => {
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    try {
+      open("/?dag=2026-12-14&weergave=week");
+      expect(await screen.findByText("Rit · 12 klanten")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Afdrukken" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Overzicht afdrukken")).toBeInTheDocument();
+
+      // Zet Droogijs en Klantnamen uit voor deze afdruk
+      const parts = within(dialog).getByRole("group", { name: "Onderdelen om af te drukken" });
+      fireEvent.click(within(parts).getByRole("button", { name: "Droogijs" }));
+      fireEvent.click(within(dialog).getByRole("switch", { name: "Klantnamen" }));
+
+      // Start afdrukken: scherm gebruikt de print-opties tijdens het printen en herstelt daarna
+      fireEvent.click(within(dialog).getByRole("button", { name: "Nu afdrukken" }));
+      await waitFor(() => expect(screen.queryByText(/Sanquin Groningen/)).not.toBeInTheDocument());
+      expect(screen.queryByText("UMCG locatie 1")).not.toBeInTheDocument();
+      expect(screen.getByText("215236")).toBeInTheDocument();
+
+      await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1));
+      // Na het afdrukken is het normale schermoverzicht weer volledig zichtbaar
+      expect(await screen.findByText("UMCG locatie 1")).toBeInTheDocument();
+      expect(localStorage.getItem("vandaag-print-opties")).toContain('"ambulanceCustomerNames":false');
+    } finally {
+      printSpy.mockRestore();
+    }
+  });
 });

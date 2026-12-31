@@ -26,6 +26,13 @@ describe("vulplanning selectie", () => {
       method: "weekday_avg",
     });
   });
+  it("herstelt bestellijst-weergave vanuit het adres", () => {
+    const state = readFillView(
+      new URLSearchParams("tab=vulplanning&vul_weergave=bestellijst&vul_locatie=Emmen"),
+    );
+    expect(state.view).toBe("bestellijst");
+    expect(state.loc).toBe("Emmen");
+  });
   it("gebruikt veilige standaardkeuzes bij ongeldige waarden", () => {
     expect(
       readFillView(

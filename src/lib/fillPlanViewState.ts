@@ -24,7 +24,11 @@ export function readFillView(params: URLSearchParams) {
     "units",
   );
   return {
-    view: pick(params.get("vul_weergave"), ["perDag", "perProduct"], "perDag"),
+    view: pick(
+      params.get("vul_weergave"),
+      ["perDag", "perProduct", "bestellijst"],
+      "perDag",
+    ),
     loc: pick<LocFilter>(
       params.get("vul_locatie"),
       ["Alle", "Emmen", "Tilburg"],

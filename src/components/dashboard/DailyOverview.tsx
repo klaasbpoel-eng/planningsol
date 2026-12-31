@@ -59,6 +59,7 @@ import {
 } from "@/lib/dailyOverview";
 import { DayBlock, KIND_META, dayLabel, type DailyHandlers } from "./daily/DailyCards";
 import { DailyWeekGrid } from "./daily/DailyWeekGrid";
+import { DailyPrintDialog, type PrintOverviewConfig } from "./daily/DailyPrintDialog";
 import { DailyBacklog } from "./daily/DailyBacklog";
 import { DailyFillPlanning } from "./daily/DailyFillPlanning";
 import { useLiveFillPlanData } from "@/hooks/useLiveFillPlanData";
@@ -320,23 +321,71 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
     if (Math.abs(diff) >= 60) go(diff > 0 ? -1 : 1);
   };
 
-  // Afdrukken: de week wordt altijd als raster afgedrukt
-  const [printRequested, setPrintRequested] = useState<"dag" | "week" | null>(null);
+  // Afdrukken & PDF-export: kies flexibel bereik, onderdelen en detailniveau in één dialoog
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [printConfig, setPrintConfig] = useState<PrintOverviewConfig | null>(null);
+  const [pdfConfig, setPdfConfig] = useState<PrintOverviewConfig | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const modeBeforePrint = useRef<DailyView["mode"]>("dag");
-  const requestPrint = (scope: "dag" | "week") => {
+  const requestPrint = (config: PrintOverviewConfig) => {
     modeBeforePrint.current = view.mode;
-    if (view.mode !== scope) setView({ mode: scope }, true);
-    setPrintRequested(scope);
+    if (view.mode !== config.scope) setView({ mode: config.scope }, true);
+    setPrintConfig(config);
+  };
+  const requestPdf = (config: PrintOverviewConfig) => {
+    modeBeforePrint.current = view.mode;
+    if (view.mode !== config.scope) setView({ mode: config.scope }, true);
+    setPdfConfig(config);
   };
   useEffect(() => {
-    if (!printRequested || query.isFetching || (canViewFill && fillQuery.isFetching) || view.mode !== printRequested) return;
+    if (!printConfig || query.isFetching || (canViewFill && fillQuery.isFetching) || view.mode !== printConfig.scope) return;
     const timer = setTimeout(() => {
       window.print();
-      if (modeBeforePrint.current !== printRequested) setView({ mode: modeBeforePrint.current }, true);
-      setPrintRequested(null);
-    }, 400);
+      if (modeBeforePrint.current !== printConfig.scope) setView({ mode: modeBeforePrint.current }, true);
+      setPrintConfig(null);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [printRequested, query.isFetching, canViewFill, fillQuery.isFetching, view.mode, setView]);
+  }, [printConfig, query.isFetching, canViewFill, fillQuery.isFetching, view.mode, setView]);
+  useEffect(() => {
+    if (!pdfConfig || query.isFetching || (canViewFill && fillQuery.isFetching) || view.mode !== pdfConfig.scope) return;
+    let cancelled = false;
+    setExportingPdf(true);
+    (async () => {
+      try {
+        const { exportDailyOverviewPdf } = await import("@/lib/pdf/dailyOverviewPdf");
+        const filterNotes = [
+          debouncedSearch ? `Zoekterm: "${debouncedSearch}"` : "",
+          view.status !== "alles" ? `Status: ${view.status}` : "",
+          view.mine ? "Alleen mijn taken" : "",
+        ].filter(Boolean);
+        const filename = await exportDailyOverviewPdf({
+          config: pdfConfig,
+          days,
+          today,
+          selectedDay: shownDay,
+          location,
+          data: shown,
+          backlog,
+          canViewFill,
+          fillPlan,
+          activeFilterNote: filterNotes.join(" · "),
+          generatedAt: now,
+        });
+        if (!cancelled) toast.success(`PDF gedownload: ${filename}`);
+      } catch (e: any) {
+        if (!cancelled) toast.error(`PDF maken mislukt: ${e?.message ?? "onbekende fout"}`);
+      } finally {
+        if (!cancelled) {
+          if (modeBeforePrint.current !== pdfConfig.scope) setView({ mode: modeBeforePrint.current }, true);
+          setPdfConfig(null);
+          setExportingPdf(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfConfig, query.isFetching, canViewFill, fillQuery.isFetching, view.mode, view.status, view.mine, debouncedSearch, days, today, shownDay, location, shown, backlog, fillPlan, now, setView]);
 
   // Vensters (state hierboven gedeclareerd)
   const [createDay, setCreateDay] = useState(today);
@@ -420,13 +469,17 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
   };
 
   // Teksten
+  const weekFrom = weekStart(selectedDay);
+  const weekTo = shiftDay(weekFrom, 6);
+  const weekSummaryLabel = `${dayLabel(weekFrom, "d MMM")} – ${dayLabel(weekTo, "d MMM yyyy")} · Wk ${getISOWeek(parseDay(weekFrom))}`;
+  const daySummaryLabel = capitalize(dayLabel(shownDay, "EEEE d MMMM yyyy"));
   const headerLabel = isWeek
-    ? `${dayLabel(rangeFrom, "d MMM")} – ${dayLabel(rangeTo, "d MMM yyyy")} · Wk ${getISOWeek(parseDay(rangeFrom))}`
-    : `${shownDay === today ? `Vandaag, ${dayLabel(shownDay, "d MMMM yyyy")}` : capitalize(dayLabel(shownDay, "EEEE d MMMM yyyy"))} · Wk ${getISOWeek(parseDay(shownDay))}`;
+    ? weekSummaryLabel
+    : `${shownDay === today ? `Vandaag, ${dayLabel(shownDay, "d MMMM yyyy")}` : daySummaryLabel} · Wk ${getISOWeek(parseDay(shownDay))}`;
   const progressLabel = isWeek ? "Voortgang deze week" : shownDay === today ? "Voortgang vandaag" : `Voortgang ${dayLabel(shownDay, "EEEE d MMMM")}`;
   const atToday = isWeek ? weekStart(selectedDay) === weekStart(today) : view.day === null || view.day === today;
   const nothingShown = !hasAnything(shown);
-  const showGrid = isWeek && (!isMobile || printRequested === "week");
+  const showGrid = isWeek && (!isMobile || printConfig?.scope === "week");
   const hasNew = [...shown.ambulance, ...shown.dryIce, ...shown.tasks].some((item) => !seen.has(item.id) && Date.parse(item.updated_at ?? item.created_at ?? "") > newSince);
 
   const tiles: { key: DailyKind | "open"; label: string; value: string; active: boolean; onClick: () => void }[] = [
@@ -506,15 +559,9 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {realtimeFlash && <span className="inline-flex items-center gap-1 text-xs text-primary"><RefreshCw className="h-3 w-3" /> Bijgewerkt</span>}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5"><Printer className="h-4 w-4" /> Afdrukken</Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => requestPrint("dag")}>Deze dag</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => requestPrint("week")}>Weekoverzicht</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setPrintDialogOpen(true)}>
+                <Printer className="h-4 w-4" /> Afdrukken
+              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="h-9 gap-1.5"><SlidersHorizontal className="h-4 w-4" /> Weergave</Button>
@@ -575,17 +622,19 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                 </p>
               )}
 
-              <DailyBacklog
-                items={backlog}
-                today={today}
-                open={backlogOpen}
-                onToggle={() => setBacklogOpen((v) => !v)}
-                canMove={canMove}
-                busyId={busyId}
-                onOpen={openItem}
-                onComplete={(item) => changeStatus(item.table, item.id, "completed", item.status)}
-                onMove={(item) => moveItem(item, today, item.day)}
-              />
+              {(!printConfig || printConfig.showBacklog) && (
+                <DailyBacklog
+                  items={backlog}
+                  today={today}
+                  open={backlogOpen}
+                  onToggle={() => setBacklogOpen((v) => !v)}
+                  canMove={canMove}
+                  busyId={busyId}
+                  onOpen={openItem}
+                  onComplete={(item) => changeStatus(item.table, item.id, "completed", item.status)}
+                  onMove={(item) => moveItem(item, today, item.day)}
+                />
+              )}
               {backlogQuery.isError && (
                 <p className="text-sm text-destructive print:hidden">Werk van eerdere dagen kon niet worden opgehaald.</p>
               )}
@@ -677,7 +726,7 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                 </p>
               )}
 
-              {isWeek && isMobile && !printRequested && days.length > 0 && (
+              {isWeek && isMobile && !printConfig && days.length > 0 && (
                 <nav aria-label="Dagen van deze week" className="sticky top-0 z-10 -mx-2 flex gap-1 overflow-x-auto bg-card px-2 py-2">
                   {days.map((day) => (
                     <a key={day} href={`#dag-${day}`} className={cn("shrink-0 rounded-md border px-3 py-2 text-sm font-medium", day === today && "border-primary bg-primary/10")}>
@@ -687,7 +736,9 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                 </nav>
               )}
 
-              {canViewFill && <DailyFillPlanning days={days} location={location} plan={fillPlan} query={fillQuery} now={now} />}
+              {canViewFill && (!printConfig || printConfig.showFillPlanning) && (
+                <DailyFillPlanning days={days} location={location} plan={fillPlan} query={fillQuery} now={now} />
+              )}
 
               {nothingShown ? (
                 <div className="space-y-3 rounded-md border border-dashed bg-muted/20 px-4 py-10 text-center">
@@ -703,7 +754,15 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                   </div>
                 </div>
               ) : showGrid ? (
-                <DailyWeekGrid days={days} data={shown} today={today} printing={printRequested === "week"} onOpenDay={(day) => setView({ day, mode: "dag" })} onOpenItem={openItem} />
+                <DailyWeekGrid
+                  days={days}
+                  data={shown}
+                  today={today}
+                  printing={printConfig?.scope === "week"}
+                  overrideOptions={printConfig?.options}
+                  onOpenDay={(day) => setView({ day, mode: "dag" })}
+                  onOpenItem={openItem}
+                />
               ) : (
                 <div className="space-y-6">
                   {days.map((day) => {
@@ -716,7 +775,7 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
                             {dayLabel(day)}{day === today && <span className="ml-2 font-normal text-muted-foreground">vandaag</span>}
                           </h3>
                         )}
-                        <DayBlock day={day} data={dayData} handlers={handlers} />
+                        <DayBlock day={day} data={dayData} handlers={handlers} displayOptions={printConfig?.options} />
                       </div>
                     );
                   })}
@@ -726,6 +785,19 @@ export function DailyOverview(props: DailyOverviewProps = {}) {
           )}
         </CardContent>
       </Card>
+
+      <DailyPrintDialog
+        open={printDialogOpen}
+        onOpenChange={setPrintDialogOpen}
+        currentMode={view.mode}
+        daySummary={daySummaryLabel}
+        weekSummary={weekSummaryLabel}
+        canViewFill={canViewFill}
+        hasBacklog={backlog.length > 0}
+        exportingPdf={exportingPdf}
+        onConfirmPrint={requestPrint}
+        onDownloadPdf={requestPdf}
+      />
 
       {/* Telefoon: zwevende + knop ruim boven de mobiele navigatiebalk */}
       {(canAdd || canAddLeave) && (

@@ -12,6 +12,7 @@ import {
   dryIceKg, isNewSince, isOverdue, parseDay, splitLongList, taskTitle,
   type AmbulanceTrip, type BacklogTable, type DailyData, type DailyKind, type DryIceOrder, type TaskItem, type TimeOffItem,
 } from "@/lib/dailyOverview";
+import type { WeekGridOptions } from "./DailyWeekGrid";
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: "Gepland",
@@ -181,15 +182,19 @@ export function ambulanceCylinders(o: AmbulanceTrip): { label: string; count: nu
   ].filter((c) => c.count > 0);
 }
 
-function AmbulanceCard({ trip, handlers }: { trip: AmbulanceTrip; handlers: DailyHandlers }) {
+function AmbulanceCard({ trip, handlers, displayOptions }: { trip: AmbulanceTrip; handlers: DailyHandlers; displayOptions?: WeekGridOptions }) {
   const [expanded, setExpanded] = useState(false);
-  const cylinders = ambulanceCylinders(trip);
-  const customers = trip.ambulance_trip_customers ?? [];
+  const showCylinders = displayOptions ? displayOptions.ambulanceCylinders : true;
+  const showNumbers = displayOptions ? displayOptions.ambulanceCustomerNumbers : true;
+  const showNames = displayOptions ? displayOptions.ambulanceCustomerNames : true;
+  const showNotes = displayOptions ? displayOptions.ambulanceNotes : true;
+  const cylinders = showCylinders ? ambulanceCylinders(trip) : [];
+  const customers = showNumbers || showNames ? (trip.ambulance_trip_customers ?? []) : [];
   const { shown, hidden } = expanded ? { shown: customers, hidden: 0 } : splitLongList(customers);
   return (
     <WorkCard table="ambulance_trips" id={trip.id} status={trip.status} date={trip.scheduled_date} label="Ambulancerit" item={trip} handlers={handlers}>
       <div className="text-sm font-semibold text-foreground">Ambulancerit</div>
-      {cylinders.length > 0 ? (
+      {showCylinders && (cylinders.length > 0 ? (
         <ul className="mt-1 space-y-0.5">
           {cylinders.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 text-sm">
@@ -198,20 +203,22 @@ function AmbulanceCard({ trip, handlers }: { trip: AmbulanceTrip; handlers: Dail
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm text-muted-foreground">Geen cilinders</p>}
+      ) : <p className="text-sm text-muted-foreground">Geen cilinders</p>)}
       {customers.length > 0 && (
         <div className="mt-2">
           <p className="text-xs font-medium text-muted-foreground">Klanten ({customers.length})</p>
           <ul className="mt-0.5">
             {shown.map((c) => (
               <li key={c.customer_number} className="text-xs text-muted-foreground">
-                <span className="mr-1 font-mono">{c.customer_number}</span>{c.customer_name}
+                {showNumbers && <span className="mr-1 font-mono">{c.customer_number}</span>}
+                {showNames && c.customer_name}
               </li>
             ))}
             {/* Bij afdrukken staat de volledige lijst erop. */}
             {!expanded && customers.slice(shown.length).map((c) => (
               <li key={c.customer_number} className="hidden text-xs text-muted-foreground print:list-item">
-                <span className="mr-1 font-mono">{c.customer_number}</span>{c.customer_name}
+                {showNumbers && <span className="mr-1 font-mono">{c.customer_number}</span>}
+                {showNames && c.customer_name}
               </li>
             ))}
           </ul>
@@ -226,7 +233,7 @@ function AmbulanceCard({ trip, handlers }: { trip: AmbulanceTrip; handlers: Dail
           )}
         </div>
       )}
-      {trip.notes && <p className="mt-1.5 border-t pt-1.5 text-xs italic text-muted-foreground">{trip.notes}</p>}
+      {showNotes && trip.notes && <p className="mt-1.5 border-t pt-1.5 text-xs italic text-muted-foreground">{trip.notes}</p>}
     </WorkCard>
   );
 }
@@ -234,20 +241,24 @@ function AmbulanceCard({ trip, handlers }: { trip: AmbulanceTrip; handlers: Dail
 export const dryIceBoxes = (o: DryIceOrder) =>
   o.box_count || (o.dry_ice_packaging?.capacity_kg ? Math.ceil(o.quantity_kg / o.dry_ice_packaging.capacity_kg) : null);
 
-function DryIceCard({ order, handlers }: { order: DryIceOrder; handlers: DailyHandlers }) {
-  const boxes = dryIceBoxes(order);
+function DryIceCard({ order, handlers, displayOptions }: { order: DryIceOrder; handlers: DailyHandlers; displayOptions?: WeekGridOptions }) {
+  const showDetails = displayOptions ? displayOptions.dryIceDetails : true;
+  const showNotes = displayOptions ? displayOptions.dryIceNotes : true;
+  const boxes = showDetails ? dryIceBoxes(order) : null;
   return (
     <WorkCard table="dry_ice_orders" id={order.id} status={order.status} date={order.scheduled_date} label={order.customer_name} item={order} handlers={handlers}>
       <div className="truncate text-sm font-semibold text-foreground">{order.customer_name}</div>
       <div className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-        {order.quantity_kg} kg{order.dry_ice_packaging?.name ? ` · ${order.dry_ice_packaging.name}` : ""}{boxes ? ` · ${boxes}×` : ""}
+        {order.quantity_kg} kg{showDetails && order.dry_ice_packaging?.name ? ` · ${order.dry_ice_packaging.name}` : ""}{boxes ? ` · ${boxes}×` : ""}
       </div>
-      {order.notes && <p className="mt-1.5 text-xs italic text-muted-foreground">{order.notes}</p>}
+      {showNotes && order.notes && <p className="mt-1.5 text-xs italic text-muted-foreground">{order.notes}</p>}
     </WorkCard>
   );
 }
 
-function TaskCard({ task, handlers }: { task: TaskItem; handlers: DailyHandlers }) {
+function TaskCard({ task, handlers, displayOptions }: { task: TaskItem; handlers: DailyHandlers; displayOptions?: WeekGridOptions }) {
+  const showAssignee = displayOptions ? displayOptions.taskAssignee : true;
+  const showNotes = displayOptions ? displayOptions.taskNotes : false;
   const accent = task.priority === "high" ? "border-destructive/40" : undefined;
   return (
     <WorkCard table="tasks" id={task.id} status={task.status} date={task.due_date} label={taskTitle(task)} item={task} handlers={handlers} accent={accent}>
@@ -259,9 +270,10 @@ function TaskCard({ task, handlers }: { task: TaskItem; handlers: DailyHandlers 
             <Clock className="h-3 w-3" />{task.start_time.slice(0, 5)}{task.end_time && ` – ${task.end_time.slice(0, 5)}`}
           </span>
         )}
-        {task.assignee_name && <span>{task.assignee_name}</span>}
+        {showAssignee && task.assignee_name && <span>{task.assignee_name}</span>}
         {task.priority === "high" && <span className="font-medium text-destructive">Hoge prioriteit</span>}
       </div>
+      {showNotes && task.notes && <p className="mt-1.5 text-xs italic text-muted-foreground">{task.notes}</p>}
     </WorkCard>
   );
 }
@@ -312,27 +324,31 @@ export function AbsenceLine({ items, day, handlers }: { items: TimeOffItem[]; da
 }
 
 /** Alles van één dag: afwezigheid als regel en het werk in kolommen die de breedte vullen. */
-export function DayBlock({ day, data, handlers }: { day: string; data: DailyData; handlers: DailyHandlers }) {
+export function DayBlock({ day, data, handlers, displayOptions }: { day: string; data: DailyData; handlers: DailyHandlers; displayOptions?: WeekGridOptions }) {
   const add = (kind: DailyKind) => (handlers.canAdd ? () => handlers.onAdd(kind, day) : undefined);
-  const hasWork = data.ambulance.length + data.dryIce.length + data.tasks.length > 0;
+  const showAmbulance = (!displayOptions || displayOptions.kinds.ambulance) && data.ambulance.length > 0;
+  const showDryIce = (!displayOptions || displayOptions.kinds.droogijs) && data.dryIce.length > 0;
+  const showTasks = (!displayOptions || displayOptions.kinds.taken) && data.tasks.length > 0;
+  const showAbsence = !displayOptions || displayOptions.kinds.afwezig;
+  const hasWork = showAmbulance || showDryIce || showTasks;
   return (
     <div className="space-y-3">
-      <AbsenceLine items={data.timeOff} day={day} handlers={handlers} />
+      {showAbsence && <AbsenceLine items={data.timeOff} day={day} handlers={handlers} />}
       {hasWork && (
         <div className="daily-sections grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
-          {data.ambulance.length > 0 && (
-            <Section kind="ambulance" count={data.ambulance.length} collapsed={handlers.collapsed.ambulance} onToggle={() => handlers.toggleSection("ambulance")} onAdd={add("ambulance")}>
-              {data.ambulance.map((o) => <AmbulanceCard key={o.id} trip={o} handlers={handlers} />)}
+          {showAmbulance && (
+            <Section kind="ambulance" count={data.ambulance.length} collapsed={displayOptions ? false : handlers.collapsed.ambulance} onToggle={() => handlers.toggleSection("ambulance")} onAdd={add("ambulance")}>
+              {data.ambulance.map((o) => <AmbulanceCard key={o.id} trip={o} handlers={handlers} displayOptions={displayOptions} />)}
             </Section>
           )}
-          {data.dryIce.length > 0 && (
-            <Section kind="droogijs" count={data.dryIce.length} summary={`${dryIceKg(data.dryIce)} kg`} collapsed={handlers.collapsed.droogijs} onToggle={() => handlers.toggleSection("droogijs")} onAdd={add("droogijs")}>
-              {data.dryIce.map((o) => <DryIceCard key={o.id} order={o} handlers={handlers} />)}
+          {showDryIce && (
+            <Section kind="droogijs" count={data.dryIce.length} summary={`${dryIceKg(data.dryIce)} kg`} collapsed={displayOptions ? false : handlers.collapsed.droogijs} onToggle={() => handlers.toggleSection("droogijs")} onAdd={add("droogijs")}>
+              {data.dryIce.map((o) => <DryIceCard key={o.id} order={o} handlers={handlers} displayOptions={displayOptions} />)}
             </Section>
           )}
-          {data.tasks.length > 0 && (
-            <Section kind="taken" count={data.tasks.length} collapsed={handlers.collapsed.taken} onToggle={() => handlers.toggleSection("taken")} onAdd={add("taken")}>
-              {data.tasks.map((t) => <TaskCard key={t.id} task={t} handlers={handlers} />)}
+          {showTasks && (
+            <Section kind="taken" count={data.tasks.length} collapsed={displayOptions ? false : handlers.collapsed.taken} onToggle={() => handlers.toggleSection("taken")} onAdd={add("taken")}>
+              {data.tasks.map((t) => <TaskCard key={t.id} task={t} handlers={handlers} displayOptions={displayOptions} />)}
             </Section>
           )}
         </div>
